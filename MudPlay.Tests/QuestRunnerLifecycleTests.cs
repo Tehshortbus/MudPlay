@@ -658,4 +658,109 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Equal(new[] { "touch sarcophagus" }, _w.Sent);
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
+
+    // One fight for the key: the dark monk dies, the run looks at the floor, and the
+    // test answers with the survey the game would print (a drop, or none).
+    private void KillTheMonk(bool dropsTheKey)
+    {
+        _w.Present.Remove(DarkMonk);
+        _w.Respond["look"] = () => { if (dropsTheKey) _w.Line("You notice black serpent key here."); };
+        _w.Wait(Poll);                            // the fight is over: the run looks
+        _w.Wait(Settle);                          // and reads the floor, then the pack
+    }
+
+    [Fact]
+    public async Task ADoorKeyOnlyMonstersDrop_IsHunted_PickedUpOffTheFloor_ThenTheRunGoesThroughTheDoor()
+    {
+        _w.Present.Add(DarkMonk);
+        _w.Respond["get black serpent key"] = () => _w.Carry("black serpent key");
+        _w.Respond["read ledger"] = () => _w.ServerFlags[LedgerFlag] = 1;
+
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        Assert.Equal(MonkCells, _w.Walker.Destination);   // the lair on this side of the door
+        _w.WalkThere();
+        Assert.Equal(new[] { "dark monk" }, _w.Engaged);
+
+        KillTheMonk(dropsTheKey: false);
+        Assert.Equal(1, _w.InventoryRefreshes);
+        _w.Carry();                               // the fresh `i`: no key
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.Present.Add(DarkMonk);                 // another one comes
+        _w.Wait(Poll);
+        Assert.Equal(2, _w.Engaged.Count);
+        KillTheMonk(dropsTheKey: true);
+
+        Assert.Equal(new[] { "look", "look", "get black serpent key" }, _w.Sent);
+        Assert.Equal(Study, _w.Walker.Destination);       // through the door now
+        Assert.Equal(1, _w.Runner.KeepCountFor(SerpentKey));
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal("read ledger", _w.Sent[^1]);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Contains(_w.Log.Snapshot(), e => e.Message == "black serpent key is carried after 2 kill(s) — on to 1/10 for \"read ledger\".");
+    }
+
+    [Fact]
+    public async Task AKeyHunt_EndsAtItsKillBound_WithAPauseSayingWhatNext()
+    {
+        _w.Runner.MaxKeyHuntKills = 2;
+        _w.Present.Add(DarkMonk);
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        _w.WalkThere();
+        KillTheMonk(dropsTheKey: false);
+        _w.Present.Add(DarkMonk);
+        _w.Carry();
+        KillTheMonk(dropsTheKey: false);
+        _w.Carry();
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("2 kill(s) of dark monk brought no black serpent key (20% a kill): Resume to hunt up to 2 more, "
+            + "or bring the key yourself and Resume", _w.Status.Reason);
+        Assert.Equal(2, _w.Engaged.Count);
+        Assert.DoesNotContain("read ledger", _w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AKeyHunt_WithNoDropperShowing_EndsAtItsTimeBound()
+    {
+        _w.Runner.KeyHuntWindow = TimeSpan.FromMinutes(1);
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        _w.WalkThere();
+        for (int i = 0; i < 60 && _w.Status.State == QuestRunState.Running; i++) _w.Wait(Poll);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("1 minute(s) hunting dark monk for black serpent key (0 kill(s), none showing at the last lair) brought none: "
+            + "Resume to hunt again, or bring the key yourself and Resume", _w.Status.Reason);
+        Assert.Empty(_w.Engaged);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AKeyHunt_WithAutoCombatOff_PausesBeforeAnyWalk()
+    {
+        _w.AutoCombatOn = false;
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("which only dark monk can drop: hunting it needs Auto-combat on", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task ADeathDuringAKeyHunt_PausesTheRun_SayingWhereTheHuntStood()
+    {
+        _w.Present.Add(DarkMonk);
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        _w.WalkThere();
+
+        _w.Runner.OnPlayerDied();
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("the character died hunting dark monk for black serpent key (0 kill(s) of at most 15): "
+            + "once back on your feet, Resume to read the flag and hunt again, or bring the key yourself", _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+    }
 }

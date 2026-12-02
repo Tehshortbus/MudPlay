@@ -48,6 +48,9 @@ public sealed class QuestRunPorts
     public required Func<string?> MovementBusy { get; init; }
     // Gate items the walk from one room to another will fetch on its way (a door key), for the preview.
     public Func<RoomKey, RoomKey, IReadOnlyList<int>> RouteFetches { get; init; } = static (_, _) => Array.Empty<int>();
+    // The door key the walk from one room to another needs and can only hunt, with where
+    // its droppers spawn on this side of the door (QuestKeyHuntPlanner); null when none.
+    public Func<RoomKey, RoomKey, QuestKeyHunt?> KeyHunt { get; init; } = static (_, _) => null;
 
     // ----- Combat and survival -------------------------------------------------
     // Why the character is busy keeping alive (fighting, resting, fleeing, Auto-All), or null.
@@ -66,6 +69,8 @@ public sealed class QuestRunPorts
     public required Action<string> Send { get; init; }
     // Copies held: the pack and the key ring.
     public required Func<int, int> CarriedCount { get; init; }
+    // The item lies on this room's floor, by the last floor survey (`You notice … here.`).
+    public Func<int, bool> OnFloor { get; init; } = static _ => false;
     public required Func<bool> InventoryLoaded { get; init; }
     // Asks the game for a fresh `i`; the reply arrives as OnInventoryChanged.
     public required Action RefreshInventory { get; init; }

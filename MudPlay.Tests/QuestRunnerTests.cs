@@ -537,4 +537,39 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Empty(jumping.Unsupported);
         Assert.Equal(new[] { "sys goto tomb, then walk on to 1/7", "touch sarcophagus (1/7)" }, jumping.NextActions);
     }
+
+    [Fact]
+    public async Task ADoorKeyOnlyMonstersDrop_IsAHuntInThePreview_AtTheLairOnThisSideOfTheDoor()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(LedgerFlag, 0);
+
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+        Assert.Empty(preview.Unsupported);
+        // The Inner Cloister lair is listed first in the data and is nearer the Study, but
+        // it is behind the door the key opens.
+        Assert.Equal(new[]
+        {
+            "hunt dark monk at 1/11 for black serpent key (20% a kill; at most 15 kills or 20 minutes), then through the door to 1/10",
+            "read ledger (1/10)",
+        }, preview.NextActions);
+    }
+
+    [Fact]
+    public async Task ADoorKeyWhoseDroppersAllLairBehindIt_IsNamedInThePreview_AndPausesTheRunAtTheDoor()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(CryptFlag, 0);
+
+        Assert.Equal("1/13 (light candle (1/13)) is past a door that wants crypt key, which only crypt ghoul can drop (20% a kill), "
+            + "and none of their lairs can be reached from 1/1 without that door: bring the key, or go in yourself, then Resume",
+            Assert.Single(preview.Unsupported));
+
+        await _w.Runner.StartAsync(CryptFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("1/13 for \"light candle\" is past a door that wants crypt key, which only crypt ghoul can drop (20% a kill), "
+            + "and none of their lairs can be reached from 1/1 without that door: bring the key, or go in yourself, then Resume",
+            _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Empty(_w.Engaged);
+    }
 }

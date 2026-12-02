@@ -46,6 +46,11 @@ public sealed class QuestRunner
     public int MaxStepTries { get; set; } = 2;
     public int MaxGatherTries { get; set; } = 2;
     public int MaxReadTries { get; set; } = 2;
+    // A hunt for a door key only monsters drop ends at whichever comes first: this many
+    // kills of its droppers, or this long. At 20% a kill, 15 kills leave a run without the
+    // key about one time in 30.
+    public int MaxKeyHuntKills { get; set; } = 15;
+    public TimeSpan KeyHuntWindow { get; set; } = TimeSpan.FromMinutes(20);
 
     private readonly QuestRunPorts _p;
 
@@ -81,6 +86,18 @@ public sealed class QuestRunner
     private readonly Dictionary<int, int> _gatherTries = new();
     // Items whose tries were fights (a kill source), for the pause that ends them.
     private readonly HashSet<int> _gatherByKill = new();
+
+    // A door key being hunted (QuestKeyHunt): which of its spawn rooms the hunt is at, the
+    // kills so far, when it began, the walk it is for and what carries on once it is held.
+    private QuestKeyHunt? _hunt;
+    private int _huntSpawn;
+    private int _huntKills;
+    private DateTimeOffset _huntStarted;
+    private string _huntFor = string.Empty;
+    private Action? _afterHunt;
+    // Keys hunted this run: kept out of Auto-Sell / Auto-Discard while the run lasts, since
+    // the way back through the door may want them again.
+    private readonly HashSet<int> _huntedKeys = new();
     private QuestItemSource? _gathering;
     private int _gatherBaseline;
     private bool _gatherSent;
@@ -301,6 +318,7 @@ public sealed class QuestRunner
     public int KeepCountFor(int itemId)
     {
         if (!Active || _plan is null) return 0;
+        if (_huntedKeys.Contains(itemId)) return 1;
         int stage = _stage ?? 0;
         int takes = 0;
         bool checks = false;
@@ -329,13 +347,18 @@ public sealed class QuestRunner
                 ? $"; killing {g.Label} ({g.Room}) for {ItemName(g.ItemId)} (fights {_gatherTries.GetValueOrDefault(g.ItemId)}/{MaxGatherTries})"
                 : $"; getting {ItemName(g.ItemId)} from {g.Label} ({g.Room})"
             : string.Empty;
+        string hunting = _hunt is { } h
+            ? string.Create(CultureInfo.InvariantCulture,
+                $"; hunting {Droppers(h)} for {ItemName(h.KeyItemId)} for {_huntFor} (kills {_huntKills}/{MaxKeyHuntKills}, "
+                + $"{(_p.Now() - _huntStarted).TotalMinutes:0} of {KeyHuntWindow.TotalMinutes:0} min)")
+            : string.Empty;
         string money = _disclosedSpend > 0
             ? string.Create(CultureInfo.InvariantCulture, $"; spent {_spent}/{_disclosedSpend} copper")
             : string.Empty;
         string reason = _reason is null ? string.Empty : $"; reason: {_reason}";
         string reval = _needsRevalidation ? "; needs revalidation" : string.Empty;
         return $"{_state}/{_phase} — {_plan?.QuestName} (flag {_plan?.Flag}, step {_plan?.Step}, complete at {_plan?.CompleteValue}); "
-            + reading + step + walk + gather + money + reval + reason;
+            + reading + step + walk + gather + hunting + money + reval + reason;
     }
 
     // ----- Lifecycle inputs (UI thread) -----------------------------------------------
@@ -376,6 +399,12 @@ public sealed class QuestRunner
     public void OnInventoryChanged()
     {
         if (!Active || _onInventory is not null) return;
+        if (_hunt is { } hunt && _walkTarget is null && _p.CarriedCount(hunt.KeyItemId) > 0)
+        {
+            _tick++;
+            HuntDone();
+            return;
+        }
         if (_phase == QuestRunPhase.Gathering && _gathering is { } g && _walkTarget is null
             && _p.CarriedCount(g.ItemId) > _gatherBaseline)
         {
@@ -409,7 +438,17 @@ public sealed class QuestRunner
 
     public void OnPlayerDied()
     {
-        if (Active) StopRun("the character died");
+        if (!Active) return;
+        // A hunt is the run's own fight away from the quest: say where it stood, and leave the
+        // run to be taken up again rather than end it.
+        if (_hunt is { } hunt)
+        {
+            Pause(string.Create(CultureInfo.InvariantCulture,
+                $"the character died hunting {Droppers(hunt)} for {ItemName(hunt.KeyItemId)} ({_huntKills} kill(s) of at most {MaxKeyHuntKills}): "
+                + $"once back on your feet, Resume to read the flag and hunt again, or bring the key yourself"));
+            return;
+        }
+        StopRun("the character died");
     }
 
     public void OnDisconnected()
@@ -745,6 +784,170 @@ public sealed class QuestRunner
         }, $"no fresh inventory after the fight for {ItemName(g.ItemId)}");
     }
 
+    // ----- Key hunt ----------------------------------------------------------------------------
+
+    // A door on the way wants a key only monsters drop. The run hunts its droppers where
+    // they spawn on this side of the door, nearest lair first, with the client's combat
+    // engine (Auto-combat on, as for a kill step), looks at the floor after each kill (a
+    // drop lands loose and unannounced: GAME_MECHANICS "Monster drops land on the ground"),
+    // picks the key up, and goes on with the walk once a fresh inventory shows it carried.
+    // MaxKeyHuntKills kills or KeyHuntWindow, whichever comes first, ends it with a pause.
+    private void StartHunt(QuestKeyHunt hunt, RoomKey here, string purpose, Action resume)
+    {
+        string key = ItemName(hunt.KeyItemId);
+        if (hunt.Spawns.Count == 0)
+        {
+            Pause(NoHuntReason(hunt, here, purpose));
+            return;
+        }
+        if (!_p.AutoCombatOn())
+        {
+            Pause($"{purpose} is past a door that wants {key}, which only {Droppers(hunt)} can drop: hunting it needs Auto-combat on. "
+                + "Turn it on and Resume, or bring the key yourself and Resume");
+            return;
+        }
+        _hunt = hunt;
+        _huntSpawn = 0;
+        _huntKills = 0;
+        _huntStarted = _p.Now();
+        _huntFor = purpose;
+        _afterHunt = resume;
+        _huntedKeys.Add(hunt.KeyItemId);
+        _phase = QuestRunPhase.Gathering;
+        _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+            $"{purpose} is past a door that wants {key}: hunting {Droppers(hunt)} for it, nearest at {hunt.Spawns[0].Spawn.Room}, "
+            + $"at most {MaxKeyHuntKills} kills or {KeyHuntWindow.TotalMinutes:0} minutes."));
+        HuntNext();
+    }
+
+    // To the hunt's current lair, then a look round it there.
+    private void HuntNext()
+    {
+        if (_hunt is not { } hunt) return;
+        if (HuntOver(hunt) is { } why)
+        {
+            Pause(why);
+            return;
+        }
+        MonsterDropSpawn lair = hunt.Spawns[_huntSpawn % hunt.Spawns.Count].Spawn;
+        TravelTo(new[] { lair.Room }, HuntHere, to => $"{to} to hunt {lair.MonsterName} for {ItemName(hunt.KeyItemId)}");
+    }
+
+    // At a lair: a dropper here is fought; none showing within PresenceWindow sends the
+    // hunt on to the next lair.
+    private void HuntHere()
+    {
+        if (_hunt is not { } hunt) return;
+        if (_p.CarriedCount(hunt.KeyItemId) > 0)
+        {
+            HuntDone();
+            return;
+        }
+        if (HuntOver(hunt) is { } why)
+        {
+            Pause(why);
+            return;
+        }
+        QuestRunStep fight = HuntFight(hunt);
+        _action = string.Create(CultureInfo.InvariantCulture,
+            $"hunting {Droppers(hunt)} for {ItemName(hunt.KeyItemId)} ({_huntKills} of at most {MaxKeyHuntKills} kills)");
+        Publish();
+        if (Here(fight) is { } name)
+        {
+            FightOrWatch(fight, name);
+            return;
+        }
+        WhenIdle(() => WhenPresent(fight, n => FightOrWatch(fight, n), _p.Now(), () =>
+        {
+            _huntSpawn++;
+            HuntNext();
+        }), _p.Now());
+    }
+
+    // The fight a hunt asks for, in the shape the kill step's fight code reads: any of the
+    // key's droppers standing here.
+    private QuestRunStep HuntFight(QuestKeyHunt hunt) =>
+        new(_stage ?? 0, QuestRunStepKind.Kill,
+            $"kill {Droppers(hunt)} for {ItemName(hunt.KeyItemId)} ({_p.CurrentRoom()})", null,
+            _p.CurrentRoom() is RoomKey here ? new[] { here } : Array.Empty<RoomKey>(),
+            hunt.Droppers.Select(d => d.MonsterId).Distinct().ToArray(),
+            Array.Empty<int>(), Array.Empty<int>(), new[] { hunt.KeyItemId });
+
+    // A hunt's fight is over: count it, look at the floor, pick the key up if it lies there,
+    // then trust only a fresh inventory.
+    private void AfterHuntFight()
+    {
+        if (_hunt is not { } hunt) return;
+        _huntKills++;
+        _action = "looking for a drop";
+        Publish();
+        // Armed before the send: the room's survey can land at once.
+        Arm(SettleWindow, () =>
+        {
+            if (_hunt is not { } still) return;
+            string key = ItemName(still.KeyItemId);
+            if (_p.CarriedCount(still.KeyItemId) == 0 && _p.OnFloor(still.KeyItemId))
+            {
+                _p.Log?.Info(LogCategory, $"{key} is on the floor after kill {_huntKills} — picking it up.");
+                _p.Send("get " + key);
+                // The get's own inventory line may already have shown it carried and ended
+                // the hunt (OnInventoryChanged): the walk is under way then.
+                if (_hunt is null) return;
+            }
+            FreshInventoryThen(() =>
+            {
+                if (_hunt is not { } now) return;
+                if (_p.CarriedCount(now.KeyItemId) > 0)
+                {
+                    HuntDone();
+                    return;
+                }
+                _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+                    $"No {key} after kill {_huntKills} of at most {MaxKeyHuntKills}."));
+                HuntHere();
+            }, $"no fresh inventory after the hunt's kill {_huntKills} for {key}");
+        });
+        _p.Send("look");
+    }
+
+    private void HuntDone()
+    {
+        if (_hunt is not { } hunt) return;
+        Action? resume = _afterHunt;
+        _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+            $"{ItemName(hunt.KeyItemId)} is carried after {_huntKills} kill(s) — on to {_huntFor}."));
+        _hunt = null;
+        _afterHunt = null;
+        resume?.Invoke();
+    }
+
+    // Why the hunt stops here (its kills or its time spent), with what to do next; null
+    // while it may go on.
+    private string? HuntOver(QuestKeyHunt hunt)
+    {
+        string key = ItemName(hunt.KeyItemId);
+        if (_huntKills >= MaxKeyHuntKills)
+            return string.Create(CultureInfo.InvariantCulture,
+                $"{_huntKills} kill(s) of {Droppers(hunt)} brought no {key} ({hunt.Droppers.Max(d => d.DropPercent)}% a kill): "
+                + $"Resume to hunt up to {MaxKeyHuntKills} more, or bring the key yourself and Resume");
+        TimeSpan spent = _p.Now() - _huntStarted;
+        return spent >= KeyHuntWindow
+            ? string.Create(CultureInfo.InvariantCulture,
+                $"{spent.TotalMinutes:0} minute(s) hunting {Droppers(hunt)} for {key} ({_huntKills} kill(s), "
+                + $"none showing at the last lair) brought none: Resume to hunt again, or bring the key yourself and Resume")
+            : null;
+    }
+
+    private string NoHuntReason(QuestKeyHunt hunt, RoomKey from, string purpose) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"{purpose} is past a door that wants {ItemName(hunt.KeyItemId)}, which only {Droppers(hunt)} can drop "
+            + $"({hunt.Droppers.Max(d => d.DropPercent)}% a kill), and none of their lairs can be reached from {from} without that door: "
+            + $"bring the key, or go in yourself, then Resume");
+
+    // "dark monk or dark mystic".
+    private static string Droppers(QuestKeyHunt hunt) =>
+        string.Join(" or ", hunt.Droppers.Select(d => d.MonsterName.ToLowerInvariant()).Distinct());
+
     // ----- Travel ----------------------------------------------------------------------------
 
     // Steps to a room the way the run's walk gets there: on foot, else by the sys goto the
@@ -775,12 +978,21 @@ public sealed class QuestRunner
 
         // The nearest room there is a way to; with none, the first listed, so the walker
         // itself says what is in the way.
-        RoomKey to = rooms
+        RoomKey? reachable = rooms
             .Select(r => (Room: r, Steps: StepsTo(here, r)))
             .Where(r => r.Steps is not null)
             .OrderBy(r => r.Steps)
             .Select(r => (RoomKey?)r.Room)
-            .FirstOrDefault() ?? rooms[0];
+            .FirstOrDefault();
+        RoomKey to = reachable ?? rooms[0];
+
+        // No way there as things stand, past a door whose key only monsters drop: the key
+        // is hunted first, and this walk is taken up again once it is carried.
+        if (reachable is null && _p.KeyHunt(here, to) is { } hunt && _p.CarriedCount(hunt.KeyItemId) == 0)
+        {
+            StartHunt(hunt, here, purpose(to), () => TravelTo(rooms, onArrive, purpose));
+            return;
+        }
 
         List<int> undisclosed = _p.RouteFetches(here, to).Where(i => !_disclosedRouteItems.Contains(i)).ToList();
         if (undisclosed.Count > 0)
@@ -889,6 +1101,7 @@ public sealed class QuestRunner
             WhenIdle(() =>
             {
                 if (_gathering is { Kind: QuestItemSourceKind.Kill } kill) GatherByKill(kill);
+                else if (_hunt is not null) HuntHere();
                 else ActKill(step);
             }, _p.Now());
             return;
@@ -921,7 +1134,7 @@ public sealed class QuestRunner
         _handInBaseline = new();
         if (_gathering is { Kind: QuestItemSourceKind.Kill } kill)
             _gatherTries[kill.ItemId] = _gatherTries.GetValueOrDefault(kill.ItemId) + 1;
-        else _stepTries[step.SetsValue] = _stepTries.GetValueOrDefault(step.SetsValue) + 1;
+        else if (_hunt is null) _stepTries[step.SetsValue] = _stepTries.GetValueOrDefault(step.SetsValue) + 1;
         _fighting = name;
         _fightStarted = _p.Now();
         _quietSince = null;
@@ -988,6 +1201,12 @@ public sealed class QuestRunner
                     AfterKillForItem();
                     return;
                 }
+                if (_hunt is not null)
+                {
+                    _p.Log?.Info(LogCategory, $"{_fighting} is listed but nothing is fighting it — looking at the floor.");
+                    AfterHuntFight();
+                    return;
+                }
                 _p.Log?.Info(LogCategory, $"{_fighting} is listed but nothing is fighting it — reading the flag.");
                 _readTries = 0;
                 ConfirmRead();
@@ -1012,6 +1231,11 @@ public sealed class QuestRunner
             // The death's line hands the item over as the monster dies; a settle lets the
             // line land before the pack is asked for.
             Arm(SettleWindow, AfterKillForItem);
+            return;
+        }
+        if (_hunt is not null)
+        {
+            AfterHuntFight();
             return;
         }
         _readTries = 0;
@@ -1253,6 +1477,8 @@ public sealed class QuestRunner
         _onArrive = null;
         _onInventory = null;
         _gathering = null;
+        _hunt = null;
+        _afterHunt = null;
         _p.ReserveCopper(0);
     }
 
@@ -1278,6 +1504,7 @@ public sealed class QuestRunner
         _stepTries.Clear();
         _gatherTries.Clear();
         _gatherByKill.Clear();
+        _huntedKeys.Clear();
         _disclosedBuys.Clear();
         _disclosedHandIns.Clear();
         _disclosedRouteItems.Clear();
@@ -1318,6 +1545,33 @@ public sealed class QuestRunner
                 .FirstOrDefault();
             if (reachable is not { } way)
             {
+                // Past a door whose key only monsters drop, the run hunts the key first; with
+                // the key already hunted on an earlier leg, the way is through that door.
+                QuestKeyHunt? hunt = _p.KeyHunt(from, rooms[0]);
+                if (hunt is not null && Held(hunt.KeyItemId) > 0)
+                {
+                    actions.Add($"through the door to {rooms[0]} with the {ItemName(hunt.KeyItemId)}");
+                    at = rooms[0];
+                    return;
+                }
+                if (hunt is not null)
+                {
+                    if (hunt.Spawns.Count == 0)
+                    {
+                        unsupported.Add(NoHuntReason(hunt, from, $"{rooms[0]} ({place})"));
+                    }
+                    else
+                    {
+                        MonsterDropSpawn lair = hunt.Spawns[0].Spawn;
+                        actions.Add(string.Create(CultureInfo.InvariantCulture,
+                            $"hunt {lair.MonsterName.ToLowerInvariant()} at {lair.Room} for {ItemName(hunt.KeyItemId)} "
+                            + $"({lair.DropPercent}% a kill; at most {MaxKeyHuntKills} kills or {KeyHuntWindow.TotalMinutes:0} minutes), "
+                            + $"then through the door to {rooms[0]}"));
+                        held[hunt.KeyItemId] = 1;
+                    }
+                    at = rooms[0];
+                    return;
+                }
                 unsupported.Add($"no route as things stand from {from} to {rooms[0]} ({place})");
                 at = rooms[0];
                 return;

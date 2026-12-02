@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MudPlay.Game.Cash;
 using MudPlay.Game.Inventory;
 using MudPlay.Game.Map;
 using MudPlay.Game.Quests;
@@ -27,7 +28,11 @@ namespace MudPlay.Tests;
 //                     1/5 Rat Lair (rat king #7)
 //                      |N
 //   1/8 Quarters ─W─ 1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room (ghoul lord #8) ─E─ 1/4 Ring Shop ─E(vault key)─ 1/6 Vault
-//   (Markus #9)
+//   (Markus #9)        |S
+//   1/14 Ossuary ─W─ 1/13 Crypt ─W(crypt key)─ 1/9 Gatehouse ─E─ 1/11 Monk Cells (dark monk lair)
+//                                               |S (black serpent key [or 81 picklocks])
+//                                              1/10 Study ─E─ 1/12 Inner Cloister (dark monk lair)
+//   The doors want their key or 81 picklocks; the character has no picklocks.
 //
 // Flag 900, "The Silver Ring" (complete at 3):
 //   to 1  `ask annora quest`  (gives the sealed letter)
@@ -55,6 +60,11 @@ namespace MudPlay.Tests;
 //   hands over the severed head and the locked box, stopping at a failitem for either one
 //   already carried;
 //   to 2  `present proof` in the square takes both.
+// Flag 913, "Ledger" (complete at 1): `read ledger` in the Study, behind the door whose
+// black serpent key only dark monks drop (20%): their lair in the Monk Cells is on this
+// side of the door, the Inner Cloister's behind it.
+// Flag 914, "Crypt Candle" (complete at 1): `light candle` in the Crypt, behind the door
+// whose crypt key only crypt ghouls drop (20%), and their only lair is behind that door.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -77,6 +87,8 @@ internal sealed class QuestRunWorld : IDisposable
     public const int TollFlag = 910;
     public const int TombFlag = 911;
     public const int MarkusFlag = 912;
+    public const int LedgerFlag = 913;
+    public const int CryptFlag = 914;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
@@ -84,16 +96,22 @@ internal sealed class QuestRunWorld : IDisposable
     public const int VaultCoin = 303;
     public const int SeveredHead = 304;
     public const int LockedBox = 305;
+    public const int SerpentKey = 306;
+    public const int CryptKey = 307;
     public const int Annora = 5;
     public const int RatKing = 7;
     public const int Markus = 9;
     public static readonly RoomKey Quarters = new(1, 8);
+    public static readonly RoomKey Gatehouse = new(1, 9);
+    public static readonly RoomKey Study = new(1, 10);
+    public static readonly RoomKey MonkCells = new(1, 11);
+    public const int DarkMonk = 10;
     public static readonly RoomKey Tomb = new(1, 7);
 
     private const string Rooms = """
         [
           { "Map Number": 1, "Room Number": 1, "Name": "Square", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "1/5", "S": "0", "E": "1/2", "W": "1/8", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 2, "Name": "Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 5,
             "N": "0", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
@@ -107,7 +125,20 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 7, "Name": "Sealed Tomb", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 8, "Name": "Quarters", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 9,
-            "N": "0", "S": "0", "E": "1/1", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            "N": "0", "S": "0", "E": "1/1", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 9, "Name": "Gatehouse", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/1", "S": "1/10 (Key: 306 [or 81 picklocks])", "E": "1/11", "W": "1/13 (Key: 307 [or 81 picklocks])",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 10, "Name": "Study", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/9 (Key: 306 [or 31 picklocks])", "S": "0", "E": "1/12", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 11, "Name": "Monk Cells", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/9", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 12, "Name": "Inner Cloister", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/10", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 13, "Name": "Crypt", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/9 (Key: 307 [or 31 picklocks])", "W": "1/14", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 14, "Name": "Ossuary", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/13", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
@@ -115,7 +146,11 @@ internal sealed class QuestRunWorld : IDisposable
         [ { "Number": 5, "Name": "Annora", "DeathSpell": 0 },
           { "Number": 7, "Name": "rat king", "DeathSpell": 50 },
           { "Number": 8, "Name": "ghoul lord", "DeathSpell": 0 },
-          { "Number": 9, "Name": "Commander Markus", "DeathSpell": 51 } ]
+          { "Number": 9, "Name": "Commander Markus", "DeathSpell": 51 },
+          { "Number": 10, "Name": "dark monk", "DeathSpell": 0, "DropItem-0": 306, "DropItem%-0": 20,
+            "Summoned By": "Group(lair): 1/12,Group(lair): 1/11" },
+          { "Number": 11, "Name": "crypt ghoul", "DeathSpell": 0, "DropItem-0": 307, "DropItem%-0": 20,
+            "Summoned By": "Group(lair): 1/14" } ]
         """;
 
     private const string Spells = """
@@ -130,7 +165,9 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 302, "Name": "vault key" },
           { "Number": 303, "Name": "vault coin" },
           { "Number": 304, "Name": "severed head" },
-          { "Number": 305, "Name": "locked box" } ]
+          { "Number": 305, "Name": "locked box" },
+          { "Number": 306, "Name": "black serpent key" },
+          { "Number": 307, "Name": "crypt key" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
@@ -160,6 +197,8 @@ internal sealed class QuestRunWorld : IDisposable
         (7130, "take oath:failability 912:giveability 912 1", "Room 1/1"),
         (7131, "minlevel 1:testability 912 1:checkability 912 1:failitem 304:giveitem 304:failitem 305:giveitem 305", "Spell #52"),
         (7132, "present proof:checkability 912 1:testability 912 1:checkitem 304:checkitem 305:takeitem 304:takeitem 305:giveability 912 2", "Room 1/1"),
+        (7140, "read ledger:failability 913:giveability 913 1", "Room 1/10"),
+        (7150, "light candle:failability 914:giveability 914 1", "Room 1/13"),
     };
 
     private readonly string _root;
@@ -177,6 +216,8 @@ internal sealed class QuestRunWorld : IDisposable
     public MovementFilter Filter { get; }
     public RoomSearchService RoomSearch { get; }
     public MessageRouter Router { get; } = new();
+    public GroundItemTracker Ground { get; }
+    public MonsterDropIndex Drops { get; }
     public InventoryManager Inventory { get; } = new();
     public QuestFlagProbe Probe { get; }
     public QuestFlagAuthority Authority { get; }
@@ -244,6 +285,10 @@ internal sealed class QuestRunWorld : IDisposable
         {
             InventoryReadyProbe = () => Inventory.IsLoaded,
             ItemCarriedProbe = id => Carried(id) > 0,
+            // A character with no picklocks: the gatehouse doors open with their key alone.
+            StrengthProvider = () => 100,
+            PicklocksProvider = () => 0,
+            MaxBashableStrengthProvider = () => 100,
         };
         Walker = new AutoWalkManager(Graph, Bfs, Tracker, Coordinator, Filter);
         Walker.SetWireSender(_ => { });
@@ -255,6 +300,11 @@ internal sealed class QuestRunWorld : IDisposable
 
         DefaultPatterns.Seed(Router);
         _server = new ServerFeed(Router);
+        Ground = new GroundItemTracker(Router, new CurrencyNaming());
+        Ground.AttachLineExtractor(_server.Lines);
+        _dispose.Add(Ground);
+        Drops = new MonsterDropIndex(Cache);
+        Drops.OnActiveSetChanged("alpha");
         Inventory.AttachLineExtractor(_server.Lines);
         _dispose.Add(Inventory);
 
@@ -272,6 +322,7 @@ internal sealed class QuestRunWorld : IDisposable
                     RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
                     GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
                     GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb", MarkusFlag => "Markus Proof",
+                    LedgerFlag => "Ledger", CryptFlag => "Crypt Candle",
                     _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
@@ -294,6 +345,11 @@ internal sealed class QuestRunWorld : IDisposable
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,
             RouteFetches = (from, to) => RouteFetches.TryGetValue((from, to), out int[]? ids) ? ids : Array.Empty<int>(),
+            // As AppServices binds it, with a key some shop here sells as its certain source.
+            KeyHunt = (from, to) => QuestKeyHuntPlanner.Plan(RouteChoicePlanner.Evaluate(Bfs, Filter, Graph, from, to),
+                Drops, () => Bfs.ComputeDistancesFrom(from, Filter), id => Shops.ContainsKey(id)),
+            OnFloor = id => Cache.FindNameByNumber("Items", id) is { } name
+                && Ground.Items.Any(i => i.Contains(name, StringComparison.OrdinalIgnoreCase)),
             SurvivalBusy = () => SurvivalBusy,
             Fighting = () => Fighting,
             AutoCombatOn = () => AutoCombatOn,

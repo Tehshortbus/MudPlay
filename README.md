@@ -15,6 +15,7 @@
 > - A quest run's preview counts the sys goto its walk would take: Rhudaur's steps are no longer "no route"
 > - A quest run kills a monster whose death hands over an item a step needs, after checking the flag's value and the pack
 > - A walk whose sys goto lands on the goal itself is no longer refused
+> - A quest run hunts a door's key that only monsters drop (Rhudaur's black serpent key, 20%), shown in the preview, bounded by kills and time
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

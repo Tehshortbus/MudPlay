@@ -51,6 +51,11 @@ public sealed partial class AppServices
         StopWalk = reason => Walker.Stop(reason),
         MovementBusy = QuestRunMovementBusy,
         RouteFetches = QuestRouteItems,
+        // A door key the walk can't fetch by itself (only a chance drop): hunted from the
+        // droppers' lairs on this side of the door.
+        KeyHunt = (from, to) => QuestKeyHuntPlanner.Plan(RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, to),
+            MonsterDrops, () => Bfs.ComputeDistancesFrom(from, Movement), DoorKeyHasUntradedSource),
+        OnFloor = IsItemOnFloor,
 
         SurvivalBusy = QuestRunSurvivalBusy,
         Fighting = () => CombatTracker.IsServerEngaged || CombatTracker.HasEngageableHostiles,
