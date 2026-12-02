@@ -1,0 +1,268 @@
+using System;
+using System.Threading.Tasks;
+using MudPlay.Game.Map;
+using MudPlay.Game.Quests.Runner;
+using Xunit;
+using static MudPlay.Tests.QuestRunWorld;
+
+namespace MudPlay.Tests;
+
+// A quest run's stops and holds on the real walker (QuestRunWorld): Stop and Pause end
+// only the run's own walk, a disconnect holds the run until it is revalidated, a
+// character change or a death ends it, survival keeps priority over every command, a
+// missing NPC or boss pauses it after a bounded wait, and a kill step engages through the
+// combat engine only with auto-combat on and is confirmed by the flag, not the death.
+public sealed class QuestRunnerLifecycleTests : IDisposable
+{
+    private readonly QuestRunWorld _w = new();
+
+    public void Dispose() => _w.Dispose();
+
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);
+
+    [Fact]
+    public async Task Stop_EndsTheRunsOwnWalk()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(Hall, _w.Walker.Destination);
+
+        _w.Runner.Stop();
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Equal(WalkState.Idle, _w.Walker.State);
+        Assert.Empty(_w.Sent);
+    }
+
+    [Fact]
+    public async Task Stop_LeavesAWalkTheRunDidntStart()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.Runner.Pause();
+        Assert.Null(_w.Walker.Destination);
+        Assert.True(_w.Walker.WalkTo(Lair));      // the player walks somewhere of their own
+
+        _w.Runner.Stop();
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        Assert.Equal(Lair, _w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task AnotherEngineTakingTheWalk_PausesTheRunAndLeavesThatWalk()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        Assert.True(_w.Walker.WalkTo(Lair));      // a walk of someone else's supersedes the run's
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("walk to 1/2 was stopped", _w.Status.Reason);
+        Assert.Equal(Lair, _w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task Start_IsRefusedWhileMovementBelongsToSomethingElse()
+    {
+        _w.MovementBusy = "a running loop";
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        Assert.Equal(QuestRunState.Idle, _w.Status.State);
+        Assert.Contains("a running loop", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task PauseThenResume_ReadsTheFlagAgainBeforeCarryingOn()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        int reads = _w.Reads;
+        _w.Runner.Pause();
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Null(_w.Walker.Destination);
+
+        _w.ServerFlags[RingFlag] = 1;             // the player asked Annora by hand meanwhile
+        _w.Runner.Resume();
+
+        Assert.Equal(reads + 1, _w.Reads);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(LeverRoom, _w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task ADisconnect_HoldsTheRun_UntilItIsRevalidatedAndResumed()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        _w.Runner.OnDisconnected();
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("disconnected", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Reconnect();                           // the reconnect sets the flag data aside
+        _w.Runner.Resume();
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("revalidate", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Runner.RevalidateAfterReconnect();
+        Assert.Contains("revalidated", _w.Status.Reason);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);   // still the player's call
+
+        _w.Runner.Resume();
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Hall, _w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task AFlagDataResetMidRun_IsTreatedAsADisconnect()
+    {
+        _w.Present.Add(Annora);
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Reconnect();                           // a session reset the run wasn't told of
+
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("revalidate", _w.Status.Reason);
+    }
+
+    [Fact]
+    public async Task RevalidateAfterReconnect_UnderAnotherCharacter_StopsTheRun()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.Runner.OnDisconnected();
+        _w.Identity = "Test BBS/Realm/Someone Else";
+
+        _w.Runner.RevalidateAfterReconnect();
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        Assert.Contains("character or realm changed", _w.Status.Reason);
+    }
+
+    [Fact]
+    public async Task ACharacterChange_StopsTheRun()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        _w.Runner.OnIdentityChanged();
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        Assert.Null(_w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task ADeath_StopsTheRun()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        _w.Runner.OnPlayerDied();
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        Assert.Contains("died", _w.Status.Reason);
+    }
+
+    [Fact]
+    public async Task NothingIsSentWhileTheCharacterIsBusyStayingAlive()
+    {
+        _w.Present.Add(Annora);
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.SurvivalBusy = "in combat";
+        _w.WalkThere();
+
+        _w.Wait(TimeSpan.FromSeconds(30));
+        Assert.Empty(_w.Sent);
+        Assert.Equal("waiting: in combat", _w.Status.Action);
+
+        _w.SurvivalBusy = null;
+        _w.Wait(Poll);
+        Assert.Equal(new[] { "ask annora quest" }, _w.Sent);
+    }
+
+    [Fact]
+    public async Task SurvivalThatNeverEnds_PausesTheRunAfterItsWindow()
+    {
+        _w.Present.Add(Annora);
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.SurvivalBusy = "resting";
+        _w.WalkThere();
+
+        _w.Wait(_w.Runner.SurvivalWindow + Poll + Poll);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("still busy (resting)", _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AMissingNpc_PausesAfterTheWait_WithoutPollingOn()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();                           // Annora isn't in the hall
+
+        _w.Wait(_w.Runner.PresenceWindow + Poll + Poll);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("Annora isn't here", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AKillStep_WithAutoCombatOff_PausesSayingSo()
+    {
+        _w.AutoCombatOn = false;
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        Assert.Equal(Lair, _w.Walker.Destination);
+
+        _w.WalkThere();
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("Auto-combat is off", _w.Status.Reason);
+        Assert.Empty(_w.Engaged);
+    }
+
+    [Fact]
+    public async Task AKillStep_EngagesOnce_AndOnlyTheFlagConfirmsIt()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.WalkThere();
+        Assert.Equal(new[] { "rat king" }, _w.Engaged);
+
+        _w.Wait(Poll);                            // still fighting
+        Assert.Single(_w.Engaged);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.Present.Remove(RatKing);               // it died; this character got the credit
+        _w.ServerFlags[RatFlag] = 1;
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Single(_w.Engaged);
+        Assert.Empty(_w.Sent);
+    }
+
+    [Fact]
+    public async Task AKillWithoutCredit_IsNotTakenForProgress_AndAnAbsentBossPauses()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.WalkThere();
+
+        _w.Present.Remove(RatKing);               // died, but the flag didn't move
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.Wait(_w.Runner.PresenceWindow + Poll + Poll);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("rat king isn't here", _w.Status.Reason);
+        Assert.Single(_w.Engaged);
+    }
+}

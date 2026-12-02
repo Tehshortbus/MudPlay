@@ -1,0 +1,76 @@
+using MudPlay.Game.Map;
+using MudPlay.Services;
+
+namespace MudPlay.Game.Quests.Runner;
+
+// The existing client services a quest run drives, each reached through one delegate
+// so the run uses the walker, the buy path, the combat engine and the flag authority
+// the rest of the client uses, and a test can hand it the same objects on a small map.
+// AppServices binds them.
+public sealed class QuestRunPorts
+{
+    public required GameDataCache GameData { get; init; }
+
+    // ----- Quest ------------------------------------------------------------
+    // (flag, step) → the quest the journal shows under it, or null.
+    public required Func<int, int, QuestRunTarget?> QuestFor { get; init; }
+    // Why this character can't take the quest (class, race, alignment, level), or null.
+    public required Func<CrawledQuest, string?> Ineligible { get; init; }
+    // monster → the rooms quests place it in (RoomSearchService.QuestKillRooms).
+    public required Func<int, IReadOnlyList<RoomKey>> MonsterRooms { get; init; }
+
+    // ----- Progress (QuestFlagAuthority) ------------------------------------
+    // Asks the server now; Unknown when nothing current can be had.
+    public required Func<int, CancellationToken, Task<QuestFlagReading>> ReadFresh { get; init; }
+    // Bumps when held flag data stops being current (disconnect, session, character change).
+    public required Func<int> Epoch { get; init; }
+    // Only an Anomaly server reports quest flags a run may act on.
+    public required Func<bool> OnAnomaly { get; init; }
+
+    // ----- Identity and position ---------------------------------------------
+    // "bbs/realm/character": a run never carries on under another.
+    public required Func<string?> Identity { get; init; }
+    public required Func<RoomKey?> CurrentRoom { get; init; }
+    public required Func<RoomKey, RoomKey, int?> Distance { get; init; }
+
+    // ----- Movement ------------------------------------------------------------
+    // Starts a walk (fetching on the way what the route's gates need); false: no route.
+    public required Func<RoomKey, bool> WalkTo { get; init; }
+    public required Func<RoomKey?> WalkDestination { get; init; }
+    // Stops the walker. Called only while the walk under way is the run's own.
+    public required Action<string> StopWalk { get; init; }
+    // Why movement belongs to something else right now (a loop, Auto-Lair, an errand), or null.
+    public required Func<string?> MovementBusy { get; init; }
+    // Gate items the walk from one room to another will fetch on its way (a door key), for the preview.
+    public Func<RoomKey, RoomKey, IReadOnlyList<int>> RouteFetches { get; init; } = static (_, _) => Array.Empty<int>();
+
+    // ----- Combat and survival -------------------------------------------------
+    // Why the character is busy keeping alive (fighting, resting, fleeing, Auto-All), or null.
+    public required Func<string?> SurvivalBusy { get; init; }
+    // Auto-combat's master switch: a kill step runs only while it is on.
+    public required Func<bool> AutoCombatOn { get; init; }
+    // monster → its name as the live room view shows it, or null when it isn't here.
+    public required Func<int, string?> MonsterHere { get; init; }
+    // Engages a named monster through the combat engine's own chooser (the @kill path).
+    public required Action<string> Engage { get; init; }
+
+    // ----- Commands, inventory, money -----------------------------------------
+    public required Action<string> Send { get; init; }
+    // Copies held: the pack and the key ring.
+    public required Func<int, int> CarriedCount { get; init; }
+    public required Func<bool> InventoryLoaded { get; init; }
+    // Asks the game for a fresh `i`; the reply arrives as OnInventoryChanged.
+    public required Action RefreshInventory { get; init; }
+    // Coin the client may spend now, under the user's keep-on-hand.
+    public required Func<long> SpendableCopper { get; init; }
+    // Holds coin back from the walker's toll decisions (0 releases it).
+    public Action<long> ReserveCopper { get; init; } = static _ => { };
+    // item → shops that stock it, with the price there (QuestItemSourceKind.Buy).
+    public required Func<int, IReadOnlyList<QuestItemSource>> ShopOffers { get; init; }
+    public required Func<int, string?> ItemName { get; init; }
+
+    // ----- Time ------------------------------------------------------------------
+    public required Action<TimeSpan, Action> ArmTimer { get; init; }
+    public required Func<DateTimeOffset> Now { get; init; }
+    public LogService? Log { get; init; }
+}

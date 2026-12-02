@@ -1,0 +1,296 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using MudPlay.Game.Quests.Runner;
+using Xunit;
+using static MudPlay.Tests.QuestRunWorld;
+
+namespace MudPlay.Tests;
+
+// The quest runner carrying a flag quest through its steps on the real walker, room
+// search, quest graph and inventory (QuestRunWorld): each step chosen from a fresh flag
+// read, walked to, set off, and confirmed only by the flag moving; items it needs bought
+// within what Start disclosed; a hand-in never repeated on an unanswered reply.
+public sealed class QuestRunnerTests : IDisposable
+{
+    private readonly QuestRunWorld _w = new();
+
+    public void Dispose() => _w.Dispose();
+
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
+
+    // The Silver Ring's server side: each command moves the flag and the pack as the game would.
+    private void ServerPlaysTheRingQuest()
+    {
+        _w.Present.Add(Annora);
+        _w.Respond["ask annora quest"] = () => { _w.ServerFlags[RingFlag] = 1; _w.Carry("sealed letter"); };
+        _w.Respond["pull lever"] = () => _w.ServerFlags[RingFlag] = 2;
+        _w.Respond["buy silver ring"] = () =>
+        {
+            _w.Line("You just bought silver ring for 25 copper farthings.");
+            _w.Carry("sealed letter", "silver ring");
+        };
+        _w.Respond["ask annora return"] = () => { _w.ServerFlags[RingFlag] = 3; _w.Carry("sealed letter"); };
+    }
+
+    [Fact]
+    public async Task Start_CarriesTheQuestThroughEveryStep_InFlagOrder()
+    {
+        ServerPlaysTheRingQuest();
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Hall, _w.Walker.Destination);
+
+        _w.WalkThere();                       // to Annora
+        Assert.Equal(new[] { "ask annora quest" }, _w.Sent);
+        Assert.Equal(QuestRunPhase.Confirming, _w.Status.Phase);
+        _w.Wait(Settle);                      // flag read: 0 → 1
+
+        Assert.Equal(LeverRoom, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);                      // 1 → 2
+
+        Assert.Equal(RingShop, _w.Walker.Destination);   // the hand-in needs the ring
+        Assert.Equal(QuestRunPhase.Gathering, _w.Status.Phase);
+        _w.WalkThere();                       // bought on arrival
+
+        Assert.Equal(Hall, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);                      // 2 → 3, complete
+
+        Assert.Equal(new[] { "ask annora quest", "pull lever", "buy silver ring", "ask annora return" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Equal("900 = 3", _w.Status.Progress);
+        Assert.Equal("abil text read", _w.Status.ProgressSource);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task EachStep_IsConfirmedByTheServerPackage_WhenThePackageIsTheSource()
+    {
+        ServerPlaysTheRingQuest();
+        _w.UsePackage = true;
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Carry("silver ring");
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal("server ability package", _w.Status.ProgressSource);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Equal("900 = 3", _w.Status.Progress);
+        Assert.Equal("server ability package", _w.Status.ProgressSource);
+    }
+
+    [Fact]
+    public async Task Start_TakesTheStepsAlreadyDone_FromTheFreshFlagRead()
+    {
+        ServerPlaysTheRingQuest();
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Carry("silver ring");
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(Hall, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "ask annora return" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
+    public async Task Start_OnAQuestTheServerAlreadyHasComplete_SendsNothing()
+    {
+        _w.ServerFlags[RingFlag] = 3;
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Empty(_w.Sent);
+        Assert.Null(_w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task AStepTheFlagDoesntConfirm_IsTriedAgainOnce_ThenThePauseSaysWhy()
+    {
+        _w.ServerFlags[RingFlag] = 1;   // the lever does nothing on this server
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);                // still 1: the run looks again, from the same room
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "pull lever", "pull lever" }, _w.Sent);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("tried 2 time(s)", _w.Status.Reason);
+        Assert.Contains("stayed at 1", _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AHandInThatTookTheItemsButNotTheFlag_IsNeverRepeated()
+    {
+        _w.Present.Add(Annora);
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Carry("silver ring");
+        // The ring goes, the flag doesn't move (a lost reply, a script the server refused late).
+        _w.Respond["ask annora return"] = () => _w.Carry();
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        Assert.Equal(1, _w.InventoryRefreshes);   // the pack is read before any repeat
+        _w.Carry();                               // the fresh `i`: no ring
+
+        Assert.Single(_w.Sent, "ask annora return");
+        Assert.Equal(QuestRunState.Failed, _w.Status.State);
+        Assert.Contains("not repeating the hand-in", _w.Status.Reason);
+    }
+
+    [Fact]
+    public async Task AHandInThatTookNothing_IsRepeatedOnlyAfterAFreshPackShowsTheItemsStillHeld()
+    {
+        _w.Present.Add(Annora);
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Carry("silver ring");
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        Assert.Single(_w.Sent);
+        _w.Respond["ask annora return"] = () => { _w.ServerFlags[RingFlag] = 3; _w.Carry(); };
+        _w.Carry("silver ring");                  // the fresh `i`: the ring is still here
+
+        Assert.Equal(2, _w.Sent.Count(s => s == "ask annora return"));
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
+    public async Task APurchase_StaysWithinWhatStartDisclosed()
+    {
+        ServerPlaysTheRingQuest();
+        _w.ServerFlags[RingFlag] = 2;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RingFlag, 0);
+        Assert.True(preview.CanStart);
+        Assert.Equal(new[] { "1 silver ring at Ring Shop (1/4) for 25 copper" }, preview.Purchases);
+        Assert.Equal(new[] { "1 silver ring (hand over 1 silver ring: ask annora return (1/2))" }, preview.HandIns);
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(RingShop, _w.Walker.Destination);
+        Assert.Equal(25, _w.Reserved);            // held back from the walk's tolls
+        _w.Shops[Ring][0] = (RingShop, "Ring Shop", 40);   // the price went up on the way
+        _w.WalkThere();
+
+        Assert.Empty(_w.Sent);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("wasn't in the plan shown at Start", _w.Status.Reason);
+        Assert.Equal(0, _w.Reserved);
+    }
+
+    [Fact]
+    public async Task APurchase_PausesWhenTheMoneyIsShort()
+    {
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Spendable = 10;
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("not enough money for silver ring", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task ARouteItemTheStartDidntDisclose_PausesNamingIt_AndResumeAgrees()
+    {
+        ServerPlaysTheRingQuest();
+        _w.ServerFlags[RingFlag] = 1;
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();                                    // at the lever
+        _w.RouteFetches[(LeverRoom, RingShop)] = new[] { Letter };   // the shop door now wants a key
+        _w.Wait(Settle);                                   // 1 → 2, next the ring
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("needs sealed letter", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Runner.Resume();
+        Assert.Equal(RingShop, _w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task AMissingFreshReading_PausesWithoutActing()
+    {
+        _w.ReadsUnknown = true;
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("no current reading of flag 900", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+        Assert.Null(_w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task AFlagThatGoesDown_FailsTheRun()
+    {
+        ServerPlaysTheRingQuest();
+        _w.ServerFlags[RingFlag] = 1;
+        _w.Respond["pull lever"] = () => _w.ServerFlags[RingFlag] = 0;
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Failed, _w.Status.State);
+        Assert.Contains("went down from 1 to 0", _w.Status.Reason);
+    }
+
+    [Fact]
+    public async Task AStepNothingTraces_IsShownInThePreview_AndPausesTheRun()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(LostFlag, 0);
+        Assert.False(preview.CanStart);
+        Assert.Contains("nothing traced", Assert.Single(preview.Unsupported));
+
+        await _w.Runner.StartAsync(LostFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("step to 1 can't be run", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+    }
+
+    [Fact]
+    public async Task Start_IsRefusedOffAnAnomalyServer()
+    {
+        _w.OnAnomaly = false;
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        Assert.Equal(QuestRunState.Idle, _w.Status.State);
+        Assert.Contains("Anomaly server", _w.Status.Reason);
+        Assert.Equal(0, _w.Reads);
+    }
+
+    [Fact]
+    public async Task KeepCountFor_HoldsTheRingOnlyWhileARunStillNeedsIt()
+    {
+        ServerPlaysTheRingQuest();
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Carry("silver ring");
+        Assert.Equal(0, _w.Runner.KeepCountFor(Ring));
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(1, _w.Runner.KeepCountFor(Ring));
+        Assert.Equal(0, _w.Runner.KeepCountFor(Letter));
+
+        _w.WalkThere();
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Equal(0, _w.Runner.KeepCountFor(Ring));
+    }
+}

@@ -3390,6 +3390,22 @@ How to keep it current:
 - Checks: name, alias and number resolution; labels; marked ordinals; @quest reply wording.
 - Why: @quest replies.
 
+### QuestRunWorld.cs
+- Covers: test infrastructure (the shared world for the quest runner's tests)
+- Checks: n/a. A 5-room map with a TBInfo set for three flag quests (an ask, a room command and a hand-in of a shop-sold ring; a kill run by a monster's death spell; a step nothing traces); the real quest crawl and quest graph, walker, tracker and RoomSearchService quest placements; a real InventoryManager reading server rows through ServerFeed; the real QuestFlagAuthority over a real QuestFlagProbe answered with Anomaly's `granted:` rows (or the ability package with UsePackage); the run's timers on ManualTimers; Respond scripts the server's side of each command; AssertNothingMoreHappens runs every pending timer and checks nothing more is sent.
+- Why: every runner test drives the same real planning, walking, inventory and flag-reading paths.
+- Named seam: QuestFlagProbe's PerFlagPace and SettleWindow set to zero, so a read completes inside the test without real delays.
+
+### QuestRunnerLifecycleTests.cs
+- Covers: Game/Quests/Runner/QuestRunner (stops and holds) on QuestRunWorld
+- Checks: Stop ends only the run's own walk and leaves the player's; another engine's walk pauses the run and is left alone; Start is refused while movement is someone else's; Resume re-reads the flag first; a disconnect, or a flag-data reset mid-run, holds the run until RevalidateAfterReconnect and Resume, and a revalidation under another character stops it; a character change or a death stops it; nothing is sent while survival is busy, and a survival wait that never ends pauses after its window; a missing NPC or boss pauses after a bounded wait without polling on; a kill step needs auto-combat on, engages once through the combat engine, and is confirmed only by the flag (a kill without credit is not progress).
+- Why: quest runner brief (2026-12-01): stop/pause/disconnect/death rules, survival keeps priority, bounded waits.
+
+### QuestRunnerTests.cs
+- Covers: Game/Quests/Runner/QuestRunner and QuestRunPlanner on QuestRunWorld
+- Checks: a run carries the quest through ask, room command, shop buy and hand-in in flag order, each step confirmed by a fresh flag read (text read or the ability package); steps the server already has are skipped and a complete quest sends nothing; an unconfirmed step is tried once more then paused with the reason; a hand-in whose items went but flag didn't is never repeated, and one that took nothing is repeated only after a fresh pack; purchases stay within the price, total and spendable coin Start disclosed; an undisclosed route item pauses naming it and Resume agrees; a missing reading pauses, a flag that goes down fails; an untraced step shows in the preview and pauses; Start is refused off an Anomaly server; KeepCountFor holds a needed item only while the run needs it.
+- Why: quest runner brief (2026-12-01): completion only from fresh server flags, no repeated consumptive hand-in, disclosed purchases and hand-ins.
+
 ### QuestShelvingTests.cs
 - Covers: Game/Quests/QuestShelving
 - Checks: done wins; a held locking flag locks a quest out only on a read showing it held and only while the quest's own flag isn't started; an ineligible quest is locked out with why; a level above the character's is Not yet, an unknown level gates nothing; a start item not carried is Not yet until carried or started.

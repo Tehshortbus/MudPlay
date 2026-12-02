@@ -1,0 +1,317 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using MudPlay.Game.Inventory;
+using MudPlay.Game.Map;
+using MudPlay.Game.Quests;
+using MudPlay.Game.Quests.Runner;
+using MudPlay.Services;
+using MudPlay.Services.Patterns;
+using MudPlay.Terminal;
+
+namespace MudPlay.Tests;
+
+// A quest run's world, wired as AppServices wires the runner: the quest graph and the
+// quest crawl read from a small TBInfo set, the walker on a small map, the room search's
+// quest placements, the inventory reading server text through ServerFeed, and the flag
+// authority reading each fresh value the way the client does — an `abil <flag>` whose
+// granted row the server answers through the feed, or (UsePackage) the ability
+// package's granted values. Respond scripts what the server does when the run types a
+// command.
+//
+//   1/5 Rat Lair (rat king #7)
+//    |N
+//   1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room ─E─ 1/4 Ring Shop
+//
+// Flag 900, "The Silver Ring" (complete at 3):
+//   to 1  `ask annora quest`  (gives the sealed letter)
+//   to 2  `pull lever` in 1/3
+//   to 3  `ask annora return`  takes the silver ring (sold at 1/4 for 25 copper)
+// Flag 901, "Rat King" (complete at 1): the rat king's death runs the step.
+// Flag 902, "Lost Note" (complete at 1): its one step traces to nothing a run can do.
+internal sealed class QuestRunWorld : IDisposable
+{
+    public static readonly RoomKey Square = new(1, 1);
+    public static readonly RoomKey Hall = new(1, 2);
+    public static readonly RoomKey LeverRoom = new(1, 3);
+    public static readonly RoomKey RingShop = new(1, 4);
+    public static readonly RoomKey Lair = new(1, 5);
+
+    public const int RingFlag = 900;
+    public const int RatFlag = 901;
+    public const int LostFlag = 902;
+    public const int Ring = 300;
+    public const int Letter = 301;
+    public const int Annora = 5;
+    public const int RatKing = 7;
+
+    private const string Rooms = """
+        [
+          { "Map Number": 1, "Room Number": 1, "Name": "Square", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/5", "S": "0", "E": "1/2", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 2, "Name": "Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 5,
+            "N": "0", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/4", "W": "1/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 4, "Name": "Ring Shop", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 5, "Name": "Rat Lair", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 7,
+            "N": "0", "S": "1/1", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+        ]
+        """;
+
+    private const string Monsters = """
+        [ { "Number": 5, "Name": "Annora", "DeathSpell": 0 },
+          { "Number": 7, "Name": "rat king", "DeathSpell": 50 } ]
+        """;
+
+    private const string Spells = """
+        [ { "Number": 50, "Name": "rat king death", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7020 } ]
+        """;
+
+    private const string Items = """
+        [ { "Number": 300, "Name": "silver ring" },
+          { "Number": 301, "Name": "sealed letter" } ]
+        """;
+
+    // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
+    private static readonly (int Number, string Action, string CalledFrom)[] TextBlocks =
+    {
+        (7000, "quest:7001\nreturn:7003", "Monster #5"),
+        (7001, "text 7002", "Textblock #7000"),
+        (7002, "failability 900:giveability 900 1:giveitem 301", "Textblock #7001"),
+        (7003, "text 7004", "Textblock #7000"),
+        (7004, "checkability 900 2:checkitem 300:takeitem 300:giveability 900 3:addexp 100", "Textblock #7003"),
+        (7010, "pull lever:checkability 900 1:giveability 900 2", "Room 1/3"),
+        (7020, "failability 901:giveability 901 1", "Spell #50"),
+        // Called from a block the set doesn't have: nothing traces what sets it off.
+        (7030, "failability 902:giveability 902 1", "Textblock #7031"),
+    };
+
+    private readonly string _root;
+    private readonly ServerFeed _server;
+    private readonly List<IDisposable> _dispose = new();
+
+    public GameDataCache Cache { get; }
+    public RoomGraphManager Graph { get; }
+    public BfsMapper Bfs { get; }
+    public RoomTracker Tracker { get; }
+    public MovementCoordinator Coordinator { get; } = new();
+    public AutoWalkManager Walker { get; }
+    public RoomSearchService RoomSearch { get; }
+    public MessageRouter Router { get; } = new();
+    public InventoryManager Inventory { get; } = new();
+    public QuestFlagProbe Probe { get; }
+    public QuestFlagAuthority Authority { get; }
+    public ManualTimers Timers { get; } = new();
+    public QuestRunner Runner { get; }
+
+    // ----- The server and the character, as a test sets them --------------------
+    public Dictionary<int, int> ServerFlags { get; } = new();
+    // The server answers `abil` with no granted row: the read comes back Unknown.
+    public bool ReadsUnknown { get; set; }
+    // The ability package is the client's to read: the server sends it ahead of each
+    // `abil` answer, as it does for every change.
+    public bool UsePackage { get; set; }
+    // `abil` reads the authority sent.
+    public int Reads { get; private set; }
+    // command → what the server does when the run types it.
+    public Dictionary<string, Action> Respond { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> Sent { get; } = new();
+    public HashSet<int> Present { get; } = new();
+    public List<string> Engaged { get; } = new();
+    public string? SurvivalBusy { get; set; }
+    public string? MovementBusy { get; set; }
+    public bool AutoCombatOn { get; set; } = true;
+    public bool OnAnomaly { get; set; } = true;
+    public string Identity { get; set; } = "Test BBS/Realm/Ermias";
+    public long Spendable { get; set; } = 500;
+    public int InventoryRefreshes { get; private set; }
+    // shop room → (shop name, price per copy) for each item a shop sells.
+    public Dictionary<int, List<(RoomKey Room, string Shop, long Price)>> Shops { get; } = new()
+    {
+        [Ring] = new() { (RingShop, "Ring Shop", 25) },
+    };
+    // (from, to) → gate items that walk fetches on its way.
+    public Dictionary<(RoomKey From, RoomKey To), int[]> RouteFetches { get; } = new();
+    public long? Reserved { get; private set; }
+    public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
+
+    public QuestRunWorld()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "mudplay-questrun-" + Path.GetRandomFileName());
+        string set = Path.Combine(_root, "alpha");
+        Directory.CreateDirectory(set);
+        File.WriteAllText(Path.Combine(set, "Rooms.json"), Rooms);
+        File.WriteAllText(Path.Combine(set, "Monsters.json"), Monsters);
+        File.WriteAllText(Path.Combine(set, "Spells.json"), Spells);
+        File.WriteAllText(Path.Combine(set, "Items.json"), Items);
+        File.WriteAllText(Path.Combine(set, "Lairs.json"), "[]");
+        File.WriteAllText(Path.Combine(set, "TBInfo.json"), JsonSerializer.Serialize(TextBlocks.Select(b =>
+            new Dictionary<string, object> { ["Number"] = b.Number, ["Action"] = b.Action, ["Called From"] = b.CalledFrom })));
+
+        Cache = new GameDataCache(_root);
+        Cache.SwitchSet("alpha");
+        Graph = new RoomGraphManager(Cache);
+        Graph.OnActiveSetChanged("alpha");
+        Bfs = new BfsMapper(Graph);
+        Tracker = new RoomTracker(Graph);
+        Walker = new AutoWalkManager(Graph, Bfs, Tracker, Coordinator, new WalkAroundRoomsFilter(null, new HashSet<RoomKey>()));
+        Walker.SetWireSender(_ => { });
+        RoomSearch = new RoomSearchService(Graph, Cache, Bfs, new RoomBlacklistStore());
+
+        DefaultPatterns.Seed(Router);
+        _server = new ServerFeed(Router);
+        Inventory.AttachLineExtractor(_server.Lines);
+        _dispose.Add(Inventory);
+
+        Probe = new QuestFlagProbe(AnswerAbil) { PerFlagPace = TimeSpan.Zero, SettleWindow = TimeSpan.Zero };
+        Probe.AttachLineExtractor(_server.Lines);
+        _dispose.Add(Probe);
+        Authority = new QuestFlagAuthority(Probe, onAnomaly: () => OnAnomaly, mark: _ => true, now: () => Now);
+
+        Runner = new QuestRunner(new QuestRunPorts
+        {
+            GameData = Cache,
+            QuestFor = (flag, step) => QuestCrawler.Crawl(Cache, null).FirstOrDefault(q => q.Flag == flag && q.Step == step) is { } q
+                ? new QuestRunTarget(q, flag switch { RingFlag => "The Silver Ring", RatFlag => "Rat King", _ => "Lost Note" },
+                    q.CompleteValue)
+                : null,
+            Ineligible = q => QuestEligibilityResolver.IsIneligible(q, ClassId, null, null, true, true, true)
+                ? "the quest is for another class" : null,
+            MonsterRooms = id => RoomSearch.QuestKillRooms().TryGetValue(id, out IReadOnlyList<RoomKey>? rooms)
+                ? rooms : Array.Empty<RoomKey>(),
+            ReadFresh = Authority.ReadFreshAsync,
+            Epoch = () => Authority.Epoch,
+            OnAnomaly = () => OnAnomaly,
+            Identity = () => Identity,
+            CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
+            Distance = (a, b) => Bfs.DistanceBetween(a, b),
+            WalkTo = key => Walker.WalkTo(key, planThroughAcquirableGates: true),
+            WalkDestination = () => Walker.Destination,
+            StopWalk = reason => Walker.Stop(reason),
+            MovementBusy = () => MovementBusy,
+            RouteFetches = (from, to) => RouteFetches.TryGetValue((from, to), out int[]? ids) ? ids : Array.Empty<int>(),
+            SurvivalBusy = () => SurvivalBusy,
+            AutoCombatOn = () => AutoCombatOn,
+            MonsterHere = id => Present.Contains(id) ? Cache.FindNameByNumber("Monsters", id) : null,
+            Engage = name => Engaged.Add(name),
+            Send = Send,
+            CarriedCount = id => Cache.FindNameByNumber("Items", id) is { } name ? Inventory.Snapshot.PackCount(name) : 0,
+            InventoryLoaded = () => Inventory.IsLoaded,
+            RefreshInventory = () => InventoryRefreshes++,
+            SpendableCopper = () => Spendable,
+            ReserveCopper = c => Reserved = c,
+            ShopOffers = id => Shops.TryGetValue(id, out var offers)
+                ? offers.Select(o => new QuestItemSource(QuestItemSourceKind.Buy, id, o.Room,
+                    "buy " + Cache.FindNameByNumber("Items", id), o.Shop, o.Price)).ToList()
+                : Array.Empty<QuestItemSource>(),
+            ItemName = id => Cache.FindNameByNumber("Items", id),
+            ArmTimer = Timers.Schedule,
+            Now = () => Now,
+        });
+        Walker.Event += Runner.OnWalkEvent;
+        Inventory.Changed += Runner.OnInventoryChanged;
+
+        Tracker.SetLocated(Square);
+        Carry();
+    }
+
+    public int? ClassId { get; set; }
+
+    // The server's answer to `abil <flag>`: Anomaly's granted row, `0000` for a flag it
+    // grants nothing for. The package, when it is the source, comes ahead of it.
+    private void AnswerAbil(string command)
+    {
+        Reads++;
+        int flag = int.Parse(command["abil ".Length..], System.Globalization.CultureInfo.InvariantCulture);
+        if (UsePackage)
+            Authority.ApplyServerAbilities(ServerFlags.ToDictionary(kv => kv.Key, kv => (int?)kv.Value));
+        if (ReadsUnknown)
+        {
+            Line("worn: QuestFlag(" + flag + ")             0002");
+            return;
+        }
+        int value = ServerFlags.TryGetValue(flag, out int v) ? v : 0;
+        Line($"granted: QuestFlag({flag})             {value:0000}");
+    }
+
+    // The connection dropped and came back, or the session reset: what the authority held
+    // is set aside, as the client sets it aside.
+    public void Reconnect() => Authority.Invalidate("the test's reconnect");
+
+    private void Send(string command)
+    {
+        Sent.Add(command);
+        if (Respond.TryGetValue(command, out Action? respond)) respond();
+    }
+
+    public QuestRunStatus Status => Runner.Status;
+
+    // The game shows the room: the step into it lands.
+    public void Arrive(RoomKey key)
+    {
+        Room r = Graph.GetRoom(key)!;
+        Tracker.NoteRoomObserved(new RoomObservation(r.Name, new HashSet<Direction>(r.Exits.Keys)));
+    }
+
+    // Walk the walker's route to its destination, one room at a time.
+    public void WalkThere()
+    {
+        RoomKey dest = Walker.Destination ?? throw new InvalidOperationException("no walk under way");
+        IReadOnlyList<RoomKey> route = Walker.TryComputeRouteKeys(Tracker.State.CurrentRoom!.Key, dest)
+            ?? throw new InvalidOperationException($"no route to {dest}");
+        foreach (RoomKey room in route.Where(r => !r.Equals(Tracker.State.CurrentRoom?.Key))) Arrive(room);
+    }
+
+    // Time passes on the run's timers.
+    public void Wait(TimeSpan by)
+    {
+        Now += by;
+        Timers.Advance(by);
+    }
+
+    // Every timer the run left armed comes due, and nothing more is sent or changes: no
+    // wait polls on, no command repeats. A tick of finished work is a no-op.
+    public void AssertNothingMoreHappens()
+    {
+        int sent = Sent.Count;
+        int engaged = Engaged.Count;
+        QuestRunStatus status = Runner.Status;
+        for (int round = 0; round < 10 && Timers.Pending > 0; round++)
+        {
+            Now += TimeSpan.FromHours(1);
+            Timers.RunAll();
+        }
+        Xunit.Assert.Equal(0, Timers.Pending);
+        Xunit.Assert.Equal(sent, Sent.Count);
+        Xunit.Assert.Equal(engaged, Engaged.Count);
+        Xunit.Assert.Equal(status, Runner.Status);
+    }
+
+    public void Line(string text) => _server.Line(text);
+
+    // A full `i`: the items carried and the copper.
+    public void Carry(params string[] items) => CarryWith(500, items);
+
+    public void CarryWith(long copper, params string[] items)
+    {
+        string pack = items.Length == 0 ? "" : string.Join(", ", items) + ", ";
+        Line($"You are carrying {pack}{copper} copper farthings.");
+        Line("You have no keys.");
+        Line($"Wealth:    {copper} copper farthings");
+        Line("Encumbrance:    36/2880  -  Light  [1%]");
+        Line("[HP=100/MA=50]:");
+    }
+
+    public void Dispose()
+    {
+        foreach (IDisposable d in Enumerable.Reverse(_dispose)) d.Dispose();
+        try { Directory.Delete(_root, recursive: true); }
+        catch (IOException) { /* best-effort */ }
+    }
+}
