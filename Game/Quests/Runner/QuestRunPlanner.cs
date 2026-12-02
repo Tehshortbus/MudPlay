@@ -15,16 +15,21 @@ namespace MudPlay.Game.Quests.Runner;
 // the reason, and the run pauses there rather than guess. Two lines that land the flag
 // on the same value are alternatives: lines that agree on what to do and what they need
 // merge (the same command in several rooms, two records of one boss); lines that don't
-// are ambiguous, because which one is this character's (a class route, say) can't be
-// told from the step.
+// are ambiguous. Before that, each line's own gates (QuestStep.Script) leave out the
+// lines that aren't this character's way to the value: another class's or race's line,
+// and a line that checks another quest's flag (an alignment pledge copying the other
+// chain's progress) when one that doesn't lands on the same value.
 public static partial class QuestRunPlanner
 {
+    // classId / raceId: the character's, or null when not known (no line is left out for it).
     public static QuestRunPlan Build(
         GameDataCache cache,
         CrawledQuest quest,
         string questName,
         int? completeValue,
-        Func<int, IReadOnlyList<RoomKey>> monsterRooms)
+        Func<int, IReadOnlyList<RoomKey>> monsterRooms,
+        int? classId = null,
+        int? raceId = null)
     {
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(quest);
@@ -46,7 +51,8 @@ public static partial class QuestRunPlanner
             .Where(s => !s.Gathers && s.Order > floor && s.Order <= complete)
             .GroupBy(s => s.Order)
             .OrderBy(g => g.Key)
-            .Select(g => Merge(g.Key, g.Select(s => Resolve(cache, s, monsterRooms)).ToList()))
+            .Select(g => Merge(g.Key, ThisCharactersLines(g.ToList(), quest.Flag, classId, raceId)
+                .Select(s => Resolve(cache, s, monsterRooms)).ToList()))
             .ToList();
 
         Dictionary<int, IReadOnlyList<QuestItemSource>> gives = new();
@@ -143,14 +149,39 @@ public static partial class QuestRunPlanner
 
         if (MonsterRef(s.Location) is int monster)
             return Unsupported(string.Create(CultureInfo.InvariantCulture,
-                $"runs off monster #{monster} with nothing to type: an engine kill hook or a keyword the NPC shows by itself"));
+                $"runs off monster #{monster} with nothing to type: a keyword the NPC shows by itself"));
         if (s.TurnInItems.Count > 0) return Unsupported("a hand-in with no traced command");
         if (s.GrantedItems.Count > 0) return Unsupported("an item hand-over with no traced command");
         return Unsupported("a flag move with nothing traced that sets it off");
     }
 
-    // The monsters whose death runs a command-less step.
-    private static List<int> KillTargets(GameDataCache cache, QuestStep s) => QuestDeathSpells.KilledAt(cache, s);
+    // The lines landing on one value that are this character's way there. A line with no
+    // script (an older data shape) is always kept; if the gates would leave none, all
+    // stay, and Merge says what differs.
+    private static List<QuestStep> ThisCharactersLines(List<QuestStep> lines, int flag, int? classId, int? raceId)
+    {
+        if (lines.Count < 2) return lines;
+        List<(QuestStep Step, QuestScriptLine? Line)> parsed = lines
+            .Select(s => (s, s.Script is { Length: > 0 } script ? QuestScriptLine.Parse(script) : null))
+            .ToList();
+        List<(QuestStep Step, QuestScriptLine? Line)> mine = parsed.Where(p => p.Line is not { } l
+            || ((classId is not int c || l.Classes.Count == 0 || l.Classes.Contains(c))
+                && (raceId is not int r || l.Races.Count == 0 || l.Races.Contains(r)))).ToList();
+        if (mine.Count == 0) return lines;
+        if (mine.Any(p => p.Line is not { } l || !ChecksAnotherFlag(l, flag)))
+            mine = mine.Where(p => p.Line is not { } l || !ChecksAnotherFlag(l, flag)).ToList();
+        return mine.Select(p => p.Step).ToList();
+    }
+
+    // The line asks for progress on another flag (checkability / testability). Not
+    // holding another flag (failability) is the alignment chains' exclusivity, which
+    // every line of a chain carries.
+    private static bool ChecksAnotherFlag(QuestScriptLine line, int flag) =>
+        line.Steps.Any(st => st.Verb is "checkability" or "testability" && st.Int(0) is int other && other != flag);
+
+    // The monsters whose death runs a command-less step: its death-spell chain and the
+    // engine's kill hooks.
+    private static List<int> KillTargets(GameDataCache cache, QuestStep s) => QuestKillTargets.Of(cache, s);
 
     private static QuestRunStep Merge(int value, List<QuestRunStep> alternatives)
     {

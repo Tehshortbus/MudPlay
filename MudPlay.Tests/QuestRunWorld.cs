@@ -25,7 +25,7 @@ namespace MudPlay.Tests;
 //
 //   1/5 Rat Lair (rat king #7)
 //    |N
-//   1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room ─E─ 1/4 Ring Shop ─E(vault key)─ 1/6 Vault
+//   1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room (ghoul lord #8) ─E─ 1/4 Ring Shop ─E(vault key)─ 1/6 Vault
 //
 // Flag 900, "The Silver Ring" (complete at 3):
 //   to 1  `ask annora quest`  (gives the sealed letter)
@@ -36,6 +36,11 @@ namespace MudPlay.Tests;
 // Flag 903, "Annora's Gift" (complete at 1): `ask annora gift`, with or without the ring.
 // Flag 904, "The Vault" (complete at 1): `open chest` in the vault, behind a door only the
 // vault key opens (nothing sells or hands it over).
+// Flag 905, "Ghoul Lord" (complete at 1): the engine runs the step when the ghoul lord
+// (#8, placed in the lever room, no death spell) dies — a kill hook.
+// Flag 906, "Devotion" (complete at 1): `pray` for class 1, `meditate` for class 2, in the square.
+// Flag 907, "Oath" (complete at 1): `swear` in the square, or `convert` for one who holds
+// the rat king's flag (a line checking another quest's progress).
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -50,6 +55,10 @@ internal sealed class QuestRunWorld : IDisposable
     public const int LostFlag = 902;
     public const int GiftFlag = 903;
     public const int VaultFlag = 904;
+    public const int GhoulFlag = 905;
+    public const int DevotionFlag = 906;
+    public const int OathFlag = 907;
+    public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
     public const int VaultKey = 302;
@@ -62,7 +71,7 @@ internal sealed class QuestRunWorld : IDisposable
             "N": "1/5", "S": "0", "E": "1/2", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 2, "Name": "Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 5,
             "N": "0", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
-          { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+          { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
             "N": "0", "S": "0", "E": "1/4", "W": "1/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 4, "Name": "Ring Shop", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "1/6 (Item: 302)", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
@@ -75,7 +84,8 @@ internal sealed class QuestRunWorld : IDisposable
 
     private const string Monsters = """
         [ { "Number": 5, "Name": "Annora", "DeathSpell": 0 },
-          { "Number": 7, "Name": "rat king", "DeathSpell": 50 } ]
+          { "Number": 7, "Name": "rat king", "DeathSpell": 50 },
+          { "Number": 8, "Name": "ghoul lord", "DeathSpell": 0 } ]
         """;
 
     private const string Spells = """
@@ -105,6 +115,9 @@ internal sealed class QuestRunWorld : IDisposable
         (7041, "text 7042", "Textblock #7000"),
         (7042, "failability 903:checkitem 300:takeitem 300:giveability 903 1\nfailability 903:giveability 903 1", "Textblock #7041"),
         (7050, "open chest:failability 904:giveability 904 1", "Room 1/6"),
+        (7060, "failability 905:giveability 905 1", "Monster #8"),
+        (7070, "pray:class 1:failability 906:giveability 906 1\nmeditate:class 2:failability 906:giveability 906 1", "Room 1/1"),
+        (7080, "swear:failability 907:giveability 907 1\nconvert:checkability 901 1:failability 907:giveability 907 1", "Room 1/1"),
     };
 
     private readonly string _root;
@@ -206,9 +219,9 @@ internal sealed class QuestRunWorld : IDisposable
                 ? new QuestRunTarget(q, flag switch
                 {
                     RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
-                    _ => "Lost Note",
+                    GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", _ => "Lost Note",
                 },
-                    q.CompleteValue)
+                    q.CompleteValue, ClassId)
                 : null,
             Ineligible = q => QuestEligibilityResolver.IsIneligible(q, ClassId, null, null, true, true, true)
                 ? "the quest is for another class" : null,

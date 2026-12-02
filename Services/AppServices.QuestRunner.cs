@@ -80,8 +80,13 @@ public sealed partial class AppServices
             return null;
         Models.Profile.QuestDefinition def = Quests.Resolve(flag, step);
         return new QuestRunTarget(quest, ViewModels.CharacterWorkshop.QuestTextFormatter.Title(Quests, quest),
-            def.CompleteValueOverride ?? quest.CompleteValue);
+            def.CompleteValueOverride ?? quest.CompleteValue, classId, QuestRunRaceId());
     }
+
+    private int? QuestRunRaceId() =>
+        GameData.FindRowByName("Races", PlayerStats.Race) is { } race
+        && race.TryGetProperty("Number", out GameValue n) && n.ValueKind == System.Text.Json.JsonValueKind.Number
+        && n.TryGetInt32(out int r) && r > 0 ? r : null;
 
     // Why this character can't take the quest, by the journal's own rules (class, race,
     // the alignment chain the player declared, the Quest editor's class limit, level).
@@ -90,9 +95,7 @@ public sealed partial class AppServices
         Models.Profile.QuestDefinition def = Quests.Resolve(quest.Flag, quest.Step);
         if (def.Blocked) return "it is marked blocked in Edit Quests";
         int? classId = CompletedQuestBonuses.ResolveClassId(GameData, PlayerStats.Class);
-        int? raceId = GameData.FindRowByName("Races", PlayerStats.Race) is { } race
-            && race.TryGetProperty("Number", out GameValue n) && n.ValueKind == System.Text.Json.JsonValueKind.Number
-            && n.TryGetInt32(out int r) && r > 0 ? r : null;
+        int? raceId = QuestRunRaceId();
         Models.Profile.CharacterProfile? p = Profile.Current;
         if (QuestEligibilityResolver.IsIneligible(quest, classId, raceId, def.ClassRestrict,
                 p?.QuestAlignGood ?? false, p?.QuestAlignNeutral ?? false, p?.QuestAlignEvil ?? false))

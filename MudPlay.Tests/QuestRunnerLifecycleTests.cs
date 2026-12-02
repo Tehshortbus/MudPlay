@@ -305,6 +305,23 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task AnEngineKillHook_IsFoughtWhereTheMonsterIsPlaced_AndConfirmedByTheFlag()
+    {
+        _w.Present.Add(GhoulLord);
+        await _w.Runner.StartAsync(GhoulFlag, 0);
+        Assert.Equal(LeverRoom, _w.Walker.Destination);
+        _w.WalkThere();
+        Assert.Equal(new[] { "ghoul lord" }, _w.Engaged);
+
+        _w.Present.Remove(GhoulLord);
+        _w.ServerFlags[GhoulFlag] = 1;
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
     public async Task AKillStep_WhoseMonsterAttacksOnSight_IsWatched_NotWaitedOut()
     {
         _w.Present.Add(RatKing);

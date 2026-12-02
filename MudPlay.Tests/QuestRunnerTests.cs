@@ -341,6 +341,41 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task LinesForAnotherClass_AreLeftOut_SoTheCharactersOwnLineRuns()
+    {
+        _w.ClassId = 1;
+        _w.Respond["pray"] = () => _w.ServerFlags[DevotionFlag] = 1;
+
+        await _w.Runner.StartAsync(DevotionFlag, 0);
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "pray" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
+    public async Task ClassLinesForACharacterOfUnknownClass_StayAmbiguous()
+    {
+        await _w.Runner.StartAsync(DevotionFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("ambiguous", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+    }
+
+    [Fact]
+    public async Task ALineThatChecksAnotherQuestsFlag_GivesWayToTheQuestsOwnLine()
+    {
+        _w.Respond["swear"] = () => _w.ServerFlags[OathFlag] = 1;
+
+        await _w.Runner.StartAsync(OathFlag, 0);
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "swear" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
     public async Task Start_IsRefusedOffAnAnomalyServer()
     {
         _w.OnAnomaly = false;

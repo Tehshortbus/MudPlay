@@ -417,7 +417,8 @@ public sealed class QuestRunner
             return (target, null, "quest runs need an Anomaly server, whose ability package reports quest flags");
         if (_p.Ineligible(target.Quest) is { } why)
             return (target, null, $"this character can't take it: {why}");
-        QuestRunPlan plan = QuestRunPlanner.Build(_p.GameData, target.Quest, target.Name, target.CompleteValue, _p.MonsterRooms);
+        QuestRunPlan plan = QuestRunPlanner.Build(_p.GameData, target.Quest, target.Name, target.CompleteValue, _p.MonsterRooms,
+            target.ClassId, target.RaceId);
         return plan.Unsupported is { } unsupported ? (target, plan, unsupported) : (target, plan, null);
     }
 
