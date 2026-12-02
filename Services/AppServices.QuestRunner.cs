@@ -115,13 +115,15 @@ public sealed partial class AppServices
         return RouteChoicePlanner.SourceableGateItems(route.Requirements, DoorKeyHasUntradedSource);
     }
 
-    private bool QuestRunWalk(RoomKey to)
+    // Null when the walk is under way, else the walker's own reason it isn't.
+    private string? QuestRunWalk(RoomKey to)
     {
-        if (RoomTracker.State.CurrentRoom?.Key is not { } here) return false;
+        if (RoomTracker.State.CurrentRoom?.Key is not { } here) return "the current room isn't known";
         IReadOnlyList<int> items = QuestRouteItems(here, to);
-        if (items.Count == 0) return Walker.WalkTo(to);
+        if (items.Count == 0) return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(to));
         Log.Info(QuestRunner.LogCategory, $"walk {here} -> {to} fetches item(s) {string.Join(", ", items)} on the way");
-        return Walker.WalkTo(to, planThroughAcquirableGates: true, fetch: NewJourneyFetch(items));
+        return QuestRunWalkStart.Start(Walker,
+            () => Walker.WalkTo(to, planThroughAcquirableGates: true, fetch: NewJourneyFetch(items)));
     }
 
     // Movement that belongs to someone else: the master switch, a loop, Auto-Lair, an

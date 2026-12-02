@@ -540,7 +540,7 @@ public sealed class QuestRunner
         _gatherBaseline = _p.CarriedCount(item);
         _gatherSent = false;
         _p.Log?.Info(LogCategory, $"Getting {name} from {source.Label} ({source.Room}): `{source.Command}`.");
-        TravelTo(new[] { source.Room }, DoGather);
+        TravelTo(new[] { source.Room }, DoGather, $"{source.Label} ({source.Room}) for {name}");
     }
 
     // The nearest trusted source: the quest's own hand-over first, then a shop the plan
@@ -562,6 +562,9 @@ public sealed class QuestRunner
             return null;
         }
 
+        // The nearest one there is a way to, the quest's own give first. With a way to
+        // none, the first listed: the walk to it then pauses with the walker's reason,
+        // because a source that exists is not "no trusted source".
         RoomKey? here = _p.CurrentRoom();
         return candidates
             .Select(c => (Source: c, Steps: here is RoomKey h ? (c.Room == h ? 0 : _p.Distance(h, c.Room)) : null))
@@ -569,7 +572,7 @@ public sealed class QuestRunner
             .OrderBy(c => c.Source.Kind == QuestItemSourceKind.QuestGive ? 0 : 1)
             .ThenBy(c => c.Steps)
             .Select(c => c.Source)
-            .FirstOrDefault();
+            .FirstOrDefault() ?? candidates[0];
     }
 
     // Why a buy may not go ahead: it must be one Start disclosed, at no more than the
@@ -638,7 +641,9 @@ public sealed class QuestRunner
 
     // ----- Travel ----------------------------------------------------------------------------
 
-    private void TravelTo(IReadOnlyList<RoomKey> rooms, Action onArrive)
+    // purpose names what the walk is for in a pause ("Frothing Mug Tavern (6/1332) for
+    // dwarven ale"); the room alone when null.
+    private void TravelTo(IReadOnlyList<RoomKey> rooms, Action onArrive, string? purpose = null)
     {
         if (_p.CurrentRoom() is not RoomKey here)
         {
@@ -656,17 +661,14 @@ public sealed class QuestRunner
             return;
         }
 
-        RoomKey? best = rooms
+        // The nearest room there is a way to; with none, the first listed, so the walker
+        // itself says what is in the way.
+        RoomKey to = rooms
             .Select(r => (Room: r, Steps: _p.Distance(here, r)))
             .Where(r => r.Steps is not null)
             .OrderBy(r => r.Steps)
             .Select(r => (RoomKey?)r.Room)
-            .FirstOrDefault();
-        if (best is not RoomKey to)
-        {
-            Pause($"no route to {rooms[0]} (a blocked way, or a key nothing sells or hands over)");
-            return;
-        }
+            .FirstOrDefault() ?? rooms[0];
 
         List<int> undisclosed = _p.RouteFetches(here, to).Where(i => !_disclosedRouteItems.Contains(i)).ToList();
         if (undisclosed.Count > 0)
@@ -680,15 +682,15 @@ public sealed class QuestRunner
         _action = $"walking to {to}";
         _walkTarget = to;
         _onArrive = onArrive;
-        bool started;
+        string? refused;
         _drivingWalker = true;
-        try { started = _p.WalkTo(to); }
+        try { refused = _p.WalkTo(to); }
         finally { _drivingWalker = false; }
-        if (!started)
+        if (refused is not null)
         {
             _walkTarget = null;
             _onArrive = null;
-            Pause($"no route to {to}");
+            Pause($"can't reach {purpose ?? to.ToString()}: {refused}");
             return;
         }
         // The walk can end inside WalkTo (already there, an instant jump): what came
@@ -1142,10 +1144,23 @@ public sealed class QuestRunner
         RoomKey? at = _p.CurrentRoom();
         string? firstProblem = null;
 
-        void Walk(IReadOnlyList<RoomKey> rooms)
+        // A leg with no way as things stand is listed under the pauses, but Start stays
+        // allowed: the steps before it can still run, and the way can be opened meanwhile.
+        void Walk(IReadOnlyList<RoomKey> rooms, string place)
         {
             if (at is not RoomKey from || rooms.Count == 0 || rooms.Contains(from)) return;
-            RoomKey to = rooms.OrderBy(r => _p.Distance(from, r) ?? int.MaxValue).First();
+            RoomKey? reachable = rooms
+                .Select(r => (Room: r, Steps: _p.Distance(from, r)))
+                .Where(r => r.Steps is not null)
+                .OrderBy(r => r.Steps)
+                .Select(r => (RoomKey?)r.Room)
+                .FirstOrDefault();
+            if (reachable is not RoomKey to)
+            {
+                unsupported.Add($"no route as things stand from {from} to {rooms[0]} ({place})");
+                at = rooms[0];
+                return;
+            }
             foreach (int key in _p.RouteFetches(from, to))
                 if (routeItems.Add(key)) purchases.Add($"{ItemText(key)}, fetched on the way to {to}");
             at = to;
@@ -1174,7 +1189,7 @@ public sealed class QuestRunner
                     ? _p.ShopOffers(item).Where(o => o.PriceCopper is not null).MinBy(o => o.PriceCopper) : null;
                 if (give is not null)
                 {
-                    Walk(new[] { give.Room });
+                    Walk(new[] { give.Room }, give.Label);
                     actions.Add($"get {ItemName(item)}: {give.Command} ({give.Room})");
                     if (give.TakesItemId > 0)
                     {
@@ -1185,7 +1200,7 @@ public sealed class QuestRunner
                 }
                 else if (shop is not null)
                 {
-                    Walk(new[] { shop.Room });
+                    Walk(new[] { shop.Room }, shop.Label);
                     long price = shop.PriceCopper!.Value;
                     buys[item] = Math.Max(buys.GetValueOrDefault(item), price);
                     purchases.Add(string.Create(CultureInfo.InvariantCulture, $"1 {ItemName(item)} at {shop.Label} ({shop.Room}) for {price} copper"));
@@ -1201,7 +1216,7 @@ public sealed class QuestRunner
                 held[item] = Held(item) + 1;
             }
 
-            Walk(step.Rooms);
+            Walk(step.Rooms, step.Text);
             actions.Add(step.Text);
             foreach (int item in step.TakesItems)
             {

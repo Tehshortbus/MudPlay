@@ -131,7 +131,7 @@ public sealed partial class GmcpIntegrationTests
                 Identity = () => character,
                 CurrentRoom = () => s.Tracker.State.CurrentRoom?.Key,
                 Distance = (a, b) => Bfs.DistanceBetween(a, b, Filter),
-                WalkTo = key => Walker.WalkTo(key),
+                WalkTo = key => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key)),
                 WalkDestination = () => Walker.Destination,
                 StopWalk = reason => Walker.Stop(reason),
                 MovementBusy = () => Walker.State != WalkState.Idle ? "a walk under way" : null,
@@ -286,6 +286,8 @@ public sealed partial class GmcpIntegrationTests
         log.AppendLine($"status: {rig.Read(() => rig.Runner.Status)}");
         log.AppendLine($"describe: {rig.Read(() => rig.Runner.Describe())}");
         log.AppendLine($"walk: {rig.WalkSteps} room(s) stepped, {rig.Walking.TotalSeconds:0} s walking");
+        log.AppendLine("note: the rig's MovementFilter has no hazard index, so the hazard filter was not in force: "
+            + "hazard rooms (the desert's thirst) were walked without the counter the client would require.");
         log.AppendLine();
         log.AppendLine("## journal");
         foreach (string line in rig.Read(() => rig.Journal.ToArray())) log.AppendLine(line);

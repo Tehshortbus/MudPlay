@@ -43,6 +43,8 @@ namespace MudPlay.Tests;
 // the rat king's flag (a line checking another quest's progress).
 // Flag 908, "Altar" (complete at 1): `kneel at altar` or `kneel`, two wordings of one script.
 // Flag 909, "Gate" (complete at 3): `ring bell` (to 1), then `open gate` (drafted 1 to 3).
+// Flag 910, "Toll Stone" (complete at 1): `place coin` in the square, taking a vault coin
+// that only the shop inside the vault sells.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -62,10 +64,12 @@ internal sealed class QuestRunWorld : IDisposable
     public const int OathFlag = 907;
     public const int AltarFlag = 908;
     public const int GateFlag = 909;
+    public const int TollFlag = 910;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
     public const int VaultKey = 302;
+    public const int VaultCoin = 303;
     public const int Annora = 5;
     public const int RatKing = 7;
 
@@ -99,7 +103,8 @@ internal sealed class QuestRunWorld : IDisposable
     private const string Items = """
         [ { "Number": 300, "Name": "silver ring" },
           { "Number": 301, "Name": "sealed letter" },
-          { "Number": 302, "Name": "vault key" } ]
+          { "Number": 302, "Name": "vault key" },
+          { "Number": 303, "Name": "vault coin" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
@@ -124,6 +129,7 @@ internal sealed class QuestRunWorld : IDisposable
         (7080, "swear:failability 907:giveability 907 1\nconvert:checkability 901 1:failability 907:giveability 907 1", "Room 1/1"),
         (7090, "kneel at altar:failability 908:giveability 908 1\nkneel:failability 908:giveability 908 1", "Room 1/1"),
         (7100, "ring bell:failability 909:giveability 909 1\nopen gate:checkability 909 1:giveability 909 3", "Room 1/1"),
+        (7110, "place coin:checkitem 303:takeitem 303:failability 910:giveability 910 1", "Room 1/1"),
     };
 
     private readonly string _root;
@@ -174,6 +180,7 @@ internal sealed class QuestRunWorld : IDisposable
     public Dictionary<int, List<(RoomKey Room, string Shop, long Price)>> Shops { get; } = new()
     {
         [Ring] = new() { (RingShop, "Ring Shop", 25) },
+        [VaultCoin] = new() { (Vault, "Vault Shop", 5) },
     };
     // (from, to) → gate items that walk fetches on its way.
     public Dictionary<(RoomKey From, RoomKey To), int[]> RouteFetches { get; } = new();
@@ -226,7 +233,7 @@ internal sealed class QuestRunWorld : IDisposable
                 {
                     RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
                     GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
-                    GateFlag => "Gate", _ => "Lost Note",
+                    GateFlag => "Gate", TollFlag => "Toll Stone", _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
                 : null,
@@ -241,7 +248,7 @@ internal sealed class QuestRunWorld : IDisposable
             CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
             Distance = (a, b) => Bfs.DistanceBetween(a, b, Filter),
             // The walk AppServices makes when the way needs nothing fetched.
-            WalkTo = key => Walker.WalkTo(key),
+            WalkTo = key => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key)),
             WalkDestination = () => Walker.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,

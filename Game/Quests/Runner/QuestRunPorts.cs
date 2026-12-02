@@ -34,8 +34,9 @@ public sealed class QuestRunPorts
     public required Func<RoomKey, RoomKey, int?> Distance { get; init; }
 
     // ----- Movement ------------------------------------------------------------
-    // Starts a walk (fetching on the way what the route's gates need); false: no route.
-    public required Func<RoomKey, bool> WalkTo { get; init; }
+    // Starts a walk (fetching on the way what the route's gates need): null when it is
+    // under way, else the walker's own reason it isn't (QuestRunWalkStart).
+    public required Func<RoomKey, string?> WalkTo { get; init; }
     public required Func<RoomKey?> WalkDestination { get; init; }
     // Stops the walker. Called only while the walk under way is the run's own.
     public required Action<string> StopWalk { get; init; }

@@ -79,7 +79,25 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         await _w.Runner.StartAsync(VaultFlag, 0);
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Contains("no route to 1/6", _w.Status.Reason);
+        Assert.StartsWith("can't reach 1/6: ", _w.Status.Reason);   // and then the walker's own reason
+        Assert.Null(_w.Walker.Destination);
+        Assert.Empty(_w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task ASourceThatExistsButCantBeReached_PausesWithTheWalkersReason_NotNoTrustedSource()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(TollFlag, 0);
+        Assert.True(preview.CanStart);            // the way may be opened meanwhile
+        Assert.Contains("no route as things stand from 1/1 to 1/6 (Vault Shop)", preview.Unsupported);
+
+        await _w.Runner.StartAsync(TollFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.StartsWith("can't reach Vault Shop (1/6) for vault coin: ", _w.Status.Reason);
+        Assert.True(_w.Status.Reason!.Length > "can't reach Vault Shop (1/6) for vault coin: ".Length);
+        Assert.DoesNotContain("no trusted source", _w.Status.Reason);
         Assert.Null(_w.Walker.Destination);
         Assert.Empty(_w.Sent);
         _w.AssertNothingMoreHappens();
