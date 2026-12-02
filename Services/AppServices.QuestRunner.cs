@@ -22,8 +22,9 @@ public sealed partial class AppServices
         Epoch = () => QuestFlags.Epoch,
         OnAnomaly = () => QuestFlags.OnAnomaly,
 
+        // The game-data set is part of who the run is for: its plan is that set's quest graph.
         Identity = () => Profile.CurrentProfileName is { } name
-            ? $"{Profile.CurrentBbsName}/{Profile.Current?.Realm}/{name}"
+            ? $"{Profile.CurrentBbsName}/{Profile.Current?.Realm}/{name}/{GameData.ActiveSet}"
             : null,
         CurrentRoom = () => RoomTracker.State.CurrentRoom?.Key,
         Distance = (a, b) => Bfs.DistanceBetween(a, b, Movement),
