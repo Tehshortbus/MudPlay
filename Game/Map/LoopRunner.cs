@@ -459,6 +459,26 @@ public sealed class LoopRunner : IRecoverableEngine
         }
     }
 
+    // Session Stats' resets start the lap clock over, so the lap time shown and the
+    // one a lap wait reads stay one clock (user, 2026-12-02). The lap it fell in is
+    // no longer a whole lap, so it isn't counted or timed when it wraps.
+    public void RestartLapClock()
+    {
+        if (State == LoopState.Idle || _lapStartedAt == default) return;
+        _lapStartedAt = _now();
+        _partialLap = true;
+        _log?.Info("LoopRunner", "lap clock restarted by a stats reset; this lap isn't counted");
+        // A lap wait under way holds until the restarted clock reaches it. Held by a
+        // fight meanwhile, its timer stays down and the resume picks the new deadline up.
+        if (LapWaitUnderWay is { } wait)
+        {
+            TimeSpan full = TimeSpan.FromMilliseconds(wait.LapTimeMs);
+            _delayRemaining = full;
+            _delayDeadline = _timestamp() + (long)(full.TotalSeconds * Stopwatch.Frequency);
+            if (_delayTimer is not null) StartOrResumeDelayTimer();
+        }
+    }
+
     // Mean of the last MaxLapHistory completed laps. TimeSpan.Zero when no lap has
     // completed yet.
     public TimeSpan AverageLapTime
@@ -1324,20 +1344,29 @@ public sealed class LoopRunner : IRecoverableEngine
     public bool ResumeAfterDetour(Loop loop, bool throughGates = false)
         => StartInternal(loop, isRecovery: false, suppressFirstWaypointEvent: true, throughGates: throughGates);
 
-    // The room a run stopped for a trip (bank, sell, train) counted its steps from.
-    // Its resume keeps that anchor, so the step shown after rejoining at another
-    // room of the loop is the same number it was before the trip, not a count
-    // restarted from the rejoin room.
-    private (string Name, RoomKey[] Waypoints, RoomKey Anchor)? _resumeAnchor;
+    // Where a run stopped for a trip (bank, sell, train) stood. Its resume keeps the
+    // anchor, so the step shown after rejoining at another room of the loop is the
+    // same number it was before the trip, not a count restarted from the rejoin
+    // room. It keeps the laps too: the trip is part of the lap it broke into, as a
+    // fight or a rest is, and a trip that was tried and called off at once used to
+    // restart the lap clock and wipe the lap count every lap (report
+    // paradigm-20261202-152742).
+    private sealed record ResumePoint(string Name, RoomKey[] Waypoints, RoomKey Anchor,
+        TimeSpan[] Laps, int CompletedLaps, DateTimeOffset LapStartedAt, bool PartialLap);
 
-    private RoomKey? TakeResumeAnchor(Loop loop)
+    private ResumePoint? _resumeAnchor;
+
+    private ResumePoint? TakeResumePoint(Loop loop)
     {
-        (string Name, RoomKey[] Waypoints, RoomKey Anchor)? kept = _resumeAnchor;
+        ResumePoint? kept = _resumeAnchor;
         _resumeAnchor = null;
         return kept is { } k && k.Name == loop.Name
             && k.Waypoints.SequenceEqual(loop.Waypoints.Select(w => w.Key))
-            ? k.Anchor : null;
+            ? k : null;
     }
+
+    // The lap a resumed run carries on, for BeginCircle; null on a fresh run.
+    private DateTimeOffset? _resumedLapStartedAt;
 
     // Shared engine for both a fresh user Start and an auto-recovery reroute. On a
     // recovery reroute (isRecovery) we deliberately keep the session-scoped state —
@@ -1372,7 +1401,8 @@ public sealed class LoopRunner : IRecoverableEngine
         _legMemo.Clear();
         // Handed back to run again, the snapshot keeps the stamp it has.
         bool keptSnapshot = ReferenceEquals(loop, LastRunLoop);
-        RoomKey? keepAnchor = suppressFirstWaypointEvent ? TakeResumeAnchor(loop) : null;
+        ResumePoint? resumed = suppressFirstWaypointEvent ? TakeResumePoint(loop) : null;
+        RoomKey? keepAnchor = resumed?.Anchor;
         _resumeAnchor = null;
 
         if (isRecovery)
@@ -1432,11 +1462,18 @@ public sealed class LoopRunner : IRecoverableEngine
         _expandedSteps = new List<LoopStep>();
         _reExpandAtLapEnd = false;
         _partialLap = false;
+        _resumedLapStartedAt = null;
         if (!isRecovery)
         {
             _firstWaypointReached = false;
             _lapDurations.Clear();
             _completedLaps = 0;
+            if (resumed is not null)
+            {
+                _lapDurations.AddRange(resumed.Laps);
+                _completedLaps = resumed.CompletedLaps;
+                _resumedLapStartedAt = resumed.LapStartedAt;
+            }
         }
         // Set after any supersede-Stop above (which routes through Reset and would
         // otherwise clear it) so the one-shot survives to BeginCircle.
@@ -1504,7 +1541,8 @@ public sealed class LoopRunner : IRecoverableEngine
         }
 
         if (_bfs is not null && currentKey is { } from
-            && TryEnterAtNearestRoom(loop, from, throughGates, firstRun: !isRecovery, anchor: keepAnchor))
+            && TryEnterAtNearestRoom(loop, from, throughGates,
+                firstRun: !isRecovery && (resumed?.PartialLap ?? true), anchor: keepAnchor))
             return true;
 
         if (_walker is null || _bfs is null || currentKey is null)
@@ -1978,7 +2016,8 @@ public sealed class LoopRunner : IRecoverableEngine
         if (!_firstWaypointReached)
         {
             _firstWaypointReached = true;
-            _lapStartedAt = _now();
+            _lapStartedAt = _resumedLapStartedAt is { } carried && carried != default ? carried : _now();
+            _resumedLapStartedAt = null;
             if (_suppressFirstWaypointEvent)
                 _suppressFirstWaypointEvent = false;   // consume the detour-resume suppression
             else
@@ -2102,7 +2141,8 @@ public sealed class LoopRunner : IRecoverableEngine
         if (State == LoopState.Idle) return;
         string? name = _loop?.Name;
         _resumeAnchor = willResume && _loop is { } stopped && _circleStartRoom is { } anchor
-            ? (stopped.Name, stopped.Waypoints.Select(w => w.Key).ToArray(), anchor)
+            ? new ResumePoint(stopped.Name, stopped.Waypoints.Select(w => w.Key).ToArray(), anchor,
+                [.. _lapDurations], _completedLaps, _lapStartedAt, _partialLap)
             : null;
         _log?.Info("LoopRunner",
             $"Stop: loop='{name ?? "?"}' state={State} reason={reason}");
@@ -3089,18 +3129,11 @@ public sealed class LoopRunner : IRecoverableEngine
     // A waypoint's lap wait: hold in the room until the current lap has run the
     // wait. It is the delay's clock, set to what's left of the lap's wait, so it
     // holds as a delay does: in real time, a fight during it doesn't stop the clock,
-    // and the move waits for the room to clear (user, 2026-10-27). A lap that isn't
-    // counted (joined partway round) has no clock to read, so it doesn't wait.
+    // and the move waits for the room to clear (user, 2026-10-27). It holds on every
+    // lap (user, 2026-12-02); a lap joined partway round reads its clock from the join.
     private void WaitForLapTime(LapWaitLoopStep step)
     {
         TimeSpan wait = TimeSpan.FromMilliseconds(step.LapTimeMs);
-        if (_partialLap)
-        {
-            _log?.Info("LoopRunner",
-                $"step {_index + 1}: lap wait {LoopDelay.Describe(step.LapTimeMs)} skipped — this lap was joined partway round and isn't timed");
-            AdvanceStep();
-            return;
-        }
         TimeSpan lap = CurrentLapTime;
         if (lap >= wait)
         {

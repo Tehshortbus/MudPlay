@@ -79,7 +79,7 @@
                  fixed (not Auto) so the empty header cells don't collapse and widen
                  the * column, and the Margin matches the row's ListBox-border +
                  WaypointRow-border + padding inset (1+1+6). -->
-            <Grid Grid.Row="2" ColumnDefinitions="32,*,150,132,50,50,50,50,132,92,30,30,30" ColumnSpacing="4"
+            <Grid Grid.Row="2" ColumnDefinitions="32,*,150,132,132,50,50,50,50,92,30,30,30" ColumnSpacing="4"
                   Margin="8,4,8,2">
                 <Grid.Styles>
                     <!-- Each label sits over its cell as the cell sits in the row: text
@@ -96,12 +96,14 @@
                 <TextBlock Grid.Column="0" Text="#" HorizontalAlignment="Right"/>
                 <TextBlock Grid.Column="1" Text="Waypoint" HorizontalAlignment="Left"/>
                 <TextBlock Grid.Column="2" Text="Command" HorizontalAlignment="Left" Margin="4,0,0,0"/>
-                <TextBlock Grid.Column="3" Text="Delay (min / s)"/>
-                <TextBlock Grid.Column="4" Text="No rest"/>
-                <TextBlock Grid.Column="5" Text="No atk"/>
-                <TextBlock Grid.Column="6" Text="Rest HP"/>
-                <TextBlock Grid.Column="7" Text="Rest MA"/>
-                <TextBlock Grid.Column="8" Text="Wait for lap (min / s)"/>
+                <!-- The two waits sit side by side: a flat one after the command, and
+                     one that paces the lap. -->
+                <TextBlock Grid.Column="3" Text="Delay after cmd (min / s)"/>
+                <TextBlock Grid.Column="4" Text="Wait for lap (min / s)"/>
+                <TextBlock Grid.Column="5" Text="No rest"/>
+                <TextBlock Grid.Column="6" Text="No atk"/>
+                <TextBlock Grid.Column="7" Text="Rest HP"/>
+                <TextBlock Grid.Column="8" Text="Rest MA"/>
                 <TextBlock Grid.Column="9" Text="Always Start Here"/>
             </Grid>
 
@@ -124,7 +126,7 @@
                         <Border Classes="WaypointRow">
                             <!-- ColumnDefinitions must stay identical to the header grid
                                  above (fixed ↑↓✕ widths, not Auto) so headers line up. -->
-                            <Grid ColumnDefinitions="32,*,150,132,50,50,50,50,132,92,30,30,30" ColumnSpacing="4">
+                            <Grid ColumnDefinitions="32,*,150,132,132,50,50,50,50,92,30,30,30" ColumnSpacing="4">
                                 <TextBlock Grid.Column="0"
                                            Text="{Binding Index}"
                                            HorizontalAlignment="Right"
@@ -149,29 +151,29 @@
                                                      ShowSpinners="False"
                                                      FontSize="10"
                                                      VerticalAlignment="Center"
-                                                     ToolTip.Tip="Minutes and seconds to wait after the command before moving on, in real time from the command. Ignored with no command."/>
-                                <CheckBox Grid.Column="4"
-                                          IsChecked="{Binding DoNotRest, Mode=TwoWay}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          ToolTip.Tip="Do not rest in this room — the loop advances instead of resting here."/>
-                                <CheckBox Grid.Column="5"
-                                          IsChecked="{Binding DoNotAttack, Mode=TwoWay}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          ToolTip.Tip="Do not attack in this room — the loop skips combat here (as if auto-combat were off), but a triggered rest still clears it."/>
-                                <CheckBox Grid.Column="6"
-                                          IsChecked="{Binding RestHereHp, Mode=TwoWay}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          ToolTip.Tip="Rest up here (HP) — on arriving, rest until HP is back to its rest-max ('rest to' on the Health tab) before moving on, even above your 'rest if below' trigger."/>
-                                <CheckBox Grid.Column="7"
-                                          IsChecked="{Binding RestHereMana, Mode=TwoWay}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          ToolTip.Tip="Rest up here (mana) — on arriving, rest until mana is back to its rest-max before moving on, even above your 'rest if below' trigger."/>
-                                <ctl:LoopDelayEditor Grid.Column="8"
+                                                     ToolTip.Tip="A flat wait: minutes and seconds to wait after the command before moving on, every lap, in real time from the command. Ignored with no command."/>
+                                <ctl:LoopDelayEditor Grid.Column="4"
                                                      DelayMs="{Binding LapWaitMs, Mode=TwoWay}"
                                                      ShowSpinners="False"
                                                      FontSize="10"
                                                      VerticalAlignment="Center"
-                                                     ToolTip.Tip="Wait here until the current lap has run at least this long, counted from the lap's start (not from the command). 0 = off; skipped on a lap joined partway round."/>
+                                                     ToolTip.Tip="Paces the lap: wait here until the current lap has run at least this long, counted from the lap's start room (not from the command), so a lap already past it moves straight on. Usually set on the lap's last room. 0 = off."/>
+                                <CheckBox Grid.Column="5"
+                                          IsChecked="{Binding DoNotRest, Mode=TwoWay}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          ToolTip.Tip="Do not rest in this room — the loop advances instead of resting here."/>
+                                <CheckBox Grid.Column="6"
+                                          IsChecked="{Binding DoNotAttack, Mode=TwoWay}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          ToolTip.Tip="Do not attack in this room — the loop skips combat here (as if auto-combat were off), but a triggered rest still clears it."/>
+                                <CheckBox Grid.Column="7"
+                                          IsChecked="{Binding RestHereHp, Mode=TwoWay}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          ToolTip.Tip="Rest up here (HP) — on arriving, rest until HP is back to its rest-max ('rest to' on the Health tab) before moving on, even above your 'rest if below' trigger."/>
+                                <CheckBox Grid.Column="8"
+                                          IsChecked="{Binding RestHereMana, Mode=TwoWay}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          ToolTip.Tip="Rest up here (mana) — on arriving, rest until mana is back to its rest-max before moving on, even above your 'rest if below' trigger."/>
                                 <CheckBox Grid.Column="9"
                                           IsChecked="{Binding StartHere, Mode=TwoWay}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"

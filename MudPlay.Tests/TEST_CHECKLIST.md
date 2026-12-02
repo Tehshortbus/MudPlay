@@ -2363,8 +2363,8 @@ How to keep it current:
 
 ### LoopRunnerTests.cs
 - Covers: Game/Map/LoopRunner
-- Checks: start/approach/stop (a loop with a start room walks there first, even from the loop, and is walked to there), waypoint commands and delays, recovery (blocked, rm resync, stall watchdog, budgets; a text exit arms the stall watchdog as a cardinal does, issue #1204), disconnect/reconnect resume and holds (the restart waits for the room the reconnect shows and runs after the prompt's lines), flee resume, same-burst pause races, doors/traps/hidden exits, lap timing; a waypoint's lap wait holds after its command for what's left of the lap and is skipped on a lap joined partway round; backing out of the loaded loop's start lets go of it, but not of one loaded since; a step held at its own target under Suspect after a pause walks on for tier 2 where the game can't be asked, and asks first where it can.
-- Why: many reports (paradigm-20260901-*, -20260913-*, -20260927-*, -20261005-194751, -20261014-180148, -20261022-170426, stock-20261201-093728, …).
+- Checks: start/approach/stop (a loop with a start room walks there first, even from the loop, and is walked to there), waypoint commands and delays, recovery (blocked, rm resync, stall watchdog, budgets; a text exit arms the stall watchdog as a cardinal does, issue #1204), disconnect/reconnect resume and holds (the restart waits for the room the reconnect shows and runs after the prompt's lines), flee resume, same-burst pause races, doors/traps/hidden exits, lap timing; a resume after a trip keeps the run's lap count, lap history and lap clock; a stats reset restarts the lap clock, a lap wait under way holds by the new clock, and that lap isn't counted; a waypoint's lap wait holds after its command for what's left of the lap, and on a lap joined partway round holds by the clock from the join; backing out of the loaded loop's start lets go of it, but not of one loaded since; a step held at its own target under Suspect after a pause walks on for tier 2 where the game can't be asked, and asks first where it can.
+- Why: many reports (paradigm-20260901-*, -20260913-*, -20260927-*, -20261005-194751, -20261014-180148, -20261022-170426, stock-20261201-093728, paradigm-20261202-152742, …).
 
 ### LoopSettingsStoreTests.cs
 - Covers: Services/LoopSettingsStore, LoopManager, LoopEditor/LoopBuilder VMs, Game/Remote/LoopShareReceiver
@@ -4491,8 +4491,8 @@ How to keep it current:
 
 ### TrainFundingRouterTests.cs
 - Covers: Game/Train/TrainFundingRouter
-- Checks: the collection errand: robbed stash re-prices to the bank; stash read first and only the shortfall taken; short stash asks the bank first; tolls and the party's toll share drawn with the fee; keep-on-hand floor; fresh `i` / `bank` before pricing; Auto-Get Cash borrowed and restored; walk failure / stop / cancel.
-- Why: reports `paradigm-20261001-222332`, `paradigm-20260930-204041`, `paradigm-20260927-105726`, `paradigm-20260927-105932`; user rulings 2026-09-30, 2026-10-02, 2026-10-10.
+- Checks: the collection errand: robbed stash re-prices to the bank; stash read first and only the shortfall taken; short stash asks the bank first; tolls and the party's toll share drawn with the fee; keep-on-hand floor; fresh `i` / `bank` before pricing; Auto-Get Cash borrowed and restored; walk failure / stop / cancel; a source no automatic walk reaches is left out before the errand sets out, and the errand says it is setting out only for one it walks to.
+- Why: reports `paradigm-20261001-222332`, `paradigm-20260930-204041`, `paradigm-20260927-105726`, `paradigm-20260927-105932`, `paradigm-20261202-152742`; user rulings 2026-09-30, 2026-10-02, 2026-10-10.
 
 ### TrainFundingSourceFilterTests.cs
 - Covers: Game/Train/TrainFundingSourceFilter
@@ -4560,6 +4560,11 @@ How to keep it current:
 - Covers: Game/TrainerWalkManager (with AutoTrainManager, StatParser, on the ErrandLightWorld stack)
 - Checks: a TrainInPlace run that trains past the CP plan's last row opens `train stats` after its confirming `stat`; a level trained by hand while a TrainNow run is still walking to the trainer is taken as the run's own: its walk stops, it trains on, reads `stat` and opens `train stats`.
 - Why: reports `paradigm-20261018-221236` (only an exact-level row counted, so a plan ending at 35 was never applied at 39) and `paradigm-20261129-140107` (a hand train while Stop held the trip left the run busy for good, CP unspent).
+
+### TrainerWalkEngineStopTests.cs
+- Covers: Game/TrainerWalkManager with Game/Train/TrainFundingRouter and the walker's CanWalkAutomatically, driven through TrainNow on ErrandLightWorld with a loop running
+- Checks: a run whose re-read purse can't pay ends with the loop never stopped; a run whose trainer no automatic walk reaches never sets out and leaves the loop alone; a run that goes ahead stops the loop for the trip, to be picked up again.
+- Why: report `paradigm-20261202-152742` (each failed auto-train stopped and restarted the loop, wiping its laps); user, 2026-12-02: the loop stops only once the money and the way to the trainer check out.
 
 ### TrainerWalkLightStopTests.cs
 - Covers: Game/Light/ErrandLightStop on the training walk (Game/TrainerWalkManager), driven through TrainNow on ErrandLightWorld

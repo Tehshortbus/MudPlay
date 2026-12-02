@@ -191,6 +191,7 @@ public sealed class TrainerWalkManager : IDisposable
         ArgumentNullException.ThrowIfNull(router);
         _funding = router;
         _funding.Finished += OnFundingFinished;
+        _funding.BeforeTravel = CommitTrip;
     }
 
     // The shop leg after the training: buys and reads the scrolls for spells the
@@ -603,8 +604,12 @@ public sealed class TrainerWalkManager : IDisposable
         _startLevel = _stats.Level;
         _walkRun = true;
         _runFrom = cur.Key;
-        _resume = SnapshotEngine();
-        StopEngine();   // free the wire for the detour (no-op when nothing's running)
+        // The engine runs on while the money is checked and the way is looked at: it
+        // is stopped only once the trip goes ahead (CommitTrip). A run that can't pay
+        // or can't get there used to stop the loop and start it again every time it
+        // was tried (report paradigm-20261202-152742; user, 2026-12-02).
+        _resume = default;
+        _engineStillRunning = true;
 
         // Price the whole run and make sure we can pay BEFORE walking. Without this
         // the run walks to the trainer and discovers it's broke from the server's
@@ -618,6 +623,7 @@ public sealed class TrainerWalkManager : IDisposable
     // errand can re-enter it once the purse is settled.
     private void WalkToTrainer(TrainerShop t, RoomKey from)
     {
+        CommitTrip();
         var room = new RoomKey(t.Map, t.Room);
         if (from == room)
         {
@@ -1105,6 +1111,8 @@ public sealed class TrainerWalkManager : IDisposable
         _log?.Info("AutoTrain", "A level was trained by hand on the way — the trip ends here and the run settles.");
         // First, so the errand's end and the walk's Stopped below aren't the run's.
         _phase = Phase.Training;
+        // Taken over: the engine stops, as it would have for the trip, and stays down.
+        CommitTrip();
         _resume = default;
         _runTakenOver = true;
         _funding?.Cancel("the level was trained by hand");
@@ -1506,6 +1514,7 @@ public sealed class TrainerWalkManager : IDisposable
         int levels = _levelsTrained;
         Action<int, string>? partyDone = _partyDone;
         ResumeTarget resume = _resume;
+        _engineStillRunning = false;
         bool ownRun = OwnRunActive;
         bool takenOver = _runTakenOver;
         _runTakenOver = false;
@@ -1612,6 +1621,26 @@ public sealed class TrainerWalkManager : IDisposable
 
     // ----- engine detour (mirrors AutoDepositManager) --------------------
 
+    // A level-up run whose engine is still running: the money is being checked and
+    // nothing has set out. Finish leaves that engine alone.
+    private bool _engineStillRunning;
+
+    // For the bug report: a run is checking the money with the loop or lair still up.
+    public bool CheckingWithEngineRunning => _engineStillRunning && _phase != Phase.Idle;
+
+    // The trip goes ahead: stop the engine it detours, and start the run from where
+    // that leaves us.
+    private void CommitTrip()
+    {
+        if (!_engineStillRunning) return;
+        _engineStillRunning = false;
+        _resume = SnapshotEngine();
+        if (_resume.Kind != ResumeKind.None)
+            _log?.Info("AutoTrain", "The money and the way check out — the engine stops for the trip.");
+        StopEngine();
+        if (_tracker.State.CurrentRoom is { } at) _runFrom = at.Key;
+    }
+
     public bool EngineActive => _loopRunner.State != LoopState.Idle || _autoLair.IsActive;
 
     private ResumeTarget SnapshotEngine()
@@ -1681,10 +1710,16 @@ public sealed class TrainerWalkManager : IDisposable
 
     // Distance from one room to each trainer, mapped once rather than searched per
     // trainer (BfsMapper.DistanceMemo).
+    // A trainer no automatic walk reaches (behind a teleport the walk may not take)
+    // has no distance, so it is never the pick and the run doesn't set out for it.
     private Func<TrainerShop, int?> DistancesFrom(RoomKey from)
     {
         Func<RoomKey, RoomKey, int?> distance = _bfs.DistanceMemo();
-        return t => distance(from, new RoomKey(t.Map, t.Room));
+        return t =>
+        {
+            var room = new RoomKey(t.Map, t.Room);
+            return _walker.CanWalkAutomatically(from, room) ? distance(from, room) : null;
+        };
     }
 
     // The ranking a level-up run would use if it started right now, for the bug

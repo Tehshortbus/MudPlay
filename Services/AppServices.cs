@@ -10146,7 +10146,8 @@ public sealed class AppServices
             readPartyPurses: then => PartyToll.AfterReadingPurses(then),
             // A stash room picked as the Bank in Settings → Cash + Items.
             stashIsTheBank: room => Movement.IsStash(room) && PathItemBankRoom() == room,
-            lightStop: NewErrandLightStop("the funding errand"));
+            lightStop: NewErrandLightStop("the funding errand"),
+            canWalk: (from, to) => Walker.CanWalkAutomatically(from, to));
         // The full parse that answers that `i`: an incremental pickup / drop patch is
         // exactly the drifting figure the refresh exists to replace. Harmless at any
         // other time, since the router only listens while it is holding for one.

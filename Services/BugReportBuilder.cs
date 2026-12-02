@@ -3203,6 +3203,9 @@ public static class BugReportBuilder
         sb.Append('\n');
         Kv(sb, "Train funding errand", svc.TrainFunding.IsCheckingFunds ? "checking purse / bank (i, bank)"
             : svc.TrainFunding.IsBusy ? "collecting" : "idle");
+        Kv(sb, "Auto-train run", svc.TrainerWalk.CheckingWithEngineRunning
+            ? "checking the money and the way, the loop or lair still running"
+            : svc.TrainerWalk.IsBusy ? "under way" : "none");
         Kv(sb, "Stash transfer", svc.StashTransfer.Describe());
         Kv(sb, "Coin pickup ceiling (funding errand / stash transfer)", svc.Cash.CollectLimitCopper is { } cap
             ? $"{cap:N0} copper still to take; {svc.Cash.SurveyedCopperUnderLimit:N0} copper surveyed"

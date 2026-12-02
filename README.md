@@ -1,9 +1,14 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.209.13**
+> **Version 3.209.18**
 >
-> - One board file that can't be read no longer breaks the Settings BBS tab or the built-in boards check at launch
+> - Loop lap count, last and average lap carry on through a bank, sell or training trip
+> - Auto-train keeps the loop running until the money and the way to the trainer check out
+> - A lap wait holds on every lap, a first lap joined partway round included
+> - Session Stats resets start the current lap over, and lap waits read the same clock
+> - Delay and the lap wait sit side by side in the waypoint and loop editors, each explained
+> - Settings Auto-Trainer tab scrolls again
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

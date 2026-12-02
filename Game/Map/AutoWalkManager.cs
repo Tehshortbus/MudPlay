@@ -1103,6 +1103,22 @@ public sealed class AutoWalkManager : IRecoverableEngine
     public IRoomFilter? AutomaticWalkFilter() =>
         _automaticWalkTeleports?.Invoke() is { } allowed ? new AutomaticWalkTeleportFilter(_filter, allowed) : _filter;
 
+    // Whether a walk the client starts on its own, planned through the gates it can
+    // open on the way, finds a way from one room to another: on foot, by a sailing or
+    // by a sys goto jump, as WalkTo plans them. Asked by an errand before it stops the
+    // engine it would detour, so one that can't get there never stops it. Nothing
+    // walks and no state of a walk changes.
+    public bool CanWalkAutomatically(RoomKey from, RoomKey to)
+    {
+        if (from.Equals(to)) return true;
+        if (_graph.GetRoom(from) is null || _graph.GetRoom(to) is null) return false;
+        IRoomFilter? filter = AutomaticWalkFilter();
+        using IDisposable? gates = _filter?.SuspendAcquirableGatesButUncounteredHazards();
+        if (_bfs.FindPath(from, to, filter) is not null) return true;
+        if (_boatPlanner?.TryPlan(from, to, filter, allowGated: true) is not null) return true;
+        return _sysGotoFire is not null && _sysGotoPlanner?.TryPlan(from, to, filter) is not null;
+    }
+
     private IReadOnlySet<(RoomKey From, RoomKey To)>? _deferredWalkAutomaticTeleports;
     private IReadOnlySet<(RoomKey From, RoomKey To)>? _activeAutomaticTeleports;
 

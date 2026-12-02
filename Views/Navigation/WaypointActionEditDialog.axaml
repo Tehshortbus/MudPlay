@@ -12,7 +12,7 @@
         WindowStartupLocation="CenterOwner">
 
     <Border Background="{StaticResource ChromeBgBrush}" Padding="14">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
 
             <TextBlock Grid.Row="0"
                        Text="{Binding WaypointLabel}"
@@ -31,22 +31,7 @@
                            ToolTip.Tip="Sent when the loop reaches this waypoint. Chain several commands with ; or ^M — each is sent as its own line (e.g. 'get all;drop coins')."/>
             </Grid>
 
-            <Grid Grid.Row="2" ColumnDefinitions="80,Auto,*" ColumnSpacing="8">
-                <TextBlock Grid.Column="0" Text="Delay" FontSize="11"
-                           Foreground="{StaticResource ChromeFgMutedBrush}"
-                           VerticalAlignment="Center"/>
-                <ctl:LoopDelayEditor Grid.Column="1"
-                                     DelayMs="{Binding DelayMs, Mode=TwoWay}"
-                                     FontSize="11"
-                                     ToolTip.Tip="How long to wait after the command before the loop moves on, counted in real time from the command (sent once the room is clear). A fight during the wait doesn't stop the clock; the loop still moves only when the room is clear."/>
-                <TextBlock Grid.Column="2"
-                           Text="0 = move on once the command is answered"
-                           FontSize="11" TextWrapping="Wrap"
-                           Foreground="{StaticResource ChromeFgMutedBrush}"
-                           VerticalAlignment="Center"/>
-            </Grid>
-
-            <StackPanel Grid.Row="3" VerticalAlignment="Top" Spacing="6">
+            <StackPanel Grid.Row="2" VerticalAlignment="Top" Spacing="6">
                 <CheckBox IsChecked="{Binding DoNotRest, Mode=TwoWay}"
                           Content="Do not rest in this room"
                           FontSize="11"
@@ -72,30 +57,42 @@
                            Margin="28,-2,0,0" FontSize="11" TextWrapping="Wrap"
                            Foreground="{StaticResource ChromeFgMutedBrush}"/>
 
-                <!-- The lap wait reads the lap's clock, not the command's, so it sits in
-                     a box of its own, apart from the Delay above. -->
+                <!-- The room's two waits, side by side so the difference reads at a
+                     glance: a flat wait after the command, and one that paces the lap. -->
                 <Border Margin="0,6,0,0" Padding="8" CornerRadius="4"
                         BorderThickness="1" BorderBrush="{StaticResource ChromeBorderBrush}"
                         Background="{StaticResource ChromeBgSunkenBrush}">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Lap time" FontSize="11" FontWeight="SemiBold"
+                    <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                          ColumnSpacing="8" RowSpacing="4">
+                        <TextBlock Grid.ColumnSpan="2" Text="Wait in this room" FontSize="11" FontWeight="SemiBold"
                                    Foreground="{StaticResource ChromeFgBrush}"/>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="Wait here until the lap has run" FontSize="11"
-                                       Foreground="{StaticResource ChromeFgMutedBrush}"
-                                       VerticalAlignment="Center"/>
-                            <ctl:LoopDelayEditor DelayMs="{Binding LapWaitMs, Mode=TwoWay}"
-                                                 FontSize="11"
-                                                 ToolTip.Tip="Hold in this room until the current lap has run at least this long, counted from the lap's start (not from the command). A lap already past it moves straight on."/>
-                        </StackPanel>
-                        <TextBlock Text="0 = off. Skipped on a lap joined partway round. Fights and rests go on while it waits."
-                                   FontSize="11" TextWrapping="Wrap"
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Delay after the command" FontSize="11"
+                                   Foreground="{StaticResource ChromeFgMutedBrush}"
+                                   VerticalAlignment="Center"/>
+                        <ctl:LoopDelayEditor Grid.Row="1" Grid.Column="1"
+                                             DelayMs="{Binding DelayMs, Mode=TwoWay}"
+                                             FontSize="11"
+                                             ToolTip.Tip="A flat wait: after the command, the loop waits this long before moving on, every time it comes through, counted in real time from the command (sent once the room is clear). A fight during the wait doesn't stop the clock; the loop still moves only when the room is clear. Needs a command."/>
+                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="0,0,0,4"
+                                   Text="The same wait on every lap. Needs a command; 0 = move on once the command is answered."
+                                   FontSize="11" TextWrapping="Wrap" MaxWidth="420" HorizontalAlignment="Left"
                                    Foreground="{StaticResource ChromeFgMutedBrush}"/>
-                    </StackPanel>
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Wait until the lap has run" FontSize="11"
+                                   Foreground="{StaticResource ChromeFgMutedBrush}"
+                                   VerticalAlignment="Center"/>
+                        <ctl:LoopDelayEditor Grid.Row="3" Grid.Column="1"
+                                             DelayMs="{Binding LapWaitMs, Mode=TwoWay}"
+                                             FontSize="11"
+                                             ToolTip.Tip="Paces the lap: hold in this room until the current lap has run at least this long, counted from the lap's start room (not from the command). A lap already past it moves straight on. Usually set on the lap's last room."/>
+                        <TextBlock Grid.Row="4" Grid.ColumnSpan="2"
+                                   Text="Paces the lap: counted from the room the lap starts in, so it's usually set on the lap's last room. A lap already past it moves straight on. Fights and rests go on while it waits. 0 = off."
+                                   FontSize="11" TextWrapping="Wrap" MaxWidth="420" HorizontalAlignment="Left"
+                                   Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                    </Grid>
                 </Border>
             </StackPanel>
 
-            <StackPanel Grid.Row="4" Orientation="Horizontal"
+            <StackPanel Grid.Row="3" Orientation="Horizontal"
                         HorizontalAlignment="Right" Spacing="8">
                 <Button Content="Cancel" Command="{Binding CancelCommand}"
                         IsCancel="True" MinWidth="80"/>

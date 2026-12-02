@@ -1,5 +1,15 @@
 # Version history
 
+## 3.209.18
+
+- Loop lap count, last and average lap carry on through a bank, sell or training trip
+- Auto-train keeps the loop running until the money and the way to the trainer check out
+- A lap wait holds on every lap, a first lap joined partway round included
+- Session Stats resets start the current lap over, and lap waits read the same clock
+- Delay and the lap wait sit side by side in the waypoint and loop editors, each explained
+- Settings Auto-Trainer tab scrolls again
+- bug reports addressed: paradigm-20261202-152742
+
 ## 3.209.13
 
 - One board file that can't be read no longer breaks the Settings BBS tab or the built-in boards check at launch

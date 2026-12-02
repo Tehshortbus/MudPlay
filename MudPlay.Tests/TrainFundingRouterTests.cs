@@ -58,6 +58,10 @@ public sealed class TrainFundingRouterTests
         public Action? PursesRead;
         // Whether the stash room is the one set as the bank in Settings.
         public bool StashIsTheBank;
+        // Rooms no automatic walk reaches, and how often the errand said it was
+        // setting out (the owner stops its engine there), with what it had walked.
+        public HashSet<RoomKey> Unwalkable = new();
+        public List<int> SetOutAfterWalks = new();
 
         // Timers fire only when the test says so, so each leg's settle window is an
         // explicit step rather than a race.
@@ -123,9 +127,11 @@ public sealed class TrainFundingRouterTests
                     if (HoldPurseRead) PursesRead = then;
                     else then();
                 },
-                stashIsTheBank: room => StashIsTheBank && room.Equals(StashRoom));
+                stashIsTheBank: room => StashIsTheBank && room.Equals(StashRoom),
+                canWalk: (_, to) => !Unwalkable.Contains(to));
 
             Router.Finished += r => Result = r;
+            Router.BeforeTravel = () => SetOutAfterWalks.Add(Walked.Count);
         }
 
         // Walk completion: the walker lands us in the room we asked for.
@@ -162,6 +168,38 @@ public sealed class TrainFundingRouterTests
         Assert.NotNull(h.Result);
         Assert.False(h.Result!.Value.Funded);
         Assert.Equal(8990, h.Result.Value.ShortfallCopper);
+    }
+
+    // Report paradigm-20261202-152742: the stash the plan leaned on lay past a
+    // teleport the automatic walk may not take, and finding that out stopped the
+    // loop for nothing. A source no automatic walk reaches is left out before
+    // anything sets out; the errand sets out for the next one, and only then says so.
+    [Fact]
+    public void ASourceNoAutomaticWalkReaches_IsLeftOut_BeforeTheErrandSetsOut()
+    {
+        Harness h = new() { Purse = 0 };
+        h.Sources.Add(Stash(1000));
+        h.Sources.Add(Bank(1000));
+        h.Unwalkable.Add(StashRoom);
+
+        Assert.Equal(TrainFundingStart.Collecting, h.Router.Begin(1000, Trainer));
+
+        Assert.Equal(new[] { BankRoom }, h.Walked);
+        Assert.Equal(new[] { 0 }, h.SetOutAfterWalks);
+    }
+
+    [Fact]
+    public void NoSourceAnAutomaticWalkReaches_IsShort_AndNeverSetsOut()
+    {
+        Harness h = new() { Purse = 0 };
+        h.Sources.Add(Stash(1000));
+        h.Unwalkable.Add(StashRoom);
+
+        Assert.Equal(TrainFundingStart.Short, h.Router.Begin(1000, Trainer));
+
+        Assert.Empty(h.Walked);
+        Assert.Empty(h.SetOutAfterWalks);
+        Assert.False(h.Result!.Value.Funded);
     }
 
     [Fact]

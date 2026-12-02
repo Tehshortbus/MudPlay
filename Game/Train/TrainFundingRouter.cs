@@ -104,6 +104,12 @@ public sealed class TrainFundingRouter
     private readonly Action<Action>? _readPartyPurses;
     private readonly Func<RoomKey, bool>? _stashIsTheBank;
     private readonly Game.Light.ErrandLightStop? _lightStop;
+    private readonly Func<RoomKey, RoomKey, bool>? _canWalk;
+
+    // Called once the errand is about to set out (walk to a source, or work the one
+    // it stands in), before any of it is on the wire. The owner stops the engine the
+    // errand detours here, so a check that comes up short leaves the engine running.
+    public Action? BeforeTravel { get; set; }
     private readonly LogService? _log;
 
     private Phase _phase = Phase.Idle;
@@ -190,9 +196,14 @@ public sealed class TrainFundingRouter
         Func<RoomKey, bool>? stashIsTheBank = null,
         // Auto-Light's stop for a leg that runs dark (and the walk on to the
         // trainer after it): unwired, the legs walk as they are.
-        Game.Light.ErrandLightStop? lightStop = null)
+        Game.Light.ErrandLightStop? lightStop = null,
+        // Whether an automatic walk finds a way from one room to another
+        // (AutoWalkManager.CanWalkAutomatically). A source it can't reach is left out
+        // before anything walks; unwired, every planned source is walked to.
+        Func<RoomKey, RoomKey, bool>? canWalk = null)
     {
         _lightStop = lightStop;
+        _canWalk = canWalk;
         _partyTollFunding = partyTollFunding;
         _readPartyPurses = readPartyPurses;
         _stashIsTheBank = stashIsTheBank;
@@ -383,7 +394,7 @@ public sealed class TrainFundingRouter
         foreach (TrainFundingSource s in _sources())
             if (!_visited.Contains(s.Room)) fresh.Add(s);
 
-        if (firstCall && bill > _cost)
+        if (firstCall && _visited.Count == 0 && bill > _cost)
             _log?.Info(LogCategory, $"The trip pays {bill - _cost:N0} copper in tolls on top of the "
                 + $"{_cost:N0} train — budgeting {bill:N0}.");
         TrainFundingPlan plan = PlanFrom(here, spendable, fresh, need);
@@ -397,6 +408,13 @@ public sealed class TrainFundingRouter
         _leg = plan.Legs[0];
         _purseAtLegStart = onHand;
         _visited.Add(_leg.Room);
+        if (!here.Equals(_leg.Room) && _canWalk?.Invoke(here, _leg.Room) == false)
+        {
+            _log?.Info(LogCategory, $"No automatic walk reaches {_leg.Name} ({_leg.Room.Map}/{_leg.Room.Room}) — "
+                + "pricing without it.");
+            return Advance(firstCall);
+        }
+        BeforeTravel?.Invoke();
         ForceAutoGetCash();
         // The errand is after a sum, not every coin it passes: loading up on the whole
         // stash left a character at 100% encumbrance with a small fee to pay (report
