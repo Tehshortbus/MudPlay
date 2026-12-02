@@ -33,6 +33,7 @@ namespace MudPlay.Tests;
 //   to 3  `ask annora return`  takes the silver ring (sold at 1/4 for 25 copper)
 // Flag 901, "Rat King" (complete at 1): the rat king's death runs the step.
 // Flag 902, "Lost Note" (complete at 1): its one step traces to nothing a run can do.
+// Flag 903, "Annora's Gift" (complete at 1): `ask annora gift`, with or without the ring.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -44,6 +45,7 @@ internal sealed class QuestRunWorld : IDisposable
     public const int RingFlag = 900;
     public const int RatFlag = 901;
     public const int LostFlag = 902;
+    public const int GiftFlag = 903;
     public const int Ring = 300;
     public const int Letter = 301;
     public const int Annora = 5;
@@ -81,7 +83,7 @@ internal sealed class QuestRunWorld : IDisposable
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
     private static readonly (int Number, string Action, string CalledFrom)[] TextBlocks =
     {
-        (7000, "quest:7001\nreturn:7003", "Monster #5"),
+        (7000, "quest:7001\nreturn:7003\ngift:7041", "Monster #5"),
         (7001, "text 7002", "Textblock #7000"),
         (7002, "failability 900:giveability 900 1:giveitem 301", "Textblock #7001"),
         (7003, "text 7004", "Textblock #7000"),
@@ -90,6 +92,10 @@ internal sealed class QuestRunWorld : IDisposable
         (7020, "failability 901:giveability 901 1", "Spell #50"),
         // Called from a block the set doesn't have: nothing traces what sets it off.
         (7030, "failability 902:giveability 902 1", "Textblock #7031"),
+        // Two lines behind one keyword, both landing on 1: the game runs the first whose
+        // checks pass, so the ring is taken only by a character who has one.
+        (7041, "text 7042", "Textblock #7000"),
+        (7042, "failability 903:checkitem 300:takeitem 300:giveability 903 1\nfailability 903:giveability 903 1", "Textblock #7041"),
     };
 
     private readonly string _root;
@@ -178,7 +184,7 @@ internal sealed class QuestRunWorld : IDisposable
         {
             GameData = Cache,
             QuestFor = (flag, step) => QuestCrawler.Crawl(Cache, null).FirstOrDefault(q => q.Flag == flag && q.Step == step) is { } q
-                ? new QuestRunTarget(q, flag switch { RingFlag => "The Silver Ring", RatFlag => "Rat King", _ => "Lost Note" },
+                ? new QuestRunTarget(q, flag switch { RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", _ => "Lost Note" },
                     q.CompleteValue)
                 : null,
             Ineligible = q => QuestEligibilityResolver.IsIneligible(q, ClassId, null, null, true, true, true)

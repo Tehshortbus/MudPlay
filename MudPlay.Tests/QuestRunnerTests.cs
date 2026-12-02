@@ -302,6 +302,25 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task LinesBehindOneCommand_ThatWantDifferentItems_AreOneStep_AndBuyNothingNeedless()
+    {
+        _w.Present.Add(Annora);
+        _w.Respond["ask annora gift"] = () => _w.ServerFlags[GiftFlag] = 1;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(GiftFlag, 0);
+        Assert.True(preview.CanStart);
+        Assert.Empty(preview.Purchases);          // the line that takes nothing is enough
+        Assert.Contains("1 silver ring", Assert.Single(preview.HandIns));   // disclosed: it may be taken
+
+        await _w.Runner.StartAsync(GiftFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "ask annora gift" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
     public async Task Start_IsRefusedOffAnAnomalyServer()
     {
         _w.OnAnomaly = false;

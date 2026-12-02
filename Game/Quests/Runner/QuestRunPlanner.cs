@@ -162,12 +162,9 @@ public static partial class QuestRunPlanner
         }
 
         QuestRunStep first = runnable[0];
-        bool agree = runnable.All(a =>
-            a.Kind == first.Kind
-            && string.Equals(a.Command, first.Command, StringComparison.OrdinalIgnoreCase)
-            && a.NeedsItems.Order().SequenceEqual(first.NeedsItems.Order())
-            && a.TakesItems.Order().SequenceEqual(first.TakesItems.Order()));
-        if (!agree)
+        bool sameAction = runnable.All(a =>
+            a.Kind == first.Kind && string.Equals(a.Command, first.Command, StringComparison.OrdinalIgnoreCase));
+        if (!sameAction)
         {
             string why = string.Create(CultureInfo.InvariantCulture,
                 $"ambiguous: {runnable.Count} different lines set flag value {value} ({string.Join(" | ", runnable.Select(a => a.Text))})");
@@ -178,12 +175,29 @@ public static partial class QuestRunPlanner
         if (runnable.Count == 1) return first;
         RoomKey[] rooms = runnable.SelectMany(a => a.Rooms).Distinct().ToArray();
         int[] monsters = runnable.SelectMany(a => a.Monsters).Distinct().ToArray();
-        return first with
+        QuestRunStep merged = first with
         {
             Rooms = rooms,
             Monsters = monsters,
             GivesItems = runnable.SelectMany(a => a.GivesItems).Distinct().ToArray(),
             Text = MergedText(first, rooms),
+        };
+
+        // The same command, lines that want different items: the game runs the first
+        // whose checks pass, and every one lands on this value.
+        List<int[]> sets = runnable.Select(a => a.NeedsItems.Order().ToArray())
+            .DistinctBy(set => string.Join(',', set)).ToList();
+        if (sets.Count == 1 && runnable.All(a => a.TakesItems.Order().SequenceEqual(first.TakesItems.Order())))
+            return merged;
+        int[] smallest = sets.MinBy(set => set.Length)!;
+        int[] takes = runnable.SelectMany(a => a.TakesItems).Distinct().ToArray();
+        return merged with
+        {
+            NeedsItems = smallest,
+            TakesItems = takes,
+            NeedsOneOf = sets,
+            Text = string.Create(CultureInfo.InvariantCulture,
+                $"{merged.Text} (any of {sets.Count} item sets{(takes.Length > 0 ? ", may take " + string.Join("/", takes) : string.Empty)})"),
         };
     }
 

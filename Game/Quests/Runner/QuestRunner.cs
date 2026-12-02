@@ -291,7 +291,7 @@ public sealed class QuestRunner
         {
             if (step.SetsValue <= stage) continue;
             takes += step.TakesItems.Count(i => i == itemId);
-            checks |= step.NeedsItems.Contains(itemId);
+            checks |= step.NeedsItems.Contains(itemId) || step.NeedsOneOf?.Any(set => set.Contains(itemId)) == true;
         }
         return Math.Max(takes, checks ? 1 : 0);
     }
@@ -470,6 +470,11 @@ public sealed class QuestRunner
     private void Begin(QuestRunStep step)
     {
         _step = step;
+        if (step.NeedsOneOf is { } sets && sets.Any(set => set.All(i => _p.CarriedCount(i) > 0)))
+        {
+            TravelTo(step.Rooms, () => Act(step));
+            return;
+        }
         foreach (int item in step.NeedsItems)
         {
             if (_p.CarriedCount(item) > 0) continue;
@@ -1060,7 +1065,8 @@ public sealed class QuestRunner
                 continue;
             }
 
-            foreach (int item in step.NeedsItems.Where(i => Held(i) <= 0))
+            bool heldASet = step.NeedsOneOf is { } sets && sets.Any(set => set.All(i => Held(i) > 0));
+            foreach (int item in step.NeedsItems.Where(i => !heldASet && Held(i) <= 0))
             {
                 QuestItemSource? give = plan.QuestGives.TryGetValue(item, out IReadOnlyList<QuestItemSource>? gives)
                     ? gives.FirstOrDefault(g => g.TakesItemId == 0 || Held(g.TakesItemId) > 0) : null;

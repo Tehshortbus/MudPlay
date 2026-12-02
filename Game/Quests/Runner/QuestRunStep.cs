@@ -13,6 +13,11 @@ namespace MudPlay.Game.Quests.Runner;
 // kill targets. NeedsItems are the items the step checks for or takes, TakesItems the
 // ones it takes (a hand-in, never repeated on an unanswered reply), GivesItems what it
 // hands over. Unsupported says why a step of that kind can't be run.
+//
+// NeedsOneOf is set when several lines set off by the same command land on this value
+// and differ only in what they check for or take (the game runs the first whose checks
+// pass): holding all of any one set is enough, NeedsItems is the smallest set (what a
+// run gathers when none is held), and TakesItems is every item any of them may take.
 public sealed record QuestRunStep(
     int SetsValue,
     QuestRunStepKind Kind,
@@ -23,4 +28,5 @@ public sealed record QuestRunStep(
     IReadOnlyList<int> NeedsItems,
     IReadOnlyList<int> TakesItems,
     IReadOnlyList<int> GivesItems,
-    string? Unsupported = null);
+    string? Unsupported = null,
+    IReadOnlyList<IReadOnlyList<int>>? NeedsOneOf = null);
