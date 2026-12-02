@@ -24,6 +24,7 @@ public sealed class BbsSectionLogonSetupTests : IDisposable
     private readonly string _tag = Path.GetRandomFileName().Replace(".", "");
     private readonly string _board;
     private readonly string _otherBoard;
+    private readonly string _damagedBoard;
     private readonly string _anomalySet;
     private readonly string _paradigmSet;
     private readonly ProfileService _profile;
@@ -34,6 +35,7 @@ public sealed class BbsSectionLogonSetupTests : IDisposable
         ScratchRoot.Require();
         _board = $"!mudplay-test-logonsetup-{_tag}";
         _otherBoard = $"!mudplay-test-logonsetup-other-{_tag}";
+        _damagedBoard = $"!mudplay-test-logonsetup-damaged-{_tag}";
         _anomalySet = WriteSet("anomaly", "Anomaly");
         _paradigmSet = WriteSet("paradigm", "Paradigm");
         BbsProfileStore store = new();
@@ -57,6 +59,7 @@ public sealed class BbsSectionLogonSetupTests : IDisposable
         _vm.Dispose();
         new BbsProfileStore().Delete(_board);
         new BbsProfileStore().Delete(_otherBoard);
+        new BbsProfileStore().Delete(_damagedBoard);
         foreach (string set in new[] { _anomalySet, _paradigmSet })
         {
             try { Directory.Delete(AppPaths.GameDataSetDir(set), recursive: true); }
@@ -224,5 +227,26 @@ public sealed class BbsSectionLogonSetupTests : IDisposable
         _vm.Apply();
 
         Assert.Equal(["{username}", "x"], new BbsProfileStore().Get(_board)!.LogonSteps!.Select(st => st.Send));
+    }
+    // A board whose bbs.json doesn't parse is left out of the picker, and the tab
+    // opens all the same: the picker read every board, and one damaged file threw
+    // out of the tab's constructor (seen as a release run's test failure, beside a
+    // test that damages its own board's file on purpose).
+    [Fact]
+    public void ABoardThatCantBeRead_IsLeftOutOfTheImportPicker_AndTheTabOpens()
+    {
+        new BbsProfileStore().Save(new BbsProfile
+        {
+            Name = _otherBoard,
+            LogonSteps = [new() { WaitForPattern = "Login:", Send = "{username}" }],
+        });
+        new BbsProfileStore().Save(new BbsProfile { Name = _damagedBoard });
+        File.WriteAllText(AppPaths.BbsProfileFile(_damagedBoard), "{ not json");
+        _vm.Dispose();
+
+        _vm = NewTab();
+
+        Assert.Single(_vm.ImportSourceOptions, o => o.BbsName == _otherBoard);
+        Assert.DoesNotContain(_vm.ImportSourceOptions, o => o.BbsName == _damagedBoard);
     }
 }

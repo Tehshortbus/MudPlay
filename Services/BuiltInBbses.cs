@@ -120,7 +120,7 @@ public static class BuiltInBbses
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(added);
         ArgumentNullException.ThrowIfNull(presets);
-        List<BbsProfile> existing = store.ListNames().Select(store.Peek).OfType<BbsProfile>().ToList();
+        List<BbsProfile> existing = store.PeekReadable().ToList();
         List<string> made = [];
         foreach (Preset preset in presets)
         {

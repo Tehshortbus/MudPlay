@@ -265,6 +265,28 @@ public sealed class BbsProfileStore
         return true;
     }
 
+    // Every board on disk that can be read, as Peek has it. A board whose bbs.json
+    // doesn't parse is left out and named in the log: one damaged file used to
+    // throw out of every list of the boards, the Settings BBS tab's import picker
+    // and the built-in boards check at launch among them.
+    public IEnumerable<BbsProfile> PeekReadable()
+    {
+        foreach (string name in ListNames())
+        {
+            BbsProfile? board;
+            try
+            {
+                board = Peek(name);
+            }
+            catch (InvalidDataException ex)
+            {
+                _log?.Warn("BBS", $"The board '{name}' can't be read, so it is left out ({ex.Message}).");
+                continue;
+            }
+            if (board is not null) yield return board;
+        }
+    }
+
     // Enumerate every BBS that has a primary bbs.json on disk. The folder name
     // (= BBS name) is yielded, alphabetical order optional at the caller.
     // Folders missing a bbs.json are skipped — they aren't fully initialised yet.

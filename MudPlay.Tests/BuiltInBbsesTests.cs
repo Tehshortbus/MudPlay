@@ -79,6 +79,20 @@ public sealed class BuiltInBbsesTests : IDisposable
         Assert.Contains(preset.Name, added);
     }
 
+    // The launch-time check reads every board; one whose bbs.json doesn't parse is
+    // left out instead of throwing out of the client's start.
+    [Fact]
+    public void ABoardThatCantBeRead_DoesNotStopThePresetsBeingAdded()
+    {
+        BuiltInBbses.Preset preset = Preset($"builtin-{_tag}");
+        string damaged = $"damaged-{_tag}";
+        _made.Add(damaged);
+        _store.Save(new BbsProfile { Name = damaged });
+        File.WriteAllText(AppPaths.BbsProfileFile(damaged), "{ not json");
+
+        Assert.Equal([preset.Name], BuiltInBbses.AddMissing(_store, [], [preset]));
+    }
+
     // The setup goes by the realm's game data, the board its Info names, never the
     // host and port, which a board can change. Anything else is Stock.
     [Fact]
