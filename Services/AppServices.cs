@@ -9,7 +9,7 @@ namespace MudPlay.Services;
 // their per-scope state in those handlers. There is intentionally no IoC
 // container — explicit subscription and explicit teardown beats magic
 // resolution at this scale (see CLAUDE.md "Architecture rules").
-public sealed class AppServices
+public sealed partial class AppServices
 {
     private static AppServices? _current;
 
@@ -1144,6 +1144,14 @@ public sealed class AppServices
 
     // Any other `abil` the game answers (one the user typed), kept as a live flag read.
     public Game.Quests.QuestFlagReadout QuestFlagReadout { get; private set; } = null!;
+
+    // A third probe, for the quest-flag authority's own on-demand reads, so one never
+    // crosses the login sync's or @quest's collection.
+    public Game.Quests.QuestFlagProbe QuestAuthorityReader { get; private set; } = null!;
+
+    // What the server itself says a quest flag holds: the ability package's granted
+    // values while that package is Active, a fresh `abil <flag>` otherwise.
+    public Game.Quests.QuestFlagAuthority QuestFlags { get; private set; } = null!;
 
     // Login-time quest-flag completion sync (opt-in per character): reads the flags via
     // QuestFlagReader and marks newly-complete quests. Run by MainWindowViewModel before the
@@ -8208,6 +8216,7 @@ public sealed class AppServices
         // and parses the flag values. Consumed by QuestFlagSync at login.
         QuestFlagReader = new Game.Quests.QuestFlagProbe(send: cmd => SendGameCommand(cmd), log: Log);
         QuestQueryReader = new Game.Quests.QuestFlagProbe(send: cmd => SendGameCommand(cmd), log: Log);
+        QuestAuthorityReader = new Game.Quests.QuestFlagProbe(send: cmd => SendGameCommand(cmd), log: Log);
 
         // Base auto-search — a room-wide `sea` reveals hidden items for the
         // auto-get engines. Armed by the persisted master toggle OR the transient
@@ -10401,7 +10410,8 @@ public sealed class AppServices
         // the quest cards and mark what they prove. The client's own reads keep theirs.
         QuestFlagReadout = new Game.Quests.QuestFlagReadout(
             selfName: () => PlayerStats.Name,
-            clientReadUnderWay: () => QuestFlagReader.IsCollecting || QuestQueryReader.IsCollecting,
+            clientReadUnderWay: () => QuestFlagReader.IsCollecting || QuestQueryReader.IsCollecting
+                || QuestAuthorityReader.IsCollecting,
             read: values => QuestFlagSync.MarkObserved(values),
             log: Log);
         // A sync that marks quests complete changes the quest bonuses in both regen percents.
@@ -11302,6 +11312,23 @@ public sealed class AppServices
         PartyPoller.AskServerForParty = Gmcp.RequestGroup;
         Gmcp.BindMilestone2(Inventory, AutoBuy, Spellbook, SpellList, Party, Chat, AbilBreakdown, CastDirector);
         Gmcp.BindQuests(Quests);
+        // The server's own values mark the quest log the way any live read does, one way.
+        // Held until the stat screen has named the character's class: the first package
+        // of a session comes ahead of it, and the marks are read against that class.
+        QuestFlags = new Game.Quests.QuestFlagAuthority(
+            QuestAuthorityReader,
+            onAnomaly: () => Gmcp.InAnomalySession,
+            mark: values =>
+            {
+                if (Profile.Current is null || string.IsNullOrEmpty(PlayerStats.Class)) return false;
+                QuestFlagSync.MarkObserved(values);
+                return true;
+            },
+            log: Log);
+        Stats.ScreenParsed += _ => QuestFlags.OfferHeld();
+        Profile.ProfileLoaded += _ => QuestFlags.Invalidate("another profile was loaded");
+        GameData.ActiveSetChanged += _ => QuestFlags.Invalidate("the game-data set changed");
+        Gmcp.BindQuestFlags(QuestFlags);
         GmcpLocator = new Game.Gmcp.GmcpPositionLocator(Gmcp, RoomTracker, Recovery, uiOneShot, Log);
         // Where reading the displays runs out with no engine driving, the server's
         // room, when it is the room shown; the gate asks for itself while one drives.

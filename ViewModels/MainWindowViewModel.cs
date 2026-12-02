@@ -1388,6 +1388,7 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.QuestFlagReader.AttachLineExtractor(Lines);
         // The @quest command's dedicated on-demand reader shares the same reply shapes.
         AppServices.Current.QuestQueryReader.AttachLineExtractor(Lines);
+        AppServices.Current.QuestAuthorityReader.AttachLineExtractor(Lines);
         AppServices.Current.QuestFlagReadout.AttachLineExtractor(Lines);
         // Let a replaced / re-imported user emote image drop its cached bitmap.
         AppServices.Current.Emotes.ConversationImageInvalidate = Views.ConversationMessageInlines.InvalidateEmoteImage;
@@ -2365,6 +2366,9 @@ public partial class MainWindowViewModel : ObservableObject
         await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
         {
             AppServices svc = AppServices.Current;
+            // The server's own flag values, when its ability package gave them before
+            // the character was known, go on the log ahead of the announce too.
+            svc.QuestFlags.OfferHeld();
             if (svc.QuestFlagSync.EnabledForCurrentProfile)
             {
                 try { await svc.QuestFlagSync.SyncAsync().ConfigureAwait(true); }
@@ -3731,6 +3735,8 @@ public partial class MainWindowViewModel : ObservableObject
                 // wire, or set off again on reconnect.
                 AppServices.Current.DeathRecovery.NotifyDisconnected();
                 AppServices.Current.CorpseHandoff.NotifyDisconnected();
+                // What the server said of the quest flags was about that session.
+                AppServices.Current.QuestFlags.Invalidate("disconnected");
                 // A light buy's window would end in the next session and walk an
                 // errand or a bank run on from wherever the reconnect lands.
                 AppServices.Current.NotifyLightBuysDisconnected();
