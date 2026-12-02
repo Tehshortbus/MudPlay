@@ -48,6 +48,58 @@ public sealed class QuestFlagReadoutTests : IDisposable
     }
 
     [Fact]
+    public void TypedAnomalyAbilityReplies_ReadGrantedRowsAndIgnoreOtherSources()
+    {
+        // Anomaly realm: controlled values exercise the source rows; they are not a live capture.
+        QuestFlagReadout r = Readout();
+        Send(r, "abil 32");
+        _feed.Rows([
+            "granted: Smash(32)             0001",
+            "worn:    Smash(32)             0007",
+            "spells:  Smash(32)             0009",
+            "not an ability reply",
+        ]);
+        Send(r, "abil 186");
+        _feed.Rows([
+            "granted: PerfectStealth(186)   0000",
+            "worn:    PerfectStealth(186)   0015",
+            "spells:  PerfectStealth(186)   0006",
+        ]);
+        Send(r, "abil 187");
+        _feed.Line("granted: Meditate(187)        0005");
+        Send(r, "abil 126");
+        _feed.Line("GoodQuest(126)             8");
+        Send(r, "abil 145");
+        _feed.Rows([
+            "granted: ManaRegen(145)             0005",
+            "worn:    ManaRegen(145)             0350",
+            "spells:  ManaRegen(145)             -063",
+        ]);
+
+        Assert.Equal(5, _reads.Count);
+        Assert.Equal(1, _reads[0][32]);
+        Assert.Equal(0, _reads[1][186]);
+        Assert.Equal(5, _reads[2][187]);
+        Assert.Equal(8, _reads[3][126]);
+        Assert.Equal(5, _reads[4][145]);
+        Assert.All(_reads, read => Assert.Single(read));
+    }
+
+    [Fact]
+    public void TypedAnomalyAbilityReplyWithoutGrantedRow_IsNotRead()
+    {
+        // Anomaly realm source-row shape; a missing grant must stay missing.
+        QuestFlagReadout r = Readout();
+        Send(r, "abil 32");
+        _feed.Rows([
+            "worn:    Smash(32)             0007",
+            "spells:  Smash(32)             0009",
+        ]);
+
+        Assert.Empty(_reads);
+    }
+
+    [Fact]
     public void ReplyShape_WithNoAbilSent_OrPastTheWindow_IsNotRead()
     {
         QuestFlagReadout r = Readout();

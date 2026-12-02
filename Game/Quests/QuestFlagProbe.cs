@@ -39,9 +39,8 @@ public sealed partial class QuestFlagProbe : IDisposable
     // "typing too fast" guard.
     public TimeSpan PerFlagPace { get; set; } = TimeSpan.FromMilliseconds(250);
 
-    // Paradigm: "GoodQuest(126)   8" — a name, the flag id in parens, then the value.
-    // Non-greedy name so the LAST parenthesised group before the trailing number is the id.
-    [GeneratedRegex(@"^\s*(?<name>.+)\((?<flag>\d+)\)\s+(?<value>-?\d+)\s*$",
+    // Source-labelled replies count only the granted value; older replies have no source label.
+    [GeneratedRegex(@"^\s*(?:(?<source>[^:]*):\s*)?(?<name>.+)\((?<flag>\d+)\)\s+(?<value>-?\d+)\s*$",
         RegexOptions.CultureInvariant)]
     private static partial Regex ParadigmLine();
 
@@ -113,13 +112,16 @@ public sealed partial class QuestFlagProbe : IDisposable
                 yield return (f, v);
     }
 
-    // One paradigm `abil` reply line → (flag, value); false when the line isn't one.
+    // One quest-value `abil` reply line → (flag, value); false for non-granted source rows.
     public static bool TryParseParadigmLine(string line, out int flag, out int value)
     {
         flag = 0; value = 0;
         if (string.IsNullOrWhiteSpace(line)) return false;
         Match m = ParadigmLine().Match(line);
         if (!m.Success) return false;
+        if (m.Groups["source"].Success
+            && !string.Equals(m.Groups["source"].Value.Trim(), "granted", StringComparison.OrdinalIgnoreCase))
+            return false;
         return int.TryParse(m.Groups["flag"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out flag)
             && flag > 0
             && int.TryParse(m.Groups["value"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
