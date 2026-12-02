@@ -480,6 +480,60 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task AListedMonsterNothingFights_WithTheFlagMoved_IsConfirmedWithinTheSettle_NotAfterTheFightWindow()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.WalkThere();
+        Assert.Single(_w.Engaged);
+        _w.ServerFlags[RatFlag] = 1;              // the kill counted; a stale roster still lists it
+
+        for (int i = 0; i < 5; i++) _w.Wait(Poll);   // ten seconds, a poll at a time
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Single(_w.Engaged);
+    }
+
+    [Fact]
+    public async Task AListedMonsterNothingFights_WithTheFlagUnmoved_EngagesOnceMore_ThenPausesSayingSo()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.WalkThere();
+
+        for (int i = 0; i < 15; i++) _w.Wait(Poll);  // thirty seconds, well inside the five-minute FightWindow
+
+        Assert.Equal(2, _w.Engaged.Count);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("the fight with rat king was left 2 time(s) without the kill counting", _w.Status.Reason);
+    }
+
+    [Fact]
+    public async Task AFightTheEngineReallyHas_IsNotCutShortByTheSettle()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.Fighting = true;
+        _w.SurvivalBusy = "in combat";
+        _w.WalkThere();
+        int reads = _w.Reads;
+
+        for (int i = 0; i < 30; i++) _w.Wait(Poll);  // a minute-long fight, a poll at a time
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(reads, _w.Reads);            // no read cut it short
+        Assert.Empty(_w.Engaged);
+
+        _w.Present.Remove(RatKing);
+        _w.Fighting = false;
+        _w.SurvivalBusy = null;
+        _w.ServerFlags[RatFlag] = 1;
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
     public async Task AKillWithoutCredit_IsNotTakenForProgress_AndAnAbsentBossPauses()
     {
         _w.Present.Add(RatKing);

@@ -35,6 +35,10 @@ public sealed class QuestRunner
     // How long the run waits for combat / rest / flight to finish before it acts.
     public TimeSpan SurvivalWindow { get; set; } = TimeSpan.FromMinutes(5);
     public TimeSpan FightWindow { get; set; } = TimeSpan.FromMinutes(5);
+    // How long a kill step's monster may stay listed with nothing fighting it before the
+    // run reads the flag: a roster can list a monster already dead (a misread line), and
+    // the kill may have counted.
+    public TimeSpan QuietFightWindow { get; set; } = TimeSpan.FromSeconds(6);
     public TimeSpan TravelWindow { get; set; } = TimeSpan.FromMinutes(20);
     // A buy's or a give's item to arrive.
     public TimeSpan ItemWindow { get; set; } = TimeSpan.FromSeconds(6);
@@ -79,6 +83,7 @@ public sealed class QuestRunner
     private Action? _onInventory;
     private int _readTries;
     private DateTimeOffset _fightStarted;
+    private DateTimeOffset? _quietSince;
     private string _fighting = string.Empty;
 
     // What Start disclosed: a run buys and hands over only these.
@@ -804,6 +809,7 @@ public sealed class QuestRunner
         _stepTries[step.SetsValue] = _stepTries.GetValueOrDefault(step.SetsValue) + 1;
         _fighting = name;
         _fightStarted = _p.Now();
+        _quietSince = null;
         _action = $"fighting {name}";
         _p.Log?.Info(LogCategory, engage
             ? $"Step {step.Text}: engaging {name}."
@@ -850,7 +856,26 @@ public sealed class QuestRunner
     private void WatchFight(QuestRunStep step)
     {
         bool targetHere = step.Monsters.Any(m => _p.MonsterHere(m) is not null);
-        if (targetHere || _p.SurvivalBusy() is not null)
+        bool engineBusy = _p.Fighting() || _p.SurvivalBusy() is not null;
+
+        // Listed, but nothing is fighting it: after a short settle the flag decides,
+        // through the same confirming read as a fight that ended (a spent try goes back
+        // through Advance), rather than the whole FightWindow on a monster nobody fights.
+        if (targetHere && !engineBusy)
+        {
+            _quietSince ??= _p.Now();
+            if (_p.Now() - _quietSince >= QuietFightWindow)
+            {
+                _p.Log?.Info(LogCategory, $"{_fighting} is listed but nothing is fighting it — reading the flag.");
+                _phase = QuestRunPhase.Confirming;
+                _readTries = 0;
+                ConfirmRead();
+                return;
+            }
+        }
+        else _quietSince = null;
+
+        if (targetHere || engineBusy)
         {
             if (_p.Now() - _fightStarted > FightWindow)
             {
