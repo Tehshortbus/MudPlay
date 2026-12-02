@@ -18,6 +18,7 @@
 - A key hunt patrols the droppers' lairs nearest the door and leaves an empty one at once; it no longer waits in rooms the monster only wanders through
 - A key hunt counts every dropper killed, and picks the key up wherever it lands, whatever Auto-Get is set to
 - A quest run's preview names a teleport its walks need and offers it for that run only; left unticked, the run pauses before that walk and asks
+- A quest run pauses at once, with the game's reason, when the game refuses its attack (evil warnings on); the preview names such a kill before Start
 
 ## 3.214.6
 

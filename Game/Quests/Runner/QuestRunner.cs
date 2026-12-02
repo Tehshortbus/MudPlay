@@ -865,7 +865,7 @@ public sealed class QuestRunner
             return;
         }
         WhenIdle(() => WhenPresent(fight, n => FightOrWatch(fight, n), _p.Now(),
-            () => Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — Resume to look again")), _p.Now());
+            () => Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — {ComeBackIn}")), _p.Now());
     }
 
     // The fight a kill source asks for, in the shape the kill step's fight code reads.
@@ -1344,6 +1344,13 @@ public sealed class QuestRunner
 
     // ----- Acting ------------------------------------------------------------------------------
 
+    // What to do about a monster that isn't in its room. Anomaly brings a room's own
+    // monster back only as a character walks in, once its timer allows, never under one
+    // standing there (GAME_MECHANICS "NPC-placed monsters", "Lair respawn timers"): a
+    // Resume from inside the room would only look at the same empty room again.
+    private const string ComeBackIn =
+        "it comes back only as someone walks into its room, once its timer allows: walk out and back in, then Resume";
+
     private void Act(QuestRunStep step)
     {
         _phase = QuestRunPhase.Acting;
@@ -1356,7 +1363,7 @@ public sealed class QuestRunner
         {
             if (step.Kind == QuestRunStepKind.RoomCommand) Fire(step);
             else WhenPresent(step, _ => Fire(step), _p.Now(),
-                () => Pause($"{MonsterNames(step)} isn't here (not spawned yet, or gone) — Resume to look again"));
+                () => Pause($"{MonsterNames(step)} isn't here (not spawned yet, or gone) — {ComeBackIn}"));
         }, _p.Now());
     }
 
@@ -1387,7 +1394,7 @@ public sealed class QuestRunner
                     ReadThen(movedSince =>
                 {
                         if (!movedSince)
-                            Pause($"{MonsterNames(step)} isn't here (not spawned yet, or killed by someone else) — Resume to look again");
+                            Pause($"{MonsterNames(step)} isn't here (not spawned yet, or killed by someone else) — {ComeBackIn}");
                     });
                 }), _p.Now());
         });

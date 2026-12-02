@@ -3658,7 +3658,7 @@ Do the step yourself, then press **Resume**: the run reads the flag from the ser
 
 **It holds, or ends**
 
-- **Pauses** (Resume re-reads the flag and carries on): no reading from the server; another walk, a Loop or Auto-Lair owns movement; Auto-All is off; the character has been busy staying alive for five minutes; the NPC or monster isn't there after half a minute; an attack the game refuses (with its line); a fight over five minutes or a walk over twenty; a place the walker can't reach (with its reason); a price above what was shown, money short, or a shop's refusal; a step tried twice without the flag moving.
+- **Pauses** (Resume re-reads the flag and carries on): no reading from the server; another walk, a Loop or Auto-Lair owns movement; Auto-All is off; the character has been busy staying alive for five minutes; the NPC or monster isn't there after half a minute (it comes back only as someone walks into its room, once its timer allows, so walk out and back in before you Resume; Commander Markus stays dead for 42 minutes to an hour after a kill); an attack the game refuses (with its line); a fight over five minutes or a walk over twenty; a place the walker can't reach (with its reason); a price above what was shown, money short, or a shop's refusal; a step tried twice without the flag moving.
 - **After a disconnect** the run is held. Reconnect, press **Revalidate** (it checks the character, the room, the inventory and the flag again), then **Resume**. It never resumes by itself.
 - **Stops**: you press Stop, the character dies, or the character, realm or game-data set changes.
 - **Fails** (Start again to retry): the flag reads lower than it did, or a hand-in's items went and the flag didn't move.
