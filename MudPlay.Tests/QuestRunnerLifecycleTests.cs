@@ -74,6 +74,33 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task ADoorWhoseKeyNothingYields_PausesTheRun_WithoutAWalk()
+    {
+        await _w.Runner.StartAsync(VaultFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("no route to 1/6", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Empty(_w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task WithTheKeyHeld_TheRunWalksThroughTheDoor()
+    {
+        _w.Carry("vault key");
+        _w.Respond["open chest"] = () => _w.ServerFlags[VaultFlag] = 1;
+
+        await _w.Runner.StartAsync(VaultFlag, 0);
+        Assert.Equal(Vault, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(new[] { "open chest" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
     public async Task PauseThenResume_ReadsTheFlagAgainBeforeCarryingOn()
     {
         await _w.Runner.StartAsync(RingFlag, 0);

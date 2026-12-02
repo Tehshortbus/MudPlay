@@ -25,7 +25,7 @@ namespace MudPlay.Tests;
 //
 //   1/5 Rat Lair (rat king #7)
 //    |N
-//   1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room ─E─ 1/4 Ring Shop
+//   1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room ─E─ 1/4 Ring Shop ─E(vault key)─ 1/6 Vault
 //
 // Flag 900, "The Silver Ring" (complete at 3):
 //   to 1  `ask annora quest`  (gives the sealed letter)
@@ -34,6 +34,8 @@ namespace MudPlay.Tests;
 // Flag 901, "Rat King" (complete at 1): the rat king's death runs the step.
 // Flag 902, "Lost Note" (complete at 1): its one step traces to nothing a run can do.
 // Flag 903, "Annora's Gift" (complete at 1): `ask annora gift`, with or without the ring.
+// Flag 904, "The Vault" (complete at 1): `open chest` in the vault, behind a door only the
+// vault key opens (nothing sells or hands it over).
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -41,13 +43,16 @@ internal sealed class QuestRunWorld : IDisposable
     public static readonly RoomKey LeverRoom = new(1, 3);
     public static readonly RoomKey RingShop = new(1, 4);
     public static readonly RoomKey Lair = new(1, 5);
+    public static readonly RoomKey Vault = new(1, 6);
 
     public const int RingFlag = 900;
     public const int RatFlag = 901;
     public const int LostFlag = 902;
     public const int GiftFlag = 903;
+    public const int VaultFlag = 904;
     public const int Ring = 300;
     public const int Letter = 301;
+    public const int VaultKey = 302;
     public const int Annora = 5;
     public const int RatKing = 7;
 
@@ -60,9 +65,11 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "1/4", "W": "1/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 4, "Name": "Ring Shop", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "0", "S": "0", "E": "0", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "0", "S": "0", "E": "1/6 (Item: 302)", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 5, "Name": "Rat Lair", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 7,
-            "N": "0", "S": "1/1", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            "N": "0", "S": "1/1", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 6, "Name": "Vault", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/4", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
@@ -77,7 +84,8 @@ internal sealed class QuestRunWorld : IDisposable
 
     private const string Items = """
         [ { "Number": 300, "Name": "silver ring" },
-          { "Number": 301, "Name": "sealed letter" } ]
+          { "Number": 301, "Name": "sealed letter" },
+          { "Number": 302, "Name": "vault key" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
@@ -96,6 +104,7 @@ internal sealed class QuestRunWorld : IDisposable
         // checks pass, so the ring is taken only by a character who has one.
         (7041, "text 7042", "Textblock #7000"),
         (7042, "failability 903:checkitem 300:takeitem 300:giveability 903 1\nfailability 903:giveability 903 1", "Textblock #7041"),
+        (7050, "open chest:failability 904:giveability 904 1", "Room 1/6"),
     };
 
     private readonly string _root;
@@ -108,6 +117,9 @@ internal sealed class QuestRunWorld : IDisposable
     public RoomTracker Tracker { get; }
     public MovementCoordinator Coordinator { get; } = new();
     public AutoWalkManager Walker { get; }
+    public ProfileService Profile { get; } = TestProfiles.Loaded();
+    // The walker's gates read the pack, as the client's do.
+    public MovementFilter Filter { get; }
     public RoomSearchService RoomSearch { get; }
     public MessageRouter Router { get; } = new();
     public InventoryManager Inventory { get; } = new();
@@ -166,7 +178,12 @@ internal sealed class QuestRunWorld : IDisposable
         Graph.OnActiveSetChanged("alpha");
         Bfs = new BfsMapper(Graph);
         Tracker = new RoomTracker(Graph);
-        Walker = new AutoWalkManager(Graph, Bfs, Tracker, Coordinator, new WalkAroundRoomsFilter(null, new HashSet<RoomKey>()));
+        Filter = new MovementFilter(Profile)
+        {
+            InventoryReadyProbe = () => Inventory.IsLoaded,
+            ItemCarriedProbe = id => Carried(id) > 0,
+        };
+        Walker = new AutoWalkManager(Graph, Bfs, Tracker, Coordinator, Filter);
         Walker.SetWireSender(_ => { });
         RoomSearch = new RoomSearchService(Graph, Cache, Bfs, new RoomBlacklistStore());
 
@@ -184,7 +201,11 @@ internal sealed class QuestRunWorld : IDisposable
         {
             GameData = Cache,
             QuestFor = (flag, step) => QuestCrawler.Crawl(Cache, null).FirstOrDefault(q => q.Flag == flag && q.Step == step) is { } q
-                ? new QuestRunTarget(q, flag switch { RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", _ => "Lost Note" },
+                ? new QuestRunTarget(q, flag switch
+                {
+                    RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
+                    _ => "Lost Note",
+                },
                     q.CompleteValue)
                 : null,
             Ineligible = q => QuestEligibilityResolver.IsIneligible(q, ClassId, null, null, true, true, true)
@@ -196,8 +217,9 @@ internal sealed class QuestRunWorld : IDisposable
             OnAnomaly = () => OnAnomaly,
             Identity = () => Identity,
             CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
-            Distance = (a, b) => Bfs.DistanceBetween(a, b),
-            WalkTo = key => Walker.WalkTo(key, planThroughAcquirableGates: true),
+            Distance = (a, b) => Bfs.DistanceBetween(a, b, Filter),
+            // The walk AppServices makes when the way needs nothing fetched.
+            WalkTo = key => Walker.WalkTo(key),
             WalkDestination = () => Walker.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,
@@ -207,7 +229,7 @@ internal sealed class QuestRunWorld : IDisposable
             MonsterHere = id => Present.Contains(id) ? Cache.FindNameByNumber("Monsters", id) : null,
             Engage = name => Engaged.Add(name),
             Send = Send,
-            CarriedCount = id => Cache.FindNameByNumber("Items", id) is { } name ? Inventory.Snapshot.PackCount(name) : 0,
+            CarriedCount = Carried,
             InventoryLoaded = () => Inventory.IsLoaded,
             RefreshInventory = () => InventoryRefreshes++,
             SpendableCopper = () => Spendable,
@@ -229,6 +251,9 @@ internal sealed class QuestRunWorld : IDisposable
     }
 
     public int? ClassId { get; set; }
+
+    public int Carried(int itemId) =>
+        Cache.FindNameByNumber("Items", itemId) is { } name ? Inventory.Snapshot.PackCount(name) : 0;
 
     // The server's answer to `abil <flag>`: Anomaly's granted row, `0000` for a flag it
     // grants nothing for. The package, when it is the source, comes ahead of it.
