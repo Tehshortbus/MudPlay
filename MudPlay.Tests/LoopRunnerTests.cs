@@ -3072,10 +3072,42 @@ public sealed class LoopRunnerTests : IDisposable
         Assert.Null(h.Runner.LapWaitUnderWay);
     }
 
-    // A lap joined partway along a leg isn't timed, so its lap wait doesn't hold
-    // (user, 2026-10-27).
+    // Session Stats' resets start the lap clock over (user, 2026-12-02), so the lap
+    // time shown and the one a lap wait reads are one clock: a wait under way holds
+    // until the restarted clock reaches it, and the lap the reset fell in isn't counted.
     [Fact]
-    public void LapWait_OnALapJoinedPartwayRound_IsSkipped()
+    public void RestartLapClock_AWaitUnderWayHoldsByTheNewClock_AndTheLapIsntCounted()
+    {
+        ManualClock clock = new();
+        Harness h = NewHarness(clock: clock);
+        h.Tracker.SetLocated(new RoomKey(1, 1));
+        Loop loop = new("lap", new[]
+        {
+            new LoopWaypoint(new RoomKey(1, 1)),
+            new LoopWaypoint(new RoomKey(1, 2)) { LapWaitMs = 10_000 },
+        });
+        h.Runner.Start(loop);
+        clock.Advance(TimeSpan.FromSeconds(4));
+        h.Tracker.NoteRoomObserved(new RoomObservation("B",
+            new HashSet<Direction> { Direction.N, Direction.S }));
+        Assert.Equal(TimeSpan.FromSeconds(6), h.Runner.CommandDelayRemaining);
+
+        h.Runner.RestartLapClock();
+
+        Assert.Equal(TimeSpan.Zero, h.Runner.CurrentLapTime);
+        Assert.Equal(TimeSpan.FromSeconds(10), h.Runner.CommandDelayRemaining);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        RunCommandDelay(h);
+        h.Tracker.NoteRoomObserved(new RoomObservation("A",
+            new HashSet<Direction> { Direction.N }));
+        Assert.Equal(0, h.Runner.CompletedLaps);
+        Assert.Empty(h.Runner.LapHistory);
+    }
+
+    // A lap wait holds on every lap (user, 2026-12-02). A lap joined partway along a
+    // leg isn't counted, and its wait reads the lap clock from the join.
+    [Fact]
+    public void LapWait_OnALapJoinedPartwayRound_HoldsFromTheJoin()
     {
         ManualClock clock = new();
         Harness h = NewHarness(clock: clock);
@@ -3083,15 +3115,17 @@ public sealed class LoopRunnerTests : IDisposable
         Loop loop = new("lap", new[]
         {
             new LoopWaypoint(new RoomKey(1, 1)),
-            new LoopWaypoint(new RoomKey(1, 3)) { LapWaitMs = 600_000 },
+            new LoopWaypoint(new RoomKey(1, 3)) { LapWaitMs = 10_000 },
         });
         h.Runner.Start(loop);
         Assert.Equal("n\r", Encoding.Latin1.GetString(Assert.Single(h.Sent)));
 
+        clock.Advance(TimeSpan.FromSeconds(2));
         h.Tracker.NoteRoomObserved(new RoomObservation("C", new HashSet<Direction> { Direction.S }));
 
-        Assert.Null(h.Runner.LapWaitUnderWay);
-        Assert.Equal("s\r", Encoding.Latin1.GetString(h.Sent[^1]));
+        Assert.NotNull(h.Runner.LapWaitUnderWay);
+        Assert.Equal(TimeSpan.FromSeconds(8), h.Runner.CommandDelayRemaining);
+        Assert.Single(h.Sent);
     }
 
     // ----- PR C: lap timing + ReachedFirstWaypoint ---------------------
@@ -3214,6 +3248,43 @@ public sealed class LoopRunnerTests : IDisposable
         Assert.Equal(new RoomKey(1, 1), h.Runner.CircleStartRoom);
         Assert.Equal(1, h.Runner.CurrentIndex);                       // B's step, the move back to A
         Assert.Equal("s\r", Encoding.Latin1.GetString(h.Sent[0]));
+    }
+
+    // Report paradigm-20261202-152742: an auto-train trip that was tried and called
+    // off at once stopped and resumed the loop every lap, and the resume wiped the
+    // lap count and history and restarted the lap clock, so the run was always on
+    // lap 1 and a lap wait read the lap from the resume. The trip is part of the lap.
+    [Fact]
+    public void ResumeAfterDetour_KeepsTheRunsLaps_AndTheLapClock()
+    {
+        ManualClock clock = new();
+        Harness h = NewHarness(clock: clock);
+        h.Tracker.SetLocated(new RoomKey(1, 1));
+        h.Runner.Start(AbCycle());
+        clock.Advance(TimeSpan.FromSeconds(5));
+        h.Tracker.NoteRoomObserved(new RoomObservation("B",
+            new HashSet<Direction> { Direction.N, Direction.S }));
+        h.Tracker.NoteRoomObserved(new RoomObservation("A",
+            new HashSet<Direction> { Direction.N }));
+        Assert.Equal(1, h.Runner.CompletedLaps);
+
+        clock.Advance(TimeSpan.FromSeconds(3));
+        h.Tracker.NoteRoomObserved(new RoomObservation("B",
+            new HashSet<Direction> { Direction.N, Direction.S }));
+        h.Runner.Stop("trainer detour", willResume: true);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        h.Tracker.SetLocated(new RoomKey(1, 2));
+        Assert.True(h.Runner.ResumeAfterDetour(AbCycle()));
+
+        Assert.Equal(1, h.Runner.CompletedLaps);
+        Assert.Equal(TimeSpan.FromSeconds(5), Assert.Single(h.Runner.LapHistory));
+        Assert.Equal(TimeSpan.FromSeconds(4), h.Runner.CurrentLapTime);
+
+        clock.Advance(TimeSpan.FromSeconds(2));
+        h.Tracker.NoteRoomObserved(new RoomObservation("A",
+            new HashSet<Direction> { Direction.N }));
+        Assert.Equal(2, h.Runner.CompletedLaps);
+        Assert.Equal(TimeSpan.FromSeconds(6), h.Runner.LapHistory[^1]);
     }
 
     [Fact]

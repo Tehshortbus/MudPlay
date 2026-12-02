@@ -592,6 +592,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         _activityTracker.Reset();
         _hpMaTracker.Reset();
         _lapBase = _runner.CompletedLaps;
+        RestartLapReadout();
     }
 
     // Per-section resets, one per collapsible. Each wipes only its own section's
@@ -610,6 +611,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         _timeTracker.Reset();
         _activityTracker.ResetMovement();
         _lapBase = _runner.CompletedLaps;
+        RestartLapReadout();
         OnPropertyChanged(nameof(LapCount));
         OnPropertyChanged(nameof(LastLapText));
         OnPropertyChanged(nameof(AverageLapText));
@@ -713,6 +715,12 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         ? Fmt(TimeSpan.FromTicks((long)RecentLaps.Average(t => t.Ticks)))
         : "—";
     public string CurrentLapText => IsLoopRunning ? Fmt(_runner.CurrentLapTime) : "—";
+
+    private void RestartLapReadout()
+    {
+        _runner.RestartLapClock();
+        OnPropertyChanged(nameof(CurrentLapText));
+    }
     public string LapStartRoomText => _runner.CircleStartRoom is { } k
         ? (_graph.GetRoom(k) is { } r ? $"{r.DisplayName} · {k}" : k.ToString())
         : "—";

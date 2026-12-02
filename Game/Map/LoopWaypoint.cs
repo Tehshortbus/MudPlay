@@ -53,9 +53,9 @@ public sealed class LoopWaypoint
 
     // Wait here, after Command if there is one, until the current lap has run this
     // many milliseconds, so a lap never comes round sooner (a lair's respawn, say).
-    // 0 = no wait. Skipped on a lap that isn't counted (a run joined partway round
-    // has no lap clock to read). Independent of DelayMs, which counts from the
-    // command, not from the lap's start.
+    // 0 = no wait. Held on every lap; a run joined partway round reads its first
+    // lap from the join. Independent of DelayMs, which counts from the command, not
+    // from the lap's start.
     public long LapWaitMs { get; set; }
 
     // "When starting this loop, always go to this room first": a fresh start walks
