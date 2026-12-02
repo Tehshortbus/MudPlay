@@ -287,6 +287,74 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task AKillStep_WhoseMonsterAttacksOnSight_IsWatched_NotWaitedOut()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.Fighting = true;                       // it jumps the character as the walk arrives
+        _w.SurvivalBusy = "in combat";
+        _w.WalkThere();
+        Assert.Empty(_w.Engaged);                 // the engine already has the fight
+        Assert.Equal("fighting rat king", _w.Status.Action);
+
+        _w.Present.Remove(RatKing);
+        _w.Fighting = false;
+        _w.SurvivalBusy = null;
+        _w.ServerFlags[RatFlag] = 1;
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Empty(_w.Engaged);
+    }
+
+    [Fact]
+    public async Task AKillStep_WhoseMonsterDiedOnTheWayIn_IsConfirmedWithoutAPause()
+    {
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.ServerFlags[RatFlag] = 1;              // killed in the doorway, this character credited
+
+        _w.WalkThere();
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Empty(_w.Engaged);
+    }
+
+    [Fact]
+    public async Task AKillStep_WhoseMonsterIsAbsent_ReadsTheFlagAgain_ThenPauses()
+    {
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.WalkThere();
+        int reads = _w.Reads;                     // the read at Start and the one on arrival
+
+        _w.Wait(_w.Runner.PresenceWindow + Poll + Poll);
+
+        Assert.Equal(reads + 1, _w.Reads);        // and one more before the pause
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("rat king isn't here", _w.Status.Reason);
+        Assert.Empty(_w.Engaged);
+    }
+
+    [Fact]
+    public async Task AFightLeftWithoutTheKill_PausesSayingSo()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.WalkThere();
+        _w.Present.Remove(RatKing);               // the character fled the room
+        _w.Wait(Poll);
+        _w.Present.Add(RatKing);                  // back, and it is still there
+        _w.Wait(Settle);
+        Assert.Equal(2, _w.Engaged.Count);
+        _w.Present.Remove(RatKing);               // fled again
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("the fight with rat king was left 2 time(s) without the kill counting", _w.Status.Reason);
+    }
+
+    [Fact]
     public async Task AKillWithoutCredit_IsNotTakenForProgress_AndAnAbsentBossPauses()
     {
         _w.Present.Add(RatKing);

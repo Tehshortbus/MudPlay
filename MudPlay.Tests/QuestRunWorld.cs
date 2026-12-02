@@ -143,6 +143,8 @@ internal sealed class QuestRunWorld : IDisposable
     public HashSet<int> Present { get; } = new();
     public List<string> Engaged { get; } = new();
     public string? SurvivalBusy { get; set; }
+    // The combat engine has a fight (in the client this also makes SurvivalBusy "in combat").
+    public bool Fighting { get; set; }
     public string? MovementBusy { get; set; }
     public bool AutoCombatOn { get; set; } = true;
     public bool OnAnomaly { get; set; } = true;
@@ -225,6 +227,7 @@ internal sealed class QuestRunWorld : IDisposable
             MovementBusy = () => MovementBusy,
             RouteFetches = (from, to) => RouteFetches.TryGetValue((from, to), out int[]? ids) ? ids : Array.Empty<int>(),
             SurvivalBusy = () => SurvivalBusy,
+            Fighting = () => Fighting,
             AutoCombatOn = () => AutoCombatOn,
             MonsterHere = id => Present.Contains(id) ? Cache.FindNameByNumber("Monsters", id) : null,
             Engage = name => Engaged.Add(name),

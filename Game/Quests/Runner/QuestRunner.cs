@@ -458,8 +458,11 @@ public sealed class QuestRunner
         int tries = _stepTries.GetValueOrDefault(step.SetsValue);
         if (tries >= MaxStepTries)
         {
-            Pause(string.Create(CultureInfo.InvariantCulture,
-                $"{step.Text} was tried {tries} time(s) and flag {plan.Flag} stayed at {reading.Stage}: refused, or its conditions aren't met"));
+            Pause(step.Kind == QuestRunStepKind.Kill
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"the fight with {MonsterNames(step)} was left {tries} time(s) without the kill counting (fled, driven off, or no credit); flag {plan.Flag} stayed at {reading.Stage}")
+                : string.Create(CultureInfo.InvariantCulture,
+                    $"{step.Text} was tried {tries} time(s) and flag {plan.Flag} stayed at {reading.Stage}: refused, or its conditions aren't met"));
             return;
         }
 
@@ -690,26 +693,69 @@ public sealed class QuestRunner
     private void Act(QuestRunStep step)
     {
         _phase = QuestRunPhase.Acting;
-        if (step.Kind == QuestRunStepKind.Kill && !_p.AutoCombatOn())
+        if (step.Kind == QuestRunStepKind.Kill)
         {
-            Pause($"Auto-combat is off: turn it on and Resume, or kill {MonsterNames(step)} yourself; the flag read confirms it");
+            ActKill(step);
             return;
         }
         WhenIdle(() =>
         {
-            switch (step.Kind)
-            {
-                case QuestRunStepKind.RoomCommand:
-                    Fire(step);
-                    break;
-                case QuestRunStepKind.Ask:
-                    WhenPresent(step, _ => Fire(step), _p.Now());
-                    break;
-                case QuestRunStepKind.Kill:
-                    WhenPresent(step, name => Fight(step, name), _p.Now());
-                    break;
-            }
+            if (step.Kind == QuestRunStepKind.RoomCommand) Fire(step);
+            else WhenPresent(step, _ => Fire(step), _p.Now(),
+                () => Pause($"{MonsterNames(step)} isn't here (not spawned yet, or gone) — Resume to look again"));
         }, _p.Now());
+    }
+
+    // A step monster usually attacks on sight, so the combat engine is often fighting it
+    // by the time the run arrives: that fight is the step, and the run watches it rather
+    // than wait it out. A monster that isn't here may have died to this character on the
+    // way in, so the flag is read before the run waits for it, and again before it pauses.
+    private void ActKill(QuestRunStep step)
+    {
+        if (!_p.AutoCombatOn())
+        {
+            Pause($"Auto-combat is off: turn it on and Resume, or kill {MonsterNames(step)} yourself; the flag read confirms it");
+            return;
+        }
+        if (Here(step) is { } name)
+        {
+            FightOrWatch(step, name);
+            return;
+        }
+        ReadThen(moved =>
+        {
+            if (moved) return;
+            WhenIdle(() => WhenPresent(step, n => FightOrWatch(step, n), _p.Now(),
+                () => ReadThen(movedSince =>
+                {
+                    if (!movedSince)
+                        Pause($"{MonsterNames(step)} isn't here (not spawned yet, or killed by someone else) — Resume to look again");
+                })), _p.Now());
+        });
+    }
+
+    // Engage only from idle; a fight the engine already has is watched; resting or
+    // fleeing comes first, and the run looks again after.
+    private void FightOrWatch(QuestRunStep step, string name)
+    {
+        if (_p.Fighting())
+        {
+            Fight(step, name, engage: false);
+            return;
+        }
+        if (_p.SurvivalBusy() is not null)
+        {
+            WhenIdle(() => ActKill(step), _p.Now());
+            return;
+        }
+        Fight(step, name, engage: true);
+    }
+
+    private string? Here(QuestRunStep step)
+    {
+        foreach (int m in step.Monsters)
+            if (_p.MonsterHere(m) is { } name) return name;
+        return null;
     }
 
     private void Fire(QuestRunStep step)
@@ -725,17 +771,50 @@ public sealed class QuestRunner
         _p.Send(step.Command!);
     }
 
-    private void Fight(QuestRunStep step, string name)
+    private void Fight(QuestRunStep step, string name, bool engage)
     {
         _handInBaseline = new();
         _stepTries[step.SetsValue] = _stepTries.GetValueOrDefault(step.SetsValue) + 1;
         _fighting = name;
         _fightStarted = _p.Now();
         _action = $"fighting {name}";
-        _p.Log?.Info(LogCategory, $"Step {step.Text}: engaging {name}.");
+        _p.Log?.Info(LogCategory, engage
+            ? $"Step {step.Text}: engaging {name}."
+            : $"Step {step.Text}: combat already has {name} — watching the fight.");
         Publish();
         Arm(PollInterval, () => WatchFight(step));
-        _p.Engage(name);
+        if (engage) _p.Engage(name);
+    }
+
+    // A read for a kill step that may already be done: moved is true when the flag went
+    // up, and the run has gone on from it. Unknown or a fall ends here, as any read does.
+    private void ReadThen(Action<bool> then) => _ = ReadThenAsync(then);
+
+    private async Task ReadThenAsync(Action<bool> then)
+    {
+        if (_plan is not { } plan) return;
+        _phase = QuestRunPhase.Confirming;
+        _action = $"reading flag {plan.Flag}";
+        Publish();
+        int tick = ++_tick;
+        QuestFlagReading reading = await ReadAsync(plan.Flag).ConfigureAwait(true);
+        if (tick != _tick || !EpochHolds()) return;
+        int prior = _stage ?? 0;
+        if (!reading.IsKnown || reading.Stage < prior)
+        {
+            Advance(reading);
+            return;
+        }
+        _phase = QuestRunPhase.Acting;
+        if (reading.Stage > prior)
+        {
+            _p.Log?.Info(LogCategory, $"Confirmed: flag {plan.Flag} {prior} → {reading.Stage} ({reading.SourceText}).");
+            if (_step is { } step) _stepTries.Remove(step.SetsValue);
+            Advance(reading);
+            then(true);
+            return;
+        }
+        then(false);
     }
 
     // The fight is over when none of the step's monsters is in the room and nothing keeps
@@ -839,18 +918,18 @@ public sealed class QuestRunner
         Arm(PollInterval, () => WhenIdle(then, started));
     }
 
-    // A missing NPC or boss pauses the run after PresenceWindow; it never polls forever.
-    private void WhenPresent(QuestRunStep step, Action<string> then, DateTimeOffset started)
+    // A missing NPC or boss ends the wait after PresenceWindow (absent then decides);
+    // it never polls forever.
+    private void WhenPresent(QuestRunStep step, Action<string> then, DateTimeOffset started, Action absent)
     {
-        foreach (int m in step.Monsters)
-            if (_p.MonsterHere(m) is { } name)
-            {
-                then(name);
-                return;
-            }
+        if (Here(step) is { } name)
+        {
+            then(name);
+            return;
+        }
         if (_p.Now() - started > PresenceWindow)
         {
-            Pause($"{MonsterNames(step)} isn't here (not spawned yet, or killed by someone else) — Resume to look again");
+            absent();
             return;
         }
         if (_action != $"waiting for {MonsterNames(step)}")
@@ -858,7 +937,7 @@ public sealed class QuestRunner
             _action = $"waiting for {MonsterNames(step)}";
             Publish();
         }
-        Arm(PollInterval, () => WhenPresent(step, then, started));
+        Arm(PollInterval, () => WhenPresent(step, then, started, absent));
     }
 
     // Asks for a whole `i` (once the character isn't busy staying alive) and goes on

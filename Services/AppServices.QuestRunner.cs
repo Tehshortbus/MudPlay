@@ -45,6 +45,7 @@ public sealed partial class AppServices
         RouteFetches = QuestRouteItems,
 
         SurvivalBusy = QuestRunSurvivalBusy,
+        Fighting = () => CombatTracker.IsServerEngaged || CombatTracker.HasEngageableHostiles,
         AutoCombatOn = () => !AutoModeController.KillSwitchEngaged
             && ReadAutoModeFlag(d => d.AutoCombat) && !CombatSuppressedInCurrentRoom(),
         MonsterHere = id => RoomClassifier.Current?.Entities

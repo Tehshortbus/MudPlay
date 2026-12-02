@@ -47,6 +47,9 @@ public sealed class QuestRunPorts
     // ----- Combat and survival -------------------------------------------------
     // Why the character is busy keeping alive (fighting, resting, fleeing, Auto-All), or null.
     public required Func<string?> SurvivalBusy { get; init; }
+    // The combat engine is fighting, or has hostiles here to fight: a kill step watches
+    // that fight rather than engage.
+    public required Func<bool> Fighting { get; init; }
     // Auto-combat's master switch: a kill step runs only while it is on.
     public required Func<bool> AutoCombatOn { get; init; }
     // monster → its name as the live room view shows it, or null when it isn't here.
