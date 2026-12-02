@@ -1,5 +1,14 @@
 # Version history
 
+## 3.215.0
+
+- Quest Status can run one picked quest by itself on Anomaly: Auto-run… shows the plan, Start runs it, with Pause, Resume and Stop
+- A run checks each step against the quest flag the server reports, never a Complete box, a tick, a death or an item
+- Anomaly's ability package, when Active, marks quests and ticks checklists from its granted values
+- An `abil` reply gives a quest its value from the granted row only, not from worn or spell rows
+- Kill steps the engine runs are drafted as kills, with the room the monster stands in
+- `goodability` is read as the alignment gate it is
+
 ## 3.214.6
 
 - A class-only NPC transport names the class instead of its number
@@ -62,15 +71,6 @@
 - Items and stats you receive share one chip colour, apart from commands
 - A step's room no longer reads "no route" where a walk would find a way
 - Game Data → Quest Flags says what each flag is to the quests and places NPC lines
-
-## 3.210.0
-
-- Quest Status tab redesigned: a quest list with step progress and the next step, a detail pane, and a summary header
-- Quests sort onto Available, Not yet, Locked out and Done shelves, each saying why
-- Once your quest flags show an alignment path started, the other two paths read Locked out
-- Quest step rooms show by name with how far away they are; needed and gained items show as chips
-- Kill steps link a room for monsters that only appear when something summons them
-- Flags a quest sets mid-way, and passes an NPC hands out, no longer show as quests
 
 ## 3.209.18
 

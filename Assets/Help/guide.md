@@ -3587,14 +3587,69 @@ Alignment quests are gated separately: the three **Evil / Neutral / Good** check
 
 **Auto-detect completed quests from your flags.** Turn on **Settings → General → "Auto-detect completed quests from flags on login"** (off by default) and, on your first login of the day, MudPlay reads your live quest-flag values and ticks **Complete** on any quest whose flag has reached its finished value — then sends the availability announce, so a quest you've already done drops off the "now available" list. It runs **at most once per day** per character, so relogging later the same day doesn't re-fire the flag-read burst; the next day's first login checks again. Turning the checkbox on **while you're already playing** fires the check right away if it hasn't run yet today (it does nothing if you flip it at the character-select menu):
 
-**Each quest shows its flag as last read**, after its name: *flag 126 = 8* (hover it for when it was read). Its **Quest Flags** button opens the **Quest Flag Steps** window on that quest's flag, the same window a double-click in **Game Data → Quest Flags** opens: everything the game data's scripts do with the flag, step by step. One window serves every card; another card's button turns it to that quest's flag, and the same card's button again closes it when it's in front. Any read updates it: the login check, `@quest update`, `@quest <name|flag>`, or an `abil <flag>` you type yourself on Paradigm or Anomaly (on Stock, a `sys god <your name> abil`, with sys-god powers). A quest no read has reached yet shows no flag.
+**Each quest shows its flag as last read**, after its name: *flag 126 = 8* (hover it for when it was read). Its **Quest Flags** button opens the **Quest Flag Steps** window on that quest's flag, the same window a double-click in **Game Data → Quest Flags** opens: everything the game data's scripts do with the flag, step by step. One window serves every card; another card's button turns it to that quest's flag, and the same card's button again closes it when it's in front. Any read updates it: the login check, `@quest update`, `@quest <name|flag>`, or an `abil <flag>` you type yourself on Paradigm or Anomaly (on Stock, a `sys god <your name> abil`, with sys-god powers). On Anomaly, with the server's ability package (**Anomaly.Char.Abilities**) set to **Active**, the server's own values update it as they change, with nothing sent (see *Live server data (GMCP)*). A quest no read has reached yet shows no flag.
 
 A live flag read — that login check, `@quest update`, `@quest <name|flag>`, or an `abil` you type — also records how far you are through a quest you haven't finished: each quest step sets the flag to that step's number, so the checklist ticks every step up to the value read (a flag read of 7 ticks every step up to step 7). This works on the crawler's own checklist; a checklist you've rewritten in **Edit Quests…** keeps only your own ticks.
 
 - **Multi-tier alignment quests** complete each tier after its reward hand-in, the last line of its checklist (Evil tiers at `128(3)`, `(4)`, `(12)`, `(14)`) — so `128(17)` reads tiers 1–4 done and tier 5 still in progress, and `128(11)` leaves tier 3 open until its hand-in.
 - **It only queries quests you can complete at your current level** (not every quest in the realm), and alignment "check" helper flags — internal turn-in markers nested inside an alignment quest — are never treated as quests. It only ever *marks* complete; it never un-ticks a quest, so your manual state is safe.
 - **How it reads the flags** depends on the realm: on **Paradigm** it queries each not-yet-done quest's flag with `abil <flag>`; on **Stock** it uses the one-shot `sys god <name> abil`, which needs **sys-god powers** granted for the BBS (tick **Settings → BBS + Display → "Sysop god lives / abil"**) — without them the Stock sync is skipped.
+- **Which line of an `abil` reply counts.** A reply that lists the ability by source (`granted:`, `worn:`, `spells:`) is read from its `granted:` row only, so what an item or a spell adds is never taken for quest progress, and a reply with no `granted:` row reads as nothing. In a bare `abil` listing only the rows under **Race**, **Class** and **GrantedAbilities** count; those under **Worn Items** and **Spell effects** don't.
+- **On Anomaly the server can report the flags itself.** While the ability package is **Active**, its granted values mark quests complete and tick checklists the same one-way way a typed `abil` does, as soon as the server sends them. In **Shadow** or **Off** the package is not used for quests and the text reads above are the source. A flag the package doesn't list is one nothing grants; it is never recorded as a read of 0, and no mark is ever cleared by it.
 - **The value it looks for** is derived per quest by the crawl that builds the journal, and is shown and **editable** in **Edit Quests… → "Completes at flag value"**: leave it blank to use the crawl's guess, or set one the crawl can't derive (a quest with no finished flag, or one — like Perfect Stealth — that completes at value 0). The **Game Data → Quest Flags** browser shows each flag reference's **Step** next to its name.
+
+### Automatic quest runs (Anomaly)
+
+On an Anomaly server, MudPlay can carry **one quest you pick** through its steps: get what a step needs, walk to it, ask or type what sets it off, fight the monster a step needs dead, hand in, and go on to the next step, checking each one with the server before it moves on. It is **off until you start it**. Nothing runs until you press **Start** on a quest you chose, and it runs that one quest only.
+
+**Starting a run**
+
+1. Open the **Player Workshop** and its **Quest Status** tab.
+2. Press **Auto-run…** on the quest's card. MudPlay reads the quest's flag from the server and the **Automatic quest** strip at the top of the tab lays out what a run would do from where the server says you are:
+   - **Next actions**: the steps, in order;
+   - **Hands in**: every item a step takes from you;
+   - **Buys**: every item it would buy, where, and for how much;
+   - **Will pause at**: each step it can't do for you, with the reason.
+
+   Nothing has started yet. If the quest can't be run at all, the strip says why instead.
+3. Press **Start**. The strip now shows the run: the **objective** (the step, and the flag move it makes), what it is **doing**, the last value the server **confirmed** and where that came from, and **why** whenever it is paused or has ended. **Pause**, **Resume** and **Stop** sit beside it.
+
+**Where its progress comes from**
+
+- Only from the server, read fresh before the first action and again before the run goes past any step.
+- With the server's ability package (**Anomaly.Char.Abilities**) set to **Active** for the BBS, the run reads the package's *granted* value of the quest's flag. Otherwise it sends an `abil <flag>` and reads the reply's `granted:` row. The strip names which: *server ability package* or *abil text read*.
+- It never goes by the **Complete** box, a step tick, a death line, experience gained, or what is in your pack. On Anomaly a quest monster's death gives credit to the characters the server finds eligible in the room, so only the flag says whether a kill counted for you.
+
+**What a run does by itself**
+
+- Types a room command in the room the game data ties it to.
+- Asks an NPC by keyword, once it sees the NPC in the room.
+- Fights a step's monster with your own combat settings: it points the combat engine at the monster once, and only while **Auto-Combat** is on. Resting, healing and fleeing stay yours; the run sends nothing while the character is busy staying alive.
+- Hands in what a step takes. A hand-in is sent once. If the flag doesn't move, the run reads your whole inventory first: items gone with the flag unmoved ends the run, and it never hands the same items over twice on a guess.
+- Gets an item a step needs from the quest's own script lines, or buys it from a shop, at no more than the price and total it showed you, and never past **Keep on hand**.
+- Fetches a key or pass a route needs when the walker can come by it without a trade, and only if the preview listed it. One it didn't list pauses the run with the item's name; **Resume** is your agreement.
+- Keeps what it gathered for a hand-in out of **Auto-Sell** and **Auto-Discard** while it runs. It never sells or drops anything of yours to make room.
+
+**What it leaves to you (it pauses and says why)**
+
+- A step the game data doesn't tie to a command, a room or a monster.
+- A step several different script lines could set off (a class route, for example).
+- Quests that climb by adding to their flag, or that have no complete value (set one in **Edit Quests… → Completes at flag value**).
+- An item whose only sources are a chance drop, a summon, an NPC or room outside the quest, or a trade for several items.
+- **Daily, weekly and board tasks.** The server keeps those in its own ledger, not in a quest flag: use `quest`, `quest guide` and `read board` in the game. They are never planned or run from here.
+
+**It holds, or ends**
+
+- **Pauses** (Resume re-reads the flag and carries on): no reading from the server; another walk, a Loop or Auto-Lair owns movement; Auto-All is off; the character has been busy staying alive for five minutes; the NPC or monster isn't there after half a minute; a fight over five minutes or a walk over twenty; no route; a price above what was shown, money short, or a shop's refusal; a step tried twice without the flag moving.
+- **After a disconnect** the run is held. Reconnect, press **Revalidate** (it checks the character, the room, the inventory and the flag again), then **Resume**. It never resumes by itself.
+- **Stops**: you press Stop, the character dies, or the character, realm or game-data set changes.
+- **Fails** (Start again to retry): the flag reads lower than it did, or a hand-in's items went and the flag didn't move.
+
+**Important notes**
+
+- Start is refused while a Loop, Auto-Lair, an errand or another walk is under way. Stop that first.
+- **Pause** and **Stop** end only the run's own walk and timers. They never stop combat, healing, a flee, or a walk something else started.
+- The program log's **QuestRunner** entries say what the run decided and why; a bug report carries the run's state and the quest-flag source.
 
 ### Bosses
 
@@ -5309,6 +5364,8 @@ Some things still come from the game's own lines with a package active, because 
 
 
 Contract **1.1.0** also supplies inventory and worn items, shop stock, learned spells, active effects, abilities and party formation. Item and shop usability is the server's current reading. Spell damage and healing bands are **before target resistances**. Effect magnitude is the value of the effect, not a caster level; an unknown caster stays unknown. Item or draw tokens that cannot be mapped to a server spell keep their existing buff tracking. Party HP can be negative when someone is down.
+
+**Char.Abilities** also carries your quest progress. On **Active**, the *granted* part of each ability is what the server's own quest checks read, and MudPlay takes it as the quest flags' values: quests are marked complete (one way, never cleared) and checklists tick as the server sends changes, with nothing asked. The package's total also counts gear and spells and is never used for this. The package lists what you carry, so a quest you haven't started simply isn't in it; that is not a read of 0. On **Shadow** and **Off** the package gives quests nothing and `abil` reads stay the source (see *Quest Status* and *Automatic quest runs (Anomaly)*).
 
 **Inspect server data…** opens a read-only view of current snapshots. Enter an item number and choose **Item card** for static information or **Item usability** for the character's current eligibility. Cards survive room changes and are cleared on a full reset or item-card reset. Usability responses are discarded when your level or alignment changes; ask again afterwards. A shop's data expires when you leave its room; outside a shop its current reading is empty. Automatic buying still starts only after an explicit `list` readout. With **Shop.List** active, a `list` takes its stock from a fresh server list; if none arrives within 3 seconds, or the request fails, the shop's text table is read instead.
 
