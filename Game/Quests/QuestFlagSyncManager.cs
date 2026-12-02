@@ -267,8 +267,8 @@ public sealed class QuestFlagSyncManager
             : new List<QuestProgress>();
         var byKey = log.ToDictionary(p => (p.Flag, p.Step));
         int changed = 0;
-        IEnumerable<QuestFlagCompletion.Band> bands = QuestCrawler.Crawl(_gameData, _classId())
-            .Select(q => new QuestFlagCompletion.Band(q.Flag, q.Step, q.StepRangeStart));
+        List<QuestFlagCompletion.Band> bands = QuestCrawler.Crawl(_gameData, _classId())
+            .Select(q => new QuestFlagCompletion.Band(q.Flag, q.Step, q.StepRangeStart)).ToList();
         foreach ((QuestFlagCompletion.QuestKey key, int value) in QuestFlagCompletion.ResolveProgress(bands, observed))
         {
             if (!byKey.TryGetValue((key.Flag, key.Step), out QuestProgress? p))
@@ -284,8 +284,11 @@ public sealed class QuestFlagSyncManager
         if (changed > 0)
         {
             prof.QuestLog = log;
+            // Only the quests' own flags: the server's ability package hands over every
+            // granted ability, a class's among them.
+            HashSet<int> questFlags = bands.Select(b => b.Flag).ToHashSet();
             _log?.Info("QuestFlags", $"recorded flag progress on {changed} quest(s): "
-                + string.Join(", ", observed.Where(kv => kv.Value > 0).Select(kv => $"{kv.Key}={kv.Value}")));
+                + string.Join(", ", observed.Where(kv => kv.Value > 0 && questFlags.Contains(kv.Key)).Select(kv => $"{kv.Key}={kv.Value}")));
         }
         return changed;
     }
