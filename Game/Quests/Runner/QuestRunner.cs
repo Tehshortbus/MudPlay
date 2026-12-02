@@ -379,9 +379,11 @@ public sealed class QuestRunner
         if (Active) NeedRevalidation("disconnected — reconnect, revalidate, then Resume");
     }
 
+    // A profile load, realm or game-data change. The same character loaded again (a
+    // reconnect does that) is no change; the flag authority's reset holds the run then.
     public void OnIdentityChanged()
     {
-        if (Active) StopRun("the character or realm changed");
+        if (Active && _p.Identity() != _identity) StopRun("the character or realm changed");
     }
 
     // ----- Choosing the step -------------------------------------------------------------

@@ -1,0 +1,148 @@
+using MudPlay.Game.Map;
+using MudPlay.Game.Quests;
+using MudPlay.Game.Quests.Runner;
+
+namespace MudPlay.Services;
+
+// The quest runner's adapters: every port bound to the member the rest of the client
+// already uses for it, so a run walks with the walker, buys at the route cards' price,
+// reads the flag through the flag authority and engages through the @kill retarget.
+public sealed partial class AppServices
+{
+    private QuestRunner BuildQuestRunner() => new(new QuestRunPorts
+    {
+        GameData = GameData,
+
+        QuestFor = QuestRunTargetFor,
+        Ineligible = QuestRunIneligible,
+        MonsterRooms = id => RoomSearch.QuestKillRooms().TryGetValue(id, out IReadOnlyList<RoomKey>? rooms)
+            ? rooms : Array.Empty<RoomKey>(),
+
+        ReadFresh = QuestFlags.ReadFreshAsync,
+        Epoch = () => QuestFlags.Epoch,
+        OnAnomaly = () => QuestFlags.OnAnomaly,
+
+        Identity = () => Profile.CurrentProfileName is { } name
+            ? $"{Profile.CurrentBbsName}/{Profile.Current?.Realm}/{name}"
+            : null,
+        CurrentRoom = () => RoomTracker.State.CurrentRoom?.Key,
+        Distance = (a, b) => Bfs.DistanceBetween(a, b, Movement),
+
+        WalkTo = QuestRunWalk,
+        WalkDestination = () => Walker.Destination,
+        StopWalk = reason => Walker.Stop(reason),
+        MovementBusy = QuestRunMovementBusy,
+        RouteFetches = QuestRouteItems,
+
+        SurvivalBusy = QuestRunSurvivalBusy,
+        AutoCombatOn = () => !AutoModeController.KillSwitchEngaged
+            && ReadAutoModeFlag(d => d.AutoCombat) && !CombatSuppressedInCurrentRoom(),
+        MonsterHere = id => RoomClassifier.Current?.Entities
+            .FirstOrDefault(e => e.Kind == Game.Combat.EntityKind.Monster && e.MonsterNumber == id) is { RawName: { Length: > 0 } shown }
+            ? shown : null,
+        Engage = name => Combat.RetargetTo(name),
+
+        Send = cmd => SendGameCommand(cmd),
+        CarriedCount = CountItemHeld,
+        InventoryLoaded = () => Inventory.IsLoaded,
+        RefreshInventory = () => SendGameCommand("i"),
+        SpendableCopper = SpendableCopper,
+        ReserveCopper = copper => Movement.ReservedCopper = copper,
+        ShopOffers = QuestRunShopOffers,
+        ItemName = id => ItemNames.GetName(id),
+
+        ArmTimer = (delay, action) => _ = Task.Delay(delay)
+            .ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(action), TaskScheduler.Default),
+        Now = () => DateTimeOffset.Now,
+        Log = Log,
+    });
+
+    // The quest the journal shows under (flag, step) for this character's class, its
+    // journal title, and the value it reads complete at (the Quest editor's override first).
+    private QuestRunTarget? QuestRunTargetFor(int flag, int step)
+    {
+        int? classId = CompletedQuestBonuses.ResolveClassId(GameData, PlayerStats.Class);
+        if (QuestCrawler.Crawl(GameData, classId).FirstOrDefault(q => q.Flag == flag && q.Step == step) is not { } quest)
+            return null;
+        Models.Profile.QuestDefinition def = Quests.Resolve(flag, step);
+        return new QuestRunTarget(quest, ViewModels.CharacterWorkshop.QuestTextFormatter.Title(Quests, quest),
+            def.CompleteValueOverride ?? quest.CompleteValue);
+    }
+
+    // Why this character can't take the quest, by the journal's own rules (class, race,
+    // the alignment chain the player declared, the Quest editor's class limit, level).
+    private string? QuestRunIneligible(CrawledQuest quest)
+    {
+        Models.Profile.QuestDefinition def = Quests.Resolve(quest.Flag, quest.Step);
+        if (def.Blocked) return "it is marked blocked in Edit Quests";
+        int? classId = CompletedQuestBonuses.ResolveClassId(GameData, PlayerStats.Class);
+        int? raceId = GameData.FindRowByName("Races", PlayerStats.Race) is { } race
+            && race.TryGetProperty("Number", out GameValue n) && n.ValueKind == System.Text.Json.JsonValueKind.Number
+            && n.TryGetInt32(out int r) && r > 0 ? r : null;
+        Models.Profile.CharacterProfile? p = Profile.Current;
+        if (QuestEligibilityResolver.IsIneligible(quest, classId, raceId, def.ClassRestrict,
+                p?.QuestAlignGood ?? false, p?.QuestAlignNeutral ?? false, p?.QuestAlignEvil ?? false))
+            return "its class, race or alignment chain isn't this character's";
+        int level = def.RequiredLevel ?? quest.RequiredLevel;
+        return level > PlayerStats.Level ? $"it needs level {level}" : null;
+    }
+
+    // Seam A. What a quest run's walk from one room to another fetches on its way:
+    // nothing while a gate-free way exists (a run never buys a shortcut), else the gate
+    // items the walk can come by itself — a free hand-over, a shop, a guaranteed summon,
+    // never a trade.
+    private IReadOnlyList<int> QuestRouteItems(RoomKey from, RoomKey to)
+    {
+        if (RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, to) is not { HasFreeRoute: false } route)
+            return Array.Empty<int>();
+        return RouteChoicePlanner.SourceableGateItems(route.Requirements, DoorKeyHasUntradedSource);
+    }
+
+    private bool QuestRunWalk(RoomKey to)
+    {
+        if (RoomTracker.State.CurrentRoom?.Key is not { } here) return false;
+        IReadOnlyList<int> items = QuestRouteItems(here, to);
+        if (items.Count == 0) return Walker.WalkTo(to);
+        Log.Info(QuestRunner.LogCategory, $"walk {here} -> {to} fetches item(s) {string.Join(", ", items)} on the way");
+        return Walker.WalkTo(to, planThroughAcquirableGates: true, fetch: NewJourneyFetch(items));
+    }
+
+    // Movement that belongs to someone else: the master switch, a loop, Auto-Lair, an
+    // errand, or a walk under way. The run asks only before it starts a walk of its
+    // own, when none of its own is under way.
+    private string? QuestRunMovementBusy()
+    {
+        if (AutoModeController.KillSwitchEngaged) return "the master switch (Auto-All) being off";
+        if (AutoLair.IsActive) return "Auto-Lair";
+        if (ErrandOwnsWalk()) return "an errand (deposit or sell trip)";
+        if (ShopSpells.IsBusy) return "the spell-shop trip";
+        if (MovementControl.IsActive || Walker.State != WalkState.Idle) return "a loop or walk under way";
+        return null;
+    }
+
+    // What keeps the character busy staying alive: the run waits for it, and sends nothing meanwhile.
+    private string? QuestRunSurvivalBusy()
+    {
+        if (AutoModeController.KillSwitchEngaged) return "the master switch (Auto-All) is off";
+        if (Health.IsFleeing) return "fleeing";
+        if (CombatTracker.IsServerEngaged) return "in combat";
+        if (CombatTracker.HasEngageableHostiles) return "hostile monsters here";
+        if (Health.IsRecoveringRest || Health.RestInFlight) return "resting";
+        return null;
+    }
+
+    // Each shop that stocks the item, priced as the route cards price it.
+    private IReadOnlyList<QuestItemSource> QuestRunShopOffers(int itemId)
+    {
+        string? name = ItemNames.GetName(itemId);
+        if (string.IsNullOrWhiteSpace(name)) return Array.Empty<QuestItemSource>();
+        List<QuestItemSource> offers = new();
+        foreach (RoomKey room in ShopRoomsSellingItem(itemId))
+        {
+            string shop = RoomGraph.GetRoom(room)?.Name ?? $"the shop at {room}";
+            offers.Add(new QuestItemSource(QuestItemSourceKind.Buy, itemId, room, $"buy {name}", shop,
+                PathItemBuyCost(itemId, room)));
+        }
+        return offers;
+    }
+}

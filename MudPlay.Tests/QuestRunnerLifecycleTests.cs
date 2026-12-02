@@ -147,10 +147,22 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     {
         await _w.Runner.StartAsync(RingFlag, 0);
 
+        _w.Identity = "Test BBS/Realm/Someone Else";
         _w.Runner.OnIdentityChanged();
 
         Assert.Equal(QuestRunState.Stopped, _w.Status.State);
         Assert.Null(_w.Walker.Destination);
+    }
+
+    [Fact]
+    public async Task TheSameCharacterLoadedAgain_IsNoChange()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        _w.Runner.OnIdentityChanged();             // a reconnect reloads the same profile
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Hall, _w.Walker.Destination);
     }
 
     [Fact]

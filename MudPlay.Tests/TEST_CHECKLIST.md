@@ -3398,7 +3398,7 @@ How to keep it current:
 
 ### QuestRunnerLifecycleTests.cs
 - Covers: Game/Quests/Runner/QuestRunner (stops and holds) on QuestRunWorld
-- Checks: Stop ends only the run's own walk and leaves the player's; another engine's walk pauses the run and is left alone; Start is refused while movement is someone else's; Resume re-reads the flag first; a disconnect, or a flag-data reset mid-run, holds the run until RevalidateAfterReconnect and Resume, and a revalidation under another character stops it; a character change or a death stops it; nothing is sent while survival is busy, and a survival wait that never ends pauses after its window; a missing NPC or boss pauses after a bounded wait without polling on; a kill step needs auto-combat on, engages once through the combat engine, and is confirmed only by the flag (a kill without credit is not progress).
+- Checks: Stop ends only the run's own walk and leaves the player's; another engine's walk pauses the run and is left alone; Start is refused while movement is someone else's; Resume re-reads the flag first; a disconnect, or a flag-data reset mid-run, holds the run until RevalidateAfterReconnect and Resume, and a revalidation under another character stops it; a character change or a death stops it, the same character loaded again does not; nothing is sent while survival is busy, and a survival wait that never ends pauses after its window; a missing NPC or boss pauses after a bounded wait without polling on; a kill step needs auto-combat on, engages once through the combat engine, and is confirmed only by the flag (a kill without credit is not progress).
 - Why: quest runner brief (2026-12-01): stop/pause/disconnect/death rules, survival keeps priority, bounded waits.
 
 ### QuestRunnerTests.cs
