@@ -374,6 +374,16 @@ public sealed class QuestRunner
         Pause($"{g.Label} won't sell {wanted}: the game says it can't be afforded");
     }
 
+    // Any other answer to a `buy` that bought nothing (out of stock, not a ware here,
+    // more than can be carried, the engine's refusal, not a shop), while one of the
+    // run's buys is out. The game's own line is the reason: the run never sells or
+    // drops anything to make room.
+    public void OnBuyNotMade(string line)
+    {
+        if (_gathering is not { Kind: QuestItemSourceKind.Buy } g || !_gatherSent || _walkTarget is not null) return;
+        Pause($"{g.Label} didn't sell {ItemName(g.ItemId)}: the game said \"{line.Trim()}\"");
+    }
+
     public void OnPlayerDied()
     {
         if (Active) StopRun("the character died");

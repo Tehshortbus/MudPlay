@@ -228,6 +228,26 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Contains("spent 25/25 copper", _w.Runner.Describe());
     }
 
+    [Theory]
+    [InlineData("You cannot carry that much!")]
+    [InlineData("You cannot afford silver ring.")]
+    [InlineData("You cannot buy silver ring here!")]
+    public async Task ABuyTheGameRefuses_PausesNamingTheGamesReason_AndNothingIsSoldOrDropped(string refusal)
+    {
+        ServerPlaysTheRingQuest();
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Respond["buy silver ring"] = () => _w.Line(refusal);
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+
+        Assert.Equal(new[] { "buy silver ring" }, _w.Sent);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains(refusal.StartsWith("You cannot afford", StringComparison.Ordinal) ? "can't be afforded" : refusal,
+            _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+    }
+
     [Fact]
     public async Task APurchase_PausesWhenTheMoneyIsShort()
     {

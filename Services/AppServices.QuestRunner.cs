@@ -9,12 +9,15 @@ namespace MudPlay.Services;
 // reads the flag through the flag authority and engages through the @kill retarget.
 public sealed partial class AppServices
 {
-    // Also hooks the one input AppServices.cs doesn't forward: a whole `i` read, the
-    // only pack a run's hand-in decision rests on.
+    // Also hooks the inputs AppServices.cs doesn't forward: a whole `i` read (the only
+    // pack a run's hand-in decision rests on) and a `buy` that bought nothing for a
+    // reason other than the price.
     private QuestRunner BuildQuestRunner()
     {
         QuestRunner run = new(QuestRunPortsBound());
         Inventory.FullInventoryParsed += run.OnFullInventoryParsed;
+        Router.Subscribe(Patterns.KnownPatterns.UserBuyRefused, m => run.OnBuyNotMade(m.Text));
+        Router.Subscribe(Patterns.KnownPatterns.UserBuyNotInShop, m => run.OnBuyNotMade(m.Text));
         return run;
     }
 

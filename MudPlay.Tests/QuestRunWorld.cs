@@ -248,6 +248,8 @@ internal sealed class QuestRunWorld : IDisposable
         Walker.Event += Runner.OnWalkEvent;
         Inventory.Changed += Runner.OnInventoryChanged;
         Inventory.FullInventoryParsed += Runner.OnFullInventoryParsed;
+        Router.Subscribe(KnownPatterns.UserBuyFailed, m => Runner.OnBuyRefused(m.Groups[0]));
+        Router.Subscribe(KnownPatterns.UserBuyRefused, m => Runner.OnBuyNotMade(m.Text));
 
         Tracker.SetLocated(Square);
         Carry();
