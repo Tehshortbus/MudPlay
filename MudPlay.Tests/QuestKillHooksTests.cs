@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using MudPlay.Game.Map;
 using MudPlay.Game.Quests;
 using MudPlay.Services;
+using MudPlay.ViewModels.CharacterWorkshop;
 using Xunit;
 
 namespace MudPlay.Tests;
@@ -54,13 +56,15 @@ public sealed class QuestKillHooksTests : IDisposable
     private GameDataCache CacheWith(
         IEnumerable<Dictionary<string, object?>> monsters,
         IEnumerable<Dictionary<string, object?>> blocks,
-        IEnumerable<Dictionary<string, object?>>? spells = null)
+        IEnumerable<Dictionary<string, object?>>? spells = null,
+        IEnumerable<Dictionary<string, object?>>? items = null)
     {
         string dir = Path.Combine(_root, "test-set");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "Monsters.json"), JsonSerializer.Serialize(monsters));
         File.WriteAllText(Path.Combine(dir, "TBInfo.json"), JsonSerializer.Serialize(blocks));
         if (spells is not null) File.WriteAllText(Path.Combine(dir, "Spells.json"), JsonSerializer.Serialize(spells));
+        if (items is not null) File.WriteAllText(Path.Combine(dir, "Items.json"), JsonSerializer.Serialize(items));
         GameDataCache cache = new(_root);
         cache.SwitchSet("test-set");
         return cache;
@@ -79,6 +83,33 @@ public sealed class QuestKillHooksTests : IDisposable
         Assert.Equal(new[] { 63 }, step.KillHooks);
         Assert.Equal(new[] { 63 }, QuestKillTargets.Of(cache, step));
         Assert.Equal(new[] { 63 }, QuestKillHooks.For(cache)[13000]);
+    }
+
+    [Fact]
+    public void HookThatOnlyHandsAnItemOver_IsAGatherStep_DraftedAsKillWithTheItem()
+    {
+        // The line hands the troll tusk over while the flag is at 1 and moves nothing; the
+        // hand-in takes it, so the draft fetches it on the kill ahead of the hand-in.
+        GameDataCache cache = CacheWith(
+            new[] { Monster(69, "Troll Chief") },
+            new[]
+            {
+                Block(13100, "begin:failability 177:giveability 177 1", "Room 1/100"),
+                Block(13101, "checkability 177 1:testability 177 1:giveitem 802", "Monster #69"),
+                Block(13102, "return:checkability 177 1:takeitem 802:giveability 177 2", "Room 1/101"),
+            },
+            items: new[] { new Dictionary<string, object?> { ["Number"] = 802, ["Name"] = "troll tusk" } });
+
+        QuestStep gather = Assert.Single(QuestStepGraph.Build(cache, 177), s => s.Gathers);
+        Assert.Equal(new[] { 69 }, gather.KillHooks);
+
+        Dictionary<int, IReadOnlyList<RoomKey>> rooms = new() { [69] = new[] { new RoomKey(9, 69) } };
+        Assert.Equal(new[]
+        {
+            "[] (1/100) `begin`",
+            "[] (9/69) kill Troll Chief (troll tusk)",
+            "[] (1/101) (troll tusk required) `return`",
+        }, QuestTextFormatter.StepLines(cache, QuestCrawler.Crawl(cache, null).Single(q => q.Flag == 177), rooms));
     }
 
     [Fact]

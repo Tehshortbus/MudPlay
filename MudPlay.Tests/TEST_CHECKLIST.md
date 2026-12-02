@@ -3387,7 +3387,7 @@ How to keep it current:
 
 ### QuestKillHooksTests.cs
 - Covers: Game/Quests/QuestKillHooks, QuestKillTargets, QuestStepGraph (the hooks on a step), QuestFlagIndex's kill trigger
-- Checks: a block whose Called-From names a monster directly is that monster's kill hook unless the monster greets with the block or its keywords reach it; a block naming two monsters lists each once, in the order it names them; a Called-From the data cut short (`…, Monster #7+`) drops the token it stops on; a typed command off a monster is never a kill; the kill targets of a step are its death-chain monster first, then its hooks, each once; one monster's greeting and its hook with the same line are two steps.
+- Checks: a block whose Called-From names a monster directly is that monster's kill hook unless the monster greets with the block or its keywords reach it; a block naming two monsters lists each once, in the order it names them; a Called-From the data cut short (`…, Monster #7+`) drops the token it stops on; a typed command off a monster is never a kill; the kill targets of a step are its death-chain monster first, then its hooks, each once; one monster's greeting and its hook with the same line are two steps; a hook that only hands an item over (a gather step) drafts `kill <monster> (<item>)` at the monster's room ahead of the hand-in that takes the item.
 - Why: Anomaly's engine runs a quest block when its monster dies (the `QuestKillSteps` table, 68 rows on v1.0.4) and writes only `Monster #N` into the block's Called-From, so the checklist, the Quest Flags index and the step graph could not name the kill; Stock and Paradigm have none.
 
 ### QuestKillRoomsTests.cs
