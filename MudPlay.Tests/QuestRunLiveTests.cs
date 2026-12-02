@@ -15,9 +15,11 @@ namespace MudPlay.Tests;
 // the real walker, room search, inventory, flag probe and flag authority, and the runner
 // with its ports bound as AppServices binds them, but for one: Engage sends a plain
 // `attack <name>` instead of the combat engine's retarget, which needs too much of
-// AppServices to stand up here. So a run proves the orchestration, the confirmation by a
-// fresh flag read and personal kill credit; it does not prove the combat engine's
-// chooser. Shop offers are priced by ShopBuyCost, the helper AppServices prices them with.
+// AppServices to stand up here. With no combat engine and no health manager in the rig,
+// nothing fights on the character's behalf and nothing rests it: survival never holds
+// the run, and a kill step always engages once. So a run proves the orchestration, the
+// confirmation by a fresh flag read and personal kill credit; it does not prove the
+// combat engine's chooser or survival's priority (the unit worlds do). Shop offers are priced by ShopBuyCost, the helper AppServices prices them with.
 //
 // Environment: MUDPLAY_QUESTRUN_HOST (loopback only) / _PORT; MUDPLAY_QUESTRUN_DATA (the
 // imported set folder); MUDPLAY_QUESTRUN_RUNA_QUEST / _RUNB_QUEST as "flag/step", and
@@ -133,9 +135,8 @@ public sealed partial class GmcpIntegrationTests
                 WalkDestination = () => Walker.Destination,
                 StopWalk = reason => Walker.Stop(reason),
                 MovementBusy = () => Walker.State != WalkState.Idle ? "a walk under way" : null,
-                SurvivalBusy = () => s.Combat.IsServerEngaged ? "in combat"
-                    : s.Combat.HasEngageableHostiles ? "hostile monsters here" : null,
-                Fighting = () => s.Combat.IsServerEngaged || s.Combat.HasEngageableHostiles,
+                SurvivalBusy = () => null,
+                Fighting = () => false,
                 AutoCombatOn = () => true,
                 MonsterHere = id => s.Classifier.Current?.Entities
                     .FirstOrDefault(e => e.Kind == EntityKind.Monster && e.MonsterNumber == id) is { RawName: { Length: > 0 } shown }
