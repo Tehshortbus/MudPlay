@@ -453,6 +453,19 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task OfflineThePreviewSaysNotInTheGame_NotTheServersKind()
+    {
+        _w.OnAnomaly = false;
+        _w.Identity = null;                       // no character in a game
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RingFlag, 0);
+
+        Assert.False(preview.CanStart);
+        Assert.Equal("not in the game: connect to an Anomaly server and enter the realm first", preview.CannotStartReason);
+        Assert.Equal(0, _w.Reads);
+    }
+
+    [Fact]
     public async Task KeepCountFor_HoldsTheRingOnlyWhileARunStillNeedsIt()
     {
         ServerPlaysTheRingQuest();

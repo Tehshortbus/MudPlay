@@ -414,7 +414,9 @@ public sealed class QuestRunner
         if (_p.QuestFor(flag, step) is not { } target)
             return (null, null, string.Create(CultureInfo.InvariantCulture, $"no quest for flag {flag} step {step} in this game data"));
         if (!_p.OnAnomaly())
-            return (target, null, "quest runs need an Anomaly server, whose ability package reports quest flags");
+            return (target, null, _p.Identity() is null || _p.CurrentRoom() is null
+                ? "not in the game: connect to an Anomaly server and enter the realm first"
+                : "quest runs need an Anomaly server, whose ability package reports quest flags");
         if (_p.Ineligible(target.Quest) is { } why)
             return (target, null, $"this character can't take it: {why}");
         QuestRunPlan plan = QuestRunPlanner.Build(_p.GameData, target.Quest, target.Name, target.CompleteValue, _p.MonsterRooms,

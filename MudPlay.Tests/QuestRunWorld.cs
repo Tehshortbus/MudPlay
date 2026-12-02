@@ -167,7 +167,7 @@ internal sealed class QuestRunWorld : IDisposable
     public string? MovementBusy { get; set; }
     public bool AutoCombatOn { get; set; } = true;
     public bool OnAnomaly { get; set; } = true;
-    public string Identity { get; set; } = "Test BBS/Realm/Ermias";
+    public string? Identity { get; set; } = "Test BBS/Realm/Ermias";
     public long Spendable { get; set; } = 500;
     public int InventoryRefreshes { get; private set; }
     // shop room → (shop name, price per copy) for each item a shop sells.
