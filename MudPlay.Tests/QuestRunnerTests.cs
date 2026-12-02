@@ -62,6 +62,7 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal(new[] { "ask annora quest", "pull lever", "buy silver ring", "ask annora return" }, _w.Sent);
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
         Assert.Equal("900 = 3", _w.Status.Progress);
+        Assert.EndsWith("(900: 2 → 3)", _w.Status.Objective);   // the last step's own move, not 3 → 3
         Assert.Equal("abil text read", _w.Status.ProgressSource);
         _w.AssertNothingMoreHappens();
     }

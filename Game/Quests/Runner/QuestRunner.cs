@@ -54,6 +54,9 @@ public sealed class QuestRunner
     private QuestRunTarget? _target;
     private QuestRunPlan? _plan;
     private QuestRunStep? _step;
+    // The stage the step under way was begun from: its own move stays "7 → 8" once the
+    // flag has reached 8.
+    private int? _stepFrom;
     private int? _stage;
     private QuestFlagReading? _lastReading;
     private string _action = string.Empty;
@@ -500,6 +503,7 @@ public sealed class QuestRunner
     private void Begin(QuestRunStep step)
     {
         _step = step;
+        _stepFrom = _stage;
         if (step.NeedsOneOf is { } sets && sets.Any(set => set.All(i => _p.CarriedCount(i) > 0)))
         {
             TravelTo(step.Rooms, () => Act(step), to => $"{to} for \"{Doing(step)}\"");
@@ -1145,6 +1149,7 @@ public sealed class QuestRunner
         _target = null;
         _plan = null;
         _step = null;
+        _stepFrom = null;
         _stage = null;
         _lastReading = null;
         _reason = null;
@@ -1272,7 +1277,7 @@ public sealed class QuestRunner
     private void Publish()
     {
         string objective = _step is { } s && _plan is { } p
-            ? string.Create(CultureInfo.InvariantCulture, $"{s.Text} ({p.Flag}: {_stage?.ToString(CultureInfo.InvariantCulture) ?? "?"} → {s.SetsValue})")
+            ? string.Create(CultureInfo.InvariantCulture, $"{s.Text} ({p.Flag}: {_stepFrom?.ToString(CultureInfo.InvariantCulture) ?? "?"} → {s.SetsValue})")
             : string.Empty;
         string progress = _stage is int stage && _plan is { } plan
             ? string.Create(CultureInfo.InvariantCulture, $"{plan.Flag} = {stage}")
