@@ -20,6 +20,7 @@
 > - A key hunt counts every dropper killed, and picks the key up wherever it lands, whatever Auto-Get is set to
 > - A quest run's preview names a teleport its walks need and offers it for that run only; left unticked, the run pauses before that walk and asks
 > - A quest run switches evil warnings off itself for a fight the game refuses because of them, and back on after it; the preview marks such a kill before Start
+> - A flag read ticks the shipped guides' checklists too (every alignment quest has one), by the step each line names; before, only drafted checklists were ticked
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

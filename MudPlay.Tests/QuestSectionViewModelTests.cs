@@ -130,4 +130,47 @@ public sealed class QuestSectionViewModelTests : IDisposable
         Assert.Equal(new[] { 0 }, march.CheckedSteps);
         Assert.Equal(1, character.QuestFlagReads![238].Value);
     }
+
+    // The shipped guides are written by hand (every alignment quest has one), so their
+    // lines carry no flag values, and a flag read ticked only drafted checklists: the
+    // Evil 1st Alignment Quest's card sat unticked with its flag at 2. A read now ticks
+    // the written lines that name a step it has reached, the line before one of those
+    // with it, and every line once the flag is at the quest's complete value.
+    [Fact]
+    public void AWrittenChecklist_IsTickedByAFlagRead_AndWholeAtTheCompleteValue()
+    {
+        string set = Path.Combine(_root, "guide-set");
+        Directory.CreateDirectory(set);
+        string[] actions =
+        {
+            "take oath:giveability 310 1",
+            "light candle:checkability 310 1:giveability 310 2",
+            "ring bell:checkability 310 2:giveability 310 3",
+        };
+        File.WriteAllText(Path.Combine(set, "TBInfo.json"), JsonSerializer.Serialize(actions.Select((a, i) =>
+            new Dictionary<string, object> { ["Number"] = 9000 + i, ["Action"] = a, ["Called From"] = "Room 1/1" })));
+        var cache = new GameDataCache(_root);
+        cache.SwitchSet("guide-set");
+        string seed = Path.Combine(_root, "guide-seed.json");
+        File.WriteAllText(seed, JsonSerializer.Serialize(new[]
+        {
+            new QuestDefinition
+            {
+                Flag = 310,
+                Steps = "Written by hand.\n[](1/1) `take oath`\n[](1/2) fetch a candle\n[](1/1) `light candle`\n[](1/1) `ring bell`\n[] go home",
+            },
+        }));
+        var quests = new QuestStore(seedPath: seed);
+        _profile.Current!.QuestDraftRevision = QuestTickMigration.CurrentDraftRevision;
+
+        bool[] Ticks(int flagValue)
+        {
+            _profile.Current!.QuestLog = new List<QuestProgress> { new(310, 0) { FlagValue = flagValue } };
+            using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState());
+            return vm.Quests.Single(c => c.Flag == 310).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
+        }
+
+        Assert.Equal(new[] { true, true, true, false, false }, Ticks(2));
+        Assert.Equal(new[] { true, true, true, true, true }, Ticks(3));
+    }
 }

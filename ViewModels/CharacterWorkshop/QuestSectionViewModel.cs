@@ -474,9 +474,12 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // CheckedSteps key — stable across edits to the surrounding prose); a plain line
     // is a context label. A step is pre-ticked when its index is in saved progress.
     //
-    // On the auto-draft, a live flag read (QuestProgress.FlagValue) also ticks every step
-    // whose give-step order it has reached — the game says those are done. A user-edited
-    // checklist has no step orders to match, so it keeps only its own ticks.
+    // A live flag read (QuestProgress.FlagValue) also ticks every step whose give-step
+    // order it has reached — the game says those are done. The auto-draft's lines carry
+    // their orders. A written checklist (a shipped guide, which every alignment quest
+    // has, or the user's own) carries none, so each of its lines takes the order of the
+    // drafted step it names (QuestTextFormatter.ProvenDone); a line that names none
+    // keeps only its own tick until a later line is proven.
     private void PopulateSteps(QuestCardViewModel card, CrawledQuest q, QuestDefinition def, QuestProgress prog,
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms, ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops,
         int? classId)
@@ -485,7 +488,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         int? ItemOf(string name) => questItems.TryGetValue(name, out int id) ? id : QuestTextFormatter.ItemNumber(_gameData, name);
         if (!string.IsNullOrWhiteSpace(def.Steps))
         {
-            AddStepRows(card, QuestTextFormatter.WithDraftNotes(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog, ItemOf);
+            // The draft's notes only extend lines, so the guide's checkbox numbers hold.
+            AddStepRows(card, QuestTextFormatter.WithDraftNotes(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog, ItemOf,
+                prog.FlagValue is int reached
+                    ? WrittenStepsProven(def.Steps!, q, def, reached, monsterRooms, itemSources, itemDrops, classId)
+                    : null);
             return;
         }
         IReadOnlyList<(int Order, string Line)> entries =
@@ -499,6 +506,19 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         string? prior = QuestTextFormatter.PriorTierLine(_gameData, q, c => QuestTextFormatter.Title(_quests, c));
         AddStepRows(card, string.Join("\n", new[] { prior }.OfType<string>().Concat(entries.Select(e => e.Line))),
             prog, ItemOf, provenDone);
+    }
+
+    // The checkbox lines of a written checklist a flag read proves done: every one of them
+    // once the flag is at the quest's complete value, else the ones that name a drafted
+    // step the flag has reached.
+    private IReadOnlySet<int> WrittenStepsProven(string written, CrawledQuest q, QuestDefinition def, int reached,
+        IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms, ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops,
+        int? classId)
+    {
+        if ((def.CompleteValueOverride ?? q.CompleteValue) is int complete && complete > 0 && reached >= complete)
+            return Enumerable.Range(0, QuestTextFormatter.ParseStepLines(written).Count(l => l.Checkable)).ToHashSet();
+        return QuestTextFormatter.ProvenDone(written,
+            QuestTextFormatter.StepEntries(_gameData, q, monsterRooms, itemSources, itemDrops, classId), reached);
     }
 
     // Materialize a quest's step markdown into tickable/label rows on the card. Shared by

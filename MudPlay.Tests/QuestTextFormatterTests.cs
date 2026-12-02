@@ -709,4 +709,73 @@ public sealed class QuestTextFormatterTests
         string pledge = Assert.Single(QuestTextFormatter.StepLines(cache, q), l => l.Contains("`pledge good`", StringComparison.Ordinal));
         Assert.Equal(ranged, pledge.Contains("(alignment -51 or less: Good or better)", StringComparison.Ordinal));
     }
+    // The checkbox lines of a written guide a flag value proves done, as the values they
+    // are first proven at (null: never), over the draft a guide's quest would get.
+    private static int?[] ProvenAt(string written, params (int Order, string Line)[] draft)
+    {
+        int lines = QuestTextFormatter.ParseStepLines(written).Count(l => l.Checkable);
+        return Enumerable.Range(0, lines)
+            .Select(i => Enumerable.Range(0, 40).Select(v => (int?)v)
+                .FirstOrDefault(v => QuestTextFormatter.ProvenDone(written, draft, v!.Value).Contains(i)))
+            .ToArray();
+    }
+
+    // The shipped guide of Anomaly's Evil 1st Alignment Quest over that quest's own draft:
+    // with the flag at 2 the card showed no tick at all, since a written checklist took
+    // none from a flag read. A line is done when the flag reaches the step it names; the
+    // kill fetches for the hand-in and is done with it; the header is no checkbox.
+    [Fact]
+    public void ProvenDone_AWrittenLine_TakesTheValueOfTheDraftedStepItNames()
+    {
+        const string guide = """
+            ---Evil Quest is a little different from neutral or good.
+            [](1/392) (SEEDY) `ask nasty-looking man gold` (requires 1 plat)
+            [](2/2577) `ask balthazar accept`
+            [](2/2518) kill commander markus (severed head of markus and locked wooden box)
+            [](2/2577) `ask balthazar reward`
+            """;
+
+        Assert.Equal(new int?[] { 1, 2, 3, 3 }, ProvenAt(guide,
+            (1, "[] (1/392) `ask nasty-looking man gold`"),
+            (2, "[] (2/2577) `ask balthazar accept`"),
+            (3, "[] (2/2518) kill Commander Markus (severed head of Markus, locked wooden box)"),
+            (3, "[] (2/2577) (severed head of Markus, locked wooden box required) `ask balthazar reward`")));
+        Assert.Equal(new[] { 0, 1 }, QuestTextFormatter.ProvenDone(guide, new[]
+        {
+            (1, "[] `ask nasty-looking man gold`"), (2, "[] `ask balthazar accept`"), (3, "[] `ask balthazar reward`"),
+        }, 2).Order());
+    }
+
+    // Guides name an NPC as a player types it. The keyword an ask ends in has to be the
+    // draft's; a line that names no step waits for the next that does; a helper asked
+    // again and the line after the last step named are never proven by the flag.
+    [Fact]
+    public void ProvenDone_ShortenedCommands_LinesThatNameNothing_AndTheGuidesOwnOrder()
+    {
+        const string guide = """
+            [](1/315) `ask hooded quest`
+            [](1/2327) `ask jorah transport`
+            [](1/160) `ask grey code word`
+            [](3/641) obtain eye of the beholder
+            [](1/160) `ask grey eye`
+            [](1/2327) `ask jorah transport`
+            [](2/2566) `ask witchunter draka`
+            [](17/785) kill Champion of Blood/Greater Hellion
+            [](2/2566) `ask witchunter draka`
+            [](9/9) kill the sorcerer
+            [](2/2577) `ask balthazar knowledge` or `ask balthazar reconcile`
+            """;
+
+        Assert.Equal(new int?[] { 1, 2, 3, 4, 4, 5, 5, 6, 7, null, null }, ProvenAt(guide,
+            (1, "[] `ask hooded traveller quest`"),
+            (2, "[] `ask jorah transport`"),             // a step once, a ride every time after
+            (3, "[] `ask the grey lord code`"),
+            (4, "[] kill beholder (eye of the beholder)"),
+            (4, "[] (eye of the beholder required) `ask the grey lord eye`"),
+            (5, "[] `ask huge dwarven witchunter Draka`"),
+            (6, "[] kill greater hellion (golden chalice)"),
+            (7, "[] `ask huge dwarven witchunter Draka`"),
+            (8, "[] `ask enigma lord balthazar`"),         // another NPC's keyword, not Balthazar's line
+            (9, "[] kill orc")));                           // not the sorcerer
+    }
 }
