@@ -101,6 +101,23 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task AStepThatMovesTheFlagFurtherThanDrafted_TheRunGoesOnFromTheValueRead()
+    {
+        _w.Present.Add(Annora);
+        // This server's quest line skips the lever: the ask lands the flag on 2.
+        _w.Respond["ask annora quest"] = () => { _w.ServerFlags[RingFlag] = 2; _w.Carry("sealed letter", "silver ring"); };
+        _w.Respond["ask annora return"] = () => { _w.ServerFlags[RingFlag] = 3; _w.Carry("sealed letter"); };
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "ask annora quest", "ask annora return" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
     public async Task Start_OnAQuestTheServerAlreadyHasComplete_SendsNothing()
     {
         _w.ServerFlags[RingFlag] = 3;
