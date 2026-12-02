@@ -262,8 +262,6 @@ public sealed partial class GmcpIntegrationTests
             using QuestRunRig rig = new(runner, QuestRunEnv("RUNB_CHARACTER"));
             QuestRunStatus status = await RunQuest(rig, (flag, step));
 
-            if (status.State == QuestRunState.Paused && status.Reason?.Contains("engine kill hook", StringComparison.Ordinal) == true)
-                return;   // the planner can't see engine-only kill hooks until the kill lane's QuestKillTargets lands
             Assert.True(status.State == QuestRunState.Completed, rig.Read(() => rig.Runner.Describe()));
             Assert.Equal(watcherBefore, (await ReadOnRig(watching, flag)).Stage);
         }
