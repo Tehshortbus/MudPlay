@@ -234,6 +234,43 @@ public sealed partial class GmcpIntegrationTests
         Assert.True(layers.Quest(500)!.Complete);
     }
 
+    // The server's own bytes: the ability package of a captured session, as its telnet
+    // frames carried it, read row by row against what the authority then answers.
+    [Fact]
+    public void CapturedAbilityPackage_ReadsEachRowsGrantedPart()
+    {
+        using Session session = new();
+        using QuestFlagLayers layers = new(session);
+
+        session.ReplayCapture("14-milestone2-client-active");
+
+        JsonElement package = session.Read(() => session.Gmcp.State.Snapshot(AbilityPackage)!.Value);
+        Assert.True(layers.Flags.FollowsServerPackage);
+        int granted = 0, carriedOnly = 0;
+        foreach (JsonElement row in package.GetProperty("abilities").EnumerateArray())
+        {
+            int id = row.GetProperty("id").GetInt32();
+            JsonElement own = row.GetProperty("sources").GetProperty("granted");
+            QuestFlagReading reading = layers.Flags.Current(id);
+            if (own.ValueKind == JsonValueKind.Null)
+            {
+                Assert.Equal(QuestFlagReadKind.NotGranted, reading.Kind);
+                carriedOnly++;
+            }
+            else
+            {
+                Assert.Equal(QuestFlagReadKind.Granted, reading.Kind);
+                Assert.Equal(own.GetInt32(), reading.Value);
+                granted++;
+            }
+            Assert.Equal(QuestFlagReadSource.ServerPackage, reading.Source);
+        }
+        // The capture has both kinds, and no quest flag: one it leaves out is not granted.
+        Assert.True(granted > 0 && carriedOnly > 0);
+        Assert.Equal(QuestFlagReadKind.NotGranted, layers.Flags.Current(126).Kind);
+        Assert.Null(layers.Profile.Current!.QuestLog);
+    }
+
     [Fact]
     public async Task FreshRead_WithThePackageInShadow_TakesTheGrantedRowOffTheFeed()
     {
