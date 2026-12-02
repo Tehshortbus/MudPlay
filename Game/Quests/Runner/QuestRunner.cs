@@ -338,16 +338,18 @@ public sealed class QuestRunner
         }
     }
 
+    // A whole `i` was read: the only pack a decision about a hand-in may rest on.
+    public void OnFullInventoryParsed()
+    {
+        if (!Active || _onInventory is not { } then) return;
+        _onInventory = null;
+        _tick++;
+        then();
+    }
+
     public void OnInventoryChanged()
     {
-        if (!Active) return;
-        if (_onInventory is { } then)
-        {
-            _onInventory = null;
-            _tick++;
-            then();
-            return;
-        }
+        if (!Active || _onInventory is not null) return;
         if (_phase == QuestRunPhase.Gathering && _gathering is { } g && _walkTarget is null
             && _p.CarriedCount(g.ItemId) > _gatherBaseline)
         {
@@ -585,12 +587,16 @@ public sealed class QuestRunner
             Arm(ItemWindow, () =>
             {
                 if (_gathering is not { } still) return;
+                int baseline = _gatherBaseline;
                 _p.Log?.Info(LogCategory, $"{ItemName(still.ItemId)} didn't arrive from {still.Label} — reading the pack before trying again.");
                 _gathering = null;
                 _p.ReserveCopper(0);
-                // The item may have landed unannounced: a fresh pack, then the step again.
+                // The item may have landed unannounced: a fresh pack, then the step
+                // again. A buy that did land is spent all the same.
                 FreshInventoryThen(() =>
                 {
+                    if (still.Kind == QuestItemSourceKind.Buy && _p.CarriedCount(still.ItemId) > baseline)
+                        _spent += still.PriceCopper ?? 0;
                     if (_step is { } step) Begin(step);
                 }, "no fresh inventory after a fetch that didn't answer");
             });

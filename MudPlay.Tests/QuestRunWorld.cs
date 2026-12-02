@@ -216,6 +216,7 @@ internal sealed class QuestRunWorld : IDisposable
         });
         Walker.Event += Runner.OnWalkEvent;
         Inventory.Changed += Runner.OnInventoryChanged;
+        Inventory.FullInventoryParsed += Runner.OnFullInventoryParsed;
 
         Tracker.SetLocated(Square);
         Carry();

@@ -192,6 +192,24 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task ABuyWhoseReplyIsLost_IsCheckedInAFreshPack_AndNotBoughtTwice()
+    {
+        ServerPlaysTheRingQuest();
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Respond.Remove("buy silver ring");     // the sale's lines never arrive
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(_w.Runner.ItemWindow);
+        Assert.Equal(1, _w.InventoryRefreshes);
+        _w.Carry("silver ring");                  // the fresh `i`: it was bought after all
+
+        Assert.Single(_w.Sent, "buy silver ring");
+        Assert.Equal(Hall, _w.Walker.Destination);
+        Assert.Contains("spent 25/25 copper", _w.Runner.Describe());
+    }
+
+    [Fact]
     public async Task APurchase_PausesWhenTheMoneyIsShort()
     {
         _w.ServerFlags[RingFlag] = 2;
