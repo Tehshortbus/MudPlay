@@ -289,30 +289,28 @@ public sealed class MonsterDropRouter
         IReadOnlyDictionary<RoomKey, int> distances,
         out MonsterDropSpawn best, out int bestDistance)
     {
-        IReadOnlyList<(MonsterDropSpawn Spawn, int Distance)> ranked = RankReachableSpawns(candidates, distances);
-        (best, bestDistance) = ranked.Count > 0 ? ranked[0] : (default, int.MaxValue);
-        return ranked.Count > 0;
-    }
+        best = default;
+        bestDistance = int.MaxValue;
 
-    // Every reachable spawn among candidates, nearest first by the given distance map,
-    // in SelectNearestSpawn's order (then the higher drop chance, then room-key order).
-    // Internal so a quest run's key hunt (QuestKeyHuntPlanner) tries lairs in the order
-    // a reroute would name them.
-    internal static IReadOnlyList<(MonsterDropSpawn Spawn, int Distance)> RankReachableSpawns(
-        IReadOnlyList<MonsterDropSpawn> candidates,
-        IReadOnlyDictionary<RoomKey, int> distances)
-    {
-        List<(MonsterDropSpawn Spawn, int Distance)> reachable = new();
+        if (candidates.Count == 0) return false;
+
+        bool found = false;
         foreach (MonsterDropSpawn c in candidates)
-            if (distances.TryGetValue(c.Room, out int d)) reachable.Add((c, d)); // unreachable / unknown: left out
-        reachable.Sort(static (a, b) =>
         {
-            int c = a.Distance.CompareTo(b.Distance);
-            if (c != 0) return c;
-            c = b.Spawn.DropPercent.CompareTo(a.Spawn.DropPercent);
-            return c != 0 ? c : CompareKeys(a.Spawn.Room, b.Spawn.Room);
-        });
-        return reachable;
+            if (!distances.TryGetValue(c.Room, out int d)) continue; // unreachable / unknown
+            bool better = !found
+                || d < bestDistance
+                || (d == bestDistance && c.DropPercent > best.DropPercent)
+                || (d == bestDistance && c.DropPercent == best.DropPercent
+                    && CompareKeys(c.Room, best.Room) < 0);
+            if (better)
+            {
+                bestDistance = d;
+                best = c;
+                found = true;
+            }
+        }
+        return found;
     }
 
     private static bool KeyMatches(RoomKey? actual, RoomKey expected)

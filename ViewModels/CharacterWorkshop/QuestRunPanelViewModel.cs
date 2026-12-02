@@ -71,11 +71,15 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     public ObservableCollection<string> HandIns { get; } = new();
     public ObservableCollection<string> Purchases { get; } = new();
     public ObservableCollection<string> Unsupported { get; } = new();
+    // The teleports the run's walks need that automatic walks may not use: each the
+    // player's to allow for this run, here, before Start.
+    public ObservableCollection<QuestRunTeleportViewModel> Teleports { get; } = new();
 
     [ObservableProperty] private bool _hasNextActions;
     [ObservableProperty] private bool _hasHandIns;
     [ObservableProperty] private bool _hasPurchases;
     [ObservableProperty] private bool _hasUnsupported;
+    [ObservableProperty] private bool _hasTeleports;
 
     // After a reconnect the run waits for the player to have it checked again:
     // Revalidate takes Resume's place until that has passed.
@@ -102,6 +106,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         Fill(HandIns, [], v => HasHandIns = v);
         Fill(Purchases, [], v => HasPurchases = v);
         Fill(Unsupported, [], v => HasUnsupported = v);
+        Teleports.Clear();
+        HasTeleports = false;
         HasPreview = true;
         IsPreviewing = true;
         Refresh();
@@ -109,7 +115,11 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         try { preview = await _runner.PreviewAsync(flag, step); }
         finally { if (request == _previewRequest) IsPreviewing = false; }
         if (request != _previewRequest) return;
+        ShowPreview(preview);
+    }
 
+    private void ShowPreview(QuestRunPreview preview)
+    {
         _preview = preview;
         if (preview.QuestName.Length > 0) PreviewTitle = preview.QuestName;
         PreviewNote = preview.CanStart ? string.Empty : preview.CannotStartReason ?? "This quest can't be run automatically.";
@@ -117,14 +127,34 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         Fill(HandIns, preview.HandIns, v => HasHandIns = v);
         Fill(Purchases, preview.Purchases, v => HasPurchases = v);
         Fill(Unsupported, preview.Unsupported, v => HasUnsupported = v);
+        // The ones ticked stay listed, so they can be unticked; the preview names the
+        // rest that are needed.
+        foreach (QuestRunTeleportViewModel gone in Teleports
+                     .Where(t => !t.IsAllowed && preview.Teleports.All(n => n.Title != t.Teleport.Title)).ToList())
+            Teleports.Remove(gone);
+        foreach (QuestRunTeleport need in preview.Teleports)
+            if (Teleports.All(t => t.Teleport.Title != need.Title))
+                Teleports.Add(new QuestRunTeleportViewModel(need, OnTeleportTicked));
+        HasTeleports = Teleports.Count > 0;
         Refresh();
     }
+
+    // A teleport was ticked or unticked: the plan is laid out again from the value the
+    // preview read, with nothing sent.
+    private void OnTeleportTicked()
+    {
+        if (Active || IsPreviewing || _preview is not { Stage: int stage } preview) return;
+        ShowPreview(_runner.PreviewAt(preview.Flag, preview.Step, stage, AllowedTeleports()));
+    }
+
+    private List<(Game.Map.RoomKey From, Game.Map.RoomKey To)> AllowedTeleports() =>
+        Teleports.Where(t => t.IsAllowed).SelectMany(t => t.Teleport.Exits).ToList();
 
     [RelayCommand(CanExecute = nameof(CanStart))]
     private async Task StartAsync()
     {
         if (_preview is not { CanStart: true } preview) return;
-        await _runner.StartAsync(preview.Flag, preview.Step);
+        await _runner.StartAsync(preview.Flag, preview.Step, AllowedTeleports());
     }
 
     [RelayCommand(CanExecute = nameof(CanPause))]
@@ -185,6 +215,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         Fill(HandIns, [], v => HasHandIns = v);
         Fill(Purchases, [], v => HasPurchases = v);
         Fill(Unsupported, [], v => HasUnsupported = v);
+        Teleports.Clear();
+        HasTeleports = false;
     }
 
     private static string PhaseText(QuestRunPhase phase) => phase switch

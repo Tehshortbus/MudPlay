@@ -487,6 +487,8 @@ public sealed class QuestRunnerTests : IDisposable
 
     private const string PresentProof = "hand over 1 severed head, 1 locked box: present proof (1/1)";
 
+    // Markus is lawful good, so the fight is an evil act the game refuses while evil
+    // warnings are on: the preview says so before Start instead of leaving it to a pause.
     [Fact]
     public async Task AMonsterWhoseDeathHandsOverTheItems_IsTheirSource_OneFightForBoth()
     {
@@ -495,7 +497,9 @@ public sealed class QuestRunnerTests : IDisposable
         QuestRunPreview preview = await _w.Runner.PreviewAsync(MarkusFlag, 0);
 
         Assert.True(preview.CanStart, preview.CannotStartReason);
-        Assert.Empty(preview.Unsupported);
+        Assert.Equal("killing commander markus is an evil act: with your evil warnings on the game refuses the attack and the run "
+            + "pauses there. It never switches them off: send `set warning off` before Start if you mean to do this",
+            Assert.Single(preview.Unsupported));
         Assert.Equal(new[] { "kill commander markus for severed head, locked box (1/8)", PresentProof }, preview.NextActions);
     }
 
@@ -538,20 +542,69 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal(new[] { "sys goto tomb, then walk on to 1/7", "touch sarcophagus (1/7)" }, jumping.NextActions);
     }
 
+    private const string HuntLine =
+        "hunt dark monk for black serpent key round the 3 lairs nearest the door at 1/9 "
+        + "(the nearest 1/11; a round meets about 3.5, 20% a kill; at most 15 kills or 20 minutes), then through the door to 1/10";
+
     [Fact]
-    public async Task ADoorKeyOnlyMonstersDrop_IsAHuntInThePreview_AtTheLairOnThisSideOfTheDoor()
+    public async Task ADoorKeyOnlyMonstersDrop_IsAHuntInThePreview_RoundTheLairsNearestTheDoor()
     {
         QuestRunPreview preview = await _w.Runner.PreviewAsync(LedgerFlag, 0);
 
         Assert.True(preview.CanStart, preview.CannotStartReason);
         Assert.Empty(preview.Unsupported);
-        // The Inner Cloister lair is listed first in the data and is nearer the Study, but
-        // it is behind the door the key opens.
-        Assert.Equal(new[]
+        Assert.Equal(new[] { HuntLine, "read ledger (1/10)" }, preview.NextActions);
+    }
+
+    // A monster's Summoned By lists the rooms it wanders into beside its lairs. Only a lair
+    // is known to hold anything: the Gatehouse, one step from the start and no lair, is no
+    // part of the ground, and neither is the Inner Cloister's lair behind the door. The
+    // rest are ranked from the door, each counted by its slots and its own monster list.
+    [Fact]
+    public void AKeyHuntsGround_IsTheDroppersLairsOnThisSideOfTheDoor_NearestTheDoorFirst()
+    {
+        QuestKeyHunt hunt = _w.KeyHunt(Square, Study)!;
+
+        Assert.Equal(SerpentKey, hunt.KeyItemId);
+        Assert.Equal(Gatehouse, hunt.Door);
+        Assert.Equal(new[] { MonkCells, MonkYard, BellTower }, hunt.Lairs.Select(l => l.Room));
+        Assert.Equal(new[] { 1.0, 0.5, 2.0 }, hunt.Lairs.Select(l => l.Droppers));
+        Assert.Equal(new[] { 1, 2, 3 }, hunt.Lairs.Select(l => l.Steps));
+    }
+
+    // The shape of the walk from Balthazar to Commander Markus: the step after the hunted
+    // door is reached only by a teleport automatic walks may not use, and the way to it
+    // leads back out through that door. Laid out before Start, the teleport is the
+    // player's to allow; allowed, nothing is left to pause for; and one already on
+    // Settings → Teleports is never asked about.
+    [Fact]
+    public async Task ATeleportALaterWalkNeeds_IsNamedInThePreviewBeforeStart_AndNoPauseOnceAllowed()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(OrdersFlag, 0);
+
+        QuestRunTeleport teleport = Assert.Single(preview.Teleports);
+        Assert.Equal(HoleTeleport, teleport.Title);
+        Assert.Equal("1/17 (ring gong (1/17))", teleport.For);
+        Assert.Equal(new[] { (Hill, Tunnel), (Tunnel, Hill) }, teleport.Exits);
+        Assert.Equal($"the way to 1/17 (ring gong (1/17)) uses the teleport \"{HoleTeleport}\", which automatic walks may not use "
+            + "(Settings → Teleports): allow it for this run before Start, or the run pauses before that walk and asks",
+            Assert.Single(preview.Unsupported));
+        string[] plan =
         {
-            "hunt dark monk at 1/11 for black serpent key (20% a kill; at most 15 kills or 20 minutes), then through the door to 1/10",
-            "read ledger (1/10)",
-        }, preview.NextActions);
+            HuntLine, "read orders (1/10)", "through the door to 1/17 with the black serpent key", "ring gong (1/17)",
+        };
+        Assert.Equal(plan, preview.NextActions);
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+
+        QuestRunPreview allowed = _w.Runner.PreviewAt(OrdersFlag, 0, preview.Stage!.Value, teleport.Exits);
+        Assert.Empty(allowed.Teleports);
+        Assert.Empty(allowed.Unsupported);
+        Assert.Equal(plan, allowed.NextActions);
+
+        _w.AutomaticTeleports.UnionWith(teleport.Exits);
+        QuestRunPreview listed = await _w.Runner.PreviewAsync(OrdersFlag, 0);
+        Assert.Empty(listed.Teleports);
+        Assert.Empty(listed.Unsupported);
     }
 
     [Fact]

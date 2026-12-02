@@ -16,6 +16,9 @@
 > - A quest run kills a monster whose death hands over an item a step needs, after checking the flag's value and the pack
 > - A walk whose sys goto lands on the goal itself is no longer refused
 > - A quest run hunts a door's key that only monsters drop (Rhudaur's black serpent key, 20%), shown in the preview, bounded by kills and time
+> - A key hunt patrols the droppers' lairs nearest the door and leaves an empty one at once; it no longer waits in rooms the monster only wanders through
+> - A key hunt counts every dropper killed, and picks the key up wherever it lands, whatever Auto-Get is set to
+> - A quest run's preview names a teleport its walks need and offers it for that run only; left unticked, the run pauses before that walk and asks
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

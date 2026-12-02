@@ -25,14 +25,19 @@ namespace MudPlay.Tests;
 // package's granted values. Respond scripts what the server does when the run types a
 // command.
 //
-//                     1/5 Rat Lair (rat king #7)
-//                      |N
+//                     1/5 Rat Lair (rat king #7)    1/15 Hill ~go hole~ 1/16 Tunnel ─E─ 1/17 Outpost
+//                      |N                          /NE
 //   1/8 Quarters ─W─ 1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room (ghoul lord #8) ─E─ 1/4 Ring Shop ─E(vault key)─ 1/6 Vault
 //   (Markus #9)        |S
-//   1/14 Ossuary ─W─ 1/13 Crypt ─W(crypt key)─ 1/9 Gatehouse ─E─ 1/11 Monk Cells (dark monk lair)
+//   1/14 Ossuary ─W─ 1/13 Crypt ─W(crypt key)─ 1/9 Gatehouse ─E─ 1/11 Monk Cells ─E─ 1/18 Monk Yard ─E─ 1/19 Bell Tower
 //                                               |S (black serpent key [or 81 picklocks])
-//                                              1/10 Study ─E─ 1/12 Inner Cloister (dark monk lair)
+//                                              1/10 Study ─E─ 1/12 Inner Cloister
 //   The doors want their key or 81 picklocks; the character has no picklocks.
+//   Dark monk lairs: the Monk Cells (one slot, the monk alone), the Monk Yard (one slot,
+//   the monk or a novice), the Bell Tower (two slots, the monk alone) and, behind the
+//   serpent door, the Inner Cloister. The monk also wanders the Gatehouse, which is no lair.
+//   The Hill's hole is a teleport, both ways; no automatic walk may use it unless a test
+//   lists it (AutomaticTeleports).
 //
 // Flag 900, "The Silver Ring" (complete at 3):
 //   to 1  `ask annora quest`  (gives the sealed letter)
@@ -65,6 +70,9 @@ namespace MudPlay.Tests;
 // side of the door, the Inner Cloister's behind it.
 // Flag 914, "Crypt Candle" (complete at 1): `light candle` in the Crypt, behind the door
 // whose crypt key only crypt ghouls drop (20%), and their only lair is behind that door.
+// Flag 915, "Outpost Orders" (complete at 2), the shape of the walk from Balthazar to
+// Commander Markus: `read orders` in the Study (to 1), then `ring gong` in the Outpost,
+// which only the Hill's hole reaches.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -89,6 +97,7 @@ internal sealed class QuestRunWorld : IDisposable
     public const int MarkusFlag = 912;
     public const int LedgerFlag = 913;
     public const int CryptFlag = 914;
+    public const int OrdersFlag = 915;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
@@ -105,13 +114,19 @@ internal sealed class QuestRunWorld : IDisposable
     public static readonly RoomKey Gatehouse = new(1, 9);
     public static readonly RoomKey Study = new(1, 10);
     public static readonly RoomKey MonkCells = new(1, 11);
+    public static readonly RoomKey MonkYard = new(1, 18);
+    public static readonly RoomKey BellTower = new(1, 19);
+    public static readonly RoomKey Hill = new(1, 15);
+    public static readonly RoomKey Tunnel = new(1, 16);
+    public static readonly RoomKey Outpost = new(1, 17);
     public const int DarkMonk = 10;
+    public const string HoleTeleport = "Hill (1/15) ⇄ Tunnel (1/16)";
     public static readonly RoomKey Tomb = new(1, 7);
 
     private const string Rooms = """
         [
           { "Map Number": 1, "Room Number": 1, "Name": "Square", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "1/15", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 2, "Name": "Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 5,
             "N": "0", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
@@ -131,14 +146,24 @@ internal sealed class QuestRunWorld : IDisposable
             "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 10, "Name": "Study", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "1/9 (Key: 306 [or 31 picklocks])", "S": "0", "E": "1/12", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
-          { "Map Number": 1, "Room Number": 11, "Name": "Monk Cells", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "0", "S": "0", "E": "0", "W": "1/9", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
-          { "Map Number": 1, "Room Number": 12, "Name": "Inner Cloister", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+          { "Map Number": 1, "Room Number": 11, "Name": "Monk Cells", "Light": 0, "Shop": 0, "Lair": "(Max 1): 10,[1-1-1-1]", "Delay": 2, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/18", "W": "1/9", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 12, "Name": "Inner Cloister", "Light": 0, "Shop": 0, "Lair": "(Max 1): 10,[1-1-1-1]", "Delay": 2, "NPC": 0,
             "N": "0", "S": "0", "E": "0", "W": "1/10", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 13, "Name": "Crypt", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "1/9 (Key: 307 [or 31 picklocks])", "W": "1/14", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
-          { "Map Number": 1, "Room Number": 14, "Name": "Ossuary", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "0", "S": "0", "E": "1/13", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+          { "Map Number": 1, "Room Number": 14, "Name": "Ossuary", "Light": 0, "Shop": 0, "Lair": "(Max 1): 11,[2-1-1-1]", "Delay": 2, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/13", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 15, "Name": "Hill", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0, "CMD": 7200,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "1/1", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 16, "Name": "Tunnel", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0, "CMD": 7201,
+            "N": "0", "S": "0", "E": "1/17", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 17, "Name": "Outpost", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/16", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 18, "Name": "Monk Yard", "Light": 0, "Shop": 0, "Lair": "(Max 1): 10,12,[1-1-2-1]", "Delay": 2, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/19", "W": "1/11", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 19, "Name": "Bell Tower", "Light": 0, "Shop": 0, "Lair": "(Max 2): 10,[1-1-1-2]", "Delay": 3, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/18", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
@@ -146,11 +171,12 @@ internal sealed class QuestRunWorld : IDisposable
         [ { "Number": 5, "Name": "Annora", "DeathSpell": 0 },
           { "Number": 7, "Name": "rat king", "DeathSpell": 50 },
           { "Number": 8, "Name": "ghoul lord", "DeathSpell": 0 },
-          { "Number": 9, "Name": "Commander Markus", "DeathSpell": 51 },
+          { "Number": 9, "Name": "Commander Markus", "Align": 4, "DeathSpell": 51 },
           { "Number": 10, "Name": "dark monk", "DeathSpell": 0, "DropItem-0": 306, "DropItem%-0": 20,
-            "Summoned By": "Group(lair): 1/12,Group(lair): 1/11" },
+            "Summoned By": "Group: 1/9,Group(lair): 1/12,Group(lair): 1/11,Group(lair): 1/18,Group(lair): 1/19" },
           { "Number": 11, "Name": "crypt ghoul", "DeathSpell": 0, "DropItem-0": 307, "DropItem%-0": 20,
-            "Summoned By": "Group(lair): 1/14" } ]
+            "Summoned By": "Group(lair): 1/14" },
+          { "Number": 12, "Name": "novice", "DeathSpell": 0, "Summoned By": "Group(lair): 1/18" } ]
         """;
 
     private const string Spells = """
@@ -199,6 +225,11 @@ internal sealed class QuestRunWorld : IDisposable
         (7132, "present proof:checkability 912 1:testability 912 1:checkitem 304:checkitem 305:takeitem 304:takeitem 305:giveability 912 2", "Room 1/1"),
         (7140, "read ledger:failability 913:giveability 913 1", "Room 1/10"),
         (7150, "light candle:failability 914:giveability 914 1", "Room 1/13"),
+        (7160, "read orders:failability 915:giveability 915 1", "Room 1/10"),
+        (7161, "ring gong:checkability 915 1:giveability 915 2", "Room 1/17"),
+        // The Hill's hole and the Tunnel's way back up: room commands that teleport.
+        (7200, "go hole:teleport 16 1", "Room 1/15"),
+        (7201, "go hole:teleport 15 1", "Room 1/16"),
     };
 
     private readonly string _root;
@@ -256,6 +287,11 @@ internal sealed class QuestRunWorld : IDisposable
     };
     // (from, to) → gate items that walk fetches on its way.
     public Dictionary<(RoomKey From, RoomKey To), int[]> RouteFetches { get; } = new();
+    // Settings → Teleports' list: the teleports an automatic walk may use. Empty, as a
+    // profile starts.
+    public HashSet<(RoomKey From, RoomKey To)> AutomaticTeleports { get; } = new();
+    // lair → when the server says a slot of it is back.
+    public Dictionary<RoomKey, DateTimeOffset> LairReady { get; } = new();
     public long? Reserved { get; private set; }
     // The board's goto table, for a character with the sys goto power; the jumps fired.
     public List<SysopGotoLocation> SysGotos { get; } = new();
@@ -277,7 +313,9 @@ internal sealed class QuestRunWorld : IDisposable
 
         Cache = new GameDataCache(_root);
         Cache.SwitchSet("alpha");
-        Graph = new RoomGraphManager(Cache);
+        TBInfoStore textblocks = new(Cache);
+        textblocks.OnActiveSetChanged("alpha");
+        Graph = new RoomGraphManager(Cache, log: null, textblocks);
         Graph.OnActiveSetChanged("alpha");
         Bfs = new BfsMapper(Graph);
         Tracker = new RoomTracker(Graph);
@@ -296,6 +334,12 @@ internal sealed class QuestRunWorld : IDisposable
         // fills (empty: no goto power) and a known level, as AppServices wires it.
         Walker.SetSysGotoPlanner(new SysopGotoRoutePlanner(Graph, Bfs, () => SysGotos, () => 50),
             loc => SysGotosFired.Add(loc.Name));
+        // Teleports as AppServices wires them: the automatic-walk list, the lines of the
+        // Settings → Teleports tab, and what is typed to take one.
+        Walker.SetAutomaticWalkTeleports(() => AutomaticTeleports);
+        IReadOnlyList<TeleportChoice> teleportLines = TeleportCatalog.Build(Graph, (_, _) => "go hole");
+        Walker.SetTeleportChoices(() => teleportLines);
+        Walker.SetTeleportResolver((_, _) => "go hole");
         RoomSearch = new RoomSearchService(Graph, Cache, Bfs, new RoomBlacklistStore());
 
         DefaultPatterns.Seed(Router);
@@ -322,7 +366,7 @@ internal sealed class QuestRunWorld : IDisposable
                     RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
                     GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
                     GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb", MarkusFlag => "Markus Proof",
-                    LedgerFlag => "Ledger", CryptFlag => "Crypt Candle",
+                    LedgerFlag => "Ledger", CryptFlag => "Crypt Candle", OrdersFlag => "Outpost Orders",
                     _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
@@ -336,18 +380,22 @@ internal sealed class QuestRunWorld : IDisposable
             OnAnomaly = () => OnAnomaly,
             Identity = () => Identity,
             CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
-            Distance = (a, b) => Bfs.DistanceBetween(a, b, Filter),
+            Distance = (a, b, terms) => QuestRunRoutes.Steps(Bfs, Walker, Filter, terms, a, b),
+            StepsToEach = (from, rooms, terms) => QuestRunRoutes.StepsToEach(Bfs, Walker, Filter, terms, from, rooms),
             SysGotoWay = (a, b) => Walker.SysGotoCardPlan(a, b, stepsToBeat: null) is { } jump
                 ? (jump.Location.Name, jump.LandHops) : null,
             // The walk AppServices makes when the way needs nothing fetched.
-            WalkTo = key => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key)),
+            WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
             WalkDestination = () => Walker.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,
             RouteFetches = (from, to) => RouteFetches.TryGetValue((from, to), out int[]? ids) ? ids : Array.Empty<int>(),
             // As AppServices binds it, with a key some shop here sells as its certain source.
-            KeyHunt = (from, to) => QuestKeyHuntPlanner.Plan(RouteChoicePlanner.Evaluate(Bfs, Filter, Graph, from, to),
-                Drops, () => Bfs.ComputeDistancesFrom(from, Filter), id => Shops.ContainsKey(id)),
+            KeyHunt = (from, to, terms) => QuestKeyHuntPlanner.Plan(
+                QuestRunRoutes.Gates(Bfs, Graph, Walker, Filter, terms, from, to), Drops, Graph.GetRoom, from,
+                room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms)), id => Shops.ContainsKey(id)),
+            TeleportsNeeded = (from, to, terms) => QuestRunRoutes.TeleportsNeeded(Bfs, Graph, Walker, Filter, terms, from, to),
+            LairReadyAt = room => LairReady.TryGetValue(room, out DateTimeOffset at) ? at : null,
             OnFloor = id => Cache.FindNameByNumber("Items", id) is { } name
                 && Ground.Items.Any(i => i.Contains(name, StringComparison.OrdinalIgnoreCase)),
             SurvivalBusy = () => SurvivalBusy,
@@ -373,8 +421,11 @@ internal sealed class QuestRunWorld : IDisposable
         Walker.Event += Runner.OnWalkEvent;
         Inventory.Changed += Runner.OnInventoryChanged;
         Inventory.FullInventoryParsed += Runner.OnFullInventoryParsed;
+        Ground.SurveyUpdated += Runner.OnFloorSurveyed;
         Router.Subscribe(KnownPatterns.UserBuyFailed, m => Runner.OnBuyRefused(m.Groups[0]));
         Router.Subscribe(KnownPatterns.UserBuyRefused, m => Runner.OnBuyNotMade(m.Text));
+        Router.Subscribe(KnownPatterns.EvilWarningsRefusal, m => Runner.OnAttackRefused(m.Text));
+        Router.Subscribe(KnownPatterns.PlayerAttackRefused, m => Runner.OnAttackRefused(m.Text));
 
         Tracker.SetLocated(Square);
         Carry();
@@ -437,15 +488,34 @@ internal sealed class QuestRunWorld : IDisposable
 
     public QuestRunStatus Status => Runner.Status;
 
-    // The game shows the room: the step into it lands.
+    // The key hunt the walk from one room to another would need, as the run's own port
+    // plans it: the walk's rules as things stand, nothing allowed and nothing on paper.
+    public QuestKeyHunt? KeyHunt(RoomKey from, RoomKey to)
+    {
+        QuestRunWalkTerms terms = new(Array.Empty<(RoomKey, RoomKey)>(), Array.Empty<int>());
+        return QuestKeyHuntPlanner.Plan(QuestRunRoutes.Gates(Bfs, Graph, Walker, Filter, terms, from, to), Drops, Graph.GetRoom, from,
+            room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms)), id => Shops.ContainsKey(id));
+    }
+
+    // The game shows the room: the step into it lands. A teleport is no exit the room
+    // display lists.
     public void Arrive(RoomKey key)
     {
         Room r = Graph.GetRoom(key)!;
-        Tracker.NoteRoomObserved(new RoomObservation(r.Name, new HashSet<Direction>(r.Exits.Keys)));
+        Tracker.NoteRoomObserved(new RoomObservation(r.Name,
+            new HashSet<Direction>(r.Exits.Keys.Where(d => d != Direction.Teleport))));
     }
 
     // A sys goto landed: the client re-anchors the position there (SysopGotoManager's resync).
     public void Land(RoomKey key) => Tracker.SetLocated(key);
+
+    // This character killed a monster: it is gone from the room, and the run hears of the
+    // death as the client's death watcher tells it (the numbers the dead one's name stands for).
+    public void Kill(int monster)
+    {
+        Present.Remove(monster);
+        Runner.OnMonsterKilled(new[] { monster });
+    }
 
     // Walk the walker's route to its destination, one room at a time.
     public void WalkThere()

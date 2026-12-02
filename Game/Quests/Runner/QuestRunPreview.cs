@@ -4,6 +4,12 @@ namespace MudPlay.Game.Quests.Runner;
 // steps in order, every item a step takes, every purchase (item, shop, price) and each
 // step it would pause at with the reason. A run hands over and buys only what this
 // disclosed.
+//
+// Teleports are the ones its walks need that an automatic walk may not use (Settings →
+// Teleports), each with the walk that wants it: the player's to allow for this run before
+// Start, or leave, in which case that walk is listed under Unsupported. Stage is the flag
+// value the preview was laid out from, so it can be laid out again as a teleport is
+// ticked without another read (QuestRunner.PreviewAt); null when there was no reading.
 public sealed record QuestRunPreview(
     int Flag,
     int Step,
@@ -13,4 +19,8 @@ public sealed record QuestRunPreview(
     IReadOnlyList<string> NextActions,
     IReadOnlyList<string> HandIns,
     IReadOnlyList<string> Purchases,
-    IReadOnlyList<string> Unsupported);
+    IReadOnlyList<string> Unsupported)
+{
+    public IReadOnlyList<QuestRunTeleport> Teleports { get; init; } = Array.Empty<QuestRunTeleport>();
+    public int? Stage { get; init; }
+}

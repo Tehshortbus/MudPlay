@@ -3333,6 +3333,28 @@ public sealed class AutoWalkManagerTests : IDisposable
         Assert.Equal("n\r", Encoding.Latin1.GetString(h.Sent[0]));
     }
 
+    // A walk may be allowed a teleport of its own on top of the list (a quest run's
+    // one-time choice). It holds for that walk's journey and no further: the next
+    // automatic walk goes by the list alone, which is still empty.
+    [Fact]
+    public void AutomaticWalk_TeleportAllowedThatWalkAlone_TakesIt_AndTheNextWalkGoesOnFoot()
+    {
+        Harness h = ArmTeleport(NewHarness(TeleportVsWalkGraphJson));
+        h.Walker.SetAutomaticWalkTeleports(() => Allow());
+
+        h.Walker.WalkTo(new RoomKey(7, 131), alsoAllowTeleports: new[] { Arch });
+
+        Assert.Equal("go arch\r", Encoding.Latin1.GetString(Assert.Single(h.Sent)));
+        Assert.Equal(new[] { Arch }, h.Walker.Journey?.AllowedTeleports);
+
+        h.Walker.Stop();
+        h.Tracker.SetLocated(new RoomKey(1, 10));
+        h.Sent.Clear();
+        h.Walker.WalkTo(new RoomKey(7, 131));
+
+        Assert.Equal("n\r", Encoding.Latin1.GetString(Assert.Single(h.Sent)));
+    }
+
     // When the only way there is a teleport the walk may not use, it doesn't take it
     // quietly: it fails, says it was refused as an automatic walk, and names the
     // line to tick as Settings → Teleports shows it.

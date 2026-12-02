@@ -15,6 +15,9 @@
 - A quest run kills a monster whose death hands over an item a step needs, after checking the flag's value and the pack
 - A walk whose sys goto lands on the goal itself is no longer refused
 - A quest run hunts a door's key that only monsters drop (Rhudaur's black serpent key, 20%), shown in the preview, bounded by kills and time
+- A key hunt patrols the droppers' lairs nearest the door and leaves an empty one at once; it no longer waits in rooms the monster only wanders through
+- A key hunt counts every dropper killed, and picks the key up wherever it lands, whatever Auto-Get is set to
+- A quest run's preview names a teleport its walks need and offers it for that run only; left unticked, the run pauses before that walk and asks
 
 ## 3.214.6
 

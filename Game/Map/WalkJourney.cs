@@ -25,6 +25,12 @@ namespace MudPlay.Game.Map;
 // show. The sys goto card itself says which jump it takes (AutoWalkManager.WalkTo's
 // sysGotoVia), once.
 //
+// AllowedTeleports are teleports this journey may use on top of the automatic-walk
+// list, as (room, landing) pairs: the ones the player allowed the engine that
+// started it (a quest run's one-time choice). They hold for every leg, side trip
+// and restart of the journey and for no other walk; a journey that states a
+// teleport preference of its own never reads them.
+//
 // OwnedLeg marks a walk that is one leg of something which ends the moment its walk
 // is taken away (a Stock spill sweep's walk to its next stop). The walker runs it
 // like any journey but doesn't report it through AutoWalkManager.Journey: everything
@@ -43,7 +49,8 @@ public sealed record WalkJourney(
     IReadOnlyCollection<RoomKey>? AgreedHazardRooms = null,
     JourneyFetch? Fetch = null,
     bool OwnedLeg = false,
-    bool SysGotoShortcuts = true)
+    bool SysGotoShortcuts = true,
+    IReadOnlyCollection<(RoomKey From, RoomKey To)>? AllowedTeleports = null)
 {
     // "on foot unless walking is impossible, going round the gates that need
     // item(s) 815", for the program log and the bug report.
@@ -54,7 +61,8 @@ public sealed record WalkJourney(
             {
                 true => "on foot unless walking is impossible",
                 false => "the picked route's teleports",
-                null => "teleports by the automatic-walk setting",
+                null => "teleports by the automatic-walk setting"
+                    + (AllowedTeleports is { Count: > 0 } ? $" and {AllowedTeleports.Count} allowed this journey" : ""),
             };
         return teleports
             + (ClosedGates is { Count: > 0 } ? $", going round the gates that need item(s) {string.Join("/", ClosedGates)}" : "")

@@ -5051,6 +5051,9 @@ public sealed partial class AppServices
             deathStall: DeathStallOf,
             autoCollectWanted: item =>
             {
+                // A key a quest run is hunting is looked for after every kill that can
+                // drop it, whatever Auto-Get is set to: the run picks it up itself.
+                if (QuestRun?.Hunts(item) == true) return true;
                 if (!ReadAutoModeFlag(d => d.AutoGetItems)) return false;
                 Models.GameData.ItemOverlay overlay = ResolveItemOverlay(item);
                 return (overlay.AutoCollect ?? false) && !(overlay.CannotBeTaken ?? false);
@@ -5069,6 +5072,10 @@ public sealed partial class AppServices
         FloorCheck.SetAcquisitionGate(Acquisition);
         FloorCheck.SetRoomRedisplay(RoomRedisplay);
         MonsterDeath.MonsterDied += FloorCheck.OnMonsterDied;
+        // A quest run's key hunt counts the droppers this character kills, wherever they
+        // fall. Here for the reason the floor check is: the roster resync below drops the
+        // dead monster the attribution reads its number from.
+        MonsterDeath.MonsterDied += evt => QuestRun?.OnMonsterKilled(FloorCheckAttribution(evt).Monsters);
         // Ahead of the roster resync, which drops the dead monster this reads its
         // number from. PartyAilment is built further down; a death can't come first.
         MonsterDeath.MonsterDied += ClearAilmentsEndedByDeathSpell;

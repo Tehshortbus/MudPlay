@@ -16,8 +16,14 @@ public sealed partial class AppServices
     {
         QuestRunner run = new(QuestRunPortsBound());
         Inventory.FullInventoryParsed += run.OnFullInventoryParsed;
+        // A key a run is hunting is picked up wherever the floor shows it.
+        GroundItems.SurveyUpdated += run.OnFloorSurveyed;
         Router.Subscribe(Patterns.KnownPatterns.UserBuyRefused, m => run.OnBuyNotMade(m.Text));
         Router.Subscribe(Patterns.KnownPatterns.UserBuyNotInShop, m => run.OnBuyNotMade(m.Text));
+        // The game's refusal of an attack the run asked for: evil warnings on, or a
+        // reason no setting changes.
+        Router.Subscribe(Patterns.KnownPatterns.EvilWarningsRefusal, m => run.OnAttackRefused(m.Text));
+        Router.Subscribe(Patterns.KnownPatterns.PlayerAttackRefused, m => run.OnAttackRefused(m.Text));
         return run;
     }
 
@@ -39,7 +45,8 @@ public sealed partial class AppServices
             ? $"{Profile.CurrentBbsName}/{Profile.Current?.Realm}/{name}/{GameData.ActiveSet}"
             : null,
         CurrentRoom = () => RoomTracker.State.CurrentRoom?.Key,
-        Distance = (a, b) => Bfs.DistanceBetween(a, b, Movement),
+        Distance = (a, b, terms) => QuestRunRoutes.Steps(Bfs, Walker, Movement, terms, a, b),
+        StepsToEach = (from, rooms, terms) => QuestRunRoutes.StepsToEach(Bfs, Walker, Movement, terms, from, rooms),
         // The jump a walk takes when no walking route leads there (Walker.WalkTo plans it
         // the same way): Rhudaur's rooms lie behind a key-or-picklocks door, so the walk in
         // is a `sys goto rhudaur` for a character with the goto power.
@@ -51,11 +58,19 @@ public sealed partial class AppServices
         StopWalk = reason => Walker.Stop(reason),
         MovementBusy = QuestRunMovementBusy,
         RouteFetches = QuestRouteItems,
-        // A door key the walk can't fetch by itself (only a chance drop): hunted from the
-        // droppers' lairs on this side of the door.
-        KeyHunt = (from, to) => QuestKeyHuntPlanner.Plan(RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, to),
-            MonsterDrops, () => Bfs.ComputeDistancesFrom(from, Movement), DoorKeyHasUntradedSource),
+        // A door key the walk can't fetch by itself (only a chance drop): hunted round the
+        // droppers' lairs nearest the door, on this side of it.
+        KeyHunt = (from, to, terms) => QuestKeyHuntPlanner.Plan(
+            QuestRunRoutes.Gates(Bfs, RoomGraph, Walker, Movement, terms, from, to),
+            MonsterDrops, RoomGraph.GetRoom, from,
+            room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Movement, terms)), DoorKeyHasUntradedSource),
+        TeleportsNeeded = (from, to, terms) => QuestRunRoutes.TeleportsNeeded(Bfs, RoomGraph, Walker, Movement, terms, from, to),
+        LairReadyAt = room => LairTimers.NextReadyAt(room),
         OnFloor = IsItemOnFloor,
+        Collect = id =>
+        {
+            if (ItemNames.GetName(id) is { Length: > 0 } name) AutoGetItems.CollectNamed(name, 1, "a quest run's key hunt");
+        },
 
         SurvivalBusy = QuestRunSurvivalBusy,
         Fighting = () => CombatTracker.IsServerEngaged || CombatTracker.HasEngageableHostiles,
@@ -126,14 +141,14 @@ public sealed partial class AppServices
     }
 
     // Null when the walk is under way, else the walker's own reason it isn't.
-    private string? QuestRunWalk(RoomKey to)
+    private string? QuestRunWalk(RoomKey to, IReadOnlyCollection<(RoomKey From, RoomKey To)> allowed)
     {
         if (RoomTracker.State.CurrentRoom?.Key is not { } here) return "the current room isn't known";
         IReadOnlyList<int> items = QuestRouteItems(here, to);
-        if (items.Count == 0) return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(to));
+        if (items.Count == 0) return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(to, alsoAllowTeleports: allowed));
         Log.Info(QuestRunner.LogCategory, $"walk {here} -> {to} fetches item(s) {string.Join(", ", items)} on the way");
         return QuestRunWalkStart.Start(Walker,
-            () => Walker.WalkTo(to, planThroughAcquirableGates: true, fetch: NewJourneyFetch(items)));
+            () => Walker.WalkTo(to, planThroughAcquirableGates: true, fetch: NewJourneyFetch(items), alsoAllowTeleports: allowed));
     }
 
     // Movement that belongs to someone else: the master switch, a loop, Auto-Lair, an

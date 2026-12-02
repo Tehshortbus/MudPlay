@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using MudPlay.Game.Map;
 using MudPlay.Game.Quests.Runner;
@@ -644,6 +645,30 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Empty(_w.Engaged);
     }
 
+    // The scratch run stood at Commander Markus through two "fights" that never began: the
+    // game had refused each attack, and the pause blamed kill credit. The game's own
+    // refusal is the reason, at once, and the character's evil warnings are left as they are.
+    [Fact]
+    public async Task AnAttackTheGameRefusesForEvilWarnings_PausesAtOnce_NamingTheRule_AndResumeFightsAgain()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        _w.WalkThere();
+        Assert.Equal(new[] { "Commander Markus" }, _w.Engaged);
+
+        _w.Line("To do this action, you must turn off your evil warnings.");
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("the game refused the attack on Commander Markus: attacking it is an evil act and your evil warnings are on. "
+            + "The run never switches them off: send `set warning off` if you mean to do this, then Resume "
+            + "(`set warning on` puts them back)", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+        _w.AssertNothingMoreHappens();
+
+        _w.Runner.Resume();                       // the player switched them off
+        Assert.Equal(2, _w.Engaged.Count);
+    }
+
     [Fact]
     public async Task ARoomOnlyASysGotoReaches_IsReachedByTheWalkersJump()
     {
@@ -663,7 +688,7 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     // test answers with the survey the game would print (a drop, or none).
     private void KillTheMonk(bool dropsTheKey)
     {
-        _w.Present.Remove(DarkMonk);
+        _w.Kill(DarkMonk);
         _w.Respond["look"] = () => { if (dropsTheKey) _w.Line("You notice black serpent key here."); };
         _w.Wait(Poll);                            // the fight is over: the run looks
         _w.Wait(Settle);                          // and reads the floor, then the pack
@@ -677,7 +702,7 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.Respond["read ledger"] = () => _w.ServerFlags[LedgerFlag] = 1;
 
         await _w.Runner.StartAsync(LedgerFlag, 0);
-        Assert.Equal(MonkCells, _w.Walker.Destination);   // the lair on this side of the door
+        Assert.Equal(MonkCells, _w.Walker.Destination);   // the lair nearest the door, on this side of it
         _w.WalkThere();
         Assert.Equal(new[] { "dark monk" }, _w.Engaged);
 
@@ -686,7 +711,7 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.Carry();                               // the fresh `i`: no key
         Assert.Equal(QuestRunState.Running, _w.Status.State);
 
-        _w.Present.Add(DarkMonk);                 // another one comes
+        _w.Present.Add(DarkMonk);                 // another one comes while the run looks round
         _w.Wait(Poll);
         Assert.Equal(2, _w.Engaged.Count);
         KillTheMonk(dropsTheKey: true);
@@ -702,28 +727,109 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Contains(_w.Log.Snapshot(), e => e.Message == "black serpent key is carried after 2 kill(s) — on to 1/10 for \"read ledger\".");
     }
 
-    // The live Rhudaur run's way: a dropper met on the walk to the lair is killed by the
-    // combat engine and the client's floor check picks the key up, so the hunt fights at
-    // no lair and the run goes straight on through the door.
+    // The player's own run stood 30 seconds in each of four road rooms the dark monk only
+    // wanders into. A lair fills as the character walks in, so one with no dropper in it is
+    // left after a look for the next lair, and a room that is no lair is never walked to.
     [Fact]
-    public async Task AKeyPickedUpOnTheWalkToTheLair_EndsTheHunt_BeforeItsFirstKill()
+    public async Task AnEmptyLair_IsLeftAfterALook_ForTheNextLair_WhereADropperIsFought()
     {
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        Assert.Equal(MonkCells, _w.Walker.Destination);   // not the Gatehouse, which is nearer and no lair
+        _w.WalkThere();
+        DateTimeOffset arrived = _w.Now;
+
+        _w.Wait(Poll);
+
+        Assert.Equal(MonkYard, _w.Walker.Destination);
+        Assert.Equal(TimeSpan.FromSeconds(2), _w.Now - arrived);
+        Assert.Empty(_w.Engaged);
+
+        _w.Present.Add(DarkMonk);
+        _w.WalkThere();
+        Assert.Equal(new[] { "dark monk" }, _w.Engaged);
+
+        KillTheMonk(dropsTheKey: false);
+        _w.Carry();
+        _w.Wait(Poll);                            // nothing more in the Monk Yard
+        Assert.Equal(BellTower, _w.Walker.Destination);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+    }
+
+    // With every lair of the ground looked at, the run stays where it is until the first
+    // of them can have filled again (the server's own word for the lair when it gave one),
+    // and only then walks back to it.
+    [Fact]
+    public async Task WithEveryLairLookedAt_TheHuntWaitsForTheFirstToFillAgain_ThenGoesBackToIt()
+    {
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        _w.LairReady[MonkCells] = _w.Now + TimeSpan.FromSeconds(60);
+        foreach (RoomKey lair in new[] { MonkCells, MonkYard, BellTower })
+        {
+            Assert.Equal(lair, _w.Walker.Destination);
+            _w.WalkThere();
+            _w.Wait(Poll);
+        }
+
+        Assert.Null(_w.Walker.Destination);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.StartsWith("waiting for a lair to fill again (1/11 in 54 s", _w.Status.Action);
+
+        _w.Wait(TimeSpan.FromSeconds(53));
+        Assert.Null(_w.Walker.Destination);
+        _w.Wait(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(MonkCells, _w.Walker.Destination);
+        Assert.Empty(_w.Sent);
+        Assert.Empty(_w.Engaged);
+    }
+
+    // A dropper dies to the combat engine on the walk to the ground as readily as in a
+    // lair: the key is picked up where the floor shows it, a whole `i` makes sure of it,
+    // and the run drops the walk it no longer needs and goes straight through the door.
+    [Fact]
+    public async Task AKeyOnTheFloorOnTheWalkToTheGround_IsPickedUp_AndTheRunGoesStraightToTheDoor()
+    {
+        _w.Respond["get black serpent key"] = () => _w.Carry("black serpent key");
         _w.Respond["read ledger"] = () => _w.ServerFlags[LedgerFlag] = 1;
         await _w.Runner.StartAsync(LedgerFlag, 0);
         Assert.Equal(MonkCells, _w.Walker.Destination);
 
-        _w.Carry("black serpent key");
-        Assert.Equal(MonkCells, _w.Walker.Destination);   // the walk under way is left to arrive
-        _w.WalkThere();
+        _w.Arrive(Gatehouse);
+        _w.Line("You notice black serpent key here.");
 
+        Assert.Equal(new[] { "get black serpent key" }, _w.Sent);
         Assert.Equal(Study, _w.Walker.Destination);
         Assert.Empty(_w.Engaged);
         Assert.Contains(_w.Log.Snapshot(), e => e.Message == "black serpent key is carried before the hunt's first kill — on to 1/10 for \"read ledger\".");
+        _w.Arrive(MonkCells);                     // the step that was already on its way lands
         _w.WalkThere();
         _w.Wait(Settle);
 
-        Assert.Equal(new[] { "read ledger" }, _w.Sent);
+        Assert.Equal("read ledger", _w.Sent[^1]);
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // A dropper the engine leaves alone once its own fight is over is pointed at, once;
+    // one it still won't fight is no kill and no reason to stand in the lair.
+    [Fact]
+    public async Task ADropperNothingFights_IsEngagedOnce_ThenItsLairIsLeft()
+    {
+        _w.Present.Add(DarkMonk);
+        _w.Fighting = true;                       // the engine has a fight here already: the run watches
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        _w.WalkThere();
+        Assert.Empty(_w.Engaged);
+
+        _w.Fighting = false;                      // that fight is over and the monk still stands
+        for (int i = 0; i < 4; i++) _w.Wait(Poll);
+        Assert.Equal(new[] { "dark monk" }, _w.Engaged);
+
+        for (int i = 0; i < 4; i++) _w.Wait(Poll);
+
+        Assert.Equal(MonkYard, _w.Walker.Destination);
+        Assert.Single(_w.Engaged);
+        Assert.DoesNotContain("look", _w.Sent);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
     }
 
     [Fact]
@@ -738,6 +844,8 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.Carry();
         KillTheMonk(dropsTheKey: false);
         _w.Carry();
+        Assert.Equal(QuestRunState.Running, _w.Status.State);   // the last kill's drop gets its look first
+        _w.Wait(_w.Runner.ItemWindow);
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
         Assert.Equal("2 kill(s) of dark monk brought no black serpent key (20% a kill): Resume to hunt up to 2 more, "
@@ -747,16 +855,64 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.AssertNothingMoreHappens();
     }
 
+    // The player's own combat engine kills a dropper as the character walks into its lair,
+    // before the hunt's look round can name it. Those are the hunt's kills all the same: a
+    // scratch run killed nine dark monks that way with the count still at 0, so the bound
+    // on kills bound nothing.
+    [Fact]
+    public async Task DroppersTheEngineKillsBeforeTheHuntLooks_CountTowardItsKillBound()
+    {
+        _w.Runner.MaxKeyHuntKills = 2;
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        foreach (RoomKey lair in new[] { MonkCells, MonkYard })
+        {
+            Assert.Equal(lair, _w.Walker.Destination);
+            _w.WalkThere();
+            _w.Kill(DarkMonk);                    // dead before the hunt has looked round
+            _w.Wait(Poll);
+        }
+        _w.Wait(_w.Runner.ItemWindow);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.StartsWith("2 kill(s) of dark monk brought no black serpent key", _w.Status.Reason);
+        Assert.Empty(_w.Engaged);
+        Assert.Contains(_w.Log.Snapshot(), e => e.Message == "Killed a dark monk at 1/18: kill 2 of at most 2 for black serpent key.");
+        _w.AssertNothingMoreHappens();
+    }
+
+    // The bound's last kill may be the one that drops the key: the pause waits for the
+    // client's look after that kill, and a key lying there is picked up, not reported missing.
+    [Fact]
+    public async Task TheLastKillTheBoundAllows_StillHasItsDropPickedUp()
+    {
+        _w.Runner.MaxKeyHuntKills = 1;
+        _w.Respond["get black serpent key"] = () => _w.Carry("black serpent key");
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        _w.WalkThere();
+        _w.Kill(DarkMonk);
+        _w.Wait(Poll);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.Line("You notice black serpent key here.");
+
+        Assert.Equal(new[] { "get black serpent key" }, _w.Sent);
+        Assert.Equal(Study, _w.Walker.Destination);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+    }
+
     [Fact]
     public async Task AKeyHunt_WithNoDropperShowing_EndsAtItsTimeBound()
     {
         _w.Runner.KeyHuntWindow = TimeSpan.FromMinutes(1);
         await _w.Runner.StartAsync(LedgerFlag, 0);
-        _w.WalkThere();
-        for (int i = 0; i < 60 && _w.Status.State == QuestRunState.Running; i++) _w.Wait(Poll);
+        for (int i = 0; i < 60 && _w.Status.State == QuestRunState.Running; i++)
+        {
+            if (_w.Walker.Destination is not null) _w.WalkThere();
+            _w.Wait(Poll);
+        }
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("1 minute(s) hunting dark monk for black serpent key (0 kill(s), none showing at the last lair) brought none: "
+        Assert.Equal("1 minute(s) hunting dark monk for black serpent key round the 3 lairs nearest the door at 1/9 (0 kill(s)) brought none: "
             + "Resume to hunt again, or bring the key yourself and Resume", _w.Status.Reason);
         Assert.Empty(_w.Engaged);
         _w.AssertNothingMoreHappens();
@@ -786,5 +942,48 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Equal("the character died hunting dark monk for black serpent key (0 kill(s) of at most 15): "
             + "once back on your feet, Resume to read the flag and hunt again, or bring the key yourself", _w.Status.Reason);
         _w.AssertNothingMoreHappens();
+    }
+
+    // The Outpost is reached only by the Hill's hole, a teleport no automatic walk may use
+    // unless the player lists it. The run never takes it unasked: it pauses before that
+    // walk, names the teleport, and a Resume allows it for this run and no other walk.
+    [Fact]
+    public async Task AWalkThatNeedsATeleport_PausesToAsk_AndResumeAllowsItForThisRunAlone()
+    {
+        _w.ServerFlags[OrdersFlag] = 1;
+        _w.Respond["ring gong"] = () => _w.ServerFlags[OrdersFlag] = 2;
+
+        await _w.Runner.StartAsync(OrdersFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal($"the way to 1/17 for \"ring gong\" uses the teleport \"{HoleTeleport}\", which automatic walks may not use "
+            + "(Settings → Teleports): Resume to let this run use it, or go there yourself and Resume", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Runner.Resume();
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Outpost, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Empty(_w.AutomaticTeleports);                  // the setting is the player's
+        Assert.False(_w.Walker.WalkTo(Square));               // and a walk of anyone else's is still refused the hole
+    }
+
+    [Fact]
+    public async Task ATeleportAllowedOnThePreview_IsTakenWithNoPause()
+    {
+        _w.ServerFlags[OrdersFlag] = 1;
+        _w.Respond["ring gong"] = () => _w.ServerFlags[OrdersFlag] = 2;
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(OrdersFlag, 0);
+
+        await _w.Runner.StartAsync(OrdersFlag, 0, preview.Teleports.SelectMany(t => t.Exits).ToList());
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Outpost, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 }

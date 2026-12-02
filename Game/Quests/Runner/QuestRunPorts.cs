@@ -31,16 +31,23 @@ public sealed class QuestRunPorts
     // "bbs/realm/character": a run never carries on under another.
     public required Func<string?> Identity { get; init; }
     public required Func<RoomKey?> CurrentRoom { get; init; }
-    public required Func<RoomKey, RoomKey, int?> Distance { get; init; }
+    // Steps between two rooms by the rules a run's walk is planned with: the movement
+    // filter, the teleports automatic walks may use (Settings → Teleports) and what the
+    // terms add (QuestRunRoutes.Steps). Null with no way as things stand.
+    public required Func<RoomKey, RoomKey, QuestRunWalkTerms, int?> Distance { get; init; }
+    // The same for several rooms in one search (QuestRunRoutes.StepsToEach): a key hunt
+    // asks it of every lair of its ground at each stop. A room with no way to it is left out.
+    public required Func<RoomKey, IReadOnlyCollection<RoomKey>, QuestRunWalkTerms, IReadOnlyDictionary<RoomKey, int>> StepsToEach { get; init; }
     // The sys goto a walk from one room to another jumps with when no walking route leads
     // there (the walker's own planner, AutoWalkManager.SysGotoCardPlan): the goto's name
     // and the steps walked on from its landing. Null with no such jump, or no goto power.
     public Func<RoomKey, RoomKey, (string Name, int Steps)?> SysGotoWay { get; init; } = static (_, _) => null;
 
     // ----- Movement ------------------------------------------------------------
-    // Starts a walk (fetching on the way what the route's gates need): null when it is
-    // under way, else the walker's own reason it isn't (QuestRunWalkStart).
-    public required Func<RoomKey, string?> WalkTo { get; init; }
+    // Starts a walk (fetching on the way what the route's gates need) that may use the
+    // teleports given on top of the automatic-walk list: null when it is under way, else
+    // the walker's own reason it isn't (QuestRunWalkStart).
+    public required Func<RoomKey, IReadOnlyCollection<(RoomKey From, RoomKey To)>, string?> WalkTo { get; init; }
     public required Func<RoomKey?> WalkDestination { get; init; }
     // Stops the walker. Called only while the walk under way is the run's own.
     public required Action<string> StopWalk { get; init; }
@@ -48,9 +55,19 @@ public sealed class QuestRunPorts
     public required Func<string?> MovementBusy { get; init; }
     // Gate items the walk from one room to another will fetch on its way (a door key), for the preview.
     public Func<RoomKey, RoomKey, IReadOnlyList<int>> RouteFetches { get; init; } = static (_, _) => Array.Empty<int>();
-    // The door key the walk from one room to another needs and can only hunt, with where
-    // its droppers spawn on this side of the door (QuestKeyHuntPlanner); null when none.
-    public Func<RoomKey, RoomKey, QuestKeyHunt?> KeyHunt { get; init; } = static (_, _) => null;
+    // The door key the walk from one room to another needs and can only hunt, with the
+    // lairs to hunt it in (QuestKeyHuntPlanner); null when none. Asked by the walk's own
+    // rules under the terms.
+    public Func<RoomKey, RoomKey, QuestRunWalkTerms, QuestKeyHunt?> KeyHunt { get; init; } = static (_, _, _) => null;
+    // The teleports the walk from one room to another needs beyond the terms' and the
+    // automatic-walk list (QuestRunRoutes.TeleportsNeeded); empty when none would open
+    // a way, or it has one.
+    public Func<RoomKey, RoomKey, QuestRunWalkTerms, IReadOnlyList<QuestRunTeleport>> TeleportsNeeded { get; init; }
+        = static (_, _, _) => Array.Empty<QuestRunTeleport>();
+    // When a lair is next worth walking into: the server's own word for the room stood
+    // in, else its clock from the last visit (LairTimerStore.NextReadyAt). Null when
+    // neither is known.
+    public Func<RoomKey, DateTimeOffset?> LairReadyAt { get; init; } = static _ => null;
 
     // ----- Combat and survival -------------------------------------------------
     // Why the character is busy keeping alive (fighting, resting, fleeing, Auto-All), or null.
@@ -71,6 +88,10 @@ public sealed class QuestRunPorts
     public required Func<int, int> CarriedCount { get; init; }
     // The item lies on this room's floor, by the last floor survey (`You notice … here.`).
     public Func<int, bool> OnFloor { get; init; } = static _ => false;
+    // Picks one copy of an item up off this room's floor through the client's own
+    // auto-get (AutoGetItemsManager.CollectNamed), which sends no second `get` for one
+    // it already has out. Unbound, the run sends the `get` itself.
+    public Action<int>? Collect { get; init; }
     public required Func<bool> InventoryLoaded { get; init; }
     // Asks the game for a fresh `i`; the reply arrives as OnInventoryChanged.
     public required Action RefreshInventory { get; init; }
