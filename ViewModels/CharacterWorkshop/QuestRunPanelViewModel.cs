@@ -21,6 +21,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     private QuestRunPreview? _preview;
     // The latest preview asked for: an answer to an earlier one is dropped.
     private int _previewRequest;
+    // Whether the last status shown was of a run under way.
+    private bool _runActive;
 
     // The run's state in a line: off, starting, running and its phase, paused, or how it ended.
     [ObservableProperty] private string _headline = OffText;
@@ -165,7 +167,24 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         Reason = status.Reason ?? string.Empty;
         Hint = status.State != QuestRunState.Paused ? string.Empty
             : _runner.NeedsRevalidation ? RevalidateHint : ResumeHint;
+        // The preview was laid out from the reading before Start; once a run begins its
+        // steps are the run's own to show, and a list still naming a step already done
+        // would mislead. Auto-run… lays out a fresh one, during a run too.
+        if (Active && !_runActive) ClearPreview();
+        _runActive = Active;
         Refresh();
+    }
+
+    private void ClearPreview()
+    {
+        _preview = null;
+        HasPreview = false;
+        PreviewTitle = string.Empty;
+        PreviewNote = string.Empty;
+        Fill(NextActions, [], v => HasNextActions = v);
+        Fill(HandIns, [], v => HasHandIns = v);
+        Fill(Purchases, [], v => HasPurchases = v);
+        Fill(Unsupported, [], v => HasUnsupported = v);
     }
 
     private static string PhaseText(QuestRunPhase phase) => phase switch
