@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text.Json;
 using MudPlay.Game.GameData;
 using MudPlay.Game.Map;
 using MudPlay.Services;
+using static MudPlay.Game.Quests.QuestCalledFrom;
 
 namespace MudPlay.Game.Quests;
 
@@ -50,10 +50,6 @@ public sealed class QuestFlagIndex
     // cache's count of those changes, as it stood at the build.
     private long _builtForRoomNames;
     private bool _built;
-
-    // Provenance-walk safety cap — a Called-From chain is a small acyclic tree in practice, but
-    // the visited-set plus this bound keeps a malformed cycle from spinning.
-    private const int MaxWalkSteps = 512;
 
     private const int MaxCastByLength = 90;
 
@@ -116,8 +112,6 @@ public sealed class QuestFlagIndex
         }
     }
 
-    private readonly record struct TbRow(string? Action, string? CalledFrom);
-
     // Caller holds _gate. Builds into fresh local collections, then publishes them whole — so
     // a concurrent reader (Entries) sees either the previous snapshot or this finished one,
     // never a list being cleared/appended/sorted underneath it.
@@ -128,17 +122,10 @@ public sealed class QuestFlagIndex
         GameTable? doc = string.IsNullOrWhiteSpace(active) ? null : _cache.GetTable("TBInfo");
         if (doc is not null)
         {
-            // Number → (Action, Called-From) so the provenance walk can hop between blocks.
-            Dictionary<int, TbRow> tb = new();
-            foreach (GameRow el in doc.Rows)
-            {
-                if (!el.TryGetProperty("Number", out GameValue numEl)
-                    || numEl.ValueKind != JsonValueKind.Number || !numEl.TryGetInt32(out int num))
-                    continue;
-                tb[num] = new TbRow(ReadString(el, "Action"), ReadString(el, "Called From"));
-            }
+            Dictionary<int, TbRow> tb = Rows(doc);
 
-            LineBuilder builder = new(this, tb, new QuestScriptNames(_cache), QuestDeathSpells.For(_cache), _cache);
+            LineBuilder builder = new(
+                this, tb, new QuestScriptNames(_cache), QuestDeathSpells.For(_cache), QuestKillHooks.For(_cache), _cache);
             List<QuestFlagRef> refs = new();
             Dictionary<int, List<QuestFlagLine>> linesByFlag = new();
             HashSet<int> granted = QuestCrawler.DiscoverGrantedFlags(
@@ -244,6 +231,7 @@ public sealed class QuestFlagIndex
         private readonly QuestFlagIndex _owner;
         private readonly Dictionary<int, TbRow> _tb;
         private readonly IReadOnlyDictionary<int, IReadOnlyList<int>> _deaths;
+        private readonly IReadOnlyDictionary<int, IReadOnlyList<int>> _hooks;
         private readonly GameDataCache _cache;
         private readonly Dictionary<int, List<SourceRoot>> _roots = new();
         // Textblock → the (textblock, line) pairs that name it in a `random` step.
@@ -253,11 +241,13 @@ public sealed class QuestFlagIndex
 
         public LineBuilder(
             QuestFlagIndex owner, Dictionary<int, TbRow> tb, QuestScriptNames names,
-            IReadOnlyDictionary<int, IReadOnlyList<int>> deaths, GameDataCache cache)
+            IReadOnlyDictionary<int, IReadOnlyList<int>> deaths, IReadOnlyDictionary<int, IReadOnlyList<int>> hooks,
+            GameDataCache cache)
         {
             _owner = owner;
             _tb = tb;
             _deaths = deaths;
+            _hooks = hooks;
             _cache = cache;
             Names = names;
 
@@ -326,8 +316,8 @@ public sealed class QuestFlagIndex
         // NPC (asked as a keyword) its textblock hangs off. A line that opens with a directive
         // is reached through an NPC's keyword — askable, or one the NPC shows by itself — or,
         // when its chain starts at a spell some monster's death casts, or its textblock is an
-        // Anomaly monster's death script (QuestDeathSpells.RunsOnDeath), by killing that
-        // monster. Anything else is left unresolved.
+        // Anomaly monster's death script (QuestDeathSpells.RunsOnDeath) or kill hook
+        // (QuestKillHooks), by killing that monster. Anything else is left unresolved.
         private List<QuestTrigger> ResolveTriggers(
             int number, QuestScriptLine script, string? calledFrom, List<SourceRoot> roots)
         {
@@ -385,6 +375,14 @@ public sealed class QuestFlagIndex
                         QuestTriggerKind.Kill, "kill " + Names.Monster(monster).ToLowerInvariant(),
                         monster, Spell: root.Number));
             }
+
+            // A kill hook has no spell in between, so its trigger names none; the death script
+            // above may already have named the same monster.
+            if (_hooks.TryGetValue(number, out IReadOnlyList<int>? hooked))
+                foreach (int monster in hooked)
+                    if (!triggers.Exists(t => t.Kind == QuestTriggerKind.Kill && t.Spell == 0 && t.Monster == monster))
+                        triggers.Add(new QuestTrigger(
+                            QuestTriggerKind.Kill, "kill " + Names.Monster(monster).ToLowerInvariant(), monster));
             return triggers;
         }
 
@@ -510,97 +508,6 @@ public sealed class QuestFlagIndex
     // The importer pads some text fields with NULs.
     private static string CleanText(string? text) => (text ?? string.Empty).Replace("\0", string.Empty).Trim();
 
-    // ----- Called-From provenance walk -----
-    //
-    // A deliberately small copy of the Called-From grammar ItemSourceIndex owns, per the same
-    // convention (each consumer parses the provenance subset it needs rather than sharing an
-    // exported parser). Unlike the item walk, a Spell root is reported (a flag set/checked by a
-    // cast is a real source), not dead-ended.
-
-    private enum CfKind { Monster, Room, Spell, Textblock }
-    private readonly record struct CalledFromRef(CfKind Kind, int Number, int Map, int Room);
-    private readonly record struct SourceRoot(QuestFlagSourceKind Kind, int Number, int Map, int Room);
-
-    // Walk the block's Called-From graph upward, collecting the distinct monster / room / spell
-    // roots. Textblock refs recurse. When nothing roots (an orphan or a textblock-only chain),
-    // attribute to the originating block itself so the flag reference still surfaces.
-    private static List<SourceRoot> ResolveRoots(int startNumber, Dictionary<int, TbRow> tb)
-    {
-        List<SourceRoot> roots = new();
-        if (!tb.TryGetValue(startNumber, out TbRow start)) return roots;
-
-        HashSet<int> seenTb = new() { startNumber };
-        Queue<TbRow> pending = new();
-        pending.Enqueue(start);
-
-        int steps = 0;
-        while (pending.Count > 0 && steps++ < MaxWalkSteps)
-        {
-            TbRow block = pending.Dequeue();
-            foreach (CalledFromRef r in ParseCalledFrom(block.CalledFrom))
-            {
-                switch (r.Kind)
-                {
-                    case CfKind.Monster:
-                        AddRoot(roots, new SourceRoot(QuestFlagSourceKind.Monster, r.Number, 0, 0));
-                        break;
-                    case CfKind.Room:
-                        AddRoot(roots, new SourceRoot(QuestFlagSourceKind.Room, 0, r.Map, r.Room));
-                        break;
-                    case CfKind.Spell:
-                        AddRoot(roots, new SourceRoot(QuestFlagSourceKind.Spell, r.Number, 0, 0));
-                        break;
-                    case CfKind.Textblock:
-                        if (r.Number > 0 && seenTb.Add(r.Number) && tb.TryGetValue(r.Number, out TbRow parent))
-                            pending.Enqueue(parent);
-                        break;
-                }
-            }
-        }
-
-        if (roots.Count == 0)
-            roots.Add(new SourceRoot(QuestFlagSourceKind.Textblock, startNumber, 0, 0));
-        return roots;
-    }
-
-    private static void AddRoot(List<SourceRoot> roots, SourceRoot root)
-    {
-        if (!roots.Contains(root)) roots.Add(root);
-    }
-
-    // Comma-separated provenance tokens: "Monster #61", "Room 7/1008", "Textblock #349",
-    // "Textblock(rndm) #868", "Spell #559". Unknown / malformed tokens are skipped.
-    private static IEnumerable<CalledFromRef> ParseCalledFrom(string? calledFrom)
-    {
-        if (string.IsNullOrWhiteSpace(calledFrom)) yield break;
-        foreach (string raw in calledFrom.Split(','))
-        {
-            string part = raw.Trim();
-            if (part.Length == 0) continue;
-
-            if (part.StartsWith("Monster", StringComparison.OrdinalIgnoreCase))
-            {
-                int n = IntAfterHash(part);
-                if (n > 0) yield return new CalledFromRef(CfKind.Monster, n, 0, 0);
-            }
-            else if (part.StartsWith("Room", StringComparison.OrdinalIgnoreCase))
-            {
-                if (TryRoom(part, out int map, out int room))
-                    yield return new CalledFromRef(CfKind.Room, 0, map, room);
-            }
-            else if (part.StartsWith("Textblock", StringComparison.OrdinalIgnoreCase))
-            {
-                int n = IntAfterHash(part);
-                if (n > 0) yield return new CalledFromRef(CfKind.Textblock, n, 0, 0);
-            }
-            else if (part.StartsWith("Spell", StringComparison.OrdinalIgnoreCase))
-            {
-                int n = IntAfterHash(part);
-                if (n > 0) yield return new CalledFromRef(CfKind.Spell, n, 0, 0);
-            }
-        }
-    }
-
     private static string ResolveSourceName(SourceRoot root, QuestScriptNames names) => root.Kind switch
     {
         QuestFlagSourceKind.Monster => names.Monster(root.Number),
@@ -608,47 +515,4 @@ public sealed class QuestFlagIndex
         QuestFlagSourceKind.Room    => names.Room(root.Map, root.Room),
         _                           => $"Textblock #{root.Number}",
     };
-
-    private static string? ReadString(GameRow row, string property)
-        => row.TryGetProperty(property, out GameValue el) && el.ValueKind == JsonValueKind.String
-            ? el.GetString()
-            : null;
-
-    private static int IntAfterHash(string s)
-    {
-        int hash = s.IndexOf('#');
-        return hash < 0 ? 0 : LeadingInt(s[(hash + 1)..]);
-    }
-
-    private static bool TryRoom(string s, out int map, out int room)
-    {
-        map = 0; room = 0;
-        int slash = s.IndexOf('/');
-        if (slash < 0) return false;
-        map = TrailingInt(s[..slash]);
-        room = LeadingInt(s[(slash + 1)..]);
-        return map > 0 && room > 0;
-    }
-
-    private static int LeadingInt(string s)
-    {
-        int i = 0;
-        while (i < s.Length && s[i] == ' ') i++;
-        int start = i;
-        while (i < s.Length && s[i] is >= '0' and <= '9') i++;
-        return i > start
-            && int.TryParse(s.AsSpan(start, i - start), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)
-            ? n : 0;
-    }
-
-    private static int TrailingInt(string s)
-    {
-        int i = s.Length;
-        while (i > 0 && s[i - 1] == ' ') i--;
-        int end = i;
-        while (i > 0 && s[i - 1] is >= '0' and <= '9') i--;
-        return end > i
-            && int.TryParse(s.AsSpan(i, end - i), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)
-            ? n : 0;
-    }
 }

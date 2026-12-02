@@ -13,8 +13,9 @@ namespace MudPlay.Tests;
 // checklist for a quest flag from its TBInfo chains. Cases reproduce the
 // real data-v1.11p shapes: a verb-led chain exposes its player command, a
 // guard-led chain does not; the checkitem→takeitem→giveitem
-// turn-in flow is surfaced; chains order by give-step; the same step echoed from
-// many rooms collapses to one entry; and a chain belongs to the flag its terminal
+// turn-in flow is surfaced; chains order by give-step; a line repeated verbatim
+// collapses to one entry while lines that differ in their script stay apart, and
+// the draft folds them back; and a chain belongs to the flag its terminal
 // giveability grants. Synthetic seeded caches keep it deterministic and
 // CI-portable.
 public sealed class QuestStepGraphTests : IDisposable
@@ -120,15 +121,55 @@ public sealed class QuestStepGraphTests : IDisposable
     }
 
     [Fact]
-    public void Build_DeduplicatesIdenticalStepEchoedAcrossRooms()
+    public void Build_FoldsAChainRepeatedVerbatim_ButNotOneThatDiffersInItsScript()
     {
         // The two real flag-125 chains differ only in their guard style (failability
-        // vs checkability/testability) — captured fields are identical, so one entry.
+        // vs checkability/testability): they read alike, yet are two steps, each with its
+        // own script. A line the room's block repeats word for word folds into one.
+        const string failability = "sit throne:failability 125:minlevel 15 3383:addexp 750000:addability 2 1:giveability 125 2:message 233";
+        const string checkability = "sit throne:checkability 125 1:testability 125 1:minlevel 15 3383:addexp 750000:giveability 125 2:message 3384";
         GameDataCache cache = CacheWith(
-            ("sit throne:failability 125:minlevel 15 3383:addexp 750000:addability 2 1:giveability 125 2:message 233", "Room 10/245"),
-            ("sit throne:checkability 125 1:testability 125 1:minlevel 15 3383:addexp 750000:giveability 125 2:message 3384", "Room 10/245"));
+            (failability, "Room 10/245"),
+            (checkability, "Room 10/245"),
+            (checkability, "Room 10/245"));
 
-        Assert.Single(QuestStepGraph.Build(cache, 125));
+        Assert.Equal(new[] { failability, checkability }, QuestStepGraph.Build(cache, 125).Select(s => s.Script));
+    }
+
+    [Fact]
+    public void Build_StepCarriesTheScriptLineItWasBuiltFrom()
+    {
+        // On every axis a step keeps its line as the data writes it, without the space
+        // round it: a flag-advancing line, a value-axis line, and a gather line.
+        const string advance = "sit throne:failability 125:giveability 125 2";
+        const string climb = "turn key:checkability 50 1:addability 50 1:giveitem 300";
+        const string hand = "checkability 208 1:testability 208 1:failitem 3643:giveitem 3643";
+        const string take = "checkability 208 1:checkitem 3643 9271:takeitem 3643:giveability 208 2";
+        GameDataCache cache = CacheWith(
+            (advance + "\r", "Room 10/245"),
+            (climb, "Room 2/2"),
+            (hand, "Spell #5519"),
+            ("  " + take, "Textblock #5215"));
+
+        Assert.Equal(advance, Assert.Single(QuestStepGraph.Build(cache, 125)).Script);
+        Assert.Equal(climb, Assert.Single(QuestStepGraph.Build(cache, 50, byAbilityValue: true)).Script);
+        Assert.Equal(new[] { hand, take }, QuestStepGraph.Build(cache, 208).Select(s => s.Script));
+    }
+
+    [Fact]
+    public void Draft_ListsOneStepForLinesThatDifferOnlyInTheirScript()
+    {
+        // Two class lines of one hand-in read the same: the value axis keeps every step it
+        // is given, so the draft itself must fold the pair, and a line written twice.
+        GameDataCache cache = CacheWith(
+            ("ring bell:class 1:checkability 50 1:addability 50 1:giveitem 100", "Room 1/1"),
+            ("ring bell:class 2:checkability 50 1:addability 50 1:giveitem 100", "Room 1/1"),
+            ("ring bell:class 2:checkability 50 1:addability 50 1:giveitem 100", "Room 1/1"));
+
+        IReadOnlyList<QuestStep> steps = QuestStepGraph.Build(cache, 50, byAbilityValue: true);
+
+        Assert.Equal(2, steps.Count);
+        Assert.Single(QuestItemGathering.Draft(cache, steps, byAbilityValue: true, givers: null, drops: null));
     }
 
     [Fact]

@@ -253,13 +253,16 @@ public static class QuestCrawler
     }
 
     // The alignment each flag's quest requires, read from the goodaligned/evilaligned
-    // gate directives on the chains that build it. A chain gating good-only tags the
-    // flag Good, evil-only tags Evil, and one bracketed by BOTH (a "not too good, not
-    // too evil" neutral range) tags Neutral — using only which gate types appear, never
-    // their thresholds. Abilities 126/127/128 are the canonical Good/Neutral/Evil
-    // alignment ladders, forced to their known bucket regardless of detection quirks;
-    // the same gate-shape detection catches any other alignment-gated quest. A flag
-    // with no alignment gate is absent from the map (not alignment-restricted).
+    // gate directives on the chains that build it. Anomaly's engine also reads goodability
+    // as goodaligned (its first number an evil-points ceiling, not an ability), so it gates
+    // the same way; Stock's passes over the word, whose only Stock uses are the pledge lines
+    // of the alignment ladders below. A chain gating good-only tags the flag Good, evil-only tags Evil, and
+    // one bracketed by BOTH (a "not too good, not too evil" neutral range) tags Neutral —
+    // using only which gate types appear, never their thresholds. Abilities 126/127/128 are
+    // the canonical Good/Neutral/Evil alignment ladders, forced to their known bucket
+    // regardless of detection quirks; the same gate-shape detection catches any other
+    // alignment-gated quest. A flag with no alignment gate is absent from the map (not
+    // alignment-restricted).
     private static Dictionary<int, AlignmentBucket> DetectFlagAlignments(IReadOnlyList<string> rawChains)
     {
         var result = new Dictionary<int, AlignmentBucket>();
@@ -273,7 +276,7 @@ public static class QuestCrawler
                 if (p.Length == 0) continue;
                 switch (p[0].ToLowerInvariant())
                 {
-                    case "goodaligned": hasGood = true; break;
+                    case "goodaligned" or "goodability": hasGood = true; break;
                     case "evilaligned": hasEvil = true; break;
                     case "giveability" or "addability" when p.Length >= 2 && int.TryParse(p[1], out int f):
                         flags.Add(f);

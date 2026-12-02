@@ -3429,9 +3429,9 @@ How to keep it current:
 - Why: user, 2026-12-02: the Quest Status shelves (Available, Not yet, Locked out, Done).
 
 ### QuestStepGraphTests.cs
-- Covers: Game/Quests/QuestStepGraph
-- Checks: step drafting (command or guard led, turn-in items, give-step or ability-value order, dedup, terminal flag); exact flag match.
-- Why: the followable quest checklist.
+- Covers: Game/Quests/QuestStepGraph, QuestItemGathering.Draft
+- Checks: step drafting (command or guard led, turn-in items, give-step or ability-value order, terminal flag); exact flag match; a line repeated verbatim folds to one step while lines that differ in their script (a class or flag guard) stay two; each step carries the line it was built from, trimmed, on the give-step, value and gather axes; the draft still lists one step for lines that differ only in their script.
+- Why: the followable quest checklist; the quest runner tells one class's or flag's line from another's by the script.
 
 ### QuestStoreTests.cs
 - Covers: Services/QuestStore

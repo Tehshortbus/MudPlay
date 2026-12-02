@@ -28,8 +28,9 @@ internal static partial class QuestDeathSpells
     // itself while the block is not that monster's dialogue (its GreetTXT): those sets
     // run a quest monster's death script with no death spell to show it (user,
     // 2026-12-02; the spectral knight's `Monster #409, Spell #559` lists both). Any
-    // other script that hangs off a monster is that NPC's dialogue, not its death
-    // (GAME_MECHANICS "Quest kill steps & monster placement").
+    // other script that hangs off a monster is that NPC's dialogue or a kill hook the
+    // block shares with dialogue (QuestKillHooks), not read here (GAME_MECHANICS "Quest
+    // kill steps & monster placement").
     public static List<int> KilledAt(GameDataCache cache, QuestStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
@@ -107,7 +108,7 @@ internal static partial class QuestDeathSpells
     private static IReadOnlyDictionary<int, IReadOnlyList<int>> Publish(Dictionary<int, List<int>> bySpell)
         => bySpell.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>)kv.Value);
 
-    private static int? Int(GameRow row, string property)
+    internal static int? Int(GameRow row, string property)
         => row.TryGetProperty(property, out GameValue el)
            && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out int value)
             ? value : null;

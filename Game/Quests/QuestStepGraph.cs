@@ -17,9 +17,12 @@ namespace MudPlay.Game.Quests;
 // becomes one QuestStep, ordered by the chain's give-step — the quest's own progress
 // counter. The crawl surfaces the player command, the location, and the items the
 // step checks / takes / gives; identical steps (the same chain echoed from multiple
-// rooms) collapse to one entry. A chain that checks the flag and hands an item over
-// without changing the flag is a gather step (QuestStep.Gathers), drafted ahead of
-// the step that takes the item.
+// rooms) collapse to one entry. Each step keeps the script line it was built from
+// (QuestStep.Script), so lines that differ only in a class, race or flag guard stay
+// apart. A chain that checks the flag and hands an item over without changing the
+// flag is a gather step (QuestStep.Gathers), drafted ahead of the step that takes
+// the item. A command-less step whose block a monster's death runs by the
+// Called-From alone carries that monster as a kill hook (QuestStep.KillHooks).
 public static class QuestStepGraph
 {
     // Build the ordered step draft for flag in the active set. Empty when no set is
@@ -48,6 +51,7 @@ public static class QuestStepGraph
     {
         GameTable? tbinfo = cache.GetTable("TBInfo");
         if (tbinfo is null) return Array.Empty<QuestStep>();
+        IReadOnlyDictionary<int, IReadOnlyList<int>> hooks = QuestKillHooks.For(cache);
 
         var steps = new List<QuestStep>();
         var gathers = new List<QuestStep>();
@@ -74,6 +78,7 @@ public static class QuestStepGraph
             string? location = ReadLocation(block);
             int number = block.TryGetProperty("Number", out GameValue numEl)
                 && numEl.ValueKind == JsonValueKind.Number && numEl.TryGetInt32(out int n) ? n : 0;
+            IReadOnlyList<int>? killHooks = hooks.TryGetValue(number, out IReadOnlyList<int>? killed) ? killed : null;
 
             foreach (string raw in action.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -83,10 +88,10 @@ public static class QuestStepGraph
                 {
                     // The value axis already takes every line that gates on the flag.
                     if (!byAbilityValue && BuildGatherStep(raw, flag, location) is { } gather)
-                        gathers.Add(ResolveAsk(WithAlignment(gather with { Block = number }, raw, readsGoodability), number, cache, tbinfo));
+                        gathers.Add(WithKillHooks(ResolveAsk(WithAlignment(gather with { Block = number }, raw, readsGoodability), number, cache, tbinfo), killHooks));
                     continue;
                 }
-                step = ResolveAsk(WithAlignment(step with { Block = number }, raw, readsGoodability), number, cache, tbinfo);
+                step = WithKillHooks(ResolveAsk(WithAlignment(step with { Block = number }, raw, readsGoodability), number, cache, tbinfo), killHooks);
                 if (seen.Add(CanonicalKey(step))) steps.Add(step);
             }
         }
@@ -159,7 +164,7 @@ public static class QuestStepGraph
         if (terminalFlag != flag) return null;
 
         return new QuestStep(terminalStep, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems,
-            ClassId: classId);
+            ClassId: classId, Script: raw.Trim());
     }
 
     // Value-axis variant: a chain is a step when it touches `flag` via any give/add/
@@ -207,7 +212,7 @@ public static class QuestStepGraph
 
         int value = QuestCrawler.AbilityValueOf(raw, flag);
         return new QuestStep(value <= 0 ? 1 : value, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems,
-            ClassId: classId);
+            ClassId: classId, Script: raw.Trim());
     }
 
     // A line that hands over an item for the quest, leaving the flag alone: it checks
@@ -264,7 +269,8 @@ public static class QuestStepGraph
         }
 
         if (grantedItems.Count == 0 || (floor ?? ceiling ?? (without ? 0 : null)) is not int gate) return null;
-        return new QuestStep(gate, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems, Gathers: true);
+        return new QuestStep(gate, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems,
+            Gathers: true, Script: raw.Trim());
     }
 
     // The evil points the line's alignment guards admit: `evilaligned N` passes at N or
@@ -307,6 +313,12 @@ public static class QuestStepGraph
         string? s = cf.GetString();
         return string.IsNullOrWhiteSpace(s) ? null : s;
     }
+
+    // A step with no player command that its block's kill hooks run carries them: the
+    // block hangs off those monsters directly, the engine runs it when one dies, and
+    // nothing in the data tells that from the NPC's own dialogue but QuestKillHooks.
+    private static QuestStep WithKillHooks(QuestStep step, IReadOnlyList<int>? killHooks) =>
+        killHooks is not null && step.Command is null ? step with { KillHooks = killHooks } : step;
 
     // Enrich a guard-led step anchored on a textblock with the player command that
     // reaches it: an "ask <npc> <keyword>" recovered by walking the Called-From chain
@@ -435,14 +447,20 @@ public static class QuestStepGraph
     internal static bool IsAutoShownKeyword(string keyword) => GreetingKeywords.Contains(keyword);
 
     // Stable structural fingerprint so the same step echoed from many rooms folds
-    // to one entry (record equality is reference-based for the list fields).
-    private static string CanonicalKey(QuestStep s)
+    // to one entry (record equality is reference-based for the list fields). Two lines
+    // that read alike but differ in their script (a class, race or flag guard) are two steps.
+    private static string CanonicalKey(QuestStep s) => ReadKey(s) + "|" + s.Script;
+
+    // The same without the script: all a drafted line shows of a step, so the checklist
+    // folds steps that differ only in it (QuestItemGathering.Draft).
+    internal static string ReadKey(QuestStep s)
     {
         var sb = new StringBuilder();
         sb.Append(s.Order).Append('|').Append(s.Gathers).Append('|').Append(s.Command).Append('|').Append(s.Location).Append('|');
         sb.AppendJoin(',', s.RequiredItems).Append('|');
         sb.AppendJoin(',', s.TurnInItems).Append('|');
-        sb.AppendJoin(',', s.GrantedItems);
+        sb.AppendJoin(',', s.GrantedItems).Append('|');
+        if (s.KillHooks is not null) sb.AppendJoin(',', s.KillHooks);
         return sb.ToString();
     }
 

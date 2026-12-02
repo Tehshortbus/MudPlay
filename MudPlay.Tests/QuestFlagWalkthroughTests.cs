@@ -102,7 +102,8 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
     // 760 — conditions written after a give, and after the flag change.
     // 780 / 781, 782 — a random draw or a cast between a pinned value and a check on it.
     // 783 — an exact value pinned, then added to, set lower, or cleared, then checked.
-    // 801 — a second line drawing table 810. 820 → 821 → 822 — a table drawn from a drawn table.
+    // 801 — a second line drawing table 810. 820 → 821 → 822 — a table drawn from a drawn table;
+    //       822 also names the town crier (a kill hook) and spell 70 (a root nothing accounts for).
     // 3323, 4703 — gives written ahead of the conditions (the two real lines, with this
     //       fixture's rooms, items and spell).
     private const string TBInfoJson = """
@@ -124,7 +125,7 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
           { "Number": 801, "Action": "pull lot:minlevel 10:random 810\n", "Called From": "Room 1/101" },
           { "Number": 820, "Action": "spin:failability 317:minlevel 5:random 821\n", "Called From": "Room 1/100" },
           { "Number": 821, "Action": "100:takeitem 900:random 822\n", "Called From": "Textblock(rndm) #820" },
-          { "Number": 822, "Action": "40:message 1\n100:giveability 317 4\n", "Called From": "Monster #12, Textblock(rndm) #821" },
+          { "Number": 822, "Action": "40:message 1\n100:giveability 317 4\n", "Called From": "Monster #12, Spell #70, Textblock(rndm) #821" },
           { "Number": 3323, "Action": "text 1310:teleport 101 1:testability 128 9:checkability 128 9:evilaligned 60 865:failability 126 866:failability 127 866:checkitem 900 1684:takeitem 900:giveitem 901\n", "Called From": "Spell #60" },
           { "Number": 4703, "Action": "touch gem:nomonsters 289:message 290:cast 60:teleport 101 1:message 291:minlevel 12:failability 129:addability 70 1:giveability 129 2:addexp 250000:message 3388\n", "Called From": "Room 1/100" },
           { "Number": 750, "Action": "kneel twice:failability 350:price 5 G:text 1\n", "Called From": "Room 1/100" },
@@ -765,8 +766,10 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
         Assert.Equal(new[]
         {
             "Type \"spin\" in Mossy Shrine (1/100)",
+            // A monster the line names directly is a kill hook, which accounts for it.
+            "Kill town crier (monster 12) — its death runs this script",
             // A root none of the ways in accounts for is still named.
-            "Also reached from monster town crier (#12)",
+            "Also reached from spell fireball (#70)",
             "Then a random draw: textblock #820 draws from textblock #821 with `random 821`, and this outcome is the band up to 100 (100% of draws)",
             "Then a random draw: textblock #821 draws from textblock #822 with `random 822`, and this outcome is the band up to 100 (60% of draws)",
         }, drawn.Do);

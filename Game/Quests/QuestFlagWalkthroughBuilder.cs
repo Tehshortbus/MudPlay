@@ -413,8 +413,10 @@ public static class QuestFlagWalkthroughBuilder
                     AddOnce(Checks().Monsters, $"{names.Monster(monster)} (monster {Id(monster)}) in the room");
                     break;
                 // The threshold's meaning isn't settled, so the step is quoted; its trailing
-                // number is the refusal message and is left off.
-                case "goodaligned" or "evilaligned" when step.Args.Count > 0:
+                // number is the refusal message and is left off. Anomaly's engine reads
+                // goodability as goodaligned, and its first number is no ability
+                // (GAME_MECHANICS; Stock's passes over the word).
+                case "goodaligned" or "goodability" or "evilaligned" when step.Args.Count > 0:
                     AddOnce(Checks().Alignment, $"{step.Verb} {step.Args[0]}");
                     break;
 

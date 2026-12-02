@@ -34,12 +34,14 @@ internal static class QuestItemGathering
 
     // The checklist a quest's steps (QuestStepGraph.Build, in its order) draft to. On the
     // give-step axis one step stands for each give-step — the first, the same chain echoed
-    // from many rooms folding into it — while the value axis keeps every step. A gather
-    // line from the quest's own data stays only when a step kept at its place takes or
-    // checks for what it hands over, nothing kept earlier already did, and no gather kept
-    // there yields the same: so a lost-item reissue (`failitem 622:giveitem 622`), a gather
-    // for a step that folded away, and the other wordings or sources of one fetch drop
-    // out. Then the items still unaccounted for get their gather lines from the indexes.
+    // from many rooms folding into it — while the value axis keeps every step. On both,
+    // steps that differ only in their script (QuestStep.Script) read alike, so the first
+    // stands for them. A gather line from the quest's own data stays only when a step
+    // kept at its place takes or checks for what it hands over, nothing kept earlier
+    // already did, and no gather kept there yields the same: so a lost-item reissue
+    // (`failitem 622:giveitem 622`), a gather for a step that folded away, and the other
+    // wordings or sources of one fetch drop out. Then the items still unaccounted for get
+    // their gather lines from the indexes.
     //
     // tierOf tells which of the flag's tiers a give-step's line is drafted in (null for
     // a single-part quest), so a drop is only noted on a kill line its own tier shows.
@@ -51,7 +53,9 @@ internal static class QuestItemGathering
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(steps);
         var seenOrders = new HashSet<int>();
+        var seenReads = new HashSet<string>(StringComparer.Ordinal);
         List<QuestStep> kept = steps
+            .Where(s => seenReads.Add(QuestStepGraph.ReadKey(s)))
             .Where(s => s.Gathers || byAbilityValue || seenOrders.Add(s.Order))
             .ToList();
 
@@ -119,10 +123,9 @@ internal static class QuestItemGathering
 
     // The monsters a drafted line has the player kill: a drop fetch's droppers (a
     // summoned one's too, which leads with its command), or the monsters whose death
-    // runs a command-less step.
+    // runs a command-less step (QuestKillTargets).
     private static IEnumerable<int> Kills(GameDataCache cache, QuestStep s) =>
-        s.Droppers is { Count: > 0 } droppers ? droppers
-        : QuestDeathSpells.KilledAt(cache, s);
+        s.Droppers is { Count: > 0 } droppers ? droppers : QuestKillTargets.Of(cache, s);
 
     private static QuestStep? SourceStep(GameDataCache cache, int order, int item, ItemSourceIndex? givers, MonsterDropIndex? drops)
     {
