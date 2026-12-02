@@ -21,6 +21,7 @@ public sealed partial class QuestFlagReadout
     private readonly Action<IReadOnlyDictionary<int, int>> _read;
     private readonly Func<DateTimeOffset> _now;
     private readonly LogService? _log;
+    private readonly QuestFlagProbe.ReplyContext _replyContext = new();
     private LineExtractor? _lines;
     private DateTimeOffset _armedUntil = DateTimeOffset.MinValue;
 
@@ -51,7 +52,11 @@ public sealed partial class QuestFlagReadout
     {
         if (data.Length is 0 or > 300) return;
         foreach (string line in Encoding.Latin1.GetString(data).Split(['\r', '\n', ';'], StringSplitOptions.RemoveEmptyEntries))
-            if (AsksForFlags(line)) _armedUntil = _now() + ReplyWindow;
+            if (AsksForFlags(line))
+            {
+                _replyContext.Reset();
+                _armedUntil = _now() + ReplyWindow;
+            }
     }
 
     private bool AsksForFlags(string command)
@@ -70,7 +75,7 @@ public sealed partial class QuestFlagReadout
         if (_now() > _armedUntil || _clientReadUnderWay()) return;
         Dictionary<int, int> values = new();
         foreach ((int flag, int value) in QuestFlagProbe.ParseStockBulk(text)) values[flag] = value;
-        if (values.Count == 0 && QuestFlagProbe.TryParseParadigmLine(text, out int f, out int v)) values[f] = v;
+        if (values.Count == 0 && _replyContext.TryParseLine(text, out int f, out int v)) values[f] = v;
         if (values.Count == 0) return;
         _log?.Debug("QuestFlags", $"flag read off the game: {string.Join(", ", values.Select(kv => $"{kv.Key}={kv.Value}"))}");
         _read(values);

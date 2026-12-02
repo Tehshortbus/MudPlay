@@ -110,6 +110,34 @@ public sealed class QuestFlagSyncTests
     }
 
     [Fact]
+    public async Task AnomalyAbilityListing_DuringProbeCollectUsesOnlyCharacterOwnedSections()
+    {
+        // Anomaly realm bare-abil listing arriving during the per-flag collection window.
+        var feed = new ServerFeed();
+        using QuestFlagProbe probe = new(_ => feed.Rows([
+            "Class",
+            "Smash(32)                  1",
+            "Worn Items",
+            "Smash(32)                  7",
+            "SeeHidden(57)              1",
+            "Spell effects",
+            "Smash(32)                  9",
+            "GrantedAbilities",
+            "GoodQuest(126)             8",
+        ]));
+        probe.AttachLineExtractor(feed.Lines);
+        probe.PerFlagPace = TimeSpan.Zero;
+        probe.SettleWindow = TimeSpan.Zero;
+
+        IReadOnlyDictionary<int, int> values = await probe.ReadParadigmAsync(new[] { 32 });
+
+        Assert.Equal(1, values[32]);
+        Assert.Equal(8, values[126]);
+        Assert.DoesNotContain(57, values.Keys);
+        Assert.Equal(2, values.Count);
+    }
+
+    [Fact]
     public async Task StockProbeKeepsBulkAbilityDumpValuesFromTheServerFeed()
     {
         // Stock realm: the existing real bulk-dump fixture, driven through the line feed.

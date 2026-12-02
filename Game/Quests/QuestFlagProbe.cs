@@ -16,15 +16,16 @@ namespace MudPlay.Game.Quests;
 //   • Stock (behind sys-god access): `sys god <name> abil` → one wrapped line dumping every
 //     ability, "User abilities: 126(17) 2(1) …". LineExtractor reassembles the soft-wrap, so
 //     one HandleLine sees the whole list.
-// Collects into flag → value over a settle window and returns the map; the parsers are pure
-// statics. The caller picks the realm path
-// (and, for stock, has already confirmed sys-god powers).
+// Collects into flag → value over a settle window and returns the map; row parsers are pure
+// statics, with a per-read context for unlabelled bare-listing rows. The caller picks the
+// realm path (and, for stock, has already confirmed sys-god powers).
 public sealed partial class QuestFlagProbe : IDisposable
 {
     private readonly Action<string> _send;
     private readonly LogService? _log;
     private LineExtractor? _lines;
     private readonly Dictionary<int, int> _collected = new();
+    private readonly ReplyContext _replyContext = new();
     private bool _collecting;
     private bool _disposed;
 
@@ -43,6 +44,34 @@ public sealed partial class QuestFlagProbe : IDisposable
     [GeneratedRegex(@"^\s*(?:(?<source>[^:]*):\s*)?(?<name>.+)\((?<flag>\d+)\)\s+(?<value>-?\d+)\s*$",
         RegexOptions.CultureInvariant)]
     private static partial Regex ParadigmLine();
+
+    internal sealed class ReplyContext
+    {
+        private ListingSection _section;
+
+        public void Reset() => _section = ListingSection.None;
+
+        public bool TryParseLine(string line, out int flag, out int value)
+        {
+            flag = 0;
+            value = 0;
+            switch (line.Trim())
+            {
+                case "Race": _section = ListingSection.Race; return false;
+                case "Class": _section = ListingSection.Class; return false;
+                case "Worn Items": _section = ListingSection.WornItems; return false;
+                case "Spell effects": _section = ListingSection.SpellEffects; return false;
+                case "GrantedAbilities": _section = ListingSection.GrantedAbilities; return false;
+            }
+
+            if (line.Contains(':'))
+                return TryParseParadigmLine(line, out flag, out value);
+            if (_section is ListingSection.WornItems or ListingSection.SpellEffects) return false;
+            return TryParseParadigmLine(line, out flag, out value);
+        }
+
+        private enum ListingSection { None, Race, Class, WornItems, SpellEffects, GrantedAbilities }
+    }
 
     // Stock: each "flag(value)" pair inside "User abilities: 126(17) 2(1) …".
     [GeneratedRegex(@"(?<flag>\d+)\((?<value>-?\d+)\)", RegexOptions.CultureInvariant)]
@@ -142,12 +171,13 @@ public sealed partial class QuestFlagProbe : IDisposable
         // single paradigm reply line. A given line is only ever one shape.
         bool anyStock = false;
         foreach ((int flag, int value) in ParseStockBulk(line)) { _collected[flag] = value; anyStock = true; }
-        if (!anyStock && TryParseParadigmLine(line, out int f, out int v)) _collected[f] = v;
+        if (!anyStock && _replyContext.TryParseLine(line, out int f, out int v)) _collected[f] = v;
     }
 
     private void BeginCollect()
     {
         _collected.Clear();
+        _replyContext.Reset();
         _collecting = true;
     }
 

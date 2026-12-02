@@ -100,6 +100,62 @@ public sealed class QuestFlagReadoutTests : IDisposable
     }
 
     [Fact]
+    public void TypedAnomalyAbilityListing_ReadsOnlyCharacterOwnedSections()
+    {
+        // Anomaly realm bare-abil listing: section headings precede unlabelled rows.
+        QuestFlagReadout r = Readout();
+        Send(r, "abil");
+        _feed.Rows([
+            "Class",
+            "Smash(32)                  1",
+            "Worn Items",
+            "Smash(32)                  7",
+            "SeeHidden(57)              1",
+            "Spell effects",
+            "Smash(32)                  9",
+            "GrantedAbilities",
+            "GoodQuest(126)             8",
+        ]);
+
+        Assert.Equal(2, _reads.Count);
+        Assert.Equal(1, _reads[0][32]);
+        Assert.Equal(8, _reads[1][126]);
+        Assert.All(_reads, read => Assert.False(read.ContainsKey(57)));
+    }
+
+    [Fact]
+    public void TypedAnomalyAbilityListing_WornOnlyDoesNotRead()
+    {
+        // Anomaly realm bare-abil listing with no character-owned section.
+        QuestFlagReadout r = Readout();
+        Send(r, "abil");
+        _feed.Rows([
+            "Worn Items",
+            "Smash(32)                  7",
+        ]);
+
+        Assert.Empty(_reads);
+    }
+
+    [Fact]
+    public void TypedFlagReadAfterListing_ResetsSectionContext()
+    {
+        // Anomaly realm listing followed by a legacy unlabelled single-flag reply.
+        QuestFlagReadout r = Readout();
+        Send(r, "abil");
+        _feed.Rows([
+            "Worn Items",
+            "Smash(32)                  7",
+        ]);
+        _reads.Clear();
+
+        Send(r, "abil 126");
+        _feed.Line("GoodQuest(126)             8");
+
+        Assert.Equal(8, Assert.Single(_reads)[126]);
+    }
+
+    [Fact]
     public void ReplyShape_WithNoAbilSent_OrPastTheWindow_IsNotRead()
     {
         QuestFlagReadout r = Readout();

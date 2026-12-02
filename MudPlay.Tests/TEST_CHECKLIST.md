@@ -3357,12 +3357,12 @@ How to keep it current:
 
 ### QuestFlagReadoutTests.cs
 - Covers: Game/Quests/QuestFlagReadout; QuestFlagSyncManager.MarkObserved's kept reads
-- Checks: a typed `abil` reply is read; Anomaly source-labelled replies use only `granted` (including zero) while `worn` / `spells` / unrelated lines are ignored, and no value is read if the grant row is absent; legacy unprefixed replies still work; the reply shape with no `abil` sent, or past the window, is not; a Stock dump only when it names this character; the client's own read keeps its lines; a live read keeps each quest flag's value and time, a 0 included, and leaves other abilities out.
+- Checks: a typed `abil` reply is read; Anomaly source-labelled replies use only `granted` (including zero) while `worn` / `spells` / unrelated lines are ignored, and no value is read if the grant row is absent; bare `abil` listings accept unlabelled rows only in `Race`, `Class` or `GrantedAbilities`, ignore `Worn Items` / `Spell effects`, and reset context for a following flag query; legacy unprefixed replies still work; the reply shape with no `abil` sent, or past the window, is not; a Stock dump only when it names this character; the client's own read keeps its lines; a live read keeps each quest flag's value and time, a 0 included, and leaves other abilities out.
 - Why: the quest cards show each flag's latest read, whatever read it (user, 2026-11-02).
 
 ### QuestFlagSyncTests.cs
 - Covers: Game/Quests/QuestFlagProbe, QuestFlagCompletion
-- Checks: Stock bulk and Paradigm line parsers; feed-based automatic probes preserve Anomaly `granted` values over `worn` / `spells` for flags 32, 57, 186 and 187 (including granted zero), read nothing when no grant row arrives, and keep Stock bulk reads intact; newly-complete resolution (thresholds, tiers, one-way); flags to query; progress values.
+- Checks: Stock bulk and Paradigm line parsers; feed-based automatic probes preserve Anomaly `granted` values over `worn` / `spells` for flags 32, 57, 186 and 187 (including granted zero), read nothing when no grant row arrives, and keep Stock bulk reads intact; a bare listing during a probe uses only character-owned sections; newly-complete resolution (thresholds, tiers, one-way); flags to query; progress values.
 - Why: report paradigm-20260925-122911.
 
 ### QuestFlagWalkthroughTests.cs
