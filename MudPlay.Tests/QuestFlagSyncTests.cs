@@ -1,15 +1,83 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
+using MudPlay.Game;
 using MudPlay.Game.Quests;
+using MudPlay.Models.Profile;
+using MudPlay.Services;
 using Xunit;
 
 namespace MudPlay.Tests;
 
-// The pure pieces of the quest-flag completion sync: the two realm reply parsers and the
-// one-way "which quests are newly complete" decision. The wire read + profile write aren't
-// unit-tested (they need a live connection + profile), but everything they hinge on is.
+// The quest-flag completion sync: the two realm reply parsers, the one-way "which quests
+// are newly complete" decision, and the sync's own read off the server feed onto the
+// character's quest log.
 public sealed class QuestFlagSyncTests
 {
+    // The sync's own read (`@quest update`, as the login sync reads) marks from each
+    // reply's granted row: a quest whose grant has reached its complete value is marked,
+    // and one that only gear and a spell carry past it is not.
+    [Fact]
+    public async Task UpdateNow_MarksFromTheGrantedRows_NotFromWhatGearOrSpellsAdd()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-flagsync-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "sync-set");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "TBInfo.json"), JsonSerializer.Serialize(new[]
+            {
+                new Dictionary<string, object> { ["Action"] = "giveability 500 3" },
+                new Dictionary<string, object> { ["Action"] = "giveability 501 2" },
+            }));
+            GameDataCache cache = new(root);
+            cache.SwitchSet("sync-set");
+            ProfileService profile = TestProfiles.Loaded();
+            var feed = new ServerFeed();
+            using QuestFlagProbe probe = new(command =>
+            {
+                if (command == "abil 500")
+                    feed.Rows([
+                        "granted: Quest500(500)         0003",
+                        "worn:    Quest500(500)         0000",
+                        "spells:  Quest500(500)         0000",
+                    ]);
+                else if (command == "abil 501")
+                    feed.Rows([
+                        "granted: Quest501(501)         0001",
+                        "worn:    Quest501(501)         0007",
+                        "spells:  Quest501(501)         0009",
+                    ]);
+            })
+            { PerFlagPace = TimeSpan.Zero, SettleWindow = TimeSpan.Zero };
+            probe.AttachLineExtractor(feed.Lines);
+            QuestFlagSyncManager sync = new(
+                cache, profile, new QuestStore(), probe,
+                realm: () => RealmType.ParaMud, hasSysopPowers: () => false, characterName: () => "Masta",
+                classId: () => null, enabled: () => false, isInRealm: () => true, reannounce: () => { },
+                availableQuests: () => new[] { new QuestAvailabilityInfo(500, 0, "five hundred"), new QuestAvailabilityInfo(501, 0, "five oh one") });
+
+            QuestFlagSyncManager.UpdateResult result = await sync.UpdateNowAsync();
+
+            Assert.Equal(QuestFlagSyncManager.UpdateOutcome.Done, result.Outcome);
+            Assert.Equal(new QuestFlagCompletion.QuestKey(500, 0), Assert.Single(result.Marked));
+            List<QuestProgress> log = profile.Current!.QuestLog!.ToList();
+            QuestProgress done = log.Single(q => q.Flag == 500);
+            Assert.True(done.Complete);
+            Assert.Equal(3, done.FlagValue);
+            QuestProgress open = log.Single(q => q.Flag == 501);
+            Assert.False(open.Complete);
+            Assert.Equal(1, open.FlagValue);
+            Assert.Equal(1, profile.Current.QuestFlagReads![501].Value);
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); }
+            catch (IOException) { /* best-effort cleanup of a temp folder */ }
+        }
+    }
+
     // ----- QuestFlagProbe.ParseStockBulk -----
 
     [Fact]

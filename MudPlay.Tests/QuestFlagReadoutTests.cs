@@ -191,6 +191,65 @@ public sealed class QuestFlagReadoutTests : IDisposable
         Assert.Empty(_reads);
     }
 
+    // What a typed `abil <flag>` leaves on the character is its granted row: the read the
+    // quest card shows, the flag value the checklist ticks to, and the mark. The worn and
+    // spells rows after it change none of them, and a reply with no granted row writes
+    // nothing at all.
+    [Fact]
+    public void TypedAbil_LeavesTheGrantedRowsValueOnTheCharacter()
+    {
+        string dir = Path.Combine(_root, "typed-set");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), JsonSerializer.Serialize(new[]
+        {
+            new Dictionary<string, object> { ["Action"] = "giveability 500 3" },
+            new Dictionary<string, object> { ["Action"] = "giveability 501 2" },
+        }));
+        GameDataCache cache = new(_root);
+        cache.SwitchSet("typed-set");
+        ProfileService profile = TestProfiles.Loaded();
+        QuestFlagSyncManager sync = new(
+            cache, profile, new QuestStore(), new QuestFlagProbe(_ => { }),
+            realm: () => RealmType.ParaMud, hasSysopPowers: () => false, characterName: () => "Masta",
+            classId: () => null, enabled: () => false, isInRealm: () => true, reannounce: () => { },
+            availableQuests: () => Array.Empty<QuestAvailabilityInfo>(), now: () => _now);
+        QuestFlagReadout r = new(() => "Masta Blaster", () => false, values => sync.MarkObserved(values), () => _now);
+        r.AttachLineExtractor(_feed.Lines);
+        CharacterProfile character = profile.Current!;
+
+        // Granted 2 of the 3 the quest completes at; gear and a spell carry it past 3.
+        Send(r, "abil 500");
+        _feed.Rows([
+            "granted: Quest500(500)         0002",
+            "worn:    Quest500(500)         0007",
+            "spells:  Quest500(500)         0009",
+        ]);
+
+        Assert.Equal(2, character.QuestFlagReads![500].Value);
+        QuestProgress quest = Assert.Single(character.QuestLog!, q => q.Flag == 500);
+        Assert.Equal(2, quest.FlagValue);
+        Assert.False(quest.Complete);
+
+        Send(r, "abil 501");
+        _feed.Rows([
+            "worn:    Quest501(501)         0007",
+            "spells:  Quest501(501)         0009",
+        ]);
+
+        Assert.False(character.QuestFlagReads.ContainsKey(501));
+        Assert.DoesNotContain(character.QuestLog!, q => q.Flag == 501);
+
+        Send(r, "abil 500");
+        _feed.Rows([
+            "granted: Quest500(500)         0003",
+            "worn:    Quest500(500)         0000",
+            "spells:  Quest500(500)         0000",
+        ]);
+
+        Assert.Equal(3, character.QuestFlagReads[500].Value);
+        Assert.True(character.QuestLog!.Single(q => q.Flag == 500).Complete);
+    }
+
     // Every read of a quest's flag is kept with its time, a read of 0 included, and an
     // ability no quest uses is not.
     [Fact]
