@@ -150,7 +150,7 @@ public static partial class QuestRunPlanner
     }
 
     // The monsters whose death runs a command-less step.
-    private static List<int> KillTargets(GameDataCache cache, QuestStep s) => QuestDeathSpells.KilledAt(cache, s.Location);
+    private static List<int> KillTargets(GameDataCache cache, QuestStep s) => QuestDeathSpells.KilledAt(cache, s);
 
     private static QuestRunStep Merge(int value, List<QuestRunStep> alternatives)
     {

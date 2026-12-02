@@ -1153,6 +1153,11 @@ public sealed partial class AppServices
     // values while that package is Active, a fresh `abil <flag>` otherwise.
     public Game.Quests.QuestFlagAuthority QuestFlags { get; private set; } = null!;
 
+    // The automatic quest run: one quest the player picked and started from the Quest
+    // Status tab, carried through its steps on the client's own walker, buy path and
+    // combat engine. Idle until Start is pressed there.
+    public Game.Quests.Runner.QuestRunner QuestRun { get; private set; } = null!;
+
     // Login-time quest-flag completion sync (opt-in per character): reads the flags via
     // QuestFlagReader and marks newly-complete quests. Run by MainWindowViewModel before the
     // availability dump.
@@ -11329,6 +11334,20 @@ public sealed partial class AppServices
         Profile.ProfileLoaded += _ => QuestFlags.Invalidate("another profile was loaded");
         GameData.ActiveSetChanged += _ => QuestFlags.Invalidate("the game-data set changed");
         Gmcp.BindQuestFlags(QuestFlags);
+
+        // The quest run hears what its own walk, purchases and the character's fate
+        // come to. It starts nothing on any of these: only Start in the Quest Status
+        // tab begins a run.
+        QuestRun = BuildQuestRunner();
+        Walker.Event += e => QuestRun.OnWalkEvent(e);
+        Inventory.Changed += PerformanceMonitor.Named("quest run", () => QuestRun.OnInventoryChanged());
+        Router.Subscribe(Services.Patterns.KnownPatterns.UserBuyFailed, m =>
+        {
+            if (m.Groups.Count > 0) QuestRun.OnBuyRefused(m.Groups[0]);
+        });
+        DeathWatcher.PlayerDied += () => QuestRun.OnPlayerDied();
+        Profile.ProfileLoaded += _ => QuestRun.OnIdentityChanged();
+        GameData.ActiveSetChanged += _ => QuestRun.OnIdentityChanged();
         GmcpLocator = new Game.Gmcp.GmcpPositionLocator(Gmcp, RoomTracker, Recovery, uiOneShot, Log);
         // Where reading the displays runs out with no engine driving, the server's
         // room, when it is the room shown; the gate asks for itself while one drives.
@@ -15592,7 +15611,7 @@ public sealed partial class AppServices
         Models.GameData.ItemOverlay overlay = ResolveItemOverlay(number);
         bool discard = (overlay.AutoDiscard ?? false) && !(overlay.LoyalItem ?? false);
         return new Game.Inventory.AutoDiscardManager.ResolvedDiscard(
-            number, name, discard, KeepFloor(overlay));
+            number, name, discard, Math.Max(KeepFloor(overlay), QuestRunKeeps(number)));
     }
 
     // Resolve a shop stock-row name for AutoBuy: map it to an item Number, read
@@ -15626,8 +15645,12 @@ public sealed partial class AppServices
             && !(overlay.LoyalItem ?? false)
             && Lights.FindByName(name) is null;
         return new Game.Inventory.AutoSellManager.ResolvedSell(
-            number, name, sell, SellFloor(overlay));
+            number, name, sell, Math.Max(SellFloor(overlay), QuestRunKeeps(number)));
     }
+
+    // Copies a quest run under way still needs of an item, so auto-sell and
+    // auto-discard leave what it gathered for a hand-in alone. 0 with no run.
+    private int QuestRunKeeps(int number) => QuestRun?.KeepCountFor(number) ?? 0;
 
     // MDB ItemType for a container — the only kind auto-open acts on.
     private const int ContainerItemType = 8;

@@ -229,6 +229,9 @@ public sealed class QuestRunner
     // before Resume is allowed again.
     public void RevalidateAfterReconnect() => _ = RevalidateAsync();
 
+    // True from a reconnect until that check has passed: Resume is refused meanwhile.
+    public bool NeedsRevalidation => _needsRevalidation;
+
     private async Task RevalidateAsync()
     {
         if (_state != QuestRunState.Paused || !_needsRevalidation || _plan is null) return;

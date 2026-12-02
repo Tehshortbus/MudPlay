@@ -3735,8 +3735,10 @@ public partial class MainWindowViewModel : ObservableObject
                 // wire, or set off again on reconnect.
                 AppServices.Current.DeathRecovery.NotifyDisconnected();
                 AppServices.Current.CorpseHandoff.NotifyDisconnected();
-                // What the server said of the quest flags was about that session.
+                // What the server said of the quest flags was about that session, and a
+                // quest run holds until the player has it checked again after a reconnect.
                 AppServices.Current.QuestFlags.Invalidate("disconnected");
+                AppServices.Current.QuestRun.OnDisconnected();
                 // A light buy's window would end in the next session and walk an
                 // errand or a bank run on from wherever the reconnect lands.
                 AppServices.Current.NotifyLightBuysDisconnected();

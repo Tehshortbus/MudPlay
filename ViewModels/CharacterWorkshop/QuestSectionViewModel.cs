@@ -109,6 +109,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // False when no visible quest resolves (no set / no character) — drives the empty-state hint.
     [ObservableProperty] private bool _hasQuests;
 
+    // The automatic-run strip; null when the client has no quest runner to drive
+    // (a view-model built without the app's services).
+    public QuestRunPanelViewModel? RunPanel { get; }
+    public bool HasRunPanel => RunPanel is not null;
+
     // True when quests exist but the current name filter matches none — drives a
     // "no matches" hint distinct from the "load a character" empty state.
     public bool HasNoQuestMatches => HasQuests && Quests.Count == 0;
@@ -138,6 +143,16 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // The login flag-sync writes completions straight to the profile's QuestLog; reload
         // so an open tab reflects them (and doesn't overwrite them on its next Persist).
         if (AppServices.CurrentOrNull?.QuestFlagSync is { } sync) sync.Synced += OnQuestFlagsSynced;
+        if (AppServices.CurrentOrNull?.QuestRun is { } runner) RunPanel = new QuestRunPanelViewModel(runner);
+    }
+
+    // The picked quest's Auto-run… button: shows what a run of it would do. Starting is
+    // the strip's own Start.
+    [RelayCommand]
+    private async Task PreviewRunAsync(QuestCardViewModel? card)
+    {
+        if (card is null || RunPanel is null) return;
+        await RunPanel.PreviewAsync(card.Flag, card.Step, card.Title);
     }
 
     private void OnQuestFlagsSynced() => Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild);
@@ -795,6 +810,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // Left open past the Workshop, the next one's cards wouldn't know the window and
         // would open a second.
         _openFlagSteps?.CloseCommand.Execute(null);
+        RunPanel?.Dispose();
         _stats.PropertyChanged -= OnStatsChanged;
         _profile.ProfileLoaded -= OnProfileLoaded;
         _gameData.ActiveSetChanged -= OnActiveSetChanged;
