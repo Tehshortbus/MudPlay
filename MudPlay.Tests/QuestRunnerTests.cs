@@ -487,8 +487,11 @@ public sealed class QuestRunnerTests : IDisposable
 
     private const string PresentProof = "hand over 1 severed head, 1 locked box: present proof (1/1)";
 
-    // Markus is lawful good, so the fight is an evil act the game refuses while evil
-    // warnings are on: the preview says so before Start instead of leaving it to a pause.
+    // Markus is lawful good, so the fight is an evil act: the preview says so before Start,
+    // with what the run does when the game refuses it, and it is no pause.
+    private const string KillMarkus = "kill commander markus for severed head, locked box (1/8) (an evil act: if the game refuses it "
+        + "for your evil warnings, the run switches them off for the fight and back on after it)";
+
     [Fact]
     public async Task AMonsterWhoseDeathHandsOverTheItems_IsTheirSource_OneFightForBoth()
     {
@@ -497,10 +500,8 @@ public sealed class QuestRunnerTests : IDisposable
         QuestRunPreview preview = await _w.Runner.PreviewAsync(MarkusFlag, 0);
 
         Assert.True(preview.CanStart, preview.CannotStartReason);
-        Assert.Equal("killing commander markus is an evil act: with your evil warnings on the game refuses the attack and the run "
-            + "pauses there. It never switches them off: send `set warning off` before Start if you mean to do this",
-            Assert.Single(preview.Unsupported));
-        Assert.Equal(new[] { "kill commander markus for severed head, locked box (1/8)", PresentProof }, preview.NextActions);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(new[] { KillMarkus, PresentProof }, preview.NextActions);
     }
 
     [Fact]
@@ -509,8 +510,7 @@ public sealed class QuestRunnerTests : IDisposable
         QuestRunPreview preview = await _w.Runner.PreviewAsync(MarkusFlag, 0);   // flag at 0: the kill runs at 1
 
         Assert.True(preview.CanStart, preview.CannotStartReason);
-        Assert.Equal(new[] { "take oath (1/1)", "kill commander markus for severed head, locked box (1/8)", PresentProof },
-            preview.NextActions);
+        Assert.Equal(new[] { "take oath (1/1)", KillMarkus, PresentProof }, preview.NextActions);
     }
 
     [Fact]

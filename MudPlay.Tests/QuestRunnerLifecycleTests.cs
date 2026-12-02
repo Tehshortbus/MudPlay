@@ -645,11 +645,13 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Empty(_w.Engaged);
     }
 
-    // The scratch run stood at Commander Markus through two "fights" that never began: the
-    // game had refused each attack, and the pause blamed kill credit. The game's own
-    // refusal is the reason, at once, and the character's evil warnings are left as they are.
+    // The scratch runs stood at Commander Markus on an attack the game had refused: he is
+    // lawful good and the character's evil warnings were on. A run does the quest for the
+    // player, that fight included (user, 2026-12-02): it switches the warnings off, asks
+    // for the same fight again, and switches them back on once the fight is over. The
+    // refusal spends no try.
     [Fact]
-    public async Task AnAttackTheGameRefusesForEvilWarnings_PausesAtOnce_NamingTheRule_AndResumeFightsAgain()
+    public async Task AnAttackRefusedForEvilWarnings_SwitchesThemOff_FightsAgain_AndSwitchesThemBackOnAfterTheKill()
     {
         ServerPlaysMarkus();
         await _w.Runner.StartAsync(MarkusFlag, 0);
@@ -657,16 +659,105 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Equal(new[] { "Commander Markus" }, _w.Engaged);
 
         _w.Line("To do this action, you must turn off your evil warnings.");
+        Assert.Equal(new[] { "set warning off" }, _w.Sent);
+        Assert.Single(_w.Engaged);                // the attack waits for the game's answer
+        _w.Wait(Settle);
+        Assert.Equal(2, _w.Engaged.Count);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.Kill(Markus);
+        _w.Wait(Poll);
+        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
+        _w.Wait(Settle);
+        _w.Carry("severed head", "locked box");
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "set warning off", "set warning on", "present proof" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Equal(2, _w.Engaged.Count);
+    }
+
+    // The head and the box can reach the pack before the run's watch sees the fight over
+    // (the live run's order): the run goes on at once, and the warnings still go back on.
+    [Fact]
+    public async Task TheKillsItemsArrivingBeforeTheFightIsSeenOver_StillSwitchTheWarningsBackOn()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        _w.WalkThere();
+        _w.Line("To do this action, you must turn off your evil warnings.");
+        _w.Wait(Settle);
+
+        _w.Carry("severed head", "locked box");   // the death's line handed them over
+
+        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
+        Assert.Equal(Square, _w.Walker.Destination);
+    }
+
+    // An attack still refused with the warnings off is not asked for a third time, and the
+    // warnings are not left off behind the pause.
+    [Fact]
+    public async Task AnAttackStillRefusedWithTheWarningsOff_Pauses_AndTheWarningsGoBackOn()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        _w.WalkThere();
+        _w.Line("To do this action, you must turn off your evil warnings.");
+        _w.Wait(Settle);
+
+        _w.Line("To do this action, you must turn off your evil warnings.");
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("the game refused the attack on Commander Markus: attacking it is an evil act and your evil warnings are on. "
-            + "The run never switches them off: send `set warning off` if you mean to do this, then Resume "
-            + "(`set warning on` puts them back)", _w.Status.Reason);
-        Assert.Empty(_w.Sent);
-        _w.AssertNothingMoreHappens();
-
-        _w.Runner.Resume();                       // the player switched them off
+        Assert.Equal("the game still refuses the attack on Commander Markus after `set warning off`: "
+            + "\"To do this action, you must turn off your evil warnings.\"", _w.Status.Reason);
+        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
         Assert.Equal(2, _w.Engaged.Count);
+        _w.AssertNothingMoreHappens();
+    }
+
+    // Too far to the evil side, or lawful: no setting of the character's changes that.
+    [Fact]
+    public async Task AnAttackRefusedForAReasonNoSettingChanges_PausesWithTheGamesLine_AndSendsNothing()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        _w.WalkThere();
+
+        _w.Line("You have progressed too far to the evil side to do this action.");
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("the game refused the attack on Commander Markus: "
+            + "\"You have progressed too far to the evil side to do this action.\"", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+        Assert.Single(_w.Engaged);
+        _w.AssertNothingMoreHappens();
+    }
+
+    // The connection drops with the warnings off: nothing is typed into a dead connection,
+    // and they are switched back on when the run next ends a fight.
+    [Fact]
+    public async Task WarningsOffWhenTheConnectionDrops_AreSwitchedBackOnAfterTheResumedFight()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        _w.WalkThere();
+        _w.Line("To do this action, you must turn off your evil warnings.");
+        _w.Wait(Settle);
+
+        _w.Runner.OnDisconnected();
+        Assert.Equal(new[] { "set warning off" }, _w.Sent);
+        Assert.Contains("evil warnings switched off by this run", _w.Runner.Describe());
+
+        _w.Reconnect();
+        _w.Runner.RevalidateAfterReconnect();
+        _w.Runner.Resume();
+        Assert.Equal(3, _w.Engaged.Count);        // they are still off: the game takes the attack
+        _w.Kill(Markus);
+        _w.Wait(Poll);
+
+        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
+        Assert.DoesNotContain("evil warnings switched off", _w.Runner.Describe());
     }
 
     [Fact]
