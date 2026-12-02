@@ -3624,7 +3624,7 @@ On an Anomaly server, MudPlay can carry **one quest you pick** through its steps
 
 - Types a room command in the room the game data ties it to.
 - Asks an NPC by keyword, once it sees the NPC in the room.
-- Fights a step's monster with your own combat settings: it points the combat engine at the monster once, and only while **Auto-Combat** is on. Resting, healing and fleeing stay yours; the run sends nothing while the character is busy staying alive.
+- Fights a step's monster with your own combat settings: it points the combat engine at the monster once, and only while **Auto-Combat** is on, or watches a fight your combat engine already has. Resting, healing and fleeing stay yours; the run sends nothing while the character is busy staying alive. When the fight is over, or the monster is listed and nothing has fought it for six seconds, the flag is read: that alone says whether the kill counted for you.
 - Hands in what a step takes. A hand-in is sent once. If the flag doesn't move, the run reads your whole inventory first: items gone with the flag unmoved ends the run, and it never hands the same items over twice on a guess.
 - Gets an item a step needs from the quest's own script lines, or buys it from a shop, at no more than the price and total it showed you, and never past **Keep on hand**.
 - Fetches a key or pass a route needs when the walker can come by it without a trade, and only if the preview listed it. One it didn't list pauses the run with the item's name; **Resume** is your agreement.
@@ -3635,6 +3635,7 @@ On an Anomaly server, MudPlay can carry **one quest you pick** through its steps
 Do the step yourself, then press **Resume**: the run reads the flag from the server again and carries on from the value it reports.
 
 - A step the game data doesn't tie to a command, a room or a monster.
+- A walk your own movement rules refuse. The run walks with the same walker and the same rules as any automatic walk: it never crosses a hazard room whose counter you don't carry (the desert without a waterskin), a door without its key, a toll you can't pay, or a hidden way that takes an action. The preview lists such a leg under **Will pause at**, and the pause gives the walker's own reason. Get what the way needs, or walk that leg yourself, then **Resume**.
 - A step several different script lines could set off. The run takes the line written for your class and race, and leaves out a line that asks for another quest's flag when a plain one lands on the same value; if more than one way is still left, it pauses rather than pick.
 - Quests that climb by adding to their flag, or that have no complete value (set one in **Edit Quests… → Completes at flag value**).
 - An item whose only sources are a chance drop, a summon, an NPC or room outside the quest, or a trade for several items.
@@ -3642,7 +3643,7 @@ Do the step yourself, then press **Resume**: the run reads the flag from the ser
 
 **It holds, or ends**
 
-- **Pauses** (Resume re-reads the flag and carries on): no reading from the server; another walk, a Loop or Auto-Lair owns movement; Auto-All is off; the character has been busy staying alive for five minutes; the NPC or monster isn't there after half a minute; a fight over five minutes or a walk over twenty; no route; a price above what was shown, money short, or a shop's refusal; a step tried twice without the flag moving.
+- **Pauses** (Resume re-reads the flag and carries on): no reading from the server; another walk, a Loop or Auto-Lair owns movement; Auto-All is off; the character has been busy staying alive for five minutes; the NPC or monster isn't there after half a minute; a fight over five minutes or a walk over twenty; a place the walker can't reach (with its reason); a price above what was shown, money short, or a shop's refusal; a step tried twice without the flag moving.
 - **After a disconnect** the run is held. Reconnect, press **Revalidate** (it checks the character, the room, the inventory and the flag again), then **Resume**. It never resumes by itself.
 - **Stops**: you press Stop, the character dies, or the character, realm or game-data set changes.
 - **Fails** (Start again to retry): the flag reads lower than it did, or a hand-in's items went and the flag didn't move.
