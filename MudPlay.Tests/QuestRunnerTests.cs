@@ -376,6 +376,19 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task WordingsOfOneScript_AreOneStep()
+    {
+        _w.Respond["kneel at altar"] = () => _w.ServerFlags[AltarFlag] = 1;
+        _w.Respond["kneel"] = () => _w.ServerFlags[AltarFlag] = 1;
+
+        await _w.Runner.StartAsync(AltarFlag, 0);
+        _w.Wait(Settle);
+
+        Assert.Contains(Assert.Single(_w.Sent), new[] { "kneel", "kneel at altar" });   // either wording runs the script
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
     public async Task Start_IsRefusedOffAnAnomalyServer()
     {
         _w.OnAnomaly = false;

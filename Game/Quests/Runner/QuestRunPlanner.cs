@@ -51,7 +51,7 @@ public static partial class QuestRunPlanner
             .Where(s => !s.Gathers && s.Order > floor && s.Order <= complete)
             .GroupBy(s => s.Order)
             .OrderBy(g => g.Key)
-            .Select(g => Merge(g.Key, ThisCharactersLines(g.ToList(), quest.Flag, classId, raceId)
+            .Select(g => Merge(g.Key, OneWordingPerScript(ThisCharactersLines(g.ToList(), quest.Flag, classId, raceId))
                 .Select(s => Resolve(cache, s, monsterRooms)).ToList()))
             .ToList();
 
@@ -171,6 +171,34 @@ public static partial class QuestRunPlanner
         if (mine.Any(p => p.Line is not { } l || !ChecksAnotherFlag(l, flag)))
             mine = mine.Where(p => p.Line is not { } l || !ChecksAnotherFlag(l, flag)).ToList();
         return mine.Select(p => p.Step).ToList();
+    }
+
+    // A room lists several wordings for one script ("pray", "pray at shrine", "pray to
+    // shrine"): lines in the same place whose steps after the typed words are the same
+    // run the same script, so any wording will do. Each such group takes one wording —
+    // one they all share when there is one, so lines that differ only in their checks
+    // then read as one command (Merge) — and a real choice between scripts stays two.
+    private static List<QuestStep> OneWordingPerScript(List<QuestStep> lines)
+    {
+        if (lines.Count < 2) return lines;
+        static string? Body(QuestStep s) =>
+            s.Command is { } c && s.Script is { } script && script.StartsWith(c, StringComparison.OrdinalIgnoreCase)
+                ? script[c.Length..].TrimStart(':', ' ') : null;
+
+        var groups = lines.Where(s => Body(s) is not null)
+            .GroupBy(s => (Body(s)!, s.Location ?? string.Empty))
+            .Select(g => g.Select(s => s.Command!).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
+            .ToList();
+        if (groups.Count == 0 || groups.All(g => g.Count == 1)) return lines;
+
+        string? shared = groups[0].FirstOrDefault(w => groups.All(g => g.Contains(w, StringComparer.OrdinalIgnoreCase)));
+        return lines.Select(s =>
+        {
+            if (Body(s) is null) return s;
+            List<string> wordings = groups.First(g => g.Contains(s.Command!, StringComparer.OrdinalIgnoreCase));
+            string wording = shared ?? wordings[0];
+            return string.Equals(wording, s.Command, StringComparison.OrdinalIgnoreCase) ? s : s with { Command = wording };
+        }).ToList();
     }
 
     // The line asks for progress on another flag (checkability / testability). Not

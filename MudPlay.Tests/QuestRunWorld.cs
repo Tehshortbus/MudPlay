@@ -41,6 +41,7 @@ namespace MudPlay.Tests;
 // Flag 906, "Devotion" (complete at 1): `pray` for class 1, `meditate` for class 2, in the square.
 // Flag 907, "Oath" (complete at 1): `swear` in the square, or `convert` for one who holds
 // the rat king's flag (a line checking another quest's progress).
+// Flag 908, "Altar" (complete at 1): `kneel at altar` or `kneel`, two wordings of one script.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -58,6 +59,7 @@ internal sealed class QuestRunWorld : IDisposable
     public const int GhoulFlag = 905;
     public const int DevotionFlag = 906;
     public const int OathFlag = 907;
+    public const int AltarFlag = 908;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
@@ -118,6 +120,7 @@ internal sealed class QuestRunWorld : IDisposable
         (7060, "failability 905:giveability 905 1", "Monster #8"),
         (7070, "pray:class 1:failability 906:giveability 906 1\nmeditate:class 2:failability 906:giveability 906 1", "Room 1/1"),
         (7080, "swear:failability 907:giveability 907 1\nconvert:checkability 901 1:failability 907:giveability 907 1", "Room 1/1"),
+        (7090, "kneel at altar:failability 908:giveability 908 1\nkneel:failability 908:giveability 908 1", "Room 1/1"),
     };
 
     private readonly string _root;
@@ -219,7 +222,8 @@ internal sealed class QuestRunWorld : IDisposable
                 ? new QuestRunTarget(q, flag switch
                 {
                     RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
-                    GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", _ => "Lost Note",
+                    GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
+                    _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
                 : null,
