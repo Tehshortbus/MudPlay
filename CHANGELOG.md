@@ -1,5 +1,9 @@
 # Version history
 
+## 3.209.13
+
+- One board file that can't be read no longer breaks the Settings BBS tab or the built-in boards check at launch
+
 ## 3.209.12
 
 - A level trained by hand during an auto-train trip finishes the trip and spends the CP plan

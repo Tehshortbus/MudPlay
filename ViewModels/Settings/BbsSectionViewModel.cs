@@ -1262,7 +1262,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         ImportSourceOptions.Clear();
         SelectedImportSource = null;
         foreach (LogonStepsImportOption option in LogonStepsImportOption.Build(
-                     _bbsStore.ListNames().Select(_bbsStore.Peek).OfType<BbsProfile>(), editingBbs))
+                     _bbsStore.PeekReadable(), editingBbs))
             ImportSourceOptions.Add(option);
         OnPropertyChanged(nameof(HasImportSources));
     }
