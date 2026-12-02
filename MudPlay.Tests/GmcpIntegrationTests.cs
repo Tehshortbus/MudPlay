@@ -32,6 +32,7 @@ public sealed partial class GmcpIntegrationTests
         public StatParser StatParser { get; }
         public RoomTracker Tracker { get; }
         public RoomGraphManager Graph { get; }
+        public GameDataCache GameData { get; }
         public RoomEntityClassifier Classifier { get; }
         public CombatStateTracker Combat { get; }
         public Game.Conditions.ConditionTracker Conditions { get; } = new(new MessageStore());
@@ -58,8 +59,10 @@ public sealed partial class GmcpIntegrationTests
 
         // rooms and monsterTable, when given, are the game data's Rooms and Monsters
         // tables, imported as the active set; maxHp is the game data's max HP lookup.
+        // gameDataSetFolder, when given, is a whole imported set (every table in it)
+        // made the active set instead.
         public Session(bool active = true, ManualClock? clock = null, string? rooms = null, string? monsterTable = null,
-            Func<int, int?>? maxHp = null)
+            Func<int, int?>? maxHp = null, string? gameDataSetFolder = null)
         {
             Directory.CreateDirectory(_root);
             MessageRouter router = new();
@@ -72,7 +75,16 @@ public sealed partial class GmcpIntegrationTests
             StatParser = new(Stats, Log, schedule: new ManualTimers().Arm);
             StatParser.AttachLineExtractor(Feed.Lines);
             GameDataCache cache = new(_root);
-            if (rooms is not null || monsterTable is not null)
+            GameData = cache;
+            if (gameDataSetFolder is not null)
+            {
+                string set = Path.Combine(_root, "alpha");
+                Directory.CreateDirectory(set);
+                foreach (string table in Directory.EnumerateFiles(gameDataSetFolder, "*.json"))
+                    File.Copy(table, Path.Combine(set, Path.GetFileName(table)));
+                cache.SwitchSet("alpha");
+            }
+            else if (rooms is not null || monsterTable is not null)
             {
                 string set = Path.Combine(_root, "alpha");
                 Directory.CreateDirectory(set);
@@ -81,14 +93,14 @@ public sealed partial class GmcpIntegrationTests
                 cache.SwitchSet("alpha");
             }
             Graph = new(cache);
-            if (rooms is not null) Graph.OnActiveSetChanged("alpha");
+            if (rooms is not null || gameDataSetFolder is not null) Graph.OnActiveSetChanged("alpha");
             Tracker = new(Graph);
             // As the client wires it: a too-dark line marks the room dark.
             router.Subscribe(KnownPatterns.RoomPitchBlack, _ => Tracker.NoteDarkRoomEntered());
             router.Subscribe(KnownPatterns.RoomVeryDark, _ => Tracker.NoteDarkRoomEntered());
             MonsterMessageStore monsters = new();
             Classifier = new(router, monsters, new PlayerDatabase(new ProfileService(), () => null), Tracker, Log,
-                gameData: monsterTable is null ? null : cache);
+                gameData: monsterTable is null && gameDataSetFolder is null ? null : cache);
             Classifier.AttachLineExtractor(Feed.Lines);
             Combat = new(router, new MovementCoordinator(Log), Classifier, monsters, Player, () => true,
                 resolveOverlay: null, Log, clock is null ? null : () => clock.Now);
