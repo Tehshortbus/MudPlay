@@ -3352,8 +3352,8 @@ How to keep it current:
 
 ### QuestFlagIndexTests.cs
 - Covers: Game/Quests/QuestFlagIndex
-- Checks: relation per verb; source attribution through Called-From chains; names; sorted; set swap clears; thread-safe first build.
-- Why: report Crash-20260913-120450.
+- Checks: relation per verb; source attribution through Called-From chains; a keyword that leads straight to a line's block is asked of the NPC, the same command the step draft gives; names; sorted; set swap clears; thread-safe first build.
+- Why: report Crash-20260913-120450; Anomaly's one-level dispatch (an NPC's keyword block names the line's block outright) listed as a bare textblock while the checklist could not name the ask.
 
 ### QuestFlagSyncGateTests.cs
 - Covers: Game/Quests/QuestFlagSyncManager.AlreadyCheckedToday
@@ -3372,7 +3372,7 @@ How to keep it current:
 
 ### QuestFlagWalkthroughTests.cs
 - Covers: Game/Quests/QuestScriptLine, QuestFlagIndex, QuestFlagWalkthroughBuilder
-- Checks: script-line parsing (command, roll band, level); table columns; steps in words (settled versus raw); ordering; a check after the line's own change; drawn and random tables; NPC keywords; an Anomaly monster's death script reads as its kill.
+- Checks: script-line parsing (command, roll band, level); table columns; steps in words (settled versus raw); ordering; a check after the line's own change; drawn and random tables; NPC keywords; an Anomaly monster's death script reads as its kill; a monster a line names directly is a kill hook that accounts for the root, so only a root nothing accounts for reads "Also reached from".
 - Why: Quest Flag Steps window correctness; user, 2026-12-02 (Corwick's Job's kills).
 
 ### QuestFlagsSectionViewModelTests.cs
@@ -3430,8 +3430,8 @@ How to keep it current:
 
 ### QuestStepGraphTests.cs
 - Covers: Game/Quests/QuestStepGraph, QuestItemGathering.Draft
-- Checks: step drafting (command or guard led, turn-in items, give-step or ability-value order, terminal flag); exact flag match; a line repeated verbatim folds to one step while lines that differ in their script (a class or flag guard) stay two; each step carries the line it was built from, trimmed, on the give-step, value and gather axes; the draft still lists one step for lines that differ only in their script.
-- Why: the followable quest checklist; the quest runner tells one class's or flag's line from another's by the script.
+- Checks: step drafting (command or guard led, turn-in items, give-step or ability-value order, terminal flag); exact flag match; a line repeated verbatim folds to one step while lines that differ in their script (a class or flag guard) stay two; each step carries the line it was built from, trimmed, on the give-step, value and gather axes; the draft still lists one step for lines that differ only in their script; a line an NPC's keyword block names outright is asked of the NPC, as one behind a textblock in between is (a hand-over too), and an auto-shown keyword is no ask.
+- Why: the followable quest checklist; the quest runner tells one class's or flag's line from another's by the script; Anomaly's one-level dispatch (Chancellor Annora `seal`) drafted as a bare textblock line.
 
 ### QuestStoreTests.cs
 - Covers: Services/QuestStore

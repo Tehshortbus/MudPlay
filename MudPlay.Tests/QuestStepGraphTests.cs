@@ -50,6 +50,27 @@ public sealed class QuestStepGraphTests : IDisposable
         return cache;
     }
 
+    // Seeds Monsters and numbered TBInfo blocks (Number, Action, CalledFrom): the shape of an
+    // NPC's keyword block and the blocks that hang off it, which the ask resolution walks.
+    private GameDataCache CacheWithBlocks(
+        (int Number, string Name)[] monsters, params (int Number, string Action, string? CalledFrom)[] blocks)
+    {
+        string dir = Path.Combine(_root, "test-set");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "Monsters.json"), JsonSerializer.Serialize(
+            monsters.Select(m => new Dictionary<string, object?> { ["Number"] = m.Number, ["Name"] = m.Name })));
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), JsonSerializer.Serialize(
+            blocks.Select(b => new Dictionary<string, object?>
+            {
+                ["Number"] = b.Number,
+                ["Action"] = b.Action,
+                ["Called From"] = b.CalledFrom,
+            })));
+        GameDataCache cache = new(_root);
+        cache.SwitchSet("test-set");
+        return cache;
+    }
+
     [Fact]
     public void Build_NoTbInfoTable_ReturnsEmpty()
     {
@@ -118,6 +139,73 @@ public sealed class QuestStepGraphTests : IDisposable
 
         int[] order = QuestStepGraph.Build(cache, 133).Select(s => s.Order).ToArray();
         Assert.Equal(new[] { 1, 5, 9 }, order);
+    }
+
+    [Fact]
+    public void Build_KeywordLeadingStraightToTheStep_IsAskedOfTheNpc()
+    {
+        // Anomaly's one-level dispatch: Chancellor Annora's greeting block lists
+        // `seal:11527`, and block 11527, the guard-led step, is called from that block.
+        const string script = "goodaligned -51:checkability 126 36:testability 126 36:addexp 165000000:giveability 126 37:text 11497";
+        GameDataCache cache = CacheWithBlocks(
+            new[] { (244, "Chancellor Annora") },
+            (11533, "seal:11527\nvolcano:11528", "Monster #244"),
+            (11527, script, "Textblock #11533"));
+
+        QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 126));
+
+        Assert.Equal(37, step.Order);
+        Assert.Equal("ask chancellor annora seal", step.Command);
+        Assert.Equal("Monster #244", step.Location);
+        Assert.Equal(script, step.Script);
+    }
+
+    [Fact]
+    public void Build_KeywordLeadingThroughATextblock_IsStillAskedOfTheNpc()
+    {
+        GameDataCache cache = CacheWithBlocks(
+            new[] { (245, "Keeper") },
+            (12000, "crystal:12010", "Monster #245"),
+            (12010, "text:12011", "Textblock #12000"),
+            (12011, "checkability 160 1:testability 160 1:giveability 160 2", "Textblock #12010"));
+
+        QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 160));
+
+        Assert.Equal("ask keeper crystal", step.Command);
+        Assert.Equal("Monster #245", step.Location);
+    }
+
+    [Fact]
+    public void Build_AutoShownKeywordLeadingStraightToTheStep_IsNoAsk()
+    {
+        // The NPC shows `text` by itself, so there is nothing for the player to ask.
+        GameDataCache cache = CacheWithBlocks(
+            new[] { (246, "Herald") },
+            (12100, "text:12101", "Monster #246"),
+            (12101, "checkability 161 1:testability 161 1:giveability 161 2", "Textblock #12100"));
+
+        QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 161));
+
+        Assert.Null(step.Command);
+        Assert.Equal("Textblock #12100", step.Location);
+    }
+
+    [Fact]
+    public void Build_GatherStepBehindAKeyword_IsAskedOfTheNpc()
+    {
+        // The hand-over a keyword runs is drafted as the ask that brings it, ahead of the
+        // hand-in that takes the item.
+        GameDataCache cache = CacheWithBlocks(
+            new[] { (247, "Quartermaster") },
+            (12200, "supplies:12201", "Monster #247"),
+            (12201, "checkability 208 1:testability 208 1:failitem 3643:giveitem 3643", "Textblock #12200"),
+            (12202, "hand over:checkability 208 1:checkitem 3643 9271:takeitem 3643:giveability 208 2", "Room 3/3"));
+
+        QuestStep gather = Assert.Single(QuestStepGraph.Build(cache, 208), s => s.Gathers);
+
+        Assert.Equal("ask quartermaster supplies", gather.Command);
+        Assert.Equal("Monster #247", gather.Location);
+        Assert.Equal(2, gather.Order);
     }
 
     [Fact]

@@ -30,7 +30,8 @@ public sealed class QuestFlagIndexTests : IDisposable
     private const string MonstersJson = """
         [
           { "Number": 61, "Name": "Gnome Commander" },
-          { "Number": 62, "Name": "Oracle" }
+          { "Number": 62, "Name": "Oracle" },
+          { "Number": 65, "Name": "Chancellor Annora", "GreetTXT": 270 }
         ]
         """;
 
@@ -52,6 +53,8 @@ public sealed class QuestFlagIndexTests : IDisposable
     // 230 — the Oracle gates on (failability) and clears (removeability) flag 200.
     // 240/241 — textblock chain: giveability 201, called by TB 241, rooted at Monster 61.
     // 250 — orphan block (no Called-From): grants 202, attributed to itself as a textblock.
+    // 270/271 — Chancellor Annora's keyword block lists `seal:271`; block 271 grants flag 203
+    //           and is called straight from it.
     private const string TBInfoJson = """
         [
           { "Number": 100, "Action": "ask good:giveability 200 1\naddability 200 2\n", "Called From": "Monster #61" },
@@ -60,7 +63,9 @@ public sealed class QuestFlagIndexTests : IDisposable
           { "Number": 230, "Action": "failability 200 1:removeability 200\n", "Called From": "Monster #62" },
           { "Number": 240, "Action": "giveability 201 1\n", "Called From": "Textblock #241" },
           { "Number": 241, "Action": "text 240\n", "Called From": "Monster #61" },
-          { "Number": 250, "Action": "giveability 202 1\n", "Called From": "" }
+          { "Number": 250, "Action": "giveability 202 1\n", "Called From": "" },
+          { "Number": 270, "Action": "seal:271\n", "Called From": "Monster #65" },
+          { "Number": 271, "Action": "checkability 203 1:testability 203 1:giveability 203 2\n", "Called From": "Textblock #270" }
         ]
         """;
 
@@ -135,6 +140,19 @@ public sealed class QuestFlagIndexTests : IDisposable
         Assert.Equal(QuestFlagSourceKind.Monster, r.SourceKind);
         Assert.Equal(61, r.SourceNumber);
         Assert.Equal("Volums Quest", r.FlagName);
+    }
+
+    [Fact]
+    public void KeywordLeadingStraightToTheLine_IsAskedOfTheNpc_AsTheStepDraftReadsIt()
+    {
+        GameDataCache cache = NewCache();
+
+        QuestFlagRef r = Find(new QuestFlagIndex(cache), 203, QuestFlagRelation.Grants);
+
+        Assert.Equal(QuestFlagSourceKind.Monster, r.SourceKind);
+        Assert.Equal(65, r.SourceNumber);
+        Assert.Equal("ask chancellor annora seal", r.Command);
+        Assert.Equal(r.Command, QuestStepGraph.Build(cache, 203).Single().Command);
     }
 
     [Fact]
