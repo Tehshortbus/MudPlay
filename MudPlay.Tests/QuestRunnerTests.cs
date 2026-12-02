@@ -118,6 +118,41 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task AStepThatMovesTheFlagOnlyPartway_IsTakenAgainFromTheValueRead_NeverTheOneBefore()
+    {
+        _w.Respond["ring bell"] = () => _w.ServerFlags[GateFlag] = 1;
+        int opens = 0;
+        _w.Respond["open gate"] = () => _w.ServerFlags[GateFlag] = ++opens == 1 ? 2 : 3;   // 1 → 2, then 2 → 3
+
+        await _w.Runner.StartAsync(GateFlag, 0);
+        _w.Wait(Settle);
+        _w.Wait(Settle);
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "ring bell", "open gate", "open gate" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
+    public async Task AHandInWhoseFreshPackNeverComes_PausesWithoutRepeatingIt()
+    {
+        _w.Present.Add(Annora);
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Carry("silver ring");
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);                          // no reply moved the flag; the `i` is asked for
+        Assert.Equal(1, _w.InventoryRefreshes);
+        _w.Wait(_w.Runner.InventoryWindow);       // and never answered
+
+        Assert.Single(_w.Sent, "ask annora return");
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("no fresh inventory after a hand-in", _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
     public async Task Start_OnAQuestTheServerAlreadyHasComplete_SendsNothing()
     {
         _w.ServerFlags[RingFlag] = 3;

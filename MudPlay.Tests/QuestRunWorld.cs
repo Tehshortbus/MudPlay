@@ -42,6 +42,7 @@ namespace MudPlay.Tests;
 // Flag 907, "Oath" (complete at 1): `swear` in the square, or `convert` for one who holds
 // the rat king's flag (a line checking another quest's progress).
 // Flag 908, "Altar" (complete at 1): `kneel at altar` or `kneel`, two wordings of one script.
+// Flag 909, "Gate" (complete at 3): `ring bell` (to 1), then `open gate` (drafted 1 to 3).
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -60,6 +61,7 @@ internal sealed class QuestRunWorld : IDisposable
     public const int DevotionFlag = 906;
     public const int OathFlag = 907;
     public const int AltarFlag = 908;
+    public const int GateFlag = 909;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
@@ -121,6 +123,7 @@ internal sealed class QuestRunWorld : IDisposable
         (7070, "pray:class 1:failability 906:giveability 906 1\nmeditate:class 2:failability 906:giveability 906 1", "Room 1/1"),
         (7080, "swear:failability 907:giveability 907 1\nconvert:checkability 901 1:failability 907:giveability 907 1", "Room 1/1"),
         (7090, "kneel at altar:failability 908:giveability 908 1\nkneel:failability 908:giveability 908 1", "Room 1/1"),
+        (7100, "ring bell:failability 909:giveability 909 1\nopen gate:checkability 909 1:giveability 909 3", "Room 1/1"),
     };
 
     private readonly string _root;
@@ -223,7 +226,7 @@ internal sealed class QuestRunWorld : IDisposable
                 {
                     RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
                     GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
-                    _ => "Lost Note",
+                    GateFlag => "Gate", _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
                 : null,
@@ -231,7 +234,7 @@ internal sealed class QuestRunWorld : IDisposable
                 ? "the quest is for another class" : null,
             MonsterRooms = id => RoomSearch.QuestKillRooms().TryGetValue(id, out IReadOnlyList<RoomKey>? rooms)
                 ? rooms : Array.Empty<RoomKey>(),
-            ReadFresh = Authority.ReadFreshAsync,
+            ReadFresh = ReadFresh,
             Epoch = () => Authority.Epoch,
             OnAnomaly = () => OnAnomaly,
             Identity = () => Identity,
@@ -292,6 +295,29 @@ internal sealed class QuestRunWorld : IDisposable
         }
         int value = ServerFlags.TryGetValue(flag, out int v) ? v : 0;
         Line($"granted: QuestFlag({flag})             {value:0000}");
+    }
+
+    // HoldReads keeps each fresh read out until ReleaseRead: the read is in flight while
+    // the test stops, pauses or disconnects the run. A held read cancelled meanwhile comes
+    // back Unknown, as the authority's own does.
+    public bool HoldReads { get; set; }
+    private readonly List<(int Flag, TaskCompletionSource<QuestFlagReading> Read)> _held = new();
+    public int HeldReads => _held.Count;
+
+    private Task<QuestFlagReading> ReadFresh(int flag, CancellationToken ct)
+    {
+        if (!HoldReads) return Authority.ReadFreshAsync(flag, ct);
+        TaskCompletionSource<QuestFlagReading> read = new();
+        ct.Register(() => read.TrySetResult(QuestFlagReading.Unknown(flag, Now)));
+        _held.Add((flag, read));
+        return read.Task;
+    }
+
+    public async Task ReleaseRead()
+    {
+        (int flag, TaskCompletionSource<QuestFlagReading> read) = _held[0];
+        _held.RemoveAt(0);
+        read.TrySetResult(await Authority.ReadFreshAsync(flag));
     }
 
     // The connection dropped and came back, or the session reset: what the authority held

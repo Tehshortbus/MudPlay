@@ -215,10 +215,82 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     {
         await _w.Runner.StartAsync(RingFlag, 0);
 
-        _w.Runner.OnPlayerDied();
+        _w.Runner.OnPlayerDied();                 // mid-walk
 
         Assert.Equal(QuestRunState.Stopped, _w.Status.State);
         Assert.Contains("died", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Equal(0, _w.Runner.KeepCountFor(Ring));
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AStopWhileAConfirmingReadIsOut_LeavesNothingArmed_AndTheLateAnswerIsDropped()
+    {
+        _w.Present.Add(Annora);
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.HoldReads = true;
+        _w.Wait(Settle);
+        Assert.Equal(1, _w.HeldReads);
+        Assert.Equal(QuestRunPhase.Confirming, _w.Status.Phase);
+
+        _w.Runner.Stop();
+        _w.ServerFlags[RingFlag] = 1;             // the server did take the ask
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        Assert.Single(_w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AStopWhileAKillStepsReadIsOut_LeavesNothingArmed()
+    {
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.HoldReads = true;
+        _w.WalkThere();                           // the rat king isn't here: the flag is read
+        Assert.Equal(1, _w.HeldReads);
+
+        _w.Runner.Stop();
+        _w.Wait(_w.Runner.PresenceWindow + Poll + Poll);
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        Assert.Empty(_w.Engaged);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task ADisconnectWhileAReadIsOut_HoldsTheRun_AndTheReadDoesNotCarryItOn()
+    {
+        _w.Present.Add(Annora);
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.HoldReads = true;
+        _w.Wait(Settle);
+
+        _w.Runner.OnDisconnected();
+        _w.ServerFlags[RingFlag] = 1;
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.True(_w.Runner.NeedsRevalidation);
+        Assert.Null(_w.Walker.Destination);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task ARevalidationReadCutShortByStop_LeavesTheRunStopped()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.Runner.OnDisconnected();
+        _w.Reconnect();
+        _w.HoldReads = true;
+        _w.Runner.RevalidateAfterReconnect();
+        Assert.Equal(1, _w.HeldReads);
+
+        _w.Runner.Stop();
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        _w.AssertNothingMoreHappens();
     }
 
     [Fact]
