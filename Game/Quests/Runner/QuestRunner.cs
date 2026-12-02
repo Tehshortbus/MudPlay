@@ -744,15 +744,20 @@ public sealed class QuestRunner
             FightOrWatch(step, name);
             return;
         }
+        _p.Log?.Info(LogCategory, $"{MonsterNames(step)} isn't here — reading the flag before waiting for it.");
         ReadThen(moved =>
         {
             if (moved) return;
             WhenIdle(() => WhenPresent(step, n => FightOrWatch(step, n), _p.Now(),
-                () => ReadThen(movedSince =>
+                () =>
                 {
-                    if (!movedSince)
-                        Pause($"{MonsterNames(step)} isn't here (not spawned yet, or killed by someone else) — Resume to look again");
-                })), _p.Now());
+                    _p.Log?.Info(LogCategory, $"{MonsterNames(step)} didn't show — reading the flag before pausing.");
+                    ReadThen(movedSince =>
+                {
+                        if (!movedSince)
+                            Pause($"{MonsterNames(step)} isn't here (not spawned yet, or killed by someone else) — Resume to look again");
+                    });
+                }), _p.Now());
         });
     }
 
