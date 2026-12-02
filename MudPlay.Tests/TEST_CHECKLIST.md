@@ -3407,6 +3407,11 @@ How to keep it current:
 - Run: the lead sets `MUDPLAY_QUESTRUN_*` from the scratch realm's private accounts file; nothing of it is written to the repo.
 - Named seam: the runner, timers and reads run on a SynchronizationContext that takes the session's own lock, standing in for the client's UI thread.
 
+### QuestRunNoticeTests.cs
+- Covers: ViewModels/CharacterWorkshop/QuestRunNotice
+- Checks: a quest run's start, each value the server confirms (the first reading included), a pause (once per reason), a resume and the end are each announced once in the terminal, with the quest, the confirmed value and its source or the reason; a change of what the run is doing announces nothing; a refused Start says why; only a failure is an error line.
+- Why: the owner watches a run from the terminal with the Workshop closed, and a line per action would bury the game's own text.
+
 ### QuestRunWorld.cs
 - Covers: test infrastructure (the shared world for the quest runner's tests)
 - Checks: n/a. A 6-room map with a TBInfo set for nine flag quests (an ask, a room command and a hand-in of a shop-sold ring; a kill run by a monster's death spell; a step nothing traces; two lines behind one keyword that differ in the item they take; a room command behind a key-gated door; an engine kill hook; class-guarded lines behind different commands; a line that checks another quest's flag beside the quest's own; two wordings of one room script); the walker's MovementFilter reads the pack for gate items; the real quest crawl and quest graph, walker, tracker and RoomSearchService quest placements; a real InventoryManager reading server rows through ServerFeed; the real QuestFlagAuthority over a real QuestFlagProbe answered with Anomaly's `granted:` rows (or the ability package with UsePackage); the run's timers on ManualTimers; Respond scripts the server's side of each command; AssertNothingMoreHappens runs every pending timer and checks nothing more is sent.

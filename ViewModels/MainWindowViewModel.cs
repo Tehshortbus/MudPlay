@@ -1248,6 +1248,10 @@ public partial class MainWindowViewModel : ObservableObject
         // Roomba sweep finished → a terminal notice, same style as the quest one.
         AppServices.Current.GhSweep.SweepCompleted += OnGhSweepCompleted;
 
+        // A quest run starting, confirming a step, pausing or ending → a terminal
+        // notice, same style, so the run shows with the Workshop closed.
+        AppServices.Current.QuestRun.StatusChanged += OnQuestRunChanged;
+
         // A gear-set slot got blocked (can't wear the item — alignment/level/class
         // or the game refused the wear) → a yellow terminal notice so the user
         // knows to adjust the set instead of the engine silently skipping it.
@@ -2343,6 +2347,20 @@ public partial class MainWindowViewModel : ObservableObject
             WriteTerminalStatus(
                 $"[{block.ItemName} skipped, unable to wear - adjust set to correct]",
                 TerminalStatusKind.Notice));
+
+    // The run's status as last announced, to tell a step confirmed or a pause from a
+    // change of what the run is doing this moment.
+    private Game.Quests.Runner.QuestRunStatus? _questRunAnnounced;
+
+    private void OnQuestRunChanged()
+        => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            Game.Quests.Runner.QuestRunStatus now = AppServices.Current.QuestRun.Status;
+            (string Text, bool Error)? notice = CharacterWorkshop.QuestRunNotice.For(_questRunAnnounced, now);
+            _questRunAnnounced = now;
+            if (notice is { } line)
+                WriteTerminalStatus(line.Text, line.Error ? TerminalStatusKind.Error : TerminalStatusKind.Notice);
+        });
 
     private void OnGhSweepCompleted(Game.Map.GhSweepReport report)
         => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
