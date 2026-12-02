@@ -23,7 +23,9 @@ namespace MudPlay.Tests;
 // imported set folder); MUDPLAY_QUESTRUN_RUNA_QUEST / _RUNB_QUEST as "flag/step", and
 // _RUNA_COMPLETE / _RUNB_COMPLETE, the value a run is bounded at (the Quest editor's
 // complete-value override); per character MUDPLAY_QUESTRUN_<RUNA|RUNATWO|RUNB|WATCHER>_
-// ACCOUNT / _PASSWORD / _CHARACTER.
+// ACCOUNT / _PASSWORD / _CHARACTER. With MUDPLAY_QUESTRUN_LOG_DIR set, each run writes
+// <run>.log there: the run's readings and decisions, every command it sent, the walk,
+// and the transcript since the login (account names and passwords masked).
 public sealed partial class GmcpIntegrationTests
 {
     // Run A walks a few hundred rooms there and back; Run B is one fight.
@@ -74,6 +76,21 @@ public sealed partial class GmcpIntegrationTests
         public QuestFlagAuthority Authority { get; }
         public QuestRunner Runner { get; }
 
+        // What the run did, for the run's log: each command it put on the wire (moves
+        // counted, not listed), the runner's and the flag authority's log lines, the walk.
+        public List<string> Journal { get; } = new();
+        public int WalkSteps { get; private set; }
+        public DateTimeOffset? WalkStarted { get; private set; }
+        public TimeSpan Walking { get; private set; }
+
+        private void Note(string what) => Journal.Add($"{DateTimeOffset.Now:HH:mm:ss.fff} {what}");
+
+        private void Wire(string command)
+        {
+            Note("sent: " + command);
+            _ = S.Telnet.SendTextAsync(command + "\r\n");
+        }
+
         // completeAt: the value the run is bounded at, as the Quest editor's override sets it.
         public QuestRunRig(Session s, string character, int? completeAt = null)
         {
@@ -91,7 +108,7 @@ public sealed partial class GmcpIntegrationTests
             Search = new RoomSearchService(s.Graph, cache, Bfs, new RoomBlacklistStore());
             ShopStockIndex shops = new(cache);
             shops.OnActiveSetChanged(cache.ActiveSet);
-            Probe = new QuestFlagProbe(cmd => _ = s.Telnet.SendTextAsync(cmd + "\r\n"), s.Log);
+            Probe = new QuestFlagProbe(Wire, s.Log);
             Probe.AttachLineExtractor(s.Feed.Lines);
             Authority = new QuestFlagAuthority(Probe, () => s.Gmcp.InAnomalySession, _ => true, s.Log);
             s.Gmcp.BindQuestFlags(Authority);
@@ -123,11 +140,11 @@ public sealed partial class GmcpIntegrationTests
                 MonsterHere = id => s.Classifier.Current?.Entities
                     .FirstOrDefault(e => e.Kind == EntityKind.Monster && e.MonsterNumber == id) is { RawName: { Length: > 0 } shown }
                     ? shown : null,
-                Engage = name => _ = s.Telnet.SendTextAsync($"attack {name}\r\n"),
-                Send = cmd => _ = s.Telnet.SendTextAsync(cmd + "\r\n"),
+                Engage = name => Wire($"attack {name}"),
+                Send = Wire,
                 CarriedCount = Carried,
                 InventoryLoaded = () => s.Inventory.IsLoaded,
-                RefreshInventory = () => _ = s.Telnet.SendTextAsync("i\r\n"),
+                RefreshInventory = () => Wire("i"),
                 SpendableCopper = () => s.Inventory.Snapshot.Currency.TotalCopperValue,
                 // Which shops sell it joined on the rooms they stand in, as AppServices.ShopRoomsSellingItem does.
                 ShopOffers = id =>
@@ -147,12 +164,39 @@ public sealed partial class GmcpIntegrationTests
                 Log = s.Log,
             });
             Walker.Event += Runner.OnWalkEvent;
+            Walker.Event += OnWalk;
             s.Inventory.Changed += Runner.OnInventoryChanged;
             s.Inventory.FullInventoryParsed += Runner.OnFullInventoryParsed;
+            s.Log.EntryAdded += OnLog;
 
             int? ClassId() => cache.FindRowByName("Classes", s.Stats.Class) is { } row
                 && row.TryGetProperty("Number", out GameValue n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out int c)
                 ? c : null;
+        }
+
+        private void OnWalk(WalkEvent e)
+        {
+            switch (e.Kind)
+            {
+                case WalkEventKind.Started:
+                    WalkStarted = DateTimeOffset.Now;
+                    Note($"walk started to {e.Destination}");
+                    break;
+                case WalkEventKind.StepCompleted:
+                    WalkSteps++;
+                    break;
+                case WalkEventKind.Finished or WalkEventKind.Failed or WalkEventKind.Stopped:
+                    if (WalkStarted is { } at) Walking += DateTimeOffset.Now - at;
+                    WalkStarted = null;
+                    Note($"walk {e.Kind} ({e.Detail}) at {S.Tracker.State.CurrentRoom?.Key}");
+                    break;
+            }
+        }
+
+        private void OnLog(LogEntry e)
+        {
+            if (e.Source is QuestRunner.LogCategory or "QuestFlags")
+                Note($"[{e.Source}] {e.Message}");
         }
 
         public int Carried(int itemId)
@@ -171,6 +215,8 @@ public sealed partial class GmcpIntegrationTests
 
         public void Dispose()
         {
+            S.Log.EntryAdded -= OnLog;
+            Walker.Event -= OnWalk;
             Walker.Event -= Runner.OnWalkEvent;
             S.Inventory.Changed -= Runner.OnInventoryChanged;
             S.Inventory.FullInventoryParsed -= Runner.OnFullInventoryParsed;
@@ -228,6 +274,31 @@ public sealed partial class GmcpIntegrationTests
         return status;
     }
 
+    // The run's log, when MUDPLAY_QUESTRUN_LOG_DIR is set. Account names and passwords
+    // never reach it.
+    private static void WriteRunLog(string run, QuestRunRig rig, string transcript, DateTimeOffset started)
+    {
+        if (Environment.GetEnvironmentVariable("MUDPLAY_QUESTRUN_LOG_DIR") is not { Length: > 0 } dir) return;
+        Directory.CreateDirectory(dir);
+        System.Text.StringBuilder log = new();
+        log.AppendLine($"# {run} — {started:yyyy-MM-dd HH:mm:ss} to {DateTimeOffset.Now:HH:mm:ss}");
+        log.AppendLine($"status: {rig.Read(() => rig.Runner.Status)}");
+        log.AppendLine($"describe: {rig.Read(() => rig.Runner.Describe())}");
+        log.AppendLine($"walk: {rig.WalkSteps} room(s) stepped, {rig.Walking.TotalSeconds:0} s walking");
+        log.AppendLine();
+        log.AppendLine("## journal");
+        foreach (string line in rig.Read(() => rig.Journal.ToArray())) log.AppendLine(line);
+        log.AppendLine();
+        log.AppendLine("## transcript since login");
+        log.AppendLine(transcript);
+        string text = log.ToString();
+        foreach (string who in new[] { "RUNA", "RUNATWO", "RUNB", "WATCHER" })
+            foreach (string secret in new[] { "_ACCOUNT", "_PASSWORD" })
+                if (Environment.GetEnvironmentVariable("MUDPLAY_QUESTRUN_" + who + secret) is { Length: > 0 } value)
+                    text = text.Replace(value, "***", StringComparison.OrdinalIgnoreCase);
+        File.WriteAllText(Path.Combine(dir, run + ".log"), text);
+    }
+
     private static async Task QuestRunQuit(Session session)
     {
         await session.Telnet.SendTextAsync("quit\r\n");
@@ -238,30 +309,42 @@ public sealed partial class GmcpIntegrationTests
     public async Task QuestRunLive_RunA_CompletesWithThePackageActive()
     {
         using Session session = new(active: true, gameDataSetFolder: QuestRunEnv("DATA"));
+        DateTimeOffset started = DateTimeOffset.Now;
+        QuestRunRig? logged = null;
         try
         {
             await QuestRunLogin(session, "RUNA");
-            using QuestRunRig rig = new(session, QuestRunEnv("RUNA_CHARACTER"), QuestRunComplete("RUNA"));
+            using QuestRunRig rig = logged = new(session, QuestRunEnv("RUNA_CHARACTER"), QuestRunComplete("RUNA"));
             QuestRunStatus status = await RunQuest(rig, QuestRunQuest("RUNA"), RunABound);
             Assert.True(status.State == QuestRunState.Completed, rig.Read(() => rig.Runner.Describe()));
             Assert.Equal("server ability package", status.ProgressSource);
         }
-        finally { await QuestRunQuit(session); }
+        finally
+        {
+            if (logged is not null) WriteRunLog("run-a-active", logged, session.Transcript, started);
+            await QuestRunQuit(session);
+        }
     }
 
     [QuestRunLiveFact]
     public async Task QuestRunLive_RunA_CompletesInShadowOnTextReads()
     {
         using Session session = new(active: false, gameDataSetFolder: QuestRunEnv("DATA"));
+        DateTimeOffset started = DateTimeOffset.Now;
+        QuestRunRig? logged = null;
         try
         {
             await QuestRunLogin(session, "RUNATWO");
-            using QuestRunRig rig = new(session, QuestRunEnv("RUNATWO_CHARACTER"), QuestRunComplete("RUNA"));
+            using QuestRunRig rig = logged = new(session, QuestRunEnv("RUNATWO_CHARACTER"), QuestRunComplete("RUNA"));
             QuestRunStatus status = await RunQuest(rig, QuestRunQuest("RUNA"), RunABound);
             Assert.True(status.State == QuestRunState.Completed, rig.Read(() => rig.Runner.Describe()));
             Assert.Equal("abil text read", status.ProgressSource);
         }
-        finally { await QuestRunQuit(session); }
+        finally
+        {
+            if (logged is not null) WriteRunLog("run-a-shadow", logged, session.Transcript, started);
+            await QuestRunQuit(session);
+        }
     }
 
     // RunB at the kill step's value, RunBWatcher (not eligible) in the boss room: the kill
@@ -272,6 +355,8 @@ public sealed partial class GmcpIntegrationTests
         (int flag, int step) = QuestRunQuest("RUNB");
         using Session runner = new(active: true, gameDataSetFolder: QuestRunEnv("DATA"));
         using Session watcher = new(active: true, gameDataSetFolder: QuestRunEnv("DATA"));
+        DateTimeOffset started = DateTimeOffset.Now;
+        QuestRunRig? logged = null;
         try
         {
             await QuestRunLogin(watcher, "WATCHER");
@@ -279,7 +364,7 @@ public sealed partial class GmcpIntegrationTests
             int watcherBefore = (await ReadOnRig(watching, flag)).Stage;
 
             await QuestRunLogin(runner, "RUNB");
-            using QuestRunRig rig = new(runner, QuestRunEnv("RUNB_CHARACTER"), QuestRunComplete("RUNB"));
+            using QuestRunRig rig = logged = new(runner, QuestRunEnv("RUNB_CHARACTER"), QuestRunComplete("RUNB"));
             QuestRunStatus status = await RunQuest(rig, (flag, step), RunBBound);
 
             Assert.True(status.State == QuestRunState.Completed, rig.Read(() => rig.Runner.Describe()));
@@ -287,6 +372,7 @@ public sealed partial class GmcpIntegrationTests
         }
         finally
         {
+            if (logged is not null) WriteRunLog("run-b-kill", logged, runner.Transcript, started);
             await QuestRunQuit(runner);
             await QuestRunQuit(watcher);
         }
