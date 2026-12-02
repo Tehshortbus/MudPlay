@@ -65,9 +65,12 @@ public sealed class QuestFlagAuthority
     public QuestFlagReading Current(int flag) => _server is null ? QuestFlagReading.Unknown(flag, _now()) : FromPackage(flag, _serverAt);
 
     // Asks the server now. The `abil` it sends is answered after every command sent
-    // before it, and the package's changes for those come ahead of the answer, so the
-    // package read once the answer is in is as fresh. The package's value when it is
-    // owned, else the reply's granted row, else Unknown.
+    // before it. A change one of those commands made is in the package ahead of the
+    // answer; a change made for the character (a kill's credit, a sysop's hand) is
+    // pushed on the server's next once-a-second tick, which the probe's wait for the
+    // answer outlasts. So the package read once that wait is over is at least as late
+    // as the answer. The package's value when it is owned, else the reply's granted
+    // row, else Unknown.
     public async Task<QuestFlagReading> ReadFreshAsync(int flag, CancellationToken ct = default)
     {
         if (flag <= 0 || !OnAnomaly) return QuestFlagReading.Unknown(flag, _now());
@@ -85,8 +88,9 @@ public sealed class QuestFlagAuthority
             if (_server is not null)
             {
                 QuestFlagReading held = FromPackage(flag, at);
+                // Later than the answer, so a difference is a change since it was given.
                 if (said && held.Stage != text)
-                    _log?.Info("QuestFlags", $"flag {flag}: the server's package has {held.Stage}, its abil reply had {text}; the package stands");
+                    _log?.Warn("QuestFlags", $"flag {flag}: the server's package has {held.Stage}, its abil reply had {text}; the package, the later of the two, stands");
                 return Note(held, null);
             }
             if (!said) return Note(QuestFlagReading.Unknown(flag, at), "abil gave no granted row");
