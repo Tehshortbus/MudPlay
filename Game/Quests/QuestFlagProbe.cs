@@ -45,6 +45,10 @@ public sealed partial class QuestFlagProbe : IDisposable
         RegexOptions.CultureInvariant)]
     private static partial Regex ParadigmLine();
 
+    // A bare `abil` lists every ability under a heading for each source, its rows
+    // unlabelled, and one ability can stand under several: only the character's own
+    // (Race, Class, GrantedAbilities) are a quest's value, as a labelled reply's
+    // granted row is. What gear or a spell adds is not.
     internal sealed class ReplyContext
     {
         private ListingSection _section;
