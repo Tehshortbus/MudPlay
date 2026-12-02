@@ -15265,19 +15265,10 @@ public sealed partial class AppServices
     // (the game charges whole copper). Null when the room hosts no shop, the shop
     // doesn't stock the item, or the set can't be read — the router then heads
     // straight to the shop and buys with cash on hand.
-    private long? PathItemBuyCost(int itemId, Game.Map.RoomKey shopRoom)
-    {
-        if (RoomGraph.GetRoom(shopRoom) is not { Shop: > 0 } room) return null;
-        if (Game.GameData.ShopInventoryReader.Read(GameData, room.Shop) is not { } def) return null;
-        foreach (Game.GameData.ShopStockEntry entry in def.Stock)
-        {
-            if (entry.ItemId != itemId) continue;
-            double copper = Game.Calculators.ShopPriceCalculator.BuyCopper(
-                entry.BaseCopper, def.MarkupPercent, PlayerStats.Charm);
-            return (long)Math.Ceiling(copper);
-        }
-        return null;
-    }
+    private long? PathItemBuyCost(int itemId, Game.Map.RoomKey shopRoom) =>
+        RoomGraph.GetRoom(shopRoom) is { Shop: > 0 } room
+            ? Game.GameData.ShopBuyCost.Of(GameData, room.Shop, itemId, PlayerStats.Charm)
+            : null;
 
     // Route-picker buy clause for a path / hazard counter the run would purchase:
     // "buy at <shop>" when cash on hand covers it; "buy at <shop> (withdraw ~<N>
