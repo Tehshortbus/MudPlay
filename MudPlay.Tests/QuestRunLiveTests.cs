@@ -85,10 +85,15 @@ public sealed partial class GmcpIntegrationTests
         public DateTimeOffset? WalkStarted { get; private set; }
         public TimeSpan Walking { get; private set; }
 
-        private void Note(string what) => Journal.Add($"{DateTimeOffset.Now:HH:mm:ss.fff} {what}");
+        // Numbered, so a line that shows twice can be told from one written twice.
+        private int _noted;
+        public int WireCommands { get; private set; }
+
+        private void Note(string what) => Journal.Add($"#{++_noted} {DateTimeOffset.Now:HH:mm:ss.fff} {what}");
 
         private void Wire(string command)
         {
+            WireCommands++;
             Note("sent: " + command);
             _ = S.Telnet.SendTextAsync(command + "\r\n");
         }
@@ -286,6 +291,7 @@ public sealed partial class GmcpIntegrationTests
         log.AppendLine($"status: {rig.Read(() => rig.Runner.Status)}");
         log.AppendLine($"describe: {rig.Read(() => rig.Runner.Describe())}");
         log.AppendLine($"walk: {rig.WalkSteps} room(s) stepped, {rig.Walking.TotalSeconds:0} s walking");
+        log.AppendLine($"commands the run and its reads put on the wire (moves not counted): {rig.Read(() => rig.WireCommands)}");
         log.AppendLine("note: the rig's MovementFilter has no hazard index, so the hazard filter was not in force: "
             + "hazard rooms (the desert's thirst) were walked without the counter the client would require.");
         log.AppendLine();
