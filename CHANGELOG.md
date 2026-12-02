@@ -1,5 +1,12 @@
 # Version history
 
+## 3.209.12
+
+- A level trained by hand during an auto-train trip finishes the trip and spends the CP plan
+- A death or flee right after a fight no longer leaves walks paused waiting on a coin pickup
+- A loop whose room is put in doubt after it arrives walks on instead of standing still
+- bug reports addressed: paradigm-20261129-140107, paradigm-20261129-183033, paradigm-20261129-183621, stock-20261201-093728
+
 ## 3.209.8
 
 - The route picker shows a sys goto shortcut as a card of its own when it beats the walk

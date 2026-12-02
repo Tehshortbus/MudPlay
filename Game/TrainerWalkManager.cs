@@ -1073,7 +1073,7 @@ public sealed class TrainerWalkManager : IDisposable
     // carrying the attained level in group 1.
     private void OnTrained(MatchResult m)
     {
-        if (_phase != Phase.Training) return;
+        if (_phase != Phase.Training && !TakeHandTrain()) return;
         if (m.Groups.Count == 0 || !int.TryParse(m.Groups[0], out int level))
         {
             Finish("Couldn't parse the trained level.");
@@ -1086,8 +1086,32 @@ public sealed class TrainerWalkManager : IDisposable
     // level!" — a successful train with no level number, so infer current+1.
     private void OnTrainedNextLevel(MatchResult m)
     {
-        if (_phase != Phase.Training) return;
+        if (_phase != Phase.Training && !TakeHandTrain()) return;
         RegisterTrainSuccess(explicitLevel: null);
+    }
+
+    // The user trained by hand while the run was still on its way: fetching the
+    // bill, or walking to the trainer (a Stop holding the trip, say). That level is
+    // the one the trip was for, so the run takes it as its own and settles from the
+    // trainer the user stands at: the money errand and the walk end, and the stat
+    // read and CP apply follow as after its own `train`. Left alone, the run stayed
+    // busy on a trip with nothing to buy, the CP tab read "Training…" with its
+    // buttons off, and the CP went unspent (report paradigm-20261129-140107).
+    // The user took the trip over, so the engine it interrupted stays stopped, as
+    // when they stop its walk.
+    private bool TakeHandTrain()
+    {
+        if (_phase is not (Phase.Funding or Phase.Walking) || _spellsOnly) return false;
+        _log?.Info("AutoTrain", "A level was trained by hand on the way — the trip ends here and the run settles.");
+        // First, so the errand's end and the walk's Stopped below aren't the run's.
+        _phase = Phase.Training;
+        _resume = default;
+        _runTakenOver = true;
+        _funding?.Cancel("the level was trained by hand");
+        // The only walk under way is the run's own, its errand's or its light stop's:
+        // a walk the user started would have ended the run already.
+        if (_walker.State != WalkState.Idle) _walker.Stop("the level was trained by hand");
+        return true;
     }
 
     // Shared level-up bookkeeping for both train-success wordings. A level-less

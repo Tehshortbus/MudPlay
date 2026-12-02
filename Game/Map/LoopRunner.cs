@@ -3290,6 +3290,19 @@ public sealed class LoopRunner : IRecoverableEngine
         _stallWatchdog = null;
     }
 
+    // A step in flight whose room the tracker holds only as Suspect, at the step's
+    // own target: the move landed where the plan said, then a reading put the room
+    // in doubt. Tier 2 settles that from the steps the loop takes next, so the loop
+    // takes them. Holding the step instead, on a realm with nobody to ask where we
+    // are, left the loop Running with nothing sent and nothing to wake it: 14 hours
+    // in report stock-20261201-093728. Where the game is asked, the ask pauses the
+    // loop first and its answer drives the step.
+    private bool SuspectAtStepTarget() =>
+        _stepInFlight
+        && _expectedMoveTarget is { } target
+        && _tracker.State.Confidence == RoomConfidence.Suspect
+        && _tracker.State.CurrentRoom?.Key.Equals(target) == true;
+
     private void OnStallWatchdogElapsed()
     {
         _stallWatchdog = null;
@@ -4069,6 +4082,22 @@ public sealed class LoopRunner : IRecoverableEngine
                     $"resume: step {_index + 1} tracker confidence={_tracker.State.Confidence} after pause; forwarding to recovery gate");
                 _recovery?.NoteSuspectedMismatch(
                     $"tracker {_tracker.State.Confidence} on resume at step {_index + 1}");
+                if (SuspectAtStepTarget())
+                {
+                    // Deferred and index-captured, as the arrived-during-pause advance
+                    // is. A loop the gate paused to ask the game sends nothing.
+                    int suspectIndex = _index;
+                    DeferResumeDispatch(() =>
+                    {
+                        if (_index != suspectIndex || !_stepInFlight) return;
+                        _log?.Info("LoopRunner",
+                            $"resume: step {_index + 1} held at its target {_expectedMoveTarget} under suspicion; walking on for tier 2 to settle it");
+                        _stepInFlight = false;
+                        _expectedMoveTarget = null;
+                        _expectedMoveSource = null;
+                        AdvanceStep();
+                    });
+                }
                 return;
             }
             // The same loss of place with nothing in flight (the pause landed

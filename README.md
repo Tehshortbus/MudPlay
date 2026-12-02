@@ -1,10 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.209.8**
+> **Version 3.209.12**
 >
-> - The route picker shows a sys goto shortcut as a card of its own when it beats the walk
-> - A route picked from the other cards is walked as shown, with no sys goto added
+> - A level trained by hand during an auto-train trip finishes the trip and spends the CP plan
+> - A death or flee right after a fight no longer leaves walks paused waiting on a coin pickup
+> - A loop whose room is put in doubt after it arrives walks on instead of standing still
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
