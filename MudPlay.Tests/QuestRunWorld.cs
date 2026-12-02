@@ -45,6 +45,7 @@ namespace MudPlay.Tests;
 // Flag 909, "Gate" (complete at 3): `ring bell` (to 1), then `open gate` (drafted 1 to 3).
 // Flag 910, "Toll Stone" (complete at 1): `place coin` in the square, taking a vault coin
 // that only the shop inside the vault sells.
+// Flag 911, "Tomb" (complete at 1): `touch sarcophagus` in 1/7, a room no exit leads to.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -65,6 +66,7 @@ internal sealed class QuestRunWorld : IDisposable
     public const int AltarFlag = 908;
     public const int GateFlag = 909;
     public const int TollFlag = 910;
+    public const int TombFlag = 911;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
@@ -86,7 +88,9 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 5, "Name": "Rat Lair", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 7,
             "N": "0", "S": "1/1", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 6, "Name": "Vault", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "0", "S": "0", "E": "0", "W": "1/4", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            "N": "0", "S": "0", "E": "0", "W": "1/4", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 7, "Name": "Sealed Tomb", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
@@ -130,6 +134,7 @@ internal sealed class QuestRunWorld : IDisposable
         (7090, "kneel at altar:failability 908:giveability 908 1\nkneel:failability 908:giveability 908 1", "Room 1/1"),
         (7100, "ring bell:failability 909:giveability 909 1\nopen gate:checkability 909 1:giveability 909 3", "Room 1/1"),
         (7110, "place coin:checkitem 303:takeitem 303:failability 910:giveability 910 1", "Room 1/1"),
+        (7120, "touch sarcophagus:failability 911:giveability 911 1", "Room 1/7"),
     };
 
     private readonly string _root;
@@ -152,6 +157,7 @@ internal sealed class QuestRunWorld : IDisposable
     public QuestFlagAuthority Authority { get; }
     public ManualTimers Timers { get; } = new();
     public QuestRunner Runner { get; }
+    public LogService Log { get; } = new();
 
     // ----- The server and the character, as a test sets them --------------------
     public Dictionary<int, int> ServerFlags { get; } = new();
@@ -233,7 +239,8 @@ internal sealed class QuestRunWorld : IDisposable
                 {
                     RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
                     GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
-                    GateFlag => "Gate", TollFlag => "Toll Stone", _ => "Lost Note",
+                    GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb",
+                    _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
                 : null,
@@ -271,6 +278,7 @@ internal sealed class QuestRunWorld : IDisposable
             ItemName = id => Cache.FindNameByNumber("Items", id),
             ArmTimer = Timers.Schedule,
             Now = () => Now,
+            Log = Log,
         });
         Walker.Event += Runner.OnWalkEvent;
         Inventory.Changed += Runner.OnInventoryChanged;

@@ -79,7 +79,7 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         await _w.Runner.StartAsync(VaultFlag, 0);
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.StartsWith("can't reach 1/6: ", _w.Status.Reason);   // and then the walker's own reason
+        Assert.StartsWith("can't reach 1/6 for \"open chest\": ", _w.Status.Reason);   // and then the walker's own reason
         Assert.Null(_w.Walker.Destination);
         Assert.Empty(_w.Sent);
         _w.AssertNothingMoreHappens();
@@ -100,6 +100,22 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.DoesNotContain("no trusted source", _w.Status.Reason);
         Assert.Null(_w.Walker.Destination);
         Assert.Empty(_w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AWalkTheWalkerRefuses_PausesOnce_SayingWhatTheWalkWasFor()
+    {
+        int pausesShown = 0;
+        _w.Runner.StatusChanged += () => { if (_w.Status.State == QuestRunState.Paused) pausesShown++; };
+
+        await _w.Runner.StartAsync(TombFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("can't reach 1/7 for \"touch sarcophagus\": no path (nothing a walk can take leads there: go in yourself, then Resume)",
+            _w.Status.Reason);
+        Assert.Equal(1, pausesShown);
+        Assert.Single(_w.Log.Snapshot(), e => e.Source == QuestRunner.LogCategory && e.Message.StartsWith("Paused", StringComparison.Ordinal));
         _w.AssertNothingMoreHappens();
     }
 

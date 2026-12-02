@@ -345,7 +345,9 @@ public sealed class QuestRunner
             case WalkEventKind.Finished when _p.CurrentRoom() == target:
                 Arrived();
                 break;
-            case WalkEventKind.Failed or WalkEventKind.Finished when ours:
+            // A failure inside the run's own WalkTo call comes back as WalkTo's answer,
+            // which TravelTo pauses with; pausing here as well would say it twice.
+            case WalkEventKind.Failed or WalkEventKind.Finished when ours && !_drivingWalker:
                 _walkTarget = null;
                 Pause($"couldn't reach {target} ({e.Detail})");
                 break;
@@ -500,7 +502,7 @@ public sealed class QuestRunner
         _step = step;
         if (step.NeedsOneOf is { } sets && sets.Any(set => set.All(i => _p.CarriedCount(i) > 0)))
         {
-            TravelTo(step.Rooms, () => Act(step));
+            TravelTo(step.Rooms, () => Act(step), to => $"{to} for \"{Doing(step)}\"");
             return;
         }
         foreach (int item in step.NeedsItems)
@@ -509,7 +511,7 @@ public sealed class QuestRunner
             Gather(item);
             return;
         }
-        TravelTo(step.Rooms, () => Act(step));
+        TravelTo(step.Rooms, () => Act(step), to => $"{to} for \"{Doing(step)}\"");
     }
 
     // ----- Gathering -----------------------------------------------------------------------
@@ -545,7 +547,7 @@ public sealed class QuestRunner
         _gatherBaseline = _p.CarriedCount(item);
         _gatherSent = false;
         _p.Log?.Info(LogCategory, $"Getting {name} from {source.Label} ({source.Room}): `{source.Command}`.");
-        TravelTo(new[] { source.Room }, DoGather, $"{source.Label} ({source.Room}) for {name}");
+        TravelTo(new[] { source.Room }, DoGather, _ => $"{source.Label} ({source.Room}) for {name}");
     }
 
     // The nearest trusted source: the quest's own hand-over first, then a shop the plan
@@ -646,9 +648,9 @@ public sealed class QuestRunner
 
     // ----- Travel ----------------------------------------------------------------------------
 
-    // purpose names what the walk is for in a pause ("Frothing Mug Tavern (6/1332) for
-    // dwarven ale"); the room alone when null.
-    private void TravelTo(IReadOnlyList<RoomKey> rooms, Action onArrive, string? purpose = null)
+    // purpose names, from the room walked to, what the walk is for in a pause
+    // ("Frothing Mug Tavern (6/1332) for dwarven ale", "12/2250 for \"kill pharaoh rastep\"").
+    private void TravelTo(IReadOnlyList<RoomKey> rooms, Action onArrive, Func<RoomKey, string> purpose)
     {
         if (_p.CurrentRoom() is not RoomKey here)
         {
@@ -695,7 +697,9 @@ public sealed class QuestRunner
         {
             _walkTarget = null;
             _onArrive = null;
-            Pause($"can't reach {purpose ?? to.ToString()}: {refused}");
+            Pause($"can't reach {purpose(to)}: {refused}"
+                + (refused.Trim().Equals("no path", StringComparison.OrdinalIgnoreCase)
+                    ? " (nothing a walk can take leads there: go in yourself, then Resume)" : string.Empty));
             return;
         }
         // The walk can end inside WalkTo (already there, an instant jump): what came
@@ -1287,6 +1291,11 @@ public sealed class QuestRunner
         _p.ShopOffers(id).Where(o => o.PriceCopper is not null).MinBy(o => o.PriceCopper) is { } shop
             ? string.Create(CultureInfo.InvariantCulture, $"{ItemName(id)} ({shop.PriceCopper} copper at {shop.Label})")
             : ItemName(id);
+
+    // The step's action in a few words, without its rooms: "kill pharaoh rastep", "ask seeress return".
+    private string Doing(QuestRunStep step) => step.Kind == QuestRunStepKind.Kill
+        ? "kill " + MonsterNames(step).ToLowerInvariant()
+        : step.Command ?? step.Text;
 
     private string MonsterNames(QuestRunStep step) =>
         string.Join(" or ", step.Monsters.Select(m => _p.GameData.FindNameByNumber("Monsters", m)
