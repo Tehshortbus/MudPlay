@@ -118,6 +118,24 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task AStartWhoseFirstReadIsUnknown_DisclosesOnTheResumesRead()
+    {
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Respond["buy silver ring"] = () => _w.Carry("silver ring");
+        _w.ReadsUnknown = true;
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+
+        _w.ReadsUnknown = false;
+        _w.Runner.Resume();
+        Assert.Equal(RingShop, _w.Walker.Destination);
+        _w.WalkThere();
+
+        Assert.Equal(new[] { "buy silver ring" }, _w.Sent);   // the buy was disclosed on the Resume's read
+        Assert.Equal(Hall, _w.Walker.Destination);
+    }
+
+    [Fact]
     public async Task ADisconnect_HoldsTheRun_UntilItIsRevalidatedAndResumed()
     {
         await _w.Runner.StartAsync(RingFlag, 0);

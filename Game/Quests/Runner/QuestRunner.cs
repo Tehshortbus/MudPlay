@@ -89,6 +89,7 @@ public sealed class QuestRunner
     private readonly HashSet<int> _pendingRouteItems = new();
     private long _disclosedSpend;
     private long _spent;
+    private bool _disclosed;
 
     public QuestRunner(QuestRunPorts ports)
     {
@@ -160,20 +161,25 @@ public sealed class QuestRunner
         int tick = _tick;
         QuestFlagReading reading = await ReadAsync(flag).ConfigureAwait(true);
         if (tick != _tick) return;
-        if (reading.IsKnown)
-        {
-            // A step the run can't do, or an item nothing trusted sells, pauses it when
-            // it gets there, with the reason; the preview showed the same.
-            Disclosure d = Disclose(plan, reading.Stage);
-            foreach ((int item, long price) in d.Buys) _disclosedBuys[item] = price;
-            _disclosedHandIns.UnionWith(d.HandIns);
-            _disclosedRouteItems.UnionWith(d.RouteItems);
-            _disclosedSpend = d.Buys.Values.Sum();
-            if (d.Preview.Purchases.Count > 0 || d.Preview.HandIns.Count > 0)
-                _p.Log?.Info(LogCategory, "Disclosed — purchases: " + Join(d.Preview.Purchases)
-                    + "; hand-ins: " + Join(d.Preview.HandIns) + ".");
-        }
         Advance(reading);
+    }
+
+    // What the run may buy and hand over, fixed from the first known reading (normally
+    // Start's; a Resume's when Start's read never came back).
+    private void DiscloseOnce(QuestRunPlan plan, int stage)
+    {
+        if (_disclosed) return;
+        _disclosed = true;
+        // A step the run can't do, or an item nothing trusted sells, pauses it when it
+        // gets there, with the reason; the preview showed the same.
+        Disclosure d = Disclose(plan, stage);
+        foreach ((int item, long price) in d.Buys) _disclosedBuys[item] = price;
+        _disclosedHandIns.UnionWith(d.HandIns);
+        _disclosedRouteItems.UnionWith(d.RouteItems);
+        _disclosedSpend = d.Buys.Values.Sum();
+        if (d.Preview.Purchases.Count > 0 || d.Preview.HandIns.Count > 0)
+            _p.Log?.Info(LogCategory, "Disclosed — purchases: " + Join(d.Preview.Purchases)
+                + "; hand-ins: " + Join(d.Preview.HandIns) + ".");
     }
 
     public void Pause()
@@ -444,6 +450,7 @@ public sealed class QuestRunner
             return;
         }
         Confirmed(reading);
+        DiscloseOnce(plan, reading.Stage);
 
         if (reading.Stage >= plan.CompleteValue)
         {
@@ -1112,6 +1119,7 @@ public sealed class QuestRunner
         _pendingRouteItems.Clear();
         _disclosedSpend = 0;
         _spent = 0;
+        _disclosed = false;
     }
 
     // ----- Disclosure --------------------------------------------------------------------------
