@@ -310,6 +310,8 @@
                                            Foreground="{StaticResource AccentAmberBrush}"
                                            FontSize="{StaticResource FontSizeMd}"/>
                             </StackPanel>
+                            <TextBlock Classes="FieldLabel" Text="{Binding Hint}" IsVisible="{Binding HasHint}"
+                                       TextWrapping="Wrap"/>
 
                             <!-- The picked quest: what a run would do, and Start. -->
                             <StackPanel Spacing="3" Margin="0,4,0,0" IsVisible="{Binding HasPreview}">

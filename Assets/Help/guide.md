@@ -3632,8 +3632,10 @@ On an Anomaly server, MudPlay can carry **one quest you pick** through its steps
 
 **What it leaves to you (it pauses and says why)**
 
+Do the step yourself, then press **Resume**: the run reads the flag from the server again and carries on from the value it reports.
+
 - A step the game data doesn't tie to a command, a room or a monster.
-- A step several different script lines could set off (a class route, for example).
+- A step several different script lines could set off. The run takes the line written for your class and race, and leaves out a line that asks for another quest's flag when a plain one lands on the same value; if more than one way is still left, it pauses rather than pick.
 - Quests that climb by adding to their flag, or that have no complete value (set one in **Edit Quests… → Completes at flag value**).
 - An item whose only sources are a chance drop, a summon, an NPC or room outside the quest, or a trade for several items.
 - **Daily, weekly and board tasks.** The server keeps those in its own ledger, not in a quest flag: use `quest`, `quest guide` and `read board` in the game. They are never planned or run from here.

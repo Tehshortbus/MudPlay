@@ -12,6 +12,10 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
 {
     private const string OffText =
         "Off. Press a quest's Auto-run… to see what a run of it would do; nothing starts until you press Start.";
+    private const string ResumeHint =
+        "Resume reads the quest's flag from the server again and carries on from there. A step the run can't do is yours: do it, then Resume.";
+    private const string RevalidateHint =
+        "Reconnect, then press Revalidate: the run checks the character, the room, the inventory and the flag again before Resume comes back.";
 
     private readonly QuestRunner _runner;
     private QuestRunPreview? _preview;
@@ -38,10 +42,16 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     [NotifyPropertyChangedFor(nameof(HasReason))]
     private string _reason = string.Empty;
 
+    // What the player can do about a pause; empty in every other state.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHint))]
+    private string _hint = string.Empty;
+
     public bool HasObjective => Objective.Length > 0;
     public bool HasAction => Action.Length > 0;
     public bool HasProgress => Progress.Length > 0;
     public bool HasReason => Reason.Length > 0;
+    public bool HasHint => Hint.Length > 0;
 
     // The picked quest's preview.
     [ObservableProperty] private bool _hasPreview;
@@ -153,6 +163,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         Action = status.Action;
         Progress = status.Progress.Length == 0 ? string.Empty : $"{status.Progress} ({status.ProgressSource})";
         Reason = status.Reason ?? string.Empty;
+        Hint = status.State != QuestRunState.Paused ? string.Empty
+            : _runner.NeedsRevalidation ? RevalidateHint : ResumeHint;
         Refresh();
     }
 

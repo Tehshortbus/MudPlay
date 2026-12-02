@@ -8,6 +8,7 @@
 - An `abil` reply gives a quest its value from the granted row only, not from worn or spell rows
 - Kill steps the engine runs are drafted as kills, with the room the monster stands in
 - `goodability` is read as the alignment gate it is
+- A quest step an NPC's keyword leads straight to is drafted with its `ask`
 
 ## 3.214.6
 
