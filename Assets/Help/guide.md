@@ -3606,10 +3606,10 @@ On an Anomaly server, MudPlay can carry **one quest you pick** through its steps
 
 1. Open the **Player Workshop** and its **Quest Status** tab.
 2. Press **Auto-run…** on the quest's card. MudPlay reads the quest's flag from the server and the **Automatic quest** strip at the top of the tab lays out what a run would do from where the server says you are:
-   - **Next actions**: the steps, in order;
-   - **Hands in**: every item a step takes from you;
    - **Buys**: every item it would buy, where, and for how much;
-   - **Will pause at**: each step it can't do for you, with the reason.
+   - **Hands in**: every item a step takes from you;
+   - **Will pause at**: each step it can't do for you, with the reason;
+   - **Next actions**: the steps, in order.
 
    Nothing has started yet. If the quest can't be run at all, the strip says why instead.
 3. Press **Start**. The strip now shows the run: the **objective** (the step, and the flag move it makes), what it is **doing**, the last value the server **confirmed** and where that came from, and **why** whenever it is paused or has ended. **Pause**, **Resume** and **Stop** sit beside it.

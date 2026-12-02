@@ -313,7 +313,9 @@
                             <TextBlock Classes="FieldLabel" Text="{Binding Hint}" IsVisible="{Binding HasHint}"
                                        TextWrapping="Wrap"/>
 
-                            <!-- The picked quest: what a run would do, and Start. -->
+                            <!-- The picked quest: what a run would do, and Start. What Start agrees to
+                                 (buys, hand-ins) and where it will stop come ahead of the step list,
+                                 so a long plan never pushes them out of sight. -->
                             <StackPanel Spacing="3" Margin="0,4,0,0" IsVisible="{Binding HasPreview}">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Picked:"
@@ -329,12 +331,12 @@
                                            TextWrapping="Wrap"
                                            Foreground="{StaticResource AccentAmberBrush}"
                                            FontSize="{StaticResource FontSizeMd}"/>
-                                <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto"
+                                <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel Spacing="3">
-                                        <StackPanel IsVisible="{Binding HasNextActions}">
-                                            <TextBlock Classes="FieldLabel" Text="Next actions:"/>
-                                            <ItemsControl ItemsSource="{Binding NextActions}" Margin="12,0,0,0">
+                                        <StackPanel IsVisible="{Binding HasPurchases}">
+                                            <TextBlock Classes="FieldLabel" Text="Buys (within your spending limits):"/>
+                                            <ItemsControl ItemsSource="{Binding Purchases}" Margin="12,0,0,0">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="x:String">
                                                         <TextBlock Classes="FieldLabel" Text="{Binding}" TextWrapping="Wrap"/>
@@ -352,16 +354,6 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                         </StackPanel>
-                                        <StackPanel IsVisible="{Binding HasPurchases}">
-                                            <TextBlock Classes="FieldLabel" Text="Buys (within your spending limits):"/>
-                                            <ItemsControl ItemsSource="{Binding Purchases}" Margin="12,0,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate DataType="x:String">
-                                                        <TextBlock Classes="FieldLabel" Text="{Binding}" TextWrapping="Wrap"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
                                         <StackPanel IsVisible="{Binding HasUnsupported}">
                                             <TextBlock Classes="FieldLabel" Text="Will pause at (not automated):"/>
                                             <ItemsControl ItemsSource="{Binding Unsupported}" Margin="12,0,0,0">
@@ -370,6 +362,16 @@
                                                         <TextBlock Text="{Binding}" TextWrapping="Wrap"
                                                                    Foreground="{StaticResource AccentAmberBrush}"
                                                                    FontSize="{StaticResource FontSizeMd}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <StackPanel IsVisible="{Binding HasNextActions}">
+                                            <TextBlock Classes="FieldLabel" Text="Next actions:"/>
+                                            <ItemsControl ItemsSource="{Binding NextActions}" Margin="12,0,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="x:String">
+                                                        <TextBlock Classes="FieldLabel" Text="{Binding}" TextWrapping="Wrap"/>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
