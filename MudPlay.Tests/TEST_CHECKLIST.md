@@ -605,8 +605,8 @@ How to keep it current:
 
 ### CashManagerTests.cs
 - Covers: Game/Cash/CashManager
-- Checks: per-currency collect/ignore/discard; two-word coin nouns; auto-deposit gates and re-arm; collect limits; collect-after-combat defer; encumbrance gate and cascade; death-stall re-get.
-- Why: many paradigm/stock reports cited inline.
+- Checks: per-currency collect/ignore/discard; two-word coin nouns; auto-deposit gates and re-arm; collect limits; collect-after-combat defer; leaving the room, or a release (Reset States, reconnect), during the post-fight redisplay lets the walker's Acquisition hold go; encumbrance gate and cascade; death-stall re-get.
+- Why: many paradigm/stock reports cited inline; the held redisplay is reports `paradigm-20261129-183033` / `paradigm-20261129-183621` (a death in that window kept the walk to the corpse paused for good).
 
 ### CastCoordinatorTests.cs
 - Covers: Game/Spells/CastCoordinator
@@ -2363,8 +2363,8 @@ How to keep it current:
 
 ### LoopRunnerTests.cs
 - Covers: Game/Map/LoopRunner
-- Checks: start/approach/stop (a loop with a start room walks there first, even from the loop, and is walked to there), waypoint commands and delays, recovery (blocked, rm resync, stall watchdog, budgets; a text exit arms the stall watchdog as a cardinal does, issue #1204), disconnect/reconnect resume and holds (the restart waits for the room the reconnect shows and runs after the prompt's lines), flee resume, same-burst pause races, doors/traps/hidden exits, lap timing; a waypoint's lap wait holds after its command for what's left of the lap and is skipped on a lap joined partway round; backing out of the loaded loop's start lets go of it, but not of one loaded since.
-- Why: many reports (paradigm-20260901-*, -20260913-*, -20260927-*, -20261005-194751, -20261014-180148, -20261022-170426, …).
+- Checks: start/approach/stop (a loop with a start room walks there first, even from the loop, and is walked to there), waypoint commands and delays, recovery (blocked, rm resync, stall watchdog, budgets; a text exit arms the stall watchdog as a cardinal does, issue #1204), disconnect/reconnect resume and holds (the restart waits for the room the reconnect shows and runs after the prompt's lines), flee resume, same-burst pause races, doors/traps/hidden exits, lap timing; a waypoint's lap wait holds after its command for what's left of the lap and is skipped on a lap joined partway round; backing out of the loaded loop's start lets go of it, but not of one loaded since; a step held at its own target under Suspect after a pause walks on for tier 2 where the game can't be asked, and asks first where it can.
+- Why: many reports (paradigm-20260901-*, -20260913-*, -20260927-*, -20261005-194751, -20261014-180148, -20261022-170426, stock-20261201-093728, …).
 
 ### LoopSettingsStoreTests.cs
 - Covers: Services/LoopSettingsStore, LoopManager, LoopEditor/LoopBuilder VMs, Game/Remote/LoopShareReceiver
@@ -4558,8 +4558,8 @@ How to keep it current:
 
 ### TrainerWalkCpPlanTests.cs
 - Covers: Game/TrainerWalkManager (with AutoTrainManager, StatParser, on the ErrandLightWorld stack)
-- Checks: a TrainInPlace run that trains past the CP plan's last row opens `train stats` after its confirming `stat`.
-- Why: report `paradigm-20261018-221236` (only an exact-level row counted, so a plan ending at 35 was never applied at 39).
+- Checks: a TrainInPlace run that trains past the CP plan's last row opens `train stats` after its confirming `stat`; a level trained by hand while a TrainNow run is still walking to the trainer is taken as the run's own: its walk stops, it trains on, reads `stat` and opens `train stats`.
+- Why: reports `paradigm-20261018-221236` (only an exact-level row counted, so a plan ending at 35 was never applied at 39) and `paradigm-20261129-140107` (a hand train while Stop held the trip left the run busy for good, CP unspent).
 
 ### TrainerWalkLightStopTests.cs
 - Covers: Game/Light/ErrandLightStop on the training walk (Game/TrainerWalkManager), driven through TrainNow on ErrandLightWorld

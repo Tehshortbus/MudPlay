@@ -2185,6 +2185,54 @@ public sealed class LoopRunnerTests : IDisposable
         Assert.Contains("Suspect", h.ResyncReasons[0]);
     }
 
+    // Report stock-20261201-093728: the step landed in its target while a fight held
+    // the loop, then a reading put that room in doubt (Suspect, still holding it).
+    // The resume told the gate and stopped there; on Stock nobody can be asked, and
+    // tier 2 settles only from the steps the loop takes next, so the loop read
+    // Running for 14 hours with nothing sent. It walks on now, under tier 2's watch.
+    [Fact]
+    public void SuspectAtTheStepsTargetWhilePaused_NothingToAsk_WalksOn()
+    {
+        Harness h = NewHarness(wireRecovery: true);
+        h.Gate!.TryResync = _ => false;
+        h.Tracker.SetLocated(new RoomKey(1, 1));
+        h.Runner.Start(AbCycle());
+        Assert.Single(h.Sent);
+
+        h.Coordinator.AssertGate(MovementCoordinator.CombatGate);
+        h.Tracker.NoteRoomObserved(new RoomObservation("B",
+            new HashSet<Direction> { Direction.N, Direction.S }));
+        h.Tracker.NoteDirectionFailed();
+        Assert.Equal(RoomConfidence.Suspect, h.Tracker.State.Confidence);
+        Assert.Equal(new RoomKey(1, 2), h.Tracker.State.CurrentRoom?.Key);
+
+        h.Coordinator.ClearGate(MovementCoordinator.CombatGate);
+
+        Assert.Equal(LoopState.Running, h.Runner.State);
+        Assert.Equal(TierLevel.Tier2, h.Gate!.CurrentTier);
+        Assert.Equal(2, h.Sent.Count);
+        Assert.Equal("s\r", Encoding.Latin1.GetString(h.Sent[1]));
+    }
+
+    // Where the game can be asked, the ask pauses the loop and its answer drives
+    // the step: nothing is sent ahead of it.
+    [Fact]
+    public void SuspectAtTheStepsTargetWhilePaused_AsksTheGame_AndSendsNothingYet()
+    {
+        Harness h = NewHarness(wireRecovery: true);
+        h.Tracker.SetLocated(new RoomKey(1, 1));
+        h.Runner.Start(AbCycle());
+
+        h.Coordinator.AssertGate(MovementCoordinator.CombatGate);
+        h.Tracker.NoteRoomObserved(new RoomObservation("B",
+            new HashSet<Direction> { Direction.N, Direction.S }));
+        h.Tracker.NoteDirectionFailed();
+        h.Coordinator.ClearGate(MovementCoordinator.CombatGate);
+
+        Assert.Single(h.Sent);
+        Assert.Contains("on resume at step", Assert.Single(h.ResyncReasons));
+    }
+
     // The loop's side of report paradigm-20261009-082958 (seen there on a walk): the
     // tracker went Suspect during a pause that began between two steps, so no step
     // was in flight for the guard above to act on, and the resume sent the next

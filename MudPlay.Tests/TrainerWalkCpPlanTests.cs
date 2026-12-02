@@ -49,6 +49,40 @@ public sealed class TrainerWalkCpPlanTests : IDisposable
         Assert.True(trainer.IsBusy);
     }
 
+    // Report paradigm-20261129-140107: Stop held the trip while it was still on its
+    // way, and the user trained by hand. The run ignored that train, stayed busy on
+    // a trip with nothing left to buy, and never spent the CP. Now it takes the
+    // level as its own: its walk ends, and the `stat` and `train stats` follow.
+    [Fact]
+    public void ALevelTrainedByHandOnTheWay_IsTheRuns_AndItsCpGoesOn()
+    {
+        _w.AutoLightOn = false;
+        _w.Profile.Current!.CharacterPlan = new List<CpPlanEntry> { new(2, 134, 40, 30, 100, 60, 30) };
+        _w.Profile.Current.Settings = new Dictionary<string, JsonElement>
+        {
+            ["AutoTrainer"] = JsonSerializer.SerializeToElement(
+                new AutoTrainerSettings { AutoTrain = false, AutoTrainStats = true }),
+        };
+        TrainerWalkManager trainer = _w.NewTrainer();
+
+        trainer.TrainNow();
+        Assert.Equal(ErrandLightWorld.Far, _w.Walker.Destination);
+        Assert.Empty(_w.TrainerSent);
+
+        _w.Line("You hand over 112850 copper farthings to train to the next level!");
+        _w.Line("[HP=318/KAI=14]:");
+        Assert.Equal(Game.Map.WalkState.Idle, _w.Walker.State);
+        // Exp for more levels is banked, so the run trains on from here as its own.
+        Assert.Equal(new[] { "train" }, _w.TrainerSent);
+        _w.Line("You do not have the money required for your training.");
+        _w.Line("[HP=318/KAI=14]:");
+        Assert.Equal(new[] { "train", "stat" }, _w.TrainerSent);
+
+        Stat(level: 2, cp: 227);
+
+        Assert.Equal(new[] { "train", "stat", "train stats" }, _w.TrainerSent);
+    }
+
     private void Stat(int level, int cp)
     {
         _w.Line($"Name: Someone Somewhere              Lives/CP:     9/{cp}");

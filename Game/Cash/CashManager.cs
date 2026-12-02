@@ -417,12 +417,7 @@ public sealed class CashManager : IDisposable
         _collectedGround.Clear();
         // Drop any pending post-combat collect from the prior character and release
         // the gate it was holding — the coin belonged to their session.
-        _resurveyReleaseTimer?.Stop();
-        if (_cashPendingAfterCombat)
-        {
-            _cashPendingAfterCombat = false;
-            _gate?.NoteDeferredCleared();
-        }
+        DropDeferredHold();
     }
 
     // Re-evaluate state after a settings edit. Call this when the user changes a
@@ -861,10 +856,23 @@ public sealed class CashManager : IDisposable
     // True when a collect was in fact pending.
     public bool CancelDeferredCollect(string reason)
     {
-        _resurveyReleaseTimer?.Stop();
-        if (!_cashPendingAfterCombat) return false;
-        _cashPendingAfterCombat = false;
+        if (!DropDeferredHold()) return false;
         _log?.Debug(LogCategory, $"{reason} — dropping pending post-combat collect");
+        return true;
+    }
+
+    // The hold is ours while a collect waits on combat, and also through the
+    // re-display a flush sends, when the flag is already down and only the resurvey
+    // timer stands for it. Stopping that timer without releasing stranded the gate:
+    // a death in that window moved us to the temple, and every release after it,
+    // Reset States included, found nothing pending (reports paradigm-20261129-183033,
+    // paradigm-20261129-183621). True when a hold was dropped.
+    private bool DropDeferredHold()
+    {
+        bool resurveying = _resurveyReleaseTimer?.IsEnabled == true;
+        _resurveyReleaseTimer?.Stop();
+        if (!_cashPendingAfterCombat && !resurveying) return false;
+        _cashPendingAfterCombat = false;
         _gate?.NoteDeferredCleared();
         return true;
     }

@@ -2,6 +2,7 @@ using System.Text;
 using MudPlay.Game;
 using MudPlay.Game.Cash;
 using MudPlay.Game.Inventory;
+using MudPlay.Game.Map;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
 using MudPlay.Services.Patterns;
@@ -1206,6 +1207,50 @@ public sealed class CashManagerTests
         h.HasHostiles = false;
         h.Cash.OnRoomObserved();
         Assert.Empty(h.Sent);
+    }
+
+    // A flush hands the walker's hold to the re-display's round-trip. Leaving the
+    // room inside it (a death's trip to the temple) must let the hold go: the
+    // walk to the corpse sat paused on it for good, and Reset States, the reconnect
+    // releaser and every later room change found nothing pending to release
+    // (reports paradigm-20261129-183033, paradigm-20261129-183621).
+    [Fact]
+    public void CollectAfterCombat_LeavingDuringTheReLook_LetsTheWalkerGo()
+    {
+        using Harness h = new() { HasHostiles = true };
+        MovementCoordinator coordinator = new();
+        using AcquisitionGate gate = new(coordinator);
+        h.Cash.SetAcquisitionGate(gate);
+        h.Settings.GoldPolicy = CashPolicy.Collect;
+        h.Settings.CollectAfterCombatFinished = true;
+
+        h.Feed("7 gold drop to the ground.");
+        h.HasHostiles = false;
+        h.Cash.OnRoomObserved();                          // flush: CR re-display out
+        Assert.True(coordinator.IsGateAsserted(MovementCoordinator.AcquisitionGate));
+
+        h.Cash.OnRoomChanged();                           // gone before it answered
+
+        Assert.False(coordinator.IsGateAsserted(MovementCoordinator.AcquisitionGate));
+    }
+
+    // The same window, released by Reset States / the reconnect releaser instead.
+    [Fact]
+    public void CollectAfterCombat_ReleaseDuringTheReLook_LetsTheWalkerGo()
+    {
+        using Harness h = new() { HasHostiles = true };
+        MovementCoordinator coordinator = new();
+        using AcquisitionGate gate = new(coordinator);
+        h.Cash.SetAcquisitionGate(gate);
+        h.Settings.GoldPolicy = CashPolicy.Collect;
+        h.Settings.CollectAfterCombatFinished = true;
+
+        h.Feed("7 gold drop to the ground.");
+        h.HasHostiles = false;
+        h.Cash.OnRoomObserved();
+
+        Assert.True(h.Cash.CancelDeferredCollect("reset states"));
+        Assert.False(coordinator.IsGateAsserted(MovementCoordinator.AcquisitionGate));
     }
 
     // Toggle OFF is the default behaviour: collect immediately even mid-fight.
