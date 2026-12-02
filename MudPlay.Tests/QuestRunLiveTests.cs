@@ -17,14 +17,18 @@ namespace MudPlay.Tests;
 // `attack <name>` instead of the combat engine's retarget, which needs too much of
 // AppServices to stand up here. So a run proves the orchestration, the confirmation by a
 // fresh flag read and personal kill credit; it does not prove the combat engine's
-// chooser. Shop purchases are not offered here (the route cards' price is AppServices').
+// chooser. Shop offers are priced by ShopBuyCost, the helper AppServices prices them with.
 //
-// Environment: MUDPLAY_QUESTRUN_HOST / _PORT; MUDPLAY_QUESTRUN_DATA (the imported set
-// folder); MUDPLAY_QUESTRUN_RUNA_QUEST / _RUNB_QUEST as "flag/step"; per character
-// MUDPLAY_QUESTRUN_<RUNA|RUNATWO|RUNB|WATCHER>_ACCOUNT / _PASSWORD / _CHARACTER.
+// Environment: MUDPLAY_QUESTRUN_HOST (loopback only) / _PORT; MUDPLAY_QUESTRUN_DATA (the
+// imported set folder); MUDPLAY_QUESTRUN_RUNA_QUEST / _RUNB_QUEST as "flag/step", and
+// _RUNA_COMPLETE / _RUNB_COMPLETE, the value a run is bounded at (the Quest editor's
+// complete-value override); per character MUDPLAY_QUESTRUN_<RUNA|RUNATWO|RUNB|WATCHER>_
+// ACCOUNT / _PASSWORD / _CHARACTER.
 public sealed partial class GmcpIntegrationTests
 {
-    private static readonly TimeSpan QuestRunBound = TimeSpan.FromMinutes(10);
+    // Run A walks a few hundred rooms there and back; Run B is one fight.
+    private static readonly TimeSpan RunABound = TimeSpan.FromMinutes(25);
+    private static readonly TimeSpan RunBBound = TimeSpan.FromMinutes(10);
 
     private static string QuestRunEnv(string name) =>
         Environment.GetEnvironmentVariable("MUDPLAY_QUESTRUN_" + name)
@@ -35,6 +39,9 @@ public sealed partial class GmcpIntegrationTests
         string[] parts = QuestRunEnv(who + "_QUEST").Split('/');
         return (int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture));
     }
+
+    private static int QuestRunComplete(string who) =>
+        int.Parse(QuestRunEnv(who + "_COMPLETE"), CultureInfo.InvariantCulture);
 
     // Each runner callback, timer tick and awaited continuation runs under the session's
     // own lock, as the client runs them all on the UI thread: telnet and GMCP are fed
@@ -67,7 +74,8 @@ public sealed partial class GmcpIntegrationTests
         public QuestFlagAuthority Authority { get; }
         public QuestRunner Runner { get; }
 
-        public QuestRunRig(Session s, string character)
+        // completeAt: the value the run is bounded at, as the Quest editor's override sets it.
+        public QuestRunRig(Session s, string character, int? completeAt = null)
         {
             S = s;
             Context = new SessionContext(s);
@@ -81,6 +89,8 @@ public sealed partial class GmcpIntegrationTests
             Walker = new AutoWalkManager(s.Graph, Bfs, s.Tracker, new MovementCoordinator(s.Log), Filter);
             Walker.SetWireSender(bytes => _ = s.Telnet.SendAsync(bytes));
             Search = new RoomSearchService(s.Graph, cache, Bfs, new RoomBlacklistStore());
+            ShopStockIndex shops = new(cache);
+            shops.OnActiveSetChanged(cache.ActiveSet);
             Probe = new QuestFlagProbe(cmd => _ = s.Telnet.SendTextAsync(cmd + "\r\n"), s.Log);
             Probe.AttachLineExtractor(s.Feed.Lines);
             Authority = new QuestFlagAuthority(Probe, () => s.Gmcp.InAnomalySession, _ => true, s.Log);
@@ -90,7 +100,7 @@ public sealed partial class GmcpIntegrationTests
             {
                 GameData = cache,
                 QuestFor = (flag, step) => QuestCrawler.Crawl(cache, ClassId()).FirstOrDefault(q => q.Flag == flag && q.Step == step) is { } q
-                    ? new QuestRunTarget(q, AbilityNames.FormatId(flag), q.CompleteValue)
+                    ? new QuestRunTarget(q, AbilityNames.FormatId(flag), completeAt ?? q.CompleteValue, ClassId())
                     : null,
                 Ineligible = q => QuestEligibilityResolver.IsIneligible(q, ClassId(), null, null, true, true, true)
                     ? "the quest is for another class" : null,
@@ -119,7 +129,17 @@ public sealed partial class GmcpIntegrationTests
                 InventoryLoaded = () => s.Inventory.IsLoaded,
                 RefreshInventory = () => _ = s.Telnet.SendTextAsync("i\r\n"),
                 SpendableCopper = () => s.Inventory.Snapshot.Currency.TotalCopperValue,
-                ShopOffers = _ => Array.Empty<QuestItemSource>(),
+                // Which shops sell it joined on the rooms they stand in, as AppServices.ShopRoomsSellingItem does.
+                ShopOffers = id =>
+                {
+                    IReadOnlyCollection<int> selling = shops.ShopsSelling(id);
+                    string? item = cache.FindNameByNumber("Items", id);
+                    if (selling.Count == 0 || item is null) return Array.Empty<QuestItemSource>();
+                    return s.Graph.Rooms.Where(r => r.Shop != 0 && selling.Contains(r.Shop))
+                        .Select(r => new QuestItemSource(QuestItemSourceKind.Buy, id, r.Key, $"buy {item}", r.Name,
+                            ShopBuyCost.Of(cache, r.Shop, id, s.Stats.Charm)))
+                        .ToList();
+                },
                 ItemName = id => cache.FindNameByNumber("Items", id),
                 ArmTimer = (delay, action) => _ = Task.Delay(delay)
                     .ContinueWith(_ => Context.Post(_ => action(), null), TaskScheduler.Default),
@@ -162,8 +182,8 @@ public sealed partial class GmcpIntegrationTests
     {
         string host = QuestRunEnv("HOST");
         int port = int.Parse(QuestRunEnv("PORT"), CultureInfo.InvariantCulture);
-        Assert.True(host is "127.0.0.1" or "localhost" || host.StartsWith("192.168.", StringComparison.Ordinal),
-            "Quest-run live tests only run against a scratch realm on this host or the local network.");
+        Assert.True(host is "127.0.0.1" or "localhost",
+            "Quest-run live tests only run against a scratch realm on this machine, never a public realm.");
         await session.Telnet.ConnectAsync(host, port);
         await Until(() => session.Transcript.Contains("account name", StringComparison.OrdinalIgnoreCase), "account prompt",
             ended: () => session.Telnet.EndedBecause);
@@ -189,10 +209,10 @@ public sealed partial class GmcpIntegrationTests
 
     // Starts the run and waits, bounded, for it to stop running; the failure message
     // carries the run's own account of itself and the end of the transcript.
-    private static async Task<QuestRunStatus> RunQuest(QuestRunRig rig, (int Flag, int Step) quest)
+    private static async Task<QuestRunStatus> RunQuest(QuestRunRig rig, (int Flag, int Step) quest, TimeSpan bound)
     {
         rig.OnRunner(() => _ = rig.Runner.StartAsync(quest.Flag, quest.Step));
-        DateTime deadline = DateTime.UtcNow + QuestRunBound;
+        DateTime deadline = DateTime.UtcNow + bound;
         QuestRunStatus status = rig.Read(() => rig.Runner.Status);
         while (DateTime.UtcNow < deadline)
         {
@@ -204,7 +224,7 @@ public sealed partial class GmcpIntegrationTests
         string describe = rig.Read(() => rig.Runner.Describe());
         string tail = rig.S.Transcript[^Math.Min(3000, rig.S.Transcript.Length)..];
         Assert.True(status.State is not (QuestRunState.Starting or QuestRunState.Running),
-            $"run still {status.State} after {QuestRunBound.TotalMinutes} min: {describe}\n--- transcript tail ---\n{tail}");
+            $"run still {status.State} after {bound.TotalMinutes} min: {describe}\n--- transcript tail ---\n{tail}");
         return status;
     }
 
@@ -221,8 +241,8 @@ public sealed partial class GmcpIntegrationTests
         try
         {
             await QuestRunLogin(session, "RUNA");
-            using QuestRunRig rig = new(session, QuestRunEnv("RUNA_CHARACTER"));
-            QuestRunStatus status = await RunQuest(rig, QuestRunQuest("RUNA"));
+            using QuestRunRig rig = new(session, QuestRunEnv("RUNA_CHARACTER"), QuestRunComplete("RUNA"));
+            QuestRunStatus status = await RunQuest(rig, QuestRunQuest("RUNA"), RunABound);
             Assert.True(status.State == QuestRunState.Completed, rig.Read(() => rig.Runner.Describe()));
             Assert.Equal("server ability package", status.ProgressSource);
         }
@@ -236,8 +256,8 @@ public sealed partial class GmcpIntegrationTests
         try
         {
             await QuestRunLogin(session, "RUNATWO");
-            using QuestRunRig rig = new(session, QuestRunEnv("RUNATWO_CHARACTER"));
-            QuestRunStatus status = await RunQuest(rig, QuestRunQuest("RUNA"));
+            using QuestRunRig rig = new(session, QuestRunEnv("RUNATWO_CHARACTER"), QuestRunComplete("RUNA"));
+            QuestRunStatus status = await RunQuest(rig, QuestRunQuest("RUNA"), RunABound);
             Assert.True(status.State == QuestRunState.Completed, rig.Read(() => rig.Runner.Describe()));
             Assert.Equal("abil text read", status.ProgressSource);
         }
@@ -259,8 +279,8 @@ public sealed partial class GmcpIntegrationTests
             int watcherBefore = (await ReadOnRig(watching, flag)).Stage;
 
             await QuestRunLogin(runner, "RUNB");
-            using QuestRunRig rig = new(runner, QuestRunEnv("RUNB_CHARACTER"));
-            QuestRunStatus status = await RunQuest(rig, (flag, step));
+            using QuestRunRig rig = new(runner, QuestRunEnv("RUNB_CHARACTER"), QuestRunComplete("RUNB"));
+            QuestRunStatus status = await RunQuest(rig, (flag, step), RunBBound);
 
             Assert.True(status.State == QuestRunState.Completed, rig.Read(() => rig.Runner.Describe()));
             Assert.Equal(watcherBefore, (await ReadOnRig(watching, flag)).Stage);
