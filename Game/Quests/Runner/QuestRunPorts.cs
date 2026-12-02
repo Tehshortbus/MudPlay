@@ -32,6 +32,10 @@ public sealed class QuestRunPorts
     public required Func<string?> Identity { get; init; }
     public required Func<RoomKey?> CurrentRoom { get; init; }
     public required Func<RoomKey, RoomKey, int?> Distance { get; init; }
+    // The sys goto a walk from one room to another jumps with when no walking route leads
+    // there (the walker's own planner, AutoWalkManager.SysGotoCardPlan): the goto's name
+    // and the steps walked on from its landing. Null with no such jump, or no goto power.
+    public Func<RoomKey, RoomKey, (string Name, int Steps)?> SysGotoWay { get; init; } = static (_, _) => null;
 
     // ----- Movement ------------------------------------------------------------
     // Starts a walk (fetching on the way what the route's gates need): null when it is

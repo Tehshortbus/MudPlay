@@ -79,6 +79,8 @@ public sealed class QuestRunner
 
     private readonly Dictionary<int, int> _stepTries = new();
     private readonly Dictionary<int, int> _gatherTries = new();
+    // Items whose tries were fights (a kill source), for the pause that ends them.
+    private readonly HashSet<int> _gatherByKill = new();
     private QuestItemSource? _gathering;
     private int _gatherBaseline;
     private bool _gatherSent;
@@ -227,6 +229,7 @@ public sealed class QuestRunner
         _pendingRouteItems.Clear();
         _stepTries.Clear();
         _gatherTries.Clear();
+        _gatherByKill.Clear();
         _state = QuestRunState.Running;
         _reason = null;
         _p.Log?.Info(LogCategory, $"Resumed {_plan.QuestName}.");
@@ -321,7 +324,11 @@ public sealed class QuestRunner
             ? $"; step {s.Text} (tries {_stepTries.GetValueOrDefault(s.SetsValue)}/{MaxStepTries})"
             : string.Empty;
         string walk = _walkTarget is { } w ? $"; walking to {w}" : string.Empty;
-        string gather = _gathering is { } g ? $"; getting {ItemName(g.ItemId)} from {g.Label} ({g.Room})" : string.Empty;
+        string gather = _gathering is { } g
+            ? g.Kind == QuestItemSourceKind.Kill
+                ? $"; killing {g.Label} ({g.Room}) for {ItemName(g.ItemId)} (fights {_gatherTries.GetValueOrDefault(g.ItemId)}/{MaxGatherTries})"
+                : $"; getting {ItemName(g.ItemId)} from {g.Label} ({g.Room})"
+            : string.Empty;
         string money = _disclosedSpend > 0
             ? string.Create(CultureInfo.InvariantCulture, $"; spent {_spent}/{_disclosedSpend} copper")
             : string.Empty;
@@ -527,7 +534,10 @@ public sealed class QuestRunner
         int tries = _gatherTries.GetValueOrDefault(item);
         if (tries >= MaxGatherTries)
         {
-            Pause(string.Create(CultureInfo.InvariantCulture, $"couldn't get {name} after {tries} tries"));
+            Pause(_gatherByKill.Contains(item)
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"{tries} fight(s) for {name} ended without it in the pack (not credited with the kill, or the death's line didn't run for this character)")
+                : string.Create(CultureInfo.InvariantCulture, $"couldn't get {name} after {tries} tries"));
             return;
         }
 
@@ -550,26 +560,39 @@ public sealed class QuestRunner
         _gathering = source;
         _gatherBaseline = _p.CarriedCount(item);
         _gatherSent = false;
-        _p.Log?.Info(LogCategory, $"Getting {name} from {source.Label} ({source.Room}): `{source.Command}`.");
+        if (source.Kind == QuestItemSourceKind.Kill)
+        {
+            _gatherByKill.Add(item);
+            _p.Log?.Info(LogCategory, $"Getting {name} by killing {source.Label} ({source.Room}).");
+        }
+        else _p.Log?.Info(LogCategory, $"Getting {name} from {source.Label} ({source.Room}): `{source.Command}`.");
         TravelTo(new[] { source.Room }, DoGather, _ => $"{source.Label} ({source.Room}) for {name}");
     }
 
     // The nearest trusted source: the quest's own hand-over first, then a shop the plan
-    // disclosed. A source that takes an item in trade is used only when that item is
-    // carried and the plan disclosed handing it over.
+    // disclosed, then a kill whose death hands it over. A source that takes an item in
+    // trade is used only when that item is carried and the plan disclosed handing it over;
+    // a kill only when its line runs at the flag's value now and nothing carried stops it
+    // before the item (KillRefusal).
     private QuestItemSource? ChooseSource(int item, out string? refused)
     {
         refused = null;
         List<QuestItemSource> candidates = new();
-        if (_plan!.QuestGives.TryGetValue(item, out IReadOnlyList<QuestItemSource>? gives))
-            candidates.AddRange(gives.Where(g =>
-                g.TakesItemId == 0 || (_disclosedHandIns.Contains(g.TakesItemId) && _p.CarriedCount(g.TakesItemId) > 0)));
+        IReadOnlyList<QuestItemSource> gives = _plan!.QuestGives.TryGetValue(item, out IReadOnlyList<QuestItemSource>? listed)
+            ? listed : Array.Empty<QuestItemSource>();
+        candidates.AddRange(gives.Where(g => g.Kind == QuestItemSourceKind.QuestGive
+            && (g.TakesItemId == 0 || (_disclosedHandIns.Contains(g.TakesItemId) && _p.CarriedCount(g.TakesItemId) > 0))));
         if (candidates.Count == 0)
             candidates.AddRange(_p.ShopOffers(item).Where(o =>
                 o.Kind == QuestItemSourceKind.Buy && o.PriceCopper is not null && !QuestRunPlanner.IsMirrorCommand(o.Command)));
+        List<QuestItemSource> kills = gives.Where(g => g.Kind == QuestItemSourceKind.Kill).ToList();
+        if (candidates.Count == 0)
+            candidates.AddRange(kills.Where(k => KillRefusal(k, _stage ?? 0, _p.CarriedCount) is null));
         if (candidates.Count == 0)
         {
-            refused = $"no trusted source for {ItemName(item)} (the quest's own lines and shops hold none; drops aren't hunted)";
+            refused = kills.Count > 0
+                ? KillRefusal(kills[0], _stage ?? 0, _p.CarriedCount)
+                : $"no trusted source for {ItemName(item)} (the quest's own lines and shops hold none; drops aren't hunted)";
             return null;
         }
 
@@ -578,12 +601,32 @@ public sealed class QuestRunner
         // because a source that exists is not "no trusted source".
         RoomKey? here = _p.CurrentRoom();
         return candidates
-            .Select(c => (Source: c, Steps: here is RoomKey h ? (c.Room == h ? 0 : _p.Distance(h, c.Room)) : null))
+            .Select(c => (Source: c, Steps: here is RoomKey h ? (c.Room == h ? 0 : StepsTo(h, c.Room)) : null))
             .Where(c => c.Steps is not null)
             .OrderBy(c => c.Source.Kind == QuestItemSourceKind.QuestGive ? 0 : 1)
             .ThenBy(c => c.Steps)
             .Select(c => c.Source)
             .FirstOrDefault() ?? candidates[0];
+    }
+
+    // Why killing a kill source's monster wouldn't hand its item over to a character at
+    // stage carrying what carried counts, or null when it would. The run never drops or
+    // puts away anything to clear a failitem: that is the player's call.
+    private string? KillRefusal(QuestItemSource kill, int stage, Func<int, int> carried)
+    {
+        QuestKillTerms terms = kill.Kill!;
+        string item = ItemName(kill.ItemId);
+        if (!terms.OpenAt(stage))
+        {
+            string when = terms.FromStage == terms.ToStage ? $"at {terms.FromStage}"
+                : terms.ToStage == int.MaxValue ? $"at {terms.FromStage} or more"
+                : $"at {terms.FromStage} to {terms.ToStage}";
+            return string.Create(CultureInfo.InvariantCulture,
+                $"{kill.Label}'s death hands over {item} only while flag {terms.Flag} is {when} (it is {stage})");
+        }
+        return terms.StoppedBy(kill.ItemId, carried) is int blocker
+            ? $"{kill.Label}'s death hands over {item} only to a character not carrying {ItemName(blocker)} (its line stops there), and a run never drops anything"
+            : null;
     }
 
     // Why a buy may not go ahead: it must be one Start disclosed, at no more than the
@@ -608,6 +651,11 @@ public sealed class QuestRunner
 
     private void DoGather()
     {
+        if (_gathering is { Kind: QuestItemSourceKind.Kill } kill)
+        {
+            GatherByKill(kill);
+            return;
+        }
         WhenIdle(() =>
         {
             if (_gathering is not { } g) return;
@@ -650,7 +698,60 @@ public sealed class QuestRunner
         });
     }
 
+    // A kill that hands the item over: the same fight a kill step has, ended by a fresh
+    // pack rather than a flag read, since the item is all the death changes. The flag and
+    // the pack are looked at again first: the walk there may have changed either.
+    private void GatherByKill(QuestItemSource kill)
+    {
+        QuestRunStep fight = KillFight(kill);
+        if (!_p.AutoCombatOn())
+        {
+            Pause($"Auto-combat is off: turn it on and Resume, or kill {kill.Label} yourself for {ItemName(kill.ItemId)}");
+            return;
+        }
+        if (KillRefusal(kill, _stage ?? 0, _p.CarriedCount) is { } why)
+        {
+            Pause(why);
+            return;
+        }
+        _gatherBaseline = _p.CarriedCount(kill.ItemId);
+        if (Here(fight) is { } name)
+        {
+            FightOrWatch(fight, name);
+            return;
+        }
+        WhenIdle(() => WhenPresent(fight, n => FightOrWatch(fight, n), _p.Now(),
+            () => Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — Resume to look again")), _p.Now());
+    }
+
+    // The fight a kill source asks for, in the shape the kill step's fight code reads.
+    private QuestRunStep KillFight(QuestItemSource kill) =>
+        new(_stage ?? 0, QuestRunStepKind.Kill, $"kill {kill.Label} for {ItemName(kill.ItemId)} ({kill.Room})", null,
+            new[] { kill.Room }, kill.Kill!.Monsters, Array.Empty<int>(), Array.Empty<int>(),
+            kill.Kill.Hands(_p.CarriedCount));
+
+    // The fight for an item is over: a fresh pack says whether it came; either way the
+    // step starts again from what is held, and Gather counts the fight as a try.
+    private void AfterKillForItem()
+    {
+        if (_gathering is not { Kind: QuestItemSourceKind.Kill } g) return;
+        FreshInventoryThen(() =>
+        {
+            _gathering = null;
+            _p.Log?.Info(LogCategory, _p.CarriedCount(g.ItemId) > _gatherBaseline
+                ? $"Got {ItemName(g.ItemId)} from {g.Label}'s death."
+                : $"The fight with {g.Label} is over and {ItemName(g.ItemId)} isn't in the pack.");
+            if (_step is { } step) Begin(step);
+        }, $"no fresh inventory after the fight for {ItemName(g.ItemId)}");
+    }
+
     // ----- Travel ----------------------------------------------------------------------------
+
+    // Steps to a room the way the run's walk gets there: on foot, else by the sys goto the
+    // walker jumps with when no walking route leads there (counted as one step plus the
+    // walk on from its landing). Null when neither does.
+    private int? StepsTo(RoomKey from, RoomKey to) =>
+        _p.Distance(from, to) ?? (_p.SysGotoWay(from, to) is { } jump ? jump.Steps + 1 : null);
 
     // purpose names, from the room walked to, what the walk is for in a pause
     // ("Frothing Mug Tavern (6/1332) for dwarven ale", "12/2250 for \"kill pharaoh rastep\"").
@@ -675,7 +776,7 @@ public sealed class QuestRunner
         // The nearest room there is a way to; with none, the first listed, so the walker
         // itself says what is in the way.
         RoomKey to = rooms
-            .Select(r => (Room: r, Steps: _p.Distance(here, r)))
+            .Select(r => (Room: r, Steps: StepsTo(here, r)))
             .Where(r => r.Steps is not null)
             .OrderBy(r => r.Steps)
             .Select(r => (RoomKey?)r.Room)
@@ -785,7 +886,11 @@ public sealed class QuestRunner
         }
         if (_p.SurvivalBusy() is not null)
         {
-            WhenIdle(() => ActKill(step), _p.Now());
+            WhenIdle(() =>
+            {
+                if (_gathering is { Kind: QuestItemSourceKind.Kill } kill) GatherByKill(kill);
+                else ActKill(step);
+            }, _p.Now());
             return;
         }
         Fight(step, name, engage: true);
@@ -814,7 +919,9 @@ public sealed class QuestRunner
     private void Fight(QuestRunStep step, string name, bool engage)
     {
         _handInBaseline = new();
-        _stepTries[step.SetsValue] = _stepTries.GetValueOrDefault(step.SetsValue) + 1;
+        if (_gathering is { Kind: QuestItemSourceKind.Kill } kill)
+            _gatherTries[kill.ItemId] = _gatherTries.GetValueOrDefault(kill.ItemId) + 1;
+        else _stepTries[step.SetsValue] = _stepTries.GetValueOrDefault(step.SetsValue) + 1;
         _fighting = name;
         _fightStarted = _p.Now();
         _quietSince = null;
@@ -874,8 +981,14 @@ public sealed class QuestRunner
             _quietSince ??= _p.Now();
             if (_p.Now() - _quietSince >= QuietFightWindow)
             {
-                _p.Log?.Info(LogCategory, $"{_fighting} is listed but nothing is fighting it — reading the flag.");
                 _phase = QuestRunPhase.Confirming;
+                if (_gathering is { Kind: QuestItemSourceKind.Kill })
+                {
+                    _p.Log?.Info(LogCategory, $"{_fighting} is listed but nothing is fighting it — reading the pack.");
+                    AfterKillForItem();
+                    return;
+                }
+                _p.Log?.Info(LogCategory, $"{_fighting} is listed but nothing is fighting it — reading the flag.");
                 _readTries = 0;
                 ConfirmRead();
                 return;
@@ -894,6 +1007,13 @@ public sealed class QuestRunner
             return;
         }
         _phase = QuestRunPhase.Confirming;
+        if (_gathering is { Kind: QuestItemSourceKind.Kill })
+        {
+            // The death's line hands the item over as the monster dies; a settle lets the
+            // line land before the pack is asked for.
+            Arm(SettleWindow, AfterKillForItem);
+            return;
+        }
         _readTries = 0;
         Arm(SettleWindow, ConfirmRead);
     }
@@ -1157,6 +1277,7 @@ public sealed class QuestRunner
         _needsRevalidation = false;
         _stepTries.Clear();
         _gatherTries.Clear();
+        _gatherByKill.Clear();
         _disclosedBuys.Clear();
         _disclosedHandIns.Clear();
         _disclosedRouteItems.Clear();
@@ -1185,21 +1306,24 @@ public sealed class QuestRunner
 
         // A leg with no way as things stand is listed under the pauses, but Start stays
         // allowed: the steps before it can still run, and the way can be opened meanwhile.
+        // A leg the walk can only make by a sys goto is listed with the jump, as it is taken.
         void Walk(IReadOnlyList<RoomKey> rooms, string place)
         {
             if (at is not RoomKey from || rooms.Count == 0 || rooms.Contains(from)) return;
-            RoomKey? reachable = rooms
-                .Select(r => (Room: r, Steps: _p.Distance(from, r)))
-                .Where(r => r.Steps is not null)
-                .OrderBy(r => r.Steps)
-                .Select(r => (RoomKey?)r.Room)
+            (RoomKey Room, int Steps, string? Jump)? reachable = rooms
+                .Select(r => _p.Distance(from, r) is int walked ? (r, walked, (string?)null)
+                    : _p.SysGotoWay(from, r) is { } jump ? (r, jump.Steps + 1, jump.Name) : ((RoomKey, int, string?)?)null)
+                .Where(r => r is not null)
+                .OrderBy(r => r!.Value.Item2)
                 .FirstOrDefault();
-            if (reachable is not RoomKey to)
+            if (reachable is not { } way)
             {
                 unsupported.Add($"no route as things stand from {from} to {rooms[0]} ({place})");
                 at = rooms[0];
                 return;
             }
+            RoomKey to = way.Room;
+            if (way.Jump is { } via) actions.Add($"sys goto {via}, then walk on to {to}");
             foreach (int key in _p.RouteFetches(from, to))
                 if (routeItems.Add(key)) purchases.Add($"{ItemText(key)}, fetched on the way to {to}");
             at = to;
@@ -1209,6 +1333,8 @@ public sealed class QuestRunner
             firstProblem = string.Create(CultureInfo.InvariantCulture,
                 $"flag {plan.Flag} is at {stage}: finish the tier before this one first");
 
+        // The flag's value as each step comes up: what the steps before it leave.
+        int atStage = stage;
         foreach (QuestRunStep step in plan.Steps.Where(s => s.SetsValue > stage))
         {
             if (step.Kind == QuestRunStepKind.Unsupported)
@@ -1216,16 +1342,22 @@ public sealed class QuestRunner
                 unsupported.Add(step.Text);
                 actions.Add(step.Text);
                 firstProblem ??= step.Text;
+                atStage = step.SetsValue;
                 continue;
             }
 
             bool heldASet = step.NeedsOneOf is { } sets && sets.Any(set => set.All(i => Held(i) > 0));
             foreach (int item in step.NeedsItems.Where(i => !heldASet && Held(i) <= 0))
             {
-                QuestItemSource? give = plan.QuestGives.TryGetValue(item, out IReadOnlyList<QuestItemSource>? gives)
-                    ? gives.FirstOrDefault(g => g.TakesItemId == 0 || Held(g.TakesItemId) > 0) : null;
+                IReadOnlyList<QuestItemSource> gives = plan.QuestGives.TryGetValue(item, out IReadOnlyList<QuestItemSource>? listed)
+                    ? listed : Array.Empty<QuestItemSource>();
+                QuestItemSource? give = gives.FirstOrDefault(g =>
+                    g.Kind == QuestItemSourceKind.QuestGive && (g.TakesItemId == 0 || Held(g.TakesItemId) > 0));
                 QuestItemSource? shop = give is null
                     ? _p.ShopOffers(item).Where(o => o.PriceCopper is not null).MinBy(o => o.PriceCopper) : null;
+                List<QuestItemSource> kills = gives.Where(g => g.Kind == QuestItemSourceKind.Kill).ToList();
+                List<QuestItemSource> openKills = give is null && shop is null
+                    ? kills.Where(k => KillRefusal(k, atStage, Held) is null).ToList() : new();
                 if (give is not null)
                 {
                     Walk(new[] { give.Room }, give.Label);
@@ -1245,9 +1377,22 @@ public sealed class QuestRunner
                     purchases.Add(string.Create(CultureInfo.InvariantCulture, $"1 {ItemName(item)} at {shop.Label} ({shop.Room}) for {price} copper"));
                     actions.Add($"buy {ItemName(item)} at {shop.Label} ({shop.Room})");
                 }
+                else if (openKills.Count > 0)
+                {
+                    // One fight hands over everything its line gives, so the next item it
+                    // covers is already held when its turn comes.
+                    QuestItemSource kill = openKills[0];
+                    Walk(openKills.Select(k => k.Room).Distinct().ToList(), kill.Label);
+                    IReadOnlyList<int> hands = kill.Kill!.Hands(Held);
+                    actions.Add($"kill {kill.Label} for {string.Join(", ", hands.Distinct().Select(ItemName))} ({at ?? kill.Room})");
+                    foreach (int got in hands) held[got] = Held(got) + 1;
+                    continue;
+                }
                 else
                 {
-                    string why = $"no trusted source for {ItemName(item)}, which {step.Text} needs (drops aren't hunted)";
+                    string why = kills.Count > 0
+                        ? $"{KillRefusal(kills[0], atStage, Held)}, which {step.Text} needs"
+                        : $"no trusted source for {ItemName(item)}, which {step.Text} needs (drops aren't hunted)";
                     unsupported.Add(why);
                     firstProblem ??= why;
                     continue;
@@ -1264,6 +1409,7 @@ public sealed class QuestRunner
                 held[item] = Held(item) - 1;
             }
             foreach (int item in step.GivesItems) held[item] = Held(item) + 1;
+            atStage = step.SetsValue;
         }
 
         if (stage >= plan.CompleteValue) firstProblem = $"flag {plan.Flag} is already at {stage}: the quest is complete";

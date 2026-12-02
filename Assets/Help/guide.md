@@ -3631,6 +3631,8 @@ On an Anomaly server, MudPlay can carry **one quest you pick** through its steps
 - Fights a step's monster with your own combat settings: it points the combat engine at the monster once, and only while **Auto-Combat** is on, or watches a fight your combat engine already has. Resting, healing and fleeing stay yours; the run sends nothing while the character is busy staying alive. When the fight is over, or the monster is listed and nothing has fought it for six seconds, the flag is read: that alone says whether the kill counted for you.
 - Hands in what a step takes. A hand-in is sent once. If the flag doesn't move, the run reads your whole inventory first: items gone with the flag unmoved ends the run, and it never hands the same items over twice on a guess.
 - Gets an item a step needs from the quest's own script lines, or buys it from a shop, at no more than the price and total it showed you, and never past **Keep on hand**.
+- Kills a monster whose death hands over an item a step needs, when the quest's own script says so (the Evil 1st Alignment Quest's Commander Markus: his head and the locked box). It plans the fight only while the quest's flag is at the value that death's line runs at, and only when nothing you carry stops the line first: Markus's line stops at his head, so with the head already held a kill would hand over no box. One fight hands over everything its line gives. The run fights with your combat settings, as for any kill step, then reads your whole inventory: the pack, not the death line, says whether the items came. After two fights without them it pauses.
+- Walks the way your walker would get there: on foot, or, when nothing on foot leads there and the character has the sys goto power, by the walker's own `sys goto` shortcut. The preview shows the jump (*sys goto rhudaur, then walk on to 2/2577*).
 - Fetches a key or pass a route needs when the walker can come by it without a trade, and only if the preview listed it. One it didn't list pauses the run with the item's name; **Resume** is your agreement.
 - Keeps what it gathered for a hand-in out of **Auto-Sell** and **Auto-Discard** while it runs. It never sells or drops anything of yours to make room.
 
@@ -3643,6 +3645,7 @@ Do the step yourself, then press **Resume**: the run reads the flag from the ser
 - A step several different script lines could set off. The run takes the line written for your class and race, and leaves out a line that asks for another quest's flag when a plain one lands on the same value; if more than one way is still left, it pauses rather than pick.
 - Quests that climb by adding to their flag, or that have no complete value (set one in **Edit Quests… → Completes at flag value**).
 - An item whose only sources are a chance drop, a summon, an NPC or room outside the quest, or a trade for several items.
+- An item a quest monster's death would hand over but something you carry stops (Markus's box while you hold his head), or while the quest's flag is at another value: the run never drops or puts away what you carry, and says which item is in the way.
 - **Daily, weekly and board tasks.** The server keeps those in its own ledger, not in a quest flag: use `quest`, `quest guide` and `read board` in the game. They are never planned or run from here.
 
 **It holds, or ends**

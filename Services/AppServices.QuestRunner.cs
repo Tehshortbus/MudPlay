@@ -40,6 +40,11 @@ public sealed partial class AppServices
             : null,
         CurrentRoom = () => RoomTracker.State.CurrentRoom?.Key,
         Distance = (a, b) => Bfs.DistanceBetween(a, b, Movement),
+        // The jump a walk takes when no walking route leads there (Walker.WalkTo plans it
+        // the same way): Rhudaur's rooms lie behind a key-or-picklocks door, so the walk in
+        // is a `sys goto rhudaur` for a character with the goto power.
+        SysGotoWay = (a, b) => Walker.SysGotoCardPlan(a, b, stepsToBeat: null) is { } jump
+            ? (jump.Location.Name, jump.LandHops) : null,
 
         WalkTo = QuestRunWalk,
         WalkDestination = () => Walker.Destination,

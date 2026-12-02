@@ -57,7 +57,8 @@ public static partial class QuestRunPlanner
 
         Dictionary<int, IReadOnlyList<QuestItemSource>> gives = new();
         foreach (QuestStep gather in drafted.Where(s => s.Gathers))
-            foreach (QuestItemSource source in GiveSources(cache, gather, monsterRooms))
+            foreach (QuestItemSource source in GiveSources(cache, gather, monsterRooms)
+                         .Concat(KillSources(cache, gather, quest.Flag, monsterRooms, classId, raceId)))
             {
                 if (!gives.TryGetValue(source.ItemId, out IReadOnlyList<QuestItemSource>? list))
                     gives[source.ItemId] = list = new List<QuestItemSource>();
@@ -329,6 +330,30 @@ public static partial class QuestRunPlanner
             foreach (RoomKey room in rooms)
                 yield return new QuestItemSource(QuestItemSourceKind.QuestGive, item, room, command, label,
                     TakesItemId: takes);
+    }
+
+    // A line of the quest's own script that a monster's death runs and that hands over an
+    // item (QuestKillTargets: its death-spell chain or the engine's kill hook), as a source
+    // for each item it gives in each room the monster stands in. A line for another class or
+    // race is not this character's, and one that wants another item checked first is left
+    // out, as a fetch for a fetch is.
+    private static IEnumerable<QuestItemSource> KillSources(GameDataCache cache, QuestStep gather, int flag,
+        Func<int, IReadOnlyList<RoomKey>> monsterRooms, int? classId, int? raceId)
+    {
+        if (!string.IsNullOrWhiteSpace(gather.Command) || gather.Script is not { Length: > 0 } script) yield break;
+        if (gather.RequiredItems.Except(gather.TurnInItems).Any()) yield break;
+        QuestScriptLine line = QuestScriptLine.Parse(script);
+        if ((classId is int c && line.Classes.Count > 0 && !line.Classes.Contains(c))
+            || (raceId is int r && line.Races.Count > 0 && !line.Races.Contains(r))) yield break;
+
+        foreach (int monster in QuestKillTargets.Of(cache, gather))
+        {
+            QuestKillTerms terms = QuestKillTerms.Read(new[] { monster }, flag, line);
+            string label = MonsterName(cache, monster);
+            foreach (int item in gather.GrantedItems)
+                foreach (RoomKey room in monsterRooms(monster))
+                    yield return new QuestItemSource(QuestItemSourceKind.Kill, item, room, string.Empty, label, Kill: terms);
+        }
     }
 
     // The rooms a Called-From location names ("Room 10/245", or a list of them); none

@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using MudPlay.Game.Map;
 using MudPlay.Game.Quests.Runner;
+using MudPlay.Models.Profile;
 using Xunit;
 using static MudPlay.Tests.QuestRunWorld;
 
@@ -566,5 +567,95 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
         Assert.Contains("rat king isn't here", _w.Status.Reason);
         Assert.Single(_w.Engaged);
+    }
+
+    // The Markus shape: at flag value 1 his death hands over the head and the box, which
+    // `present proof` then takes.
+    private void ServerPlaysMarkus()
+    {
+        _w.ServerFlags[MarkusFlag] = 1;
+        _w.Present.Add(Markus);
+        _w.Respond["present proof"] = () =>
+        {
+            _w.Carry();
+            _w.ServerFlags[MarkusFlag] = 2;
+        };
+    }
+
+    [Fact]
+    public async Task AKillForItems_IsFought_AndAFreshPackConfirmsThem_ThenTheyAreHandedIn()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        Assert.Equal(Quarters, _w.Walker.Destination);
+        _w.WalkThere();
+        Assert.Equal(new[] { "Commander Markus" }, _w.Engaged);
+
+        _w.Present.Remove(Markus);                // he died
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+        Assert.Equal(1, _w.InventoryRefreshes);   // the pack, not the flag, says what the death gave
+        _w.Carry("severed head", "locked box");
+
+        Assert.Equal(Square, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "present proof" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Single(_w.Engaged);
+    }
+
+    [Fact]
+    public async Task AKillThatHandsNothingOver_IsFoughtTwice_ThenPausesSayingSo()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        _w.WalkThere();
+        for (int fight = 1; fight <= 2; fight++)
+        {
+            Assert.Equal(fight, _w.Engaged.Count);
+            _w.Present.Remove(Markus);            // dead, but the line didn't run for this character
+            _w.Wait(Poll);
+            _w.Wait(Settle);
+            _w.Present.Add(Markus);               // back for the next try
+            _w.Carry();
+        }
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("2 fight(s) for severed head ended without it in the pack (not credited with the kill, "
+            + "or the death's line didn't run for this character)", _w.Status.Reason);
+        Assert.Equal(2, _w.Engaged.Count);
+        Assert.Empty(_w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    [Fact]
+    public async Task AKillACarriedItemWouldStop_PausesBeforeAnyFight()
+    {
+        ServerPlaysMarkus();
+        _w.Carry("severed head");
+
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("only to a character not carrying severed head", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Empty(_w.Engaged);
+    }
+
+    [Fact]
+    public async Task ARoomOnlyASysGotoReaches_IsReachedByTheWalkersJump()
+    {
+        _w.SysGotos.Add(new SysopGotoLocation { Name = "tomb", Map = 1, Room = 7 });
+        _w.Respond["touch sarcophagus"] = () => _w.ServerFlags[TombFlag] = 1;
+
+        await _w.Runner.StartAsync(TombFlag, 0);
+        Assert.Equal(new[] { "tomb" }, _w.SysGotosFired);
+        _w.Land(Tomb);
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "touch sarcophagus" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 }

@@ -9,6 +9,7 @@ using MudPlay.Game.Inventory;
 using MudPlay.Game.Map;
 using MudPlay.Game.Quests;
 using MudPlay.Game.Quests.Runner;
+using MudPlay.Models.Profile;
 using MudPlay.Services;
 using MudPlay.Services.Patterns;
 using MudPlay.Terminal;
@@ -23,9 +24,10 @@ namespace MudPlay.Tests;
 // package's granted values. Respond scripts what the server does when the run types a
 // command.
 //
-//   1/5 Rat Lair (rat king #7)
-//    |N
-//   1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room (ghoul lord #8) ─E─ 1/4 Ring Shop ─E(vault key)─ 1/6 Vault
+//                     1/5 Rat Lair (rat king #7)
+//                      |N
+//   1/8 Quarters ─W─ 1/1 Square ─E─ 1/2 Hall (Annora #5) ─E─ 1/3 Lever Room (ghoul lord #8) ─E─ 1/4 Ring Shop ─E(vault key)─ 1/6 Vault
+//   (Markus #9)
 //
 // Flag 900, "The Silver Ring" (complete at 3):
 //   to 1  `ask annora quest`  (gives the sealed letter)
@@ -45,7 +47,14 @@ namespace MudPlay.Tests;
 // Flag 909, "Gate" (complete at 3): `ring bell` (to 1), then `open gate` (drafted 1 to 3).
 // Flag 910, "Toll Stone" (complete at 1): `place coin` in the square, taking a vault coin
 // that only the shop inside the vault sells.
-// Flag 911, "Tomb" (complete at 1): `touch sarcophagus` in 1/7, a room no exit leads to.
+// Flag 911, "Tomb" (complete at 1): `touch sarcophagus` in 1/7, a room no exit leads to;
+// SysGotos puts a goto landing there (the walker's own sys-goto planner reads it).
+// Flag 912, "Markus Proof" (complete at 2), the shape of Anomaly's Evil 1st Alignment Quest:
+//   to 1  `take oath` in the square;
+//   Markus's death (#9, death spell 51 → endcast 52 → textblock 7131), at flag value 1,
+//   hands over the severed head and the locked box, stopping at a failitem for either one
+//   already carried;
+//   to 2  `present proof` in the square takes both.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -67,18 +76,24 @@ internal sealed class QuestRunWorld : IDisposable
     public const int GateFlag = 909;
     public const int TollFlag = 910;
     public const int TombFlag = 911;
+    public const int MarkusFlag = 912;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
     public const int VaultKey = 302;
     public const int VaultCoin = 303;
+    public const int SeveredHead = 304;
+    public const int LockedBox = 305;
     public const int Annora = 5;
     public const int RatKing = 7;
+    public const int Markus = 9;
+    public static readonly RoomKey Quarters = new(1, 8);
+    public static readonly RoomKey Tomb = new(1, 7);
 
     private const string Rooms = """
         [
           { "Map Number": 1, "Room Number": 1, "Name": "Square", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "1/5", "S": "0", "E": "1/2", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/5", "S": "0", "E": "1/2", "W": "1/8", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 2, "Name": "Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 5,
             "N": "0", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
@@ -90,25 +105,32 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 6, "Name": "Vault", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "0", "W": "1/4", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 7, "Name": "Sealed Tomb", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 8, "Name": "Quarters", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 9,
+            "N": "0", "S": "0", "E": "1/1", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
     private const string Monsters = """
         [ { "Number": 5, "Name": "Annora", "DeathSpell": 0 },
           { "Number": 7, "Name": "rat king", "DeathSpell": 50 },
-          { "Number": 8, "Name": "ghoul lord", "DeathSpell": 0 } ]
+          { "Number": 8, "Name": "ghoul lord", "DeathSpell": 0 },
+          { "Number": 9, "Name": "Commander Markus", "DeathSpell": 51 } ]
         """;
 
     private const string Spells = """
-        [ { "Number": 50, "Name": "rat king death", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7020 } ]
+        [ { "Number": 50, "Name": "rat king death", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7020 },
+          { "Number": 51, "Name": "Markus temp", "Targets": 12, "Abil-0": 151, "AbilVal-0": 52 },
+          { "Number": 52, "Name": "markus text", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7131 } ]
         """;
 
     private const string Items = """
         [ { "Number": 300, "Name": "silver ring" },
           { "Number": 301, "Name": "sealed letter" },
           { "Number": 302, "Name": "vault key" },
-          { "Number": 303, "Name": "vault coin" } ]
+          { "Number": 303, "Name": "vault coin" },
+          { "Number": 304, "Name": "severed head" },
+          { "Number": 305, "Name": "locked box" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
@@ -135,6 +157,9 @@ internal sealed class QuestRunWorld : IDisposable
         (7100, "ring bell:failability 909:giveability 909 1\nopen gate:checkability 909 1:giveability 909 3", "Room 1/1"),
         (7110, "place coin:checkitem 303:takeitem 303:failability 910:giveability 910 1", "Room 1/1"),
         (7120, "touch sarcophagus:failability 911:giveability 911 1", "Room 1/7"),
+        (7130, "take oath:failability 912:giveability 912 1", "Room 1/1"),
+        (7131, "minlevel 1:testability 912 1:checkability 912 1:failitem 304:giveitem 304:failitem 305:giveitem 305", "Spell #52"),
+        (7132, "present proof:checkability 912 1:testability 912 1:checkitem 304:checkitem 305:takeitem 304:takeitem 305:giveability 912 2", "Room 1/1"),
     };
 
     private readonly string _root;
@@ -191,6 +216,9 @@ internal sealed class QuestRunWorld : IDisposable
     // (from, to) → gate items that walk fetches on its way.
     public Dictionary<(RoomKey From, RoomKey To), int[]> RouteFetches { get; } = new();
     public long? Reserved { get; private set; }
+    // The board's goto table, for a character with the sys goto power; the jumps fired.
+    public List<SysopGotoLocation> SysGotos { get; } = new();
+    public List<string> SysGotosFired { get; } = new();
     public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
 
     public QuestRunWorld()
@@ -219,6 +247,10 @@ internal sealed class QuestRunWorld : IDisposable
         };
         Walker = new AutoWalkManager(Graph, Bfs, Tracker, Coordinator, Filter);
         Walker.SetWireSender(_ => { });
+        // The client's sys-goto shortcut planner on the walker, over the goto table a test
+        // fills (empty: no goto power) and a known level, as AppServices wires it.
+        Walker.SetSysGotoPlanner(new SysopGotoRoutePlanner(Graph, Bfs, () => SysGotos, () => 50),
+            loc => SysGotosFired.Add(loc.Name));
         RoomSearch = new RoomSearchService(Graph, Cache, Bfs, new RoomBlacklistStore());
 
         DefaultPatterns.Seed(Router);
@@ -239,7 +271,7 @@ internal sealed class QuestRunWorld : IDisposable
                 {
                     RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
                     GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
-                    GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb",
+                    GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb", MarkusFlag => "Markus Proof",
                     _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
@@ -254,6 +286,8 @@ internal sealed class QuestRunWorld : IDisposable
             Identity = () => Identity,
             CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
             Distance = (a, b) => Bfs.DistanceBetween(a, b, Filter),
+            SysGotoWay = (a, b) => Walker.SysGotoCardPlan(a, b, stepsToBeat: null) is { } jump
+                ? (jump.Location.Name, jump.LandHops) : null,
             // The walk AppServices makes when the way needs nothing fetched.
             WalkTo = key => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key)),
             WalkDestination = () => Walker.Destination,
@@ -353,6 +387,9 @@ internal sealed class QuestRunWorld : IDisposable
         Room r = Graph.GetRoom(key)!;
         Tracker.NoteRoomObserved(new RoomObservation(r.Name, new HashSet<Direction>(r.Exits.Keys)));
     }
+
+    // A sys goto landed: the client re-anchors the position there (SysopGotoManager's resync).
+    public void Land(RoomKey key) => Tracker.SetLocated(key);
 
     // Walk the walker's route to its destination, one room at a time.
     public void WalkThere()

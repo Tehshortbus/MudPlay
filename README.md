@@ -12,6 +12,9 @@
 > - A quest step an NPC's keyword leads straight to is drafted with its `ask`
 > - A quest with no known level reads "Level unknown" and comes last on its Quest Status shelf
 > - Progress marks (gryphon roost marks, the weapon voucher) no longer show as quests; their values are still read
+> - A quest run's preview counts the sys goto its walk would take: Rhudaur's steps are no longer "no route"
+> - A quest run kills a monster whose death hands over an item a step needs, after checking the flag's value and the pack
+> - A walk whose sys goto lands on the goal itself is no longer refused
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

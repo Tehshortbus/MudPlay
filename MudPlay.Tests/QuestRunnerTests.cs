@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using MudPlay.Game.Quests.Runner;
+using MudPlay.Models.Profile;
 using Xunit;
 using static MudPlay.Tests.QuestRunWorld;
 
@@ -482,5 +483,58 @@ public sealed class QuestRunnerTests : IDisposable
         _w.Wait(Settle);
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
         Assert.Equal(0, _w.Runner.KeepCountFor(Ring));
+    }
+
+    private const string PresentProof = "hand over 1 severed head, 1 locked box: present proof (1/1)";
+
+    [Fact]
+    public async Task AMonsterWhoseDeathHandsOverTheItems_IsTheirSource_OneFightForBoth()
+    {
+        _w.ServerFlags[MarkusFlag] = 1;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(MarkusFlag, 0);
+
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(new[] { "kill commander markus for severed head, locked box (1/8)", PresentProof }, preview.NextActions);
+    }
+
+    [Fact]
+    public async Task TheKill_IsPlannedAtTheValueTheStepsBeforeItLeave()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(MarkusFlag, 0);   // flag at 0: the kill runs at 1
+
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+        Assert.Equal(new[] { "take oath (1/1)", "kill commander markus for severed head, locked box (1/8)", PresentProof },
+            preview.NextActions);
+    }
+
+    [Fact]
+    public async Task AKillWhoseLineACarriedItemStops_IsNamed_NotPlannedAsAFight()
+    {
+        _w.ServerFlags[MarkusFlag] = 1;
+        _w.Carry("severed head");                 // the box comes after `failitem 304`
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(MarkusFlag, 0);
+
+        Assert.False(preview.CanStart);
+        Assert.Equal("commander markus's death hands over locked box only to a character not carrying severed head "
+            + "(its line stops there), and a run never drops anything, which " + PresentProof + " needs",
+            Assert.Single(preview.Unsupported));
+        Assert.DoesNotContain(preview.NextActions, a => a.StartsWith("kill", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARoomOnlyASysGotoReaches_IsPreviewedWithTheJump_WhenTheCharacterHasOne()
+    {
+        QuestRunPreview walking = await _w.Runner.PreviewAsync(TombFlag, 0);
+        Assert.Equal("no route as things stand from 1/1 to 1/7 (touch sarcophagus (1/7))", Assert.Single(walking.Unsupported));
+
+        _w.SysGotos.Add(new SysopGotoLocation { Name = "tomb", Map = 1, Room = 7 });
+        QuestRunPreview jumping = await _w.Runner.PreviewAsync(TombFlag, 0);
+
+        Assert.True(jumping.CanStart, jumping.CannotStartReason);
+        Assert.Empty(jumping.Unsupported);
+        Assert.Equal(new[] { "sys goto tomb, then walk on to 1/7", "touch sarcophagus (1/7)" }, jumping.NextActions);
     }
 }

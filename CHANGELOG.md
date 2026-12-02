@@ -11,6 +11,9 @@
 - A quest step an NPC's keyword leads straight to is drafted with its `ask`
 - A quest with no known level reads "Level unknown" and comes last on its Quest Status shelf
 - Progress marks (gryphon roost marks, the weapon voucher) no longer show as quests; their values are still read
+- A quest run's preview counts the sys goto its walk would take: Rhudaur's steps are no longer "no route"
+- A quest run kills a monster whose death hands over an item a step needs, after checking the flag's value and the pack
+- A walk whose sys goto lands on the goal itself is no longer refused
 
 ## 3.214.6
 
