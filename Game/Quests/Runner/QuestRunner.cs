@@ -663,6 +663,9 @@ public sealed class QuestRunner
             Pause($"no route to {to}");
             return;
         }
+        // The walk can end inside WalkTo (already there, an instant jump): what came
+        // after it has run, and a travel timer armed now would cut its own timers short.
+        if (_walkTarget != to) return;
         _p.Log?.Info(LogCategory, $"Walking to {to}.");
         Publish();
         Arm(TravelWindow, () => Pause($"the walk to {to} didn't finish in {TravelWindow.TotalMinutes:0} minutes"));
@@ -853,18 +856,23 @@ public sealed class QuestRunner
         Arm(PollInterval, () => WhenPresent(step, then, started));
     }
 
+    // Asks for a whole `i` (once the character isn't busy staying alive) and goes on
+    // when it is read.
     private void FreshInventoryThen(Action then, string onTimeout)
     {
-        _onInventory = then;
-        _action = "reading the pack";
-        Publish();
-        Arm(InventoryWindow, () =>
+        WhenIdle(() =>
         {
-            if (_onInventory is null) return;
-            _onInventory = null;
-            Pause(onTimeout);
+            _onInventory = then;
+            _action = "reading the pack";
+            Publish();
+            Arm(InventoryWindow, () =>
+            {
+                if (_onInventory is null) return;
+                _onInventory = null;
+                Pause(onTimeout);
+            });
+            _p.RefreshInventory();
         });
-        _p.RefreshInventory();
     }
 
     private async Task<QuestFlagReading> ReadAsync(int flag)

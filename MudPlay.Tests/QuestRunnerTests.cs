@@ -150,6 +150,25 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task TheFreshPack_IsAskedForOnlyOnceTheCharacterIsIdle()
+    {
+        _w.Present.Add(Annora);
+        _w.ServerFlags[RingFlag] = 2;
+        _w.Carry("silver ring");
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.SurvivalBusy = "in combat";            // a monster wandered in after the hand-in
+        _w.Wait(Settle);
+        _w.Wait(TimeSpan.FromSeconds(10));
+        Assert.Equal(0, _w.InventoryRefreshes);
+
+        _w.SurvivalBusy = null;
+        _w.Wait(TimeSpan.FromSeconds(2));
+        Assert.Equal(1, _w.InventoryRefreshes);
+    }
+
+    [Fact]
     public async Task AHandInThatTookNothing_IsRepeatedOnlyAfterAFreshPackShowsTheItemsStillHeld()
     {
         _w.Present.Add(Annora);

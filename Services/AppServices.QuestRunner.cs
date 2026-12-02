@@ -9,7 +9,16 @@ namespace MudPlay.Services;
 // reads the flag through the flag authority and engages through the @kill retarget.
 public sealed partial class AppServices
 {
-    private QuestRunner BuildQuestRunner() => new(new QuestRunPorts
+    // Also hooks the one input AppServices.cs doesn't forward: a whole `i` read, the
+    // only pack a run's hand-in decision rests on.
+    private QuestRunner BuildQuestRunner()
+    {
+        QuestRunner run = new(QuestRunPortsBound());
+        Inventory.FullInventoryParsed += run.OnFullInventoryParsed;
+        return run;
+    }
+
+    private QuestRunPorts QuestRunPortsBound() => new()
     {
         GameData = GameData,
 
@@ -56,7 +65,7 @@ public sealed partial class AppServices
             .ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(action), TaskScheduler.Default),
         Now = () => DateTimeOffset.Now,
         Log = Log,
-    });
+    };
 
     // The quest the journal shows under (flag, step) for this character's class, its
     // journal title, and the value it reads complete at (the Quest editor's override first).
