@@ -54,13 +54,6 @@ public sealed class QuestFlagAuthority
         _now = now ?? (static () => DateTimeOffset.Now);
     }
 
-    // True while a read of its own is gathering replies: QuestFlagReadout leaves
-    // those lines to it.
-    public bool IsReading => _probe.IsCollecting;
-
-    // True while the package is the source.
-    public bool FollowsServerPackage => _server is not null;
-
     // What the server last said, with nothing sent. Unknown unless the package is owned.
     public QuestFlagReading Current(int flag) => _server is null ? QuestFlagReading.Unknown(flag, _now()) : FromPackage(flag, _serverAt);
 

@@ -101,7 +101,7 @@ public sealed partial class GmcpIntegrationTests
         // 501's total (6) is past its complete value (2); its granted part (1) is not.
         SendAbilities(session, Ability(2, granted: 780), Ability(500, granted: 3), Ability(501, granted: 1, worn: 5));
 
-        Assert.True(layers.Flags.FollowsServerPackage);
+        Assert.Equal(QuestFlagReadSource.ServerPackage, layers.Flags.Current(500).Source);
         Assert.True(layers.Quest(500)!.Complete);
         Assert.Equal(3, layers.Quest(500)!.FlagValue);
         Assert.False(layers.Quest(501)!.Complete);
@@ -152,7 +152,6 @@ public sealed partial class GmcpIntegrationTests
 
         SendAbilities(session, Ability(500, granted: 3));
 
-        Assert.False(layers.Flags.FollowsServerPackage);
         Assert.False(layers.Flags.Current(500).IsKnown);
         Assert.Null(layers.Quest(500));
         Assert.Null(layers.Read(500));
@@ -245,7 +244,7 @@ public sealed partial class GmcpIntegrationTests
         session.ReplayCapture("14-milestone2-client-active");
 
         JsonElement package = session.Read(() => session.Gmcp.State.Snapshot(AbilityPackage)!.Value);
-        Assert.True(layers.Flags.FollowsServerPackage);
+        Assert.Equal(QuestFlagReadSource.ServerPackage, layers.Flags.Current(1).Source);
         int granted = 0, carriedOnly = 0;
         foreach (JsonElement row in package.GetProperty("abilities").EnumerateArray())
         {
