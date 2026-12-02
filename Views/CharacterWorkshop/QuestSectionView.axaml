@@ -291,25 +291,28 @@
                                 </StackPanel>
                             </Grid>
 
-                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasObjective}">
+                            <!-- Label and value in a Grid, not a horizontal StackPanel: a StackPanel
+                                 gives its text unbounded width, so a long reason never wraps and its
+                                 next action runs off the edge. -->
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasObjective}">
                                 <TextBlock Classes="FieldLabel" Text="Objective:"/>
-                                <TextBlock Classes="FieldValue" Text="{Binding Objective}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasAction}">
+                                <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Objective}" TextWrapping="Wrap"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasAction}">
                                 <TextBlock Classes="FieldLabel" Text="Doing:"/>
-                                <TextBlock Classes="FieldValue" Text="{Binding Action}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasProgress}"
-                                        ToolTip.Tip="The quest flag's value as the server last confirmed it, and where that came from: its ability package when that package is Active, otherwise an abil read. Saved Complete boxes and step ticks are never used.">
+                                <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Action}" TextWrapping="Wrap"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasProgress}"
+                                  ToolTip.Tip="The quest flag's value as the server last confirmed it, and where that came from: its ability package when that package is Active, otherwise an abil read. Saved Complete boxes and step ticks are never used.">
                                 <TextBlock Classes="FieldLabel" Text="Confirmed:"/>
-                                <TextBlock Classes="FieldValue" Text="{Binding Progress}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasReason}">
+                                <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Progress}" TextWrapping="Wrap"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasReason}">
                                 <TextBlock Classes="FieldLabel" Text="Why:"/>
-                                <TextBlock Text="{Binding Reason}" TextWrapping="Wrap"
+                                <TextBlock Grid.Column="1" Text="{Binding Reason}" TextWrapping="Wrap"
                                            Foreground="{StaticResource AccentAmberBrush}"
                                            FontSize="{StaticResource FontSizeMd}"/>
-                            </StackPanel>
+                            </Grid>
                             <TextBlock Classes="FieldLabel" Text="{Binding Hint}" IsVisible="{Binding HasHint}"
                                        TextWrapping="Wrap"/>
 

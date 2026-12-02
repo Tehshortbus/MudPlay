@@ -914,8 +914,12 @@ public sealed class QuestRunner
     {
         if (_hunt is not { } hunt) return;
         Action? resume = _afterHunt;
-        _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
-            $"{ItemName(hunt.KeyItemId)} is carried after {_huntKills} kill(s) — on to {_huntFor}."));
+        // A key can arrive before the hunt fights at a lair: the combat engine kills a dropper
+        // met on the walk there and the floor check picks the key up.
+        _p.Log?.Info(LogCategory, _huntKills == 0
+            ? $"{ItemName(hunt.KeyItemId)} is carried before the hunt's first kill — on to {_huntFor}."
+            : string.Create(CultureInfo.InvariantCulture,
+                $"{ItemName(hunt.KeyItemId)} is carried after {_huntKills} kill(s) — on to {_huntFor}."));
         _hunt = null;
         _afterHunt = null;
         resume?.Invoke();

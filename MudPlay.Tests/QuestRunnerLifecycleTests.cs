@@ -702,6 +702,30 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Contains(_w.Log.Snapshot(), e => e.Message == "black serpent key is carried after 2 kill(s) — on to 1/10 for \"read ledger\".");
     }
 
+    // The live Rhudaur run's way: a dropper met on the walk to the lair is killed by the
+    // combat engine and the client's floor check picks the key up, so the hunt fights at
+    // no lair and the run goes straight on through the door.
+    [Fact]
+    public async Task AKeyPickedUpOnTheWalkToTheLair_EndsTheHunt_BeforeItsFirstKill()
+    {
+        _w.Respond["read ledger"] = () => _w.ServerFlags[LedgerFlag] = 1;
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        Assert.Equal(MonkCells, _w.Walker.Destination);
+
+        _w.Carry("black serpent key");
+        Assert.Equal(MonkCells, _w.Walker.Destination);   // the walk under way is left to arrive
+        _w.WalkThere();
+
+        Assert.Equal(Study, _w.Walker.Destination);
+        Assert.Empty(_w.Engaged);
+        Assert.Contains(_w.Log.Snapshot(), e => e.Message == "black serpent key is carried before the hunt's first kill — on to 1/10 for \"read ledger\".");
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "read ledger" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
     [Fact]
     public async Task AKeyHunt_EndsAtItsKillBound_WithAPauseSayingWhatNext()
     {
