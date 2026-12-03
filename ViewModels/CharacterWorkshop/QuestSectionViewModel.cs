@@ -165,7 +165,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // The login flag-sync writes completions straight to the profile's QuestLog; reload
         // so an open tab reflects them (and doesn't overwrite them on its next Persist).
         if (AppServices.CurrentOrNull?.QuestFlagSync is { } sync) sync.Synced += OnQuestFlagsSynced;
-        if (AppServices.CurrentOrNull?.QuestRun is { } runner) RunPanel = new QuestRunPanelViewModel(runner);
+        if (AppServices.CurrentOrNull is { QuestRun: { } runner } services)
+            RunPanel = new QuestRunPanelViewModel(runner, (title, body) => services.Confirm.ConfirmAsync(title, body, "Start"));
     }
 
     // The picked quest's Auto-run… button: shows what a run of it would do. Starting is

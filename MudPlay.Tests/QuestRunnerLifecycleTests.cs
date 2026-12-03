@@ -899,6 +899,75 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.AssertNothingMoreHappens();
     }
 
+    // With the player's agreement at Start (the preview named Markus an evil act; user,
+    // 2026-12-03), the refusal, which shows the warnings were on, has the run switch them
+    // off and ask for the same fight again; it switches them back on when the quest is
+    // done, not after the fight.
+    [Fact]
+    public async Task AgreedAtStart_ARefusalForEvilWarnings_SwitchesThemOff_AndTheEndOfTheQuestSwitchesThemOn()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0, evilActsAgreed: true);
+        _w.WalkThere();
+        Assert.Equal(new[] { "Commander Markus" }, _w.Engaged);
+
+        _w.Line("To do this action, you must turn off your evil warnings.");
+        Assert.Equal(new[] { "set warning off" }, _w.Sent);
+        Assert.Single(_w.Engaged);                // the attack waits for the game's answer
+        _w.Wait(Settle);
+        Assert.Equal(2, _w.Engaged.Count);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.Present.Remove(Markus);                // he died
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+        Assert.Equal(new[] { "set warning off" }, _w.Sent);   // still off: the quest isn't done
+        _w.Carry("severed head", "locked box");
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "set warning off", "present proof", "set warning on" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // Agreed, but the game never refuses: the warnings were off already, so the run
+    // leaves them as they are.
+    [Fact]
+    public async Task AgreedAtStart_WithNoRefusal_TheRunNeverTouchesTheWarnings()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0, evilActsAgreed: true);
+        _w.WalkThere();
+        _w.Present.Remove(Markus);
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+        _w.Carry("severed head", "locked box");
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "present proof" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // Refused again with them off: not asked a third time; the pause keeps them off for
+    // the Resume, and Stop, the end of the run, switches them back on.
+    [Fact]
+    public async Task AgreedAtStart_StillRefusedWithTheWarningsOff_Pauses_AndStopSwitchesThemOn()
+    {
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0, evilActsAgreed: true);
+        _w.WalkThere();
+        _w.Line("To do this action, you must turn off your evil warnings.");
+        _w.Wait(Settle);
+
+        _w.Line("To do this action, you must turn off your evil warnings.");
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal(new[] { "set warning off" }, _w.Sent);
+
+        _w.Runner.Stop();
+        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
+    }
+
     // Too far to the evil side, or lawful: no setting of the character's changes that.
     [Fact]
     public async Task AnAttackRefusedForAReasonNoSettingChanges_PausesWithTheGamesLine_AndSendsNothing()

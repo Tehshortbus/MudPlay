@@ -28,4 +28,9 @@ public sealed record QuestRunPreview(
     // Unsupported, and the run pauses there.
     public IReadOnlyList<QuestRunChoice> Choices { get; init; } = Array.Empty<QuestRunChoice>();
     public int? Stage { get; init; }
+
+    // The monsters the run would attack that are an evil act to attack (good or lawful
+    // good): Start asks the player to agree first, and with that the run switches evil
+    // warnings off when the game refuses the attack for them, and back on when it ends.
+    public IReadOnlyList<string> EvilActs { get; init; } = Array.Empty<string>();
 }

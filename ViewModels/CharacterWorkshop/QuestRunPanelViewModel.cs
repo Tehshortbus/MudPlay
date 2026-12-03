@@ -18,6 +18,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         "Reconnect, then press Revalidate: the run checks the character, the room, the inventory and the flag again before Resume comes back.";
 
     private readonly QuestRunner _runner;
+    // Asks the player a yes/no question (title, body): the client's confirm dialog.
+    private readonly Func<string, string, Task<bool>> _confirm;
     private QuestRunPreview? _preview;
     // The latest preview asked for: an answer to an earlier one is dropped.
     private int _previewRequest;
@@ -88,9 +90,10 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     // Revalidate takes Resume's place until that has passed.
     [ObservableProperty] private bool _needsRevalidation;
 
-    public QuestRunPanelViewModel(QuestRunner runner)
+    public QuestRunPanelViewModel(QuestRunner runner, Func<string, string, Task<bool>> confirm)
     {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
+        _confirm = confirm ?? throw new ArgumentNullException(nameof(confirm));
         _runner.StatusChanged += OnStatusChanged;
         Show(_runner.Status);
     }
@@ -174,7 +177,18 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     private async Task StartAsync()
     {
         if (_preview is not { CanStart: true } preview) return;
-        await _runner.StartAsync(preview.Flag, preview.Step, AllowedTeleports(), PickedChoices());
+        // A run that would attack a good monster commits an evil act, which clouds the
+        // character: the player agrees to it first (user, 2026-12-03).
+        bool evilAgreed = false;
+        if (preview.EvilActs.Count > 0)
+        {
+            evilAgreed = await _confirm("Evil act",
+                $"This run attacks {string.Join(", ", preview.EvilActs)}, an evil act that gives your character evil points "
+                + "and can bring a dark cloud. If your evil warnings are on, the run switches them off for it and back on when "
+                + "the quest is done. Start the run?");
+            if (!evilAgreed) return;
+        }
+        await _runner.StartAsync(preview.Flag, preview.Step, AllowedTeleports(), PickedChoices(), evilAgreed);
     }
 
     [RelayCommand(CanExecute = nameof(CanPause))]

@@ -509,9 +509,8 @@ public sealed class QuestRunnerTests : IDisposable
     private const string PresentProof = "hand over 1 severed head, 1 locked box: present proof (1/1)";
 
     // Markus is lawful good, so the fight is an evil act: the preview says so before Start,
-    // and that the run pauses for the player if the game refuses it; it is no pause yet.
-    private const string KillMarkus = "kill commander markus for severed head, locked box (1/8) (an evil act: "
-        + "with your evil warnings on the game refuses it and the run pauses for you)";
+    // and that Start asks the player to agree; it is no pause.
+    private const string KillMarkus = "kill commander markus for severed head, locked box (1/8) (an evil act: Start asks you to agree to it)";
 
     [Fact]
     public async Task AMonsterWhoseDeathHandsOverTheItems_IsTheirSource_OneFightForBoth()
@@ -523,6 +522,7 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.True(preview.CanStart, preview.CannotStartReason);
         Assert.Empty(preview.Unsupported);
         Assert.Equal(new[] { KillMarkus, PresentProof }, preview.NextActions);
+        Assert.Equal(new[] { "Commander Markus" }, preview.EvilActs);   // what Start asks the player to agree to
     }
 
     [Fact]

@@ -161,6 +161,11 @@ public sealed class QuestRunner
     private QuestRunStep? _fightStep;
     // The run holds the walker's coin reserve for a buy it is walking to.
     private bool _reserving;
+    // The player agreed at Start to the evil acts the preview named (QuestRunPreview.EvilActs).
+    private bool _evilAgreed;
+    // Evil warnings this run switched off: the game's refusal showed them on, so on is
+    // how the run leaves them when it ends.
+    private bool _warningsOffByRun;
 
     // What Start disclosed: a run buys and hands over only these.
     private readonly Dictionary<int, long> _disclosedBuys = new();
@@ -265,7 +270,7 @@ public sealed class QuestRunner
     // change nothing on Settings → Teleports. choices are the ways the player picked on
     // the preview for the steps that are theirs to choose (QuestRunChoice), by step value.
     public async Task StartAsync(int flag, int step, IReadOnlyCollection<(RoomKey From, RoomKey To)>? allowTeleports = null,
-        IReadOnlyDictionary<int, string>? choices = null)
+        IReadOnlyDictionary<int, string>? choices = null, bool evilActsAgreed = false)
     {
         await LearnAlignmentAsync().ConfigureAwait(true);
         if (Active)
@@ -275,6 +280,7 @@ public sealed class QuestRunner
         }
 
         ResetRun();
+        _evilAgreed = evilActsAgreed;
         if (allowTeleports is not null) _allowedTeleports.UnionWith(allowTeleports);
         if (choices is not null)
             foreach ((int value, string way) in choices) _choices[value] = way;
@@ -695,17 +701,57 @@ public sealed class QuestRunner
 
     // The game refused the attack the run has just asked for. A good or lawful good monster
     // is an evil act to attack, refused while the character's evil warnings are on
-    // (GAME_MECHANICS "How your alignment moves during play"). Whether to commit one is
-    // the player's to decide, so a run never switches the warnings off: it pauses with
-    // the game's own line, and the player can switch them off and Resume.
+    // (GAME_MECHANICS "How your alignment moves during play"). With the player's agreement
+    // at Start (the preview named the act; user, 2026-12-03) the run switches them off and
+    // asks for the same fight again; the refusal is what shows they were on, so the run
+    // switches them back on when it ends (RestoreWarnings). Without it, or refused again,
+    // or for a reason no setting changes, it pauses with the game's own line.
     public void OnAttackRefused(string line)
     {
         if (_state != QuestRunState.Running || !_fightEngaged || _fighting.Length == 0) return;
         if (_p.Now() - _fightStarted > QuietFightWindow) return;
-        string why = line.Contains("evil warnings", StringComparison.OrdinalIgnoreCase)
-            ? " — attacking it is an evil act; send `set warning off` yourself if you mean to, then Resume"
-            : string.Empty;
-        Pause($"the game refused the attack on {_fighting}: \"{line.Trim()}\"{why}");
+        string name = _fighting;
+        bool warnings = line.Contains("evil warnings", StringComparison.OrdinalIgnoreCase);
+        if (!warnings || !_evilAgreed || _warningsOffByRun || _fightStep is not { } step)
+        {
+            string why = warnings && !_warningsOffByRun
+                ? " — attacking it is an evil act; send `set warning off` yourself if you mean to, then Resume"
+                : string.Empty;
+            Pause($"the game refused the attack on {name}: \"{line.Trim()}\"{why}");
+            return;
+        }
+        _warningsOffByRun = true;
+        _action = $"switching evil warnings off to fight {name}";
+        _p.Log?.Info(LogCategory, $"The game refused the attack on {name} for evil warnings; the player agreed to the evil act at Start: "
+            + "switching them off (`set warning off`) until the run ends.");
+        Publish();
+        // Armed before the send, since the game's answer can land at once; the attack goes
+        // out again a settle later.
+        Arm(SettleWindow, () =>
+        {
+            _fightStarted = _p.Now();
+            _quietSince = null;
+            _action = $"fighting {name}";
+            Publish();
+            Arm(PollInterval, () => WatchFight(step));
+            _p.Engage(name);
+        });
+        _p.Send("set warning off");
+    }
+
+    // The run has ended: evil warnings it switched off go back on. Not in the game to hear
+    // it, the program log says so and the player switches them back.
+    private void RestoreWarnings()
+    {
+        if (!_warningsOffByRun) return;
+        _warningsOffByRun = false;
+        if (_p.CurrentRoom() is null)
+        {
+            _p.Log?.Warn(LogCategory, "This run switched evil warnings off and the game isn't there to switch them back on: send `set warning on` yourself.");
+            return;
+        }
+        _p.Log?.Info(LogCategory, "Switching evil warnings back on (`set warning on`): the run had switched them off.");
+        _p.Send("set warning on");
     }
 
     public void OnPlayerDied()
@@ -2586,6 +2632,7 @@ public sealed class QuestRunner
     private void Complete()
     {
         CancelWork("quest complete");
+        RestoreWarnings();
         _state = QuestRunState.Completed;
         _phase = QuestRunPhase.None;
         _reason = null;
@@ -2639,6 +2686,7 @@ public sealed class QuestRunner
     private void StopRun(string reason)
     {
         CancelWork(reason);
+        RestoreWarnings();
         _state = QuestRunState.Stopped;
         _phase = QuestRunPhase.None;
         _reason = reason;
@@ -2650,6 +2698,7 @@ public sealed class QuestRunner
     private void Fail(string reason)
     {
         CancelWork(reason);
+        RestoreWarnings();
         _state = QuestRunState.Failed;
         _phase = QuestRunPhase.None;
         _reason = reason;
@@ -2920,11 +2969,16 @@ public sealed class QuestRunner
             firstProblem = string.Create(CultureInfo.InvariantCulture,
                 $"flag {plan.Flag} is at {stage}: finish the tier before this one first");
 
-        // A fight that is an evil act says so before Start; whether the warnings are on
-        // isn't known until the game refuses it, which pauses the run.
-        string EvilAct(IEnumerable<int> monsters) => monsters.Any(IsGoodMonster)
-            ? " (an evil act: with your evil warnings on the game refuses it and the run pauses for you)"
-            : string.Empty;
+        // A fight that is an evil act says so before Start, and Start asks the player to
+        // agree to it (QuestRunPreview.EvilActs).
+        SortedSet<string> evilActs = new(StringComparer.OrdinalIgnoreCase);
+        string EvilAct(IEnumerable<int> monsters)
+        {
+            List<int> good = monsters.Where(IsGoodMonster).ToList();
+            foreach (int m in good)
+                evilActs.Add(_p.GameData.FindNameByNumber("Monsters", m) ?? string.Create(CultureInfo.InvariantCulture, $"monster #{m}"));
+            return good.Count > 0 ? " (an evil act: Start asks you to agree to it)" : string.Empty;
+        }
 
         string Copies(int n, int item) => n > 1
             ? string.Create(CultureInfo.InvariantCulture, $"{n} {ItemName(item)}") : ItemName(item);
@@ -3162,7 +3216,10 @@ public sealed class QuestRunner
 
         if (stage >= plan.CompleteValue) firstProblem = $"flag {plan.Flag} is already at {stage}: the quest is complete";
         QuestRunPreview preview = new(plan.Flag, plan.Step, plan.QuestName, firstProblem is null, firstProblem,
-            actions, handIns, purchases, unsupported) { Teleports = teleports, Stage = stage, Choices = choices };
+            actions, handIns, purchases, unsupported)
+        {
+            Teleports = teleports, Stage = stage, Choices = choices, EvilActs = evilActs.ToList(),
+        };
         return new Disclosure(preview, buys, handInIds, routeItems, spend);
     }
 
