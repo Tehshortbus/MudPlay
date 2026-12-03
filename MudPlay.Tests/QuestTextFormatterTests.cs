@@ -267,7 +267,7 @@ public sealed class QuestTextFormatterTests
     public void Step_ScriptOffAMonstersDeathSpell_NarratesKillWithDrop()
     {
         // No placement map → the kill narrates room-less.
-        Assert.Equal("kill queen ant (#100)",
+        Assert.Equal("kill queen ant (get #100)",
             QuestTextFormatter.StepOrNull(KillSet(), MakeStep(2, null, "Spell #611", granted: new[] { 100 })));
     }
 
@@ -276,7 +276,7 @@ public sealed class QuestTextFormatterTests
     {
         // The room link comes from where the quest places the monster whose death runs
         // the step, resolved into the threaded-in placement map.
-        Assert.Equal("(9/717) kill queen ant (#100)",
+        Assert.Equal("(9/717) kill queen ant (get #100)",
             QuestTextFormatter.StepOrNull(KillSet(), MakeStep(2, null, "Spell #611", granted: new[] { 100 }),
                 Placement(39, new RoomKey(9, 717))));
     }
@@ -565,5 +565,38 @@ public sealed class QuestTextFormatterTests
         Assert.Contains("[] obtain milkstone crystal (from iron-banded chest)", QuestTextFormatter.StepLines(cache, q, itemSources: sources));
         Assert.Equal(33, QuestTextFormatter.ItemNumbers(cache, q, sources)["iron-banded chest"]);
         Assert.Equal(30, QuestTextFormatter.ItemNumber(cache, "iron-banded chest"));
+    }
+
+    // Anomaly's Corwick's Job: the textblock that hands the worn parchment over hangs
+    // straight off the orc warleader, not as his dialogue (his GreetTXT is 283), so it is
+    // his death script and the step a kill, as the realm's quest book has it. A line in
+    // the dialogue block itself is no kill. A guide naming the drop has it marked.
+    [Fact]
+    public void AMonstersOwnScript_OtherThanItsDialogue_IsAKill()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-questtext-tests-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "alpha");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "Monsters.json"), """[ { "Number": 218, "Name": "orc warleader", "GreetTXT": 283 } ]""");
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 1, "Called From": "Room 1/1", "Action": "agree:failability 210:giveability 210 1" },
+              { "Number": 11993, "Called From": "Monster #218", "Action": "checkability 210 1:testability 210 1:failitem 40:giveability 210 2:giveitem 40" },
+              { "Number": 283, "Called From": "Monster #218", "Action": "checkability 210 2:giveitem 41:giveability 210 3" } ]
+            """);
+        File.WriteAllText(Path.Combine(dir, "Items.json"), """[ { "Number": 40, "Name": "worn parchment" }, { "Number": 41, "Name": "leather folio" } ]""");
+        GameDataCache cache = new(root);
+        cache.SwitchSet("alpha");
+        CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 210);
+
+        Assert.Equal(new[]
+        {
+            "[] (1/1) `agree`",
+            "[] kill orc warleader (get worn parchment)",
+            "[] obtain leather folio",
+        }, QuestTextFormatter.StepLines(cache, q));
+        Assert.Equal("[] kill orc warleader (get worn parchment)",
+            QuestTextFormatter.WithRewards(cache, q, "[] kill orc warleader (worn parchment)"));
+        Assert.Equal("[] kill orc warleader (if alive) (get worn parchment)",
+            QuestTextFormatter.WithRewards(cache, q, "[] kill orc warleader (if alive)"));
     }
 }

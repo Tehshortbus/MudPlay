@@ -1,10 +1,11 @@
 # Version history
 
-## 3.210.11
+## 3.210.15
 
 - Quest steps reached by asking an NPC now name the ask and the NPC's room (naga tail hand-in)
 - Drafted quests no longer drop steps an NPC's keyword leads straight to (Archmage's Release)
-- Item chips on quest steps open the item's record, and a chest an item comes from is a chip too
+- Anomaly quest kills that hand over an item read as kills, with where the monster is (Corwick's Job)
+- Item chips on quest steps open the item's record; kill drops and source chests are chips too
 - A quest whose only reward is exp no longer lists its quest flag as the reward
 
 ## 3.210.7

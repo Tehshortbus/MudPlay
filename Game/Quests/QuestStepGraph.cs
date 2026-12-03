@@ -82,10 +82,10 @@ public static class QuestStepGraph
                 {
                     // The value axis already takes every line that gates on the flag.
                     if (!byAbilityValue && BuildGatherStep(raw, flag, location) is { } gather)
-                        gathers.Add(ResolveAsk(gather, number, cache, tbinfo));
+                        gathers.Add(ResolveAsk(gather with { Block = number }, number, cache, tbinfo));
                     continue;
                 }
-                step = ResolveAsk(step, number, cache, tbinfo);
+                step = ResolveAsk(step with { Block = number }, number, cache, tbinfo);
                 if (seen.Add(CanonicalKey(step))) steps.Add(step);
             }
         }

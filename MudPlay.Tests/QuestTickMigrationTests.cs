@@ -36,12 +36,15 @@ public sealed class QuestTickMigrationTests : IDisposable
     // step; only the second is placed. Flag 401 is all typed steps: its draft is unchanged.
     // Flag 402 has the shape of Anomaly's Archmage's Release: the archmage's keyword block
     // names each step's own block (`aid:801`), with no block between, so before those asks
-    // were read the opening step had no line and the crystal step only its item.
+    // were read the opening step had no line and the crystal step only its item. Flag 403
+    // has the shape of Anomaly's Evil 2: the kobold king's own script, not his dialogue,
+    // runs on his death and hands nothing over, so revision 1 had no line for it.
     private const string MonstersJson = """
         [
           { "Number": 11, "Name": "kobold king", "DeathSpell": 40 },
           { "Number": 14, "Name": "kobold king", "DeathSpell": 46 },
-          { "Number": 20, "Name": "Archmage Ithelric", "GreetTXT": 800 }
+          { "Number": 20, "Name": "Archmage Ithelric", "GreetTXT": 800 },
+          { "Number": 30, "Name": "kobold king", "GreetTXT": 0 }
         ]
         """;
 
@@ -65,7 +68,10 @@ public sealed class QuestTickMigrationTests : IDisposable
           { "Number": 710, "Action": "sing:checkability 401 1:giveability 401 2\n", "Called From": "Room 1/101" },
           { "Number": 800, "Action": "aid:801\ncrystal:802\ntext 799", "Called From": "Monster #20" },
           { "Number": 801, "Action": "failability 402:giveability 402 1\n", "Called From": "Textblock #800" },
-          { "Number": 802, "Action": "checkability 402 1:checkitem 50 803:takeitem 50:giveability 402 2\n", "Called From": "Textblock #800" }
+          { "Number": 802, "Action": "checkability 402 1:checkitem 50 803:takeitem 50:giveability 402 2\n", "Called From": "Textblock #800" },
+          { "Number": 900, "Action": "bow:failability 403:giveability 403 1\n", "Called From": "Room 1/100" },
+          { "Number": 910, "Action": "checkability 403 1:testability 403 1:giveability 403 2\n", "Called From": "Monster #30" },
+          { "Number": 920, "Action": "kneel:checkability 403 2:giveability 403 3\n", "Called From": "Room 1/102" }
         ]
         """;
 
@@ -222,5 +228,22 @@ public sealed class QuestTickMigrationTests : IDisposable
         Assert.Equal(new[] { 1 }, profile.QuestLog[0].CheckedSteps);
         Assert.Equal(1, moved);
         Assert.Equal(QuestTickMigration.CurrentDraftRevision, profile.QuestDraftRevision);
+    }
+
+    [Fact]
+    public void TicksFromBeforeAnomalysDeathScripts_StayOnTheirSteps()
+    {
+        GameDataCache cache = NewCache();
+        Assert.Equal(new[] { "[] (1/100) `bow`", "[] kill kobold king", "[] (1/102) `kneel`" },
+            QuestTextFormatter.StepLines(cache, QuestCrawler.Crawl(cache, null).Single(q => q.Flag == 403)));
+        CharacterProfile profile = new()
+        {
+            QuestDraftRevision = 1,
+            QuestLog = new List<QuestProgress> { new(403, 0) { CheckedSteps = new List<int> { 0, 1 } } },
+        };
+
+        Assert.True(QuestTickMigration.Apply(profile, cache, Drafted, out _));
+
+        Assert.Equal(new[] { 0, 2 }, profile.QuestLog[0].CheckedSteps);
     }
 }

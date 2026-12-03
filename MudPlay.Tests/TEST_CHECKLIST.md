@@ -3347,8 +3347,8 @@ How to keep it current:
 
 ### QuestFlagWalkthroughTests.cs
 - Covers: Game/Quests/QuestScriptLine, QuestFlagIndex, QuestFlagWalkthroughBuilder
-- Checks: script-line parsing (command, roll band, level); table columns; steps in words (settled versus raw); ordering; a check after the line's own change; drawn and random tables; NPC keywords.
-- Why: Quest Flag Steps window correctness.
+- Checks: script-line parsing (command, roll band, level); table columns; steps in words (settled versus raw); ordering; a check after the line's own change; drawn and random tables; NPC keywords; an Anomaly monster's death script reads as its kill.
+- Why: Quest Flag Steps window correctness; user, 2026-12-02 (Corwick's Job's kills).
 
 ### QuestFlagsSectionViewModelTests.cs
 - Covers: ViewModels/GameData/Tables/QuestFlagsSectionViewModel
@@ -3387,12 +3387,12 @@ How to keep it current:
 
 ### QuestTextFormatterTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter
-- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's.
+- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an Anomaly monster's own script other than its dialogue drafts as its kill, and a guide naming a kill's drop has it marked as given; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's.
 - Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign; item chips open the item's record).
 
 ### QuestTickMigrationTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTickMigration, QuestTextFormatter.CheckboxMoves, QuestStepGraph's ask read straight off an NPC's keyword block
-- Checks: ticks follow their steps after kill lines were inserted, and after an NPC's keyword block naming the step's own block gave a step its ask (Anomaly's Archmage's Release); unchanged and user-written lists untouched; runs once; waits for game data.
+- Checks: ticks follow their steps after kill lines were inserted, and after an NPC's keyword block naming the step's own block gave a step its ask (Anomaly's Archmage's Release) or an Anomaly monster's death script gave one a kill line; unchanged and user-written lists untouched; runs once; waits for game data.
 - Why: v9 tick migration; user, 2026-12-02 (Anomaly's naga tail hand-in had no NPC or room).
 
 ### RadioGroupScopeTests.cs

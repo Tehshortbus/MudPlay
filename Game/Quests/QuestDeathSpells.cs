@@ -23,21 +23,41 @@ internal static partial class QuestDeathSpells
         return cache.Derived("quest death spells", () => Build(cache));
     }
 
-    // The monsters whose death runs a script called from location: its Called-From names
-    // the spell at the end of their death-spell chain. Empty for any other script — one
-    // that hangs off a monster itself is that NPC's dialogue, not its death
+    // The monsters whose death runs a command-less step's script. Its Called-From names
+    // the spell at the end of their death-spell chain; or, on Anomaly, the monster
+    // itself while the block is not that monster's dialogue (its GreetTXT): those sets
+    // run a quest monster's death script with no death spell to show it (user,
+    // 2026-12-02; the spectral knight's `Monster #409, Spell #559` lists both). Any
+    // other script that hangs off a monster is that NPC's dialogue, not its death
     // (GAME_MECHANICS "Quest kill steps & monster placement").
-    public static List<int> KilledAt(GameDataCache cache, string? location)
+    public static List<int> KilledAt(GameDataCache cache, QuestStep step)
     {
+        ArgumentNullException.ThrowIfNull(step);
         List<int> targets = new();
-        if (string.IsNullOrWhiteSpace(location)) return targets;
+        if (!string.IsNullOrWhiteSpace(step.Command) || string.IsNullOrWhiteSpace(step.Location)) return targets;
         IReadOnlyDictionary<int, IReadOnlyList<int>> deaths = For(cache);
-        foreach (Match m in SpellRef().Matches(location))
+        foreach (Match m in SpellRef().Matches(step.Location))
             if (int.TryParse(m.Groups[1].Value, out int spell) && deaths.TryGetValue(spell, out IReadOnlyList<int>? monsters))
                 foreach (int id in monsters)
                     if (!targets.Contains(id)) targets.Add(id);
+        foreach (Match m in MonsterRef().Matches(step.Location))
+            if (int.TryParse(m.Groups[1].Value, out int monster) && !targets.Contains(monster)
+                && RunsOnDeath(cache, monster, step.Block, step.Location))
+                targets.Add(monster);
         return targets;
     }
+
+    // Whether a textblock whose Called-From names the monster is that monster's death
+    // script: it is not the monster's dialogue (GreetTXT), the only block a monster
+    // reaches by itself on Paradigm and Stock, and no other textblock leads to it.
+    // Anomaly's are its quest kills, which the realm's own quest book lists as "kill orc
+    // warleader" (Corwick's Job). False for block 0 (unknown).
+    public static bool RunsOnDeath(GameDataCache cache, int monster, int block, string? calledFrom) =>
+        block > 0 && calledFrom?.Contains("Textblock", StringComparison.OrdinalIgnoreCase) != true
+        && cache.FindRowByNumber("Monsters", monster) is { } row && Int(row, "GreetTXT") != block;
+
+    [GeneratedRegex(@"Monster\s*#(\d+)", RegexOptions.IgnoreCase)]
+    private static partial Regex MonsterRef();
 
     // "Spell #604" inside a Called-From string — a script a spell runs.
     [GeneratedRegex(@"Spell\s+#(\d+)", RegexOptions.IgnoreCase)]
