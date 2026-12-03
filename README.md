@@ -7,9 +7,7 @@
 > - A run checks each step against the quest flag the server reports, never a Complete box, a tick, a death or an item
 > - Anomaly's ability package, when Active, marks quests and ticks checklists from its granted values
 > - An `abil` reply gives a quest its value from the granted row only, not from worn or spell rows
-> - Kill steps the engine runs are drafted as kills, with the room the monster stands in
-> - `goodability` is read as the alignment gate it is
-> - A quest step an NPC's keyword leads straight to is drafted with its `ask`
+> - Anomaly's `goodability` is read as the alignment gate it is
 > - A quest with no known level reads "Level unknown" and comes last on its Quest Status shelf
 > - Progress marks (gryphon roost marks, the weapon voucher) no longer show as quests; their values are still read
 > - A quest run's preview counts the sys goto its walk would take: Rhudaur's steps are no longer "no route"
