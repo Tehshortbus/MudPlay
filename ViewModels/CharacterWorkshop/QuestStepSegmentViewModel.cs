@@ -36,6 +36,10 @@ public sealed partial class QuestStepSegmentViewModel : ObservableObject
 
     public string? Tip { get; }
 
+    // What the chip shows on hover: an item chip's stats, else the plain hint.
+    public object? HoverTip => StatsTip ?? (object?)Tip;
+    public MudPlay.ViewModels.GameData.Edit.ItemStatsTip? StatsTip { get; }
+
     // How many moves the room is from where the character stands ("12 moves",
     // "here"), filled in for the quest being read; null until then.
     [ObservableProperty] private string? _movesText;
@@ -67,7 +71,7 @@ public sealed partial class QuestStepSegmentViewModel : ObservableObject
     }
 
     public QuestStepSegmentViewModel(string text, IRelayCommand command, QuestStepLinkKind kind,
-        RoomKey? room = null, string? tip = null)
+        RoomKey? room = null, string? tip = null, MudPlay.ViewModels.GameData.Edit.ItemStatsTip? statsTip = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(command);
@@ -76,5 +80,6 @@ public sealed partial class QuestStepSegmentViewModel : ObservableObject
         Kind = kind;
         Room = room;
         Tip = tip;
+        StatsTip = statsTip;
     }
 }

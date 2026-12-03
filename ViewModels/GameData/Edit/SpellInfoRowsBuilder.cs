@@ -431,7 +431,8 @@ public sealed class SpellInfoRowsBuilder
             string sep = i < ids.Count - 1 ? ", " : string.Empty;
             // The [#N] record number rides in the (plain) trailing so it's shown but isn't
             // part of the clickable name — matching how the Monster record shows its spell refs.
-            links.Add(new GameDataRecordLink(name, $" [#{ids[i]}]{sep}", OpenCommand(table, ids[i])));
+            links.Add(new GameDataRecordLink(name, $" [#{ids[i]}]{sep}", OpenCommand(table, ids[i]),
+                statsTip: table == "Items" ? ItemStatsTip.For(ids[i]) : null));
         }
         return new GameDataInfoRow(label, string.Join(", ", names), links);
     }
@@ -460,17 +461,17 @@ public sealed class SpellInfoRowsBuilder
         {
             if (part.Contains('+')) { cappedInData = true; continue; }   // MDB list-cap marker
             if (dropRooms && IsRoomSourceToken(part)) continue;
-            (string display, ICommand open, bool linked) = ResolveSource(part);
+            (string display, ICommand open, bool linked, ItemStatsTip? tip) = ResolveSource(part);
             if (names.Contains(display, StringComparer.OrdinalIgnoreCase)) continue;
             names.Add(display);
-            links.Add(new GameDataRecordLink(display, ", ", open, linked));
+            links.Add(new GameDataRecordLink(display, ", ", open, linked, tip));
         }
         bool showCap = cappedInData && !dropRooms;   // the cap was the room overflow now shown in "Cast in rooms"
         if (links.Count == 0) return showCap ? new GameDataInfoRow(FriendlyLabel(field), "+ more") : null;
 
         // Trim the last real link's separator, then append the cap marker as text.
         GameDataRecordLink last = links[^1];
-        links[^1] = new GameDataRecordLink(last.Name, showCap ? ", " : string.Empty, last.Open, last.IsLinked);
+        links[^1] = new GameDataRecordLink(last.Name, showCap ? ", " : string.Empty, last.Open, last.IsLinked, last.StatsTip);
         if (showCap) links.Add(new GameDataRecordLink("+ more", string.Empty, NoOpCommand, isLinked: false));
 
         string text = string.Join(", ", names) + (showCap ? ", + more" : string.Empty);
@@ -494,7 +495,7 @@ public sealed class SpellInfoRowsBuilder
             && (t.Length == 4 || !char.IsLetter(t[4]));   // "Room …", not "Roomba…"
     }
 
-    private (string Display, ICommand Open, bool Linked) ResolveSource(string token)
+    private (string Display, ICommand Open, bool Linked, ItemStatsTip? Tip) ResolveSource(string token)
     {
         Match m = SourceToken.Match(token);
         if (m.Success
@@ -516,10 +517,11 @@ public sealed class SpellInfoRowsBuilder
                 // Show the record number on a spell/monster/item reference, same as the
                 // Removes/Casts link rows and the Monster record's spell refs.
                 string display = linked ? $"{name} [#{number}]" : name;
-                return (display, linked ? OpenCommand(table, number) : NoOpCommand, linked);
+                return (display, linked ? OpenCommand(table, number) : NoOpCommand, linked,
+                    table == "Items" ? ItemStatsTip.For(number) : null);
             }
         }
-        return (token, NoOpCommand, false);
+        return (token, NoOpCommand, false, null);
     }
 
     // Reverse cross-reference: the items that negate this spell. The Items table

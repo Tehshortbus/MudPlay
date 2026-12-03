@@ -38,6 +38,9 @@ public sealed partial class RoomDetailLink : ObservableObject
     // non-monster link or a monster without it.
     public bool SeesHidden { get; init; }
 
+    // An item link's hover stats; null for every other link.
+    public ItemStatsTip? StatsTip { get; init; }
+
     public RoomDetailLink(string text, string? detail, ICommand open)
     {
         Text = text;

@@ -12,11 +12,13 @@ public sealed class ChestDropRow
     public string Name { get; }
     public string Chance { get; }
     public IRelayCommand Open { get; }
+    public ItemStatsTip? StatsTip { get; }
 
     public ChestDropRow(int itemId, string name, string chance)
     {
         Name = name;
         Chance = chance;
+        StatsTip = ItemStatsTip.For(itemId);
         Open = new RelayCommand(() => AppServices.Current.OpenItemGameData(itemId));
     }
 }

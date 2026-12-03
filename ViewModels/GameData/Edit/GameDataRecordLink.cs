@@ -20,8 +20,16 @@ public sealed class GameDataRecordLink
     // nothing looks clickable that isn't.
     public bool IsLinked { get; }
 
-    public GameDataRecordLink(string name, string trailing, ICommand open, bool isLinked = true)
+    // An item reference's hover stats; null for monsters, spells and plain text.
+    public ItemStatsTip? StatsTip { get; }
+
+    // An item's stats on hover; any other record keeps the plain hint.
+    public object HoverTip => (object?)StatsTip ?? "Open this record";
+
+    public GameDataRecordLink(string name, string trailing, ICommand open, bool isLinked = true,
+        ItemStatsTip? statsTip = null)
     {
+        StatsTip = statsTip;
         Name = name;
         Trailing = trailing;
         Open = open;

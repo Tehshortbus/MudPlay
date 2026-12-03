@@ -113,7 +113,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RoomDetailLink">
-                                    <Button Classes="MdbLink" Content="{Binding Text}"
+                                    <Button ToolTip.Tip="{Binding StatsTip}" Classes="MdbLink" Content="{Binding Text}"
                                             Command="{Binding Open}" Margin="0,0,4,0"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -137,7 +137,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="vm:RoomDetailLink">
                                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
-                                        <Button Classes="MdbLink" Content="{Binding Text}"
+                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="MdbLink" Content="{Binding Text}"
                                                 Command="{Binding Open}"/>
                                         <TextBlock Classes="Note" Text="{Binding Detail}"
                                                    IsVisible="{Binding HasDetail}"/>
@@ -154,7 +154,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="vm:RoomDetailLink">
                                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
-                                        <Button Classes="MdbLink" Content="{Binding Text}"
+                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="MdbLink" Content="{Binding Text}"
                                                 Command="{Binding Open}"/>
                                         <TextBlock Classes="Note" Text="{Binding Detail}"
                                                    IsVisible="{Binding HasDetail}"/>
@@ -257,7 +257,7 @@
                                             <ColumnDefinition Width="Auto" SharedSizeGroup="ShopBuy"/>
                                             <ColumnDefinition Width="Auto" SharedSizeGroup="ShopSell"/>
                                         </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0" Classes="MdbLink"
+                                        <Button ToolTip.Tip="{Binding StatsTip}" Grid.Column="0" Classes="MdbLink"
                                                 Content="{Binding Name}" Command="{Binding Open}"/>
                                         <TextBlock Grid.Column="1" Classes="ShopCell" Text="{Binding Max}"
                                                    TextAlignment="Right" Margin="10,0,0,0"/>

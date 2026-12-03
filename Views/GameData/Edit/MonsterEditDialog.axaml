@@ -375,7 +375,7 @@
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:ItemLink">
-                                                        <Button Classes="MdbLink"
+                                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="MdbLink"
                                                                 Content="{Binding Label}"
                                                                 Command="{Binding Open}"
                                                                 Margin="0,0,10,2"/>

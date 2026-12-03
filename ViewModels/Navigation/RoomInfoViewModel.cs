@@ -203,7 +203,8 @@ public sealed partial class RoomInfoViewModel : ObservableObject
             int id = itemId;
             string name = _services.GameData.FindNameByNumber("Items", id) ?? $"#{id}";
             FloorItems.Add(new RoomDetailLink(
-                $"{name}(#{id})", null, new RelayCommand(() => _services.OpenItemGameData(id))));
+                $"{name}(#{id})", null, new RelayCommand(() => _services.OpenItemGameData(id)))
+                { StatsTip = ItemStatsTip.For(id) });
         }
 
         // Room commands — the same lines the map tooltip lists (teleports, cast

@@ -1350,7 +1350,7 @@
                                             <ItemsControl ItemsSource="{Binding RoomInfo.PlacedMonsters}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="gd:RoomDetailLink">
-                                                        <Button Classes="RecordLink"
+                                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="RecordLink"
                                                                 Content="{Binding Text}" Command="{Binding Open}"/>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -1362,7 +1362,7 @@
                                             <ItemsControl ItemsSource="{Binding RoomInfo.AssignedMonsters}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="gd:RoomDetailLink">
-                                                        <Button Classes="RecordLink"
+                                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="RecordLink"
                                                                 Content="{Binding Text}" Command="{Binding Open}"/>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -1374,7 +1374,7 @@
                                             <ItemsControl ItemsSource="{Binding RoomInfo.LairMonsters}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="gd:RoomDetailLink">
-                                                        <Button Classes="RecordLink"
+                                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="RecordLink"
                                                                 Content="{Binding Text}" Command="{Binding Open}"/>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -1392,7 +1392,7 @@
                                             <ItemsControl ItemsSource="{Binding RoomInfo.Exits}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="gd:RoomDetailLink">
-                                                        <Button Classes="RecordLink" Command="{Binding Open}">
+                                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="RecordLink" Command="{Binding Open}">
                                                             <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
                                                         </Button>
                                                     </DataTemplate>
@@ -1406,7 +1406,7 @@
                                             <ItemsControl ItemsSource="{Binding RoomInfo.FloorItems}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="gd:RoomDetailLink">
-                                                        <Button Classes="RecordLink"
+                                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="RecordLink"
                                                                 Content="{Binding Text}" Command="{Binding Open}"/>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -1419,7 +1419,7 @@
                                             <ItemsControl ItemsSource="{Binding RoomInfo.RoomCommands}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="gd:RoomDetailLink">
-                                                        <Button Classes="RecordLink" Command="{Binding Open}">
+                                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="RecordLink" Command="{Binding Open}">
                                                             <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
                                                         </Button>
                                                     </DataTemplate>
@@ -1436,7 +1436,7 @@
                                                     <DataTemplate DataType="gd:RoomDetailLink">
                                                         <!-- A TextBlock, not string content: a string renders
                                                              unwrapped and a long destination ran past the rail. -->
-                                                        <Button Classes="RecordLink" Command="{Binding Open}">
+                                                        <Button ToolTip.Tip="{Binding StatsTip}" Classes="RecordLink" Command="{Binding Open}">
                                                             <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
                                                         </Button>
                                                     </DataTemplate>

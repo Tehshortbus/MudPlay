@@ -544,7 +544,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                     foreach (string item in part.Split(", ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                         segments.Add(itemOf(item) is int id
                             ? new QuestStepSegmentViewModel(item, new AsyncRelayCommand(() => AppServices.Current.ItemRecord.OpenAsync(id)),
-                                kind, tip: "Click to see the item's record and where it comes from")
+                                kind, tip: "Click to see the item's record and where it comes from",
+                                statsTip: MudPlay.ViewModels.GameData.Edit.ItemStatsTip.For(id))
                             : new QuestStepSegmentViewModel(item, kind));
                 }
         }

@@ -1975,6 +1975,11 @@ How to keep it current:
 - Checks: OK saves the record at the tier picked in Use, by the field-by-field rule (an untick over a Global tick is off); Cancel saves nothing.
 - Why: the item record opened from the Roomba Master List dropped what OK handed back (user, 2026-10-17).
 
+### ItemStatsTipTests.cs
+- Covers: ViewModels/GameData/Edit/ItemStatsTip
+- Checks: an item link's hover text, built from a fixture Items table, names the item, its kind and worn slot (`Armour · Torso`), then its record's stat rows (weight, AC, weapon damage / speed, required strength) without the record number; no item gives no tip, an unknown number says so.
+- Why: user, 2026-12-03 (hovering padded vest's link should show its stats).
+
 ### ItemSourceIndexTests.cs
 - Covers: Services/ItemSourceIndex
 - Checks: chests as containers; givers (turn-in, purchase, quest reward, chains, menus, plain trades); Anomaly's counted hand-ins (`checkitems` / `takeitems`: the requirement lists each item with its count, the give is no free sure one, a line led by `checkitems` takes its keyword from the menu, the refusal message is kept, a counted check of an item not taken is a needed item and one of an item taken is not; a `takeitem` repeated is counted the same way); room commands; drops from summoned monsters; warm-ups running concurrently.

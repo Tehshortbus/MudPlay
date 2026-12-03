@@ -429,7 +429,7 @@
                                                                 Content="{Binding Text}"/>
                                                         <Button Classes="ItemChip" Classes.needs="{Binding IsNeeds}" Classes.gets="{Binding IsGets}"
                                                                 IsVisible="{Binding IsItemLink}"
-                                                                Command="{Binding Command}" ToolTip.Tip="{Binding Tip}">
+                                                                Command="{Binding Command}" ToolTip.Tip="{Binding HoverTip}">
                                                             <TextBlock Text="{Binding ChipText}" TextWrapping="Wrap"/>
                                                         </Button>
                                                         <Border Classes="Chip" Classes.needs="{Binding IsNeeds}" Classes.gets="{Binding IsGets}"

@@ -314,7 +314,7 @@ public sealed partial class RoomDetailDialogViewModel
                 e.MaxStock.ToString(CultureInfo.InvariantCulture),
                 FormatRegen(e),
                 buy, sell,
-                new RelayCommand(() => _services.OpenItemGameData(id))));
+                new RelayCommand(() => _services.OpenItemGameData(id)), id));
         }
     }
 

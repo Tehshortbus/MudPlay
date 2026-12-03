@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:MudPlay.Controls"
+             xmlns:edit="using:MudPlay.ViewModels.GameData.Edit"
              x:Class="MudPlay.App"
              RequestedThemeVariant="Dark">
     <!-- Dark variant: the chrome palette in Themes/Palette.axaml is dark-only. -->
@@ -17,6 +18,14 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
+
+    <!-- An item link's hover tooltip (ItemStatsTip): drawn only when the tooltip
+         opens, which is when its text is built. -->
+    <Application.DataTemplates>
+        <DataTemplate x:DataType="edit:ItemStatsTip">
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="380"/>
+        </DataTemplate>
+    </Application.DataTemplates>
 
     <Application.Styles>
         <!-- Fluent theme styles the standard chrome (buttons, text boxes,
