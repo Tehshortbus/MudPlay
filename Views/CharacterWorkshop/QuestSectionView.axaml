@@ -114,6 +114,27 @@
             <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}"/>
             <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
         </Style>
+        <!-- An item a step needs, gives or comes from, in its chip's colour; a click opens
+             the item's record. -->
+        <Style Selector="Button.ItemChip">
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="Margin" Value="0,1,4,1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{StaticResource ChromeBgSunkenBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.ItemChip.needs">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentAmberBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}"/>
+        </Style>
+        <Style Selector="Button.ItemChip.gets">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentMagentaBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentMagentaBrush}"/>
+        </Style>
         <Style Selector="Border.StepCard">
             <Setter Property="Background" Value="{StaticResource ChromeBgElevBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderSoftBrush}"/>
@@ -406,11 +427,14 @@
                                                         <Button Classes="SendChip" IsVisible="{Binding IsSend}"
                                                                 Command="{Binding Command}" ToolTip.Tip="{Binding Tip}"
                                                                 Content="{Binding Text}"/>
-                                                        <Border Classes="Chip needs" IsVisible="{Binding IsNeeds}" Margin="0,1,4,1">
-                                                            <TextBlock Text="{Binding Text, StringFormat='needs {0}'}" TextWrapping="Wrap"/>
-                                                        </Border>
-                                                        <Border Classes="Chip gets" IsVisible="{Binding IsGets}" Margin="0,1,4,1">
-                                                            <TextBlock Text="{Binding Text, StringFormat='gets {0}'}" TextWrapping="Wrap"/>
+                                                        <Button Classes="ItemChip" Classes.needs="{Binding IsNeeds}" Classes.gets="{Binding IsGets}"
+                                                                IsVisible="{Binding IsItemLink}"
+                                                                Command="{Binding Command}" ToolTip.Tip="{Binding Tip}">
+                                                            <TextBlock Text="{Binding ChipText}" TextWrapping="Wrap"/>
+                                                        </Button>
+                                                        <Border Classes="Chip" Classes.needs="{Binding IsNeeds}" Classes.gets="{Binding IsGets}"
+                                                                IsVisible="{Binding IsItemPlain}" Margin="0,1,4,1">
+                                                            <TextBlock Text="{Binding ChipText}" TextWrapping="Wrap"/>
                                                         </Border>
                                                     </Panel>
                                                 </DataTemplate>

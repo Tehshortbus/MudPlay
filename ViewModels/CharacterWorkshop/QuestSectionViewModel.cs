@@ -435,9 +435,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms, ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops,
         int? classId)
     {
+        IReadOnlyDictionary<string, int> questItems = QuestTextFormatter.ItemNumbers(_gameData, q, itemSources, itemDrops, classId);
+        int? ItemOf(string name) => questItems.TryGetValue(name, out int id) ? id : QuestTextFormatter.ItemNumber(_gameData, name);
         if (!string.IsNullOrWhiteSpace(def.Steps))
         {
-            AddStepRows(card, QuestTextFormatter.WithRewards(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog);
+            AddStepRows(card, QuestTextFormatter.WithRewards(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog, ItemOf);
             return;
         }
         IReadOnlyList<(int Order, string Line)> entries =
@@ -450,14 +452,15 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // checkbox, so the checkbox indices above still line up.
         string? prior = QuestTextFormatter.PriorTierLine(_gameData, q, c => QuestTextFormatter.Title(_quests, c));
         AddStepRows(card, string.Join("\n", new[] { prior }.OfType<string>().Concat(entries.Select(e => e.Line))),
-            prog, provenDone);
+            prog, ItemOf, provenDone);
     }
 
     // Materialize a quest's step markdown into tickable/label rows on the card. Shared by
     // crawled quests (auto-draft or edited override) and manual quests (override only).
     // provenDone: checkbox indices a live flag read shows done, ticked on top of saved progress.
+    // itemOf names the item a chip's name stands for.
     private void AddStepRows(QuestCardViewModel card, string text, QuestProgress prog,
-        IReadOnlySet<int>? provenDone = null)
+        Func<string, int?> itemOf, IReadOnlySet<int>? provenDone = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
 
@@ -467,7 +470,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             int order = checkable ? checkIndex++ : -1;
             bool isChecked = checkable
                 && (prog.CheckedSteps?.Contains(order) == true || provenDone?.Contains(order) == true);
-            card.Steps.Add(new QuestStepRowViewModel(order, BuildSegments(display), isChecked, checkable, row => OnStepToggled(card, row)));
+            card.Steps.Add(new QuestStepRowViewModel(order, BuildSegments(display, itemOf), isChecked, checkable, row => OnStepToggled(card, row)));
         }
     }
 
@@ -504,14 +507,15 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                 FlagValue, AbilityNames.FormatId, requiredLevel, _stats.Level, Array.Empty<string>(), Carried),
             FlagRead(def.Flag));
 
-        AddStepRows(card, def.Steps ?? string.Empty, prog);
+        AddStepRows(card, def.Steps ?? string.Empty, prog, name => QuestTextFormatter.ItemNumber(_gameData, name));
         return card;
     }
 
     // Split a step label into render runs, wrapping each `(map/room)` coordinate in
     // a walk-there command and each quoted command (QuestTextFormatter.SplitStepLinks) in a send-to-game
-    // command. Plain runs carry no command; only the tokens are clickable.
-    private static IReadOnlyList<QuestStepSegmentViewModel> BuildSegments(string display)
+    // command. Each item a note names is a chip of its own, opening the item's record
+    // when itemOf knows it. Plain runs carry no command.
+    private static IReadOnlyList<QuestStepSegmentViewModel> BuildSegments(string display, Func<string, int?> itemOf)
     {
         var segments = new List<QuestStepSegmentViewModel>();
         RoomGraphManager? graph = AppServices.CurrentOrNull?.RoomGraph;
@@ -531,7 +535,18 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                     tip: "Click to type this at the game"));
             else
                 foreach ((string part, QuestStepLinkKind kind) in QuestTextFormatter.SplitItemNotes(segText))
-                    segments.Add(new QuestStepSegmentViewModel(part, kind));
+                {
+                    if (kind == QuestStepLinkKind.None)
+                    {
+                        segments.Add(new QuestStepSegmentViewModel(part, kind));
+                        continue;
+                    }
+                    foreach (string item in part.Split(", ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        segments.Add(itemOf(item) is int id
+                            ? new QuestStepSegmentViewModel(item, new AsyncRelayCommand(() => AppServices.Current.ItemRecord.OpenAsync(id)),
+                                kind, tip: "Click to see the item's record and where it comes from")
+                            : new QuestStepSegmentViewModel(item, kind));
+                }
         }
         return segments;
     }

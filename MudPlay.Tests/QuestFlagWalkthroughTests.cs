@@ -31,13 +31,15 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
     }
 
     // 10 is an NPC with keywords; 11 dies into spell 40, which ends by casting 41; 12's death
-    // spell targets a user, so it never fires.
+    // spell targets a user, so it never fires; 14's own script that isn't his dialogue
+    // (textblock 790) is his death script, as Anomaly's quest kills are.
     private const string MonstersJson = """
         [
           { "Number": 10, "Name": "Old Sage", "DeathSpell": 0 },
           { "Number": 11, "Name": "bog troll", "DeathSpell": 40 },
           { "Number": 12, "Name": "town crier", "DeathSpell": 45 },
-          { "Number": 13, "Name": "The Grey Sage", "DeathSpell": 0 }
+          { "Number": 13, "Name": "The Grey Sage", "DeathSpell": 0 },
+          { "Number": 14, "Name": "orc warleader", "GreetTXT": 283 }
         ]
         """;
 
@@ -137,7 +139,8 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
           { "Number": 710, "Action": "kneel:failability 300:testskill agility 25 955\n", "Called From": "Room 1/100" },
           { "Number": 720, "Action": "60:addexp 0\n100:giveability 300 9:failability 301 1 4105\n", "Called From": "Textblock(rndm) #719" },
           { "Number": 730, "Action": "pray:checkability 300 1:failability 301:giveability 302 1:addability 301 2\n", "Called From": "Room 1/101" },
-          { "Number": 740, "Action": "giveability 301 1\n", "Called From": "" }
+          { "Number": 740, "Action": "giveability 301 1\n", "Called From": "" },
+          { "Number": 790, "Action": "failitem 903:giveitem 903:giveability 377 1\n", "Called From": "Monster #14" }
         ]
         """;
 
@@ -272,6 +275,15 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
         // Spell 41 is reached from the bog troll's death spell 40 through its EndCast.
         Assert.Equal("kill bog troll", row.Command);
         Assert.Equal(QuestFlagSourceKind.Spell, row.SourceKind);
+    }
+
+    [Fact]
+    public void Table_AnomalyMonstersDeathScript_NamesTheMonsterToKill()
+    {
+        QuestFlagIndex index = new(NewCache());
+        QuestFlagRef row = Row(index, 790, QuestFlagRelation.Grants);
+        Assert.Equal("kill orc warleader", row.Command);
+        Assert.Equal(QuestFlagSourceKind.Monster, row.SourceKind);
     }
 
     [Fact]

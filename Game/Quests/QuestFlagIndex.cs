@@ -138,7 +138,7 @@ public sealed class QuestFlagIndex
                 tb[num] = new TbRow(ReadString(el, "Action"), ReadString(el, "Called From"));
             }
 
-            LineBuilder builder = new(this, tb, new QuestScriptNames(_cache), QuestDeathSpells.For(_cache));
+            LineBuilder builder = new(this, tb, new QuestScriptNames(_cache), QuestDeathSpells.For(_cache), _cache);
             List<QuestFlagRef> refs = new();
             Dictionary<int, List<QuestFlagLine>> linesByFlag = new();
             HashSet<int> granted = QuestCrawler.DiscoverGrantedFlags(
@@ -244,6 +244,7 @@ public sealed class QuestFlagIndex
         private readonly QuestFlagIndex _owner;
         private readonly Dictionary<int, TbRow> _tb;
         private readonly IReadOnlyDictionary<int, IReadOnlyList<int>> _deaths;
+        private readonly GameDataCache _cache;
         private readonly Dictionary<int, List<SourceRoot>> _roots = new();
         // Textblock → the (textblock, line) pairs that name it in a `random` step.
         private readonly Dictionary<int, List<(int Block, int Order)>> _drawers = new();
@@ -252,11 +253,12 @@ public sealed class QuestFlagIndex
 
         public LineBuilder(
             QuestFlagIndex owner, Dictionary<int, TbRow> tb, QuestScriptNames names,
-            IReadOnlyDictionary<int, IReadOnlyList<int>> deaths)
+            IReadOnlyDictionary<int, IReadOnlyList<int>> deaths, GameDataCache cache)
         {
             _owner = owner;
             _tb = tb;
             _deaths = deaths;
+            _cache = cache;
             Names = names;
 
             foreach ((int number, TbRow row) in tb.OrderBy(static kv => kv.Key))
@@ -323,7 +325,8 @@ public sealed class QuestFlagIndex
         // A line that opens with a typed command belongs to the room (typed as written) or the
         // NPC (asked as a keyword) its textblock hangs off. A line that opens with a directive
         // is reached through an NPC's keyword — askable, or one the NPC shows by itself — or,
-        // when its chain starts at a spell some monster's death casts, by killing that
+        // when its chain starts at a spell some monster's death casts, or its textblock is an
+        // Anomaly monster's death script (QuestDeathSpells.RunsOnDeath), by killing that
         // monster. Anything else is left unresolved.
         private List<QuestTrigger> ResolveTriggers(
             int number, QuestScriptLine script, string? calledFrom, List<SourceRoot> roots)
@@ -364,6 +367,13 @@ public sealed class QuestFlagIndex
                     });
                 }
             }
+
+            // An Anomaly quest kill hangs its script straight off the monster.
+            foreach (CalledFromRef r in ParseCalledFrom(calledFrom))
+                if (r.Kind == CfKind.Monster && QuestDeathSpells.RunsOnDeath(_cache, r.Number, number, calledFrom)
+                    && !triggers.Exists(t => t.Monster == r.Number))
+                    triggers.Add(new QuestTrigger(
+                        QuestTriggerKind.Kill, "kill " + Names.Monster(r.Number).ToLowerInvariant(), r.Number));
 
             foreach (SourceRoot root in roots)
             {
@@ -429,7 +439,8 @@ public sealed class QuestFlagIndex
             {
                 QuestTriggerKind.RoomCommand => root.Kind == QuestFlagSourceKind.Room && t.Map == root.Map && t.Room == root.Room,
                 QuestTriggerKind.Ask         => root.Kind == QuestFlagSourceKind.Monster && t.Monster == root.Number,
-                QuestTriggerKind.Kill        => root.Kind == QuestFlagSourceKind.Spell && t.Spell == root.Number,
+                QuestTriggerKind.Kill        => root.Kind == QuestFlagSourceKind.Spell ? t.Spell == root.Number
+                                                : root.Kind == QuestFlagSourceKind.Monster && t.Spell == 0 && t.Monster == root.Number,
                 _                            => false,
             };
             if (!own) continue;

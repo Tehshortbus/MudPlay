@@ -64,7 +64,8 @@ namespace MudPlay.Game.Quests;
 //     dropped.
 //   AwardsAbility — true when the quest's reward is the granted ability itself — a
 //     single-part quest that hands no keeper item and no stat bonus (Smash,
-//     Meditate, Perfect Stealth, SeeHidden). The presentation layer renders the
+//     Meditate, Perfect Stealth, SeeHidden), and whose flag is a skill rather than a
+//     quest-done marker (AbilityNames.IsEngineAbility). The presentation layer renders the
 //     flag's ability name (Flag) as the award. Always false for a multi-part band,
 //     whose flag is a shared progress marker across tiers rather than a per-tier
 //     prize.

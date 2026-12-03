@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using MudPlay.Game.Calculators;
+using MudPlay.Game.GameData;
 using MudPlay.Services;
 
 namespace MudPlay.Game.Quests;
@@ -720,7 +721,9 @@ public static class QuestCrawler
     // class-resolved; its award is the keeper(s) handed at the final give-step,
     // class-resolved (earlier giveitems are quest-use items, not the prize). A quest
     // that grants neither a keeper nor a stat bonus awards the ability itself — the
-    // skill it teaches is the reward (Smash, Meditate, Perfect Stealth, SeeHidden).
+    // skill it teaches is the reward (Smash, Meditate, Perfect Stealth, SeeHidden) —
+    // when the flag is a skill at all: a flag that only marks the quest done
+    // (NagaQuest) is no reward, and the quest's exp is what it gives.
     private static CrawledQuest CrawlSinglePart(int flag, List<ParsedChain> chains, int? classId,
         IReadOnlyList<int>? classRestrict, IReadOnlyList<int>? raceRestrict,
         IReadOnlyDictionary<int, int>? classLevels, AlignmentBucket? alignment)
@@ -728,7 +731,7 @@ public static class QuestCrawler
         int requiredLevel = ResolveLevel(chains, classId, classRestrict);
         IReadOnlyList<QuestBonus> bonuses = ResolveLowestRewardBonuses(chains, classId);
         IReadOnlyList<int> awardItems = AwardItemsFrom(KeeperCandidates(chains), classId);
-        bool awardsAbility = awardItems.Count == 0 && bonuses.Count == 0;
+        bool awardsAbility = awardItems.Count == 0 && bonuses.Count == 0 && AbilityNames.IsEngineAbility(flag);
         long exp = SumDistinctStepExp(chains.Select(c => (c.GiveStep, c.Exp)));
         return new CrawledQuest(
             flag, 0, requiredLevel, bonuses, awardItems, classRestrict, raceRestrict, classLevels,

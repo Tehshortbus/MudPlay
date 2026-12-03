@@ -71,6 +71,8 @@ public static class QuestStepGraph
             if (string.IsNullOrEmpty(action) || action == "\0") continue;
 
             string? location = ReadLocation(block);
+            int number = block.TryGetProperty("Number", out GameValue numEl)
+                && numEl.ValueKind == JsonValueKind.Number && numEl.TryGetInt32(out int n) ? n : 0;
 
             foreach (string raw in action.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -80,10 +82,10 @@ public static class QuestStepGraph
                 {
                     // The value axis already takes every line that gates on the flag.
                     if (!byAbilityValue && BuildGatherStep(raw, flag, location) is { } gather)
-                        gathers.Add(ResolveAsk(gather, cache, tbinfo));
+                        gathers.Add(ResolveAsk(gather with { Block = number }, number, cache, tbinfo));
                     continue;
                 }
-                step = ResolveAsk(step, cache, tbinfo);
+                step = ResolveAsk(step with { Block = number }, number, cache, tbinfo);
                 if (seen.Add(CanonicalKey(step))) steps.Add(step);
             }
         }
@@ -292,13 +294,14 @@ public static class QuestStepGraph
     // recovers the real quest flow — a MajorMUD quest advances through NPC dialogue
     // (ask keyword → textblock → giveability), not standalone room commands. Verb-led
     // steps, and steps rooted on a room / monster / spell rather than a textblock, are
-    // left untouched.
-    private static QuestStep ResolveAsk(QuestStep step, GameDataCache cache, GameTable tbinfo)
+    // left untouched. block is the textblock the step's line sits in: the NPC's keyword
+    // block often names it straight (Thorand's `proof:12025`), with nothing between.
+    private static QuestStep ResolveAsk(QuestStep step, int block, GameDataCache cache, GameTable tbinfo)
     {
         if (step.Command is not null) return step;
-        if (ParseTextblockRef(step.Location) is null) return step;
+        if (ParseTextblockRef(step.Location) is not int parent) return step;
 
-        var hit = ResolveAskSource(step.Location, tbinfo);
+        var hit = ResolveAskSource(block, parent, tbinfo);
         if (hit is null) return step;
 
         (int monster, string keyword) = hit.Value;
@@ -308,41 +311,38 @@ public static class QuestStepGraph
         {
             Command = $"ask {npc.ToLowerInvariant()} {keyword}",
             Location = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Monster #{monster}"),
+            StraightAskFrom = ParseTextblockRef(ReadStringProp(tbinfo.FindByNumber(parent), "Called From")) is null
+                ? step.Location : null,
         };
     }
 
     // Walk a step's Called-From textblock chain up to the NPC that dispatches into it,
     // returning that NPC's monster number and the ask-keyword whose branch reaches the
     // step. Null when the chain doesn't root at an askable NPC keyword — an auto-shown
-    // greeting textblock, a spell/room root, the NPC being the step's direct parent
-    // (no intermediate textblock names the keyword), or an unresolvable ref.
+    // greeting textblock, a spell/room root, or an unresolvable ref.
     //
     // A block is looked up by its textblock number in the table's own index (first
     // row wins — a number is unique in practice), which every quest's draft shares.
-    private static (int Monster, string Keyword)? ResolveAskSource(
-        string? stepCalledFrom, GameTable tbinfo)
+    private static (int Monster, string Keyword)? ResolveAskSource(int stepBlock, int parent, GameTable tbinfo)
     {
-        int? cur = ParseTextblockRef(stepCalledFrom);
-        if (cur is null) return null;
-
-        int child = -1;
+        int? cur = parent;
+        int child = stepBlock;
         var seen = new HashSet<int>();
         int guard = 0;
         while (cur is int c && seen.Add(c) && guard++ < 64)
         {
             if (tbinfo.FindByNumber(c) is not { } block) return null;
-            string? parent = ReadStringProp(block, "Called From");
+            string? calledFrom = ReadStringProp(block, "Called From");
 
-            if (ParseMonsterRef(parent) is int monster)
+            if (ParseMonsterRef(calledFrom) is int monster)
             {
-                if (child <= 0) return null;   // NPC root is the step's direct parent —
-                                               // no intermediate textblock to key on.
+                if (child <= 0) return null;
                 string? kw = FindDispatchKeywords(ReadStringProp(block, "Action"), child).FirstOrDefault();
                 if (kw is null || IsAutoShownKeyword(kw)) return null;
                 return (monster, kw);
             }
 
-            int? parentTb = ParseTextblockRef(parent);
+            int? parentTb = ParseTextblockRef(calledFrom);
             if (parentTb is null) return null;   // parent is a spell / room / nothing.
             child = c;
             cur = parentTb;
@@ -378,8 +378,8 @@ public static class QuestStepGraph
         return keywords;
     }
 
-    private static string? ReadStringProp(GameRow block, string prop)
-        => block.TryGetProperty(prop, out GameValue el) && el.ValueKind == JsonValueKind.String
+    private static string? ReadStringProp(GameRow? block, string prop)
+        => block is { } b && b.TryGetProperty(prop, out GameValue el) && el.ValueKind == JsonValueKind.String
             ? el.GetString()
             : null;
 

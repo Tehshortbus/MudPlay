@@ -839,7 +839,8 @@ public static class QuestFlagWalkthroughBuilder
     private static bool Accounts(QuestTrigger trigger, QuestFlagSource root) => trigger.Kind switch
     {
         QuestTriggerKind.RoomCommand => root.Kind == QuestFlagSourceKind.Room && trigger.Map == root.Map && trigger.Room == root.Room,
-        QuestTriggerKind.Kill        => root.Kind == QuestFlagSourceKind.Spell && trigger.Spell == root.Number,
+        QuestTriggerKind.Kill        => root.Kind == QuestFlagSourceKind.Spell ? trigger.Spell == root.Number
+                                        : root.Kind == QuestFlagSourceKind.Monster && trigger.Spell == 0 && trigger.Monster == root.Number,
         _                            => root.Kind == QuestFlagSourceKind.Monster && trigger.Monster == root.Number,
     };
 

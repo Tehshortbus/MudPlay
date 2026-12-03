@@ -13,11 +13,13 @@ public enum QuestStepLinkKind
     Send,   // a quoted command: a chip that types it at the game
     Needs,  // "(… required)": what the step needs on hand
     Gets,   // "(get …)": what the step hands over
+    From,   // "(from …)": the chest an item comes out of
 }
 
-// One part of a quest step row: prose, a room to walk to, a command to type, or the
-// items it needs or gives. A room shows by name, with its coordinate in the tip and
-// how far away it is once the step's quest is the one being read (MovesText).
+// One part of a quest step row: prose, a room to walk to, a command to type, or an
+// item it needs, gives or comes from. A room shows by name, with its coordinate in the
+// tip and how far away it is once the step's quest is the one being read (MovesText).
+// An item the game data knows opens its record, where its sources are.
 public sealed partial class QuestStepSegmentViewModel : ObservableObject
 {
     // What the part shows: the prose, the room's name, the command, or the items.
@@ -42,6 +44,18 @@ public sealed partial class QuestStepSegmentViewModel : ObservableObject
     public bool IsSend => Kind == QuestStepLinkKind.Send;
     public bool IsNeeds => Kind == QuestStepLinkKind.Needs;
     public bool IsGets => Kind == QuestStepLinkKind.Gets;
+    public bool IsItem => Kind is QuestStepLinkKind.Needs or QuestStepLinkKind.Gets or QuestStepLinkKind.From;
+    public bool IsItemLink => IsItem && Command is not null;
+    public bool IsItemPlain => IsItem && Command is null;
+
+    // An item chip's label: "needs naga tail", "gets cloak", "from iron-banded chest".
+    public string ChipText => Kind switch
+    {
+        QuestStepLinkKind.Needs => "needs " + Text,
+        QuestStepLinkKind.Gets => "gets " + Text,
+        QuestStepLinkKind.From => "from " + Text,
+        _ => Text,
+    };
 
     public QuestStepSegmentViewModel(string text, QuestStepLinkKind kind = QuestStepLinkKind.None)
     {

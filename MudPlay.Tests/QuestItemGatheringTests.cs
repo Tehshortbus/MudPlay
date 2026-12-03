@@ -239,8 +239,8 @@ public sealed class QuestItemGatheringTests : IDisposable
         Assert.Equal(new[]
         {
             "[] (14/247) `ask renfry task`",
-            "[] (16/801) kill hill giant chieftan (hill chieftan's hand)",
-            "[] (16/1095) kill stone giant chieftain (stone chieftan's hand)",
+            "[] (16/801) kill hill giant chieftan (get hill chieftan's hand)",
+            "[] (16/1095) kill stone giant chieftain (get stone chieftan's hand)",
             "[] (14/247) (hill chieftan's hand, stone chieftan's hand required) `ask renfry hands`",
         }, QuestTextFormatter.StepLines(cache, Quest(cache, 208), Placement));
     }
@@ -258,7 +258,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         {
             "[] (2/2518) `bow` (get locked wooden box)",
             "[] (1/1333) (locked wooden box required) `kneel`",
-            "[] (6/76) kill metallic monstrosity (gleaming shard)",
+            "[] (6/76) kill metallic monstrosity (get gleaming shard)",
             "[] (6/1357) (gleaming shard required) `forge`",
         }, QuestTextFormatter.StepLines(cache, Quest(cache, 126), Placement, givers, drops));
     }
@@ -271,7 +271,7 @@ public sealed class QuestItemGatheringTests : IDisposable
 
         Assert.Equal(new[]
         {
-            "[] (7/1363) kill orc captain (orc-head)",
+            "[] (7/1363) kill orc captain (get orc-head)",
             "[] (1/2305) (orc-head required) `ask aldreth heads` (get quest token)",
             "[] (1/2305) (quest token required) `return`",
             "[] (15/183) obtain Darkbane",
@@ -308,7 +308,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         // line, which an evil character is refused; Commander Markus always drops it.
         Assert.Equal(new[]
         {
-            "[] (2/2518) kill Commander Markus (locked wooden box)",
+            "[] (2/2518) kill Commander Markus (get locked wooden box)",
             "[] (2/2577) (locked wooden box required) `salute`",
         }, QuestTextFormatter.StepLines(cache, Quest(cache, 128), Placement, givers, drops));
     }
@@ -322,7 +322,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         Assert.Equal(new[]
         {
             "[] (6/833) `kneel`",
-            "[] (6/834) kill kobold king (iron crown)",
+            "[] (6/834) kill kobold king (get iron crown)",
             "[] (1/723) (iron crown required) `crown`",
         }, QuestTextFormatter.StepLines(cache, Quest(cache, 129), Placement, givers, drops));
     }
@@ -379,7 +379,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         Assert.Equal(new[]
         {
             "[] (6/1387) `business`",
-            "[] (6/76) kill metallic monstrosity (gleaming shard)",
+            "[] (6/76) kill metallic monstrosity (get gleaming shard)",
             "[] (6/1357) (gleaming shard required) `forge` (get gleaming dagger)",
             "[] (6/1387) (gleaming dagger required) `report` (get golden chest)",
         }, QuestTextFormatter.StepLines(cache, tiers[0], Placement, givers, drops));
@@ -387,7 +387,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         Assert.Equal("-Complete Tier 1 first-", QuestTextFormatter.PriorTierLine(cache, tiers[1], q => $"Tier {q.BandOrdinal}"));
         Assert.Equal(new[]
         {
-            "[] (6/994) kill spectral knight (Spirit Dagger of Goijar)",
+            "[] (6/994) kill spectral knight (get Spirit Dagger of Goijar)",
             "[] (1/1333) (Spirit Dagger of Goijar required) `success`",
         }, QuestTextFormatter.StepLines(cache, tiers[1], Placement, givers, drops));
 
@@ -432,7 +432,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         Assert.Equal(new[]
         {
             "[] (1/1333) `ask chancellor annora missions`",
-            "[] (3/668) kill Goru-Nezar (severed head of Goru-Nezar)",
+            "[] (3/668) kill Goru-Nezar (get severed head of Goru-Nezar)",
             "[] (1/1333) (severed head of Goru-Nezar required) `ask chancellor annora head`",
         }, QuestTextFormatter.StepLines(cache, tiers[0], Placement, givers, drops));
 
@@ -462,7 +462,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         }, QuestTextFormatter.StepLines(cache, tiers[0], Placement, givers, drops));
         Assert.Equal(new[]
         {
-            "[] (5/9) kill troll (troll tooth)",
+            "[] (5/9) kill troll (get troll tooth)",
             "[] (5/3) (troll tooth required) `hand`",
         }, QuestTextFormatter.StepLines(cache, tiers[1], Placement, givers, drops));
     }
@@ -480,14 +480,14 @@ public sealed class QuestItemGatheringTests : IDisposable
         // Any drop beats a roll, however rare the drop.
         Assert.Equal(new[]
         {
-            "[] (17/5) kill ghoul (jade figurine)",
+            "[] (17/5) kill ghoul (get jade figurine)",
             "[] (17/300) (jade figurine required) `offer`",
         }, QuestTextFormatter.StepLines(cache, Quest(cache, 143), Placement, givers, drops));
 
         // With only the roll, it's drafted as one, after a fetch for what the draw checks.
         Assert.Equal(new[]
         {
-            "[] (1/334) kill Giovanni (crowbar)",
+            "[] (1/334) kill Giovanni (get crowbar)",
             "[] (17/9786) (crowbar required) `pull book` (get dusty tome) (on a roll)",
             "[] (17/301) (dusty tome required) `read`",
         }, QuestTextFormatter.StepLines(cache, Quest(cache, 144), Placement, givers, drops));
@@ -502,7 +502,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         // The lesser hellion's give also asks for flag 999, so it's that quest's.
         Assert.Equal(new[]
         {
-            "[] (2/2600) kill greater hellion (ancient chalice)",
+            "[] (2/2600) kill greater hellion (get ancient chalice)",
             "[] (2/2561) (ancient chalice required) `return`",
             "[] (2/2562) (silver idol required) `bonus`",
         }, QuestTextFormatter.StepLines(cache, Quest(cache, 145), Placement));

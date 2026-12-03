@@ -3312,8 +3312,8 @@ How to keep it current:
 
 ### QuestCrawlerTests.cs
 - Covers: Game/Quests/QuestCrawler
-- Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards; rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped; start locks are the flags every opening line fails on, never one the quest grants itself or only some opening lines check; a marker a quest sets and reads back is no quest, a quest gated on another one is, and the marker names its quest (StepFlags).
-- Why: reports paradigm-20260925-123004, -20261011-230844, Crash-20261114-072453; user, 2026-10-17; user, 2026-12-02 (an alignment path shuts the other two).
+- Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards; rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped; start locks are the flags every opening line fails on, never one the quest grants itself or only some opening lines check; a marker a quest sets and reads back is no quest, a quest gated on another one is, and the marker names its quest (StepFlags); a quest whose flag only marks it done (NagaQuest) awards no ability, its exp is the reward.
+- Why: reports paradigm-20260925-123004, -20261011-230844, Crash-20261114-072453; user, 2026-10-17; user, 2026-12-02 (an alignment path shuts the other two; NagaQuest is no reward).
 
 ### QuestEditRowViewModelTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestEditRowViewModel
@@ -3347,8 +3347,8 @@ How to keep it current:
 
 ### QuestFlagWalkthroughTests.cs
 - Covers: Game/Quests/QuestScriptLine, QuestFlagIndex, QuestFlagWalkthroughBuilder
-- Checks: script-line parsing (command, roll band, level); table columns; steps in words (settled versus raw); ordering; a check after the line's own change; drawn and random tables; NPC keywords.
-- Why: Quest Flag Steps window correctness.
+- Checks: script-line parsing (command, roll band, level); table columns; steps in words (settled versus raw); ordering; a check after the line's own change; drawn and random tables; NPC keywords; an Anomaly monster's death script reads as its kill.
+- Why: Quest Flag Steps window correctness; user, 2026-12-02 (Corwick's Job's kills).
 
 ### QuestFlagsSectionViewModelTests.cs
 - Covers: ViewModels/GameData/Tables/QuestFlagsSectionViewModel
@@ -3387,13 +3387,13 @@ How to keep it current:
 
 ### QuestTextFormatterTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter
-- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items split out as chips; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's.
-- Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign).
+- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an Anomaly monster's own script other than its dialogue drafts as its kill, and a guide naming a kill's drop has it marked as given; a kill target a room command summons, through another monster's script too, leads with that command; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's.
+- Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign; item chips open the item's record).
 
 ### QuestTickMigrationTests.cs
-- Covers: ViewModels/CharacterWorkshop/QuestTickMigration, QuestTextFormatter.CheckboxMoves
-- Checks: ticks follow their steps after kill lines were inserted; unchanged and user-written lists untouched; runs once; waits for game data.
-- Why: v9 tick migration.
+- Covers: ViewModels/CharacterWorkshop/QuestTickMigration, QuestTextFormatter.CheckboxMoves, QuestStepGraph's ask read straight off an NPC's keyword block
+- Checks: ticks follow their steps after kill lines were inserted, and after an NPC's keyword block naming the step's own block gave a step its ask (Anomaly's Archmage's Release) or an Anomaly monster's death script gave one a kill line; unchanged and user-written lists untouched; runs once; waits for game data.
+- Why: v9 tick migration; user, 2026-12-02 (Anomaly's naga tail hand-in had no NPC or room).
 
 ### RadioGroupScopeTests.cs
 - Covers: Controls/RadioGroupScope (ToThisView, Release), and every view or window under Views/ whose XAML names a radio group

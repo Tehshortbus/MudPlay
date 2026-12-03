@@ -136,6 +136,12 @@ public static class AbilityNames
         return abilityId > 0 ? $"Ability {abilityId}" : null;
     }
 
+    // Whether the id is an ability the engine itself acts on (Smash, Meditate,
+    // GrantThievery) rather than a quest's own progress flag: a named code outside the
+    // quest-flag block 191..400. A set's own high flags (Anomaly's 3000s) are unnamed.
+    public static bool IsEngineAbility(int abilityId) =>
+        _names.ContainsKey(abilityId) && abilityId is < 191 or > 400;
+
     // Render an ability id as a label. Unknown codes come back as "Unknown({id})"
     // instead of null so view bindings always have something to display.
     public static string FormatId(int abilityId)

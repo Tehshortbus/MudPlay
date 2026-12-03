@@ -1,14 +1,14 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.210.7**
+> **Version 3.210.16**
 >
-> - Quest Status opens at a size that fits it; Available quest exp sits beside the shelf bar
-> - Quest steps show what they hand over, in shipped and edited guides too
-> - A quest reward that differs by class shows your class's item (Good 4's cloak)
-> - Items and stats you receive share one chip colour, apart from commands
-> - A step's room no longer reads "no route" where a walk would find a way
-> - Game Data → Quest Flags says what each flag is to the quests and places NPC lines
+> - Quest steps reached by asking an NPC now name the ask and the NPC's room (naga tail hand-in)
+> - Drafted quests no longer drop steps an NPC's keyword leads straight to (Archmage's Release)
+> - Anomaly quest kills that hand over an item read as kills, with where the monster is (Corwick's Job)
+> - A kill line says the room command that summons its monster (`lift latch`, `enter portal`)
+> - Item chips on quest steps open the item's record; kill drops and source chests are chips too
+> - A quest whose only reward is exp no longer lists its quest flag as the reward
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

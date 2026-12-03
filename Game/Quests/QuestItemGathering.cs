@@ -122,8 +122,7 @@ internal static class QuestItemGathering
     // runs a command-less step.
     private static IEnumerable<int> Kills(GameDataCache cache, QuestStep s) =>
         s.Droppers is { Count: > 0 } droppers ? droppers
-        : s.Command is not null ? Enumerable.Empty<int>()
-        : QuestDeathSpells.KilledAt(cache, s.Location);
+        : QuestDeathSpells.KilledAt(cache, s);
 
     private static QuestStep? SourceStep(GameDataCache cache, int order, int item, ItemSourceIndex? givers, MonsterDropIndex? drops)
     {
