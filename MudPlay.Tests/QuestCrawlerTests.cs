@@ -902,12 +902,17 @@ public sealed class QuestCrawlerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("goodability -51 3154:giveability 200 1:minlevel 15", AlignmentBucket.Good)]
-    [InlineData("evilaligned -50 839:goodability 29 839:giveability 200 1:minlevel 15", AlignmentBucket.Neutral)]
-    public void Crawl_GoodAbilityGate_ReadsAsGoodAligned(string chain, AlignmentBucket expected)
+    [InlineData("goodability -51 3154:giveability 200 1:minlevel 15", 2, AlignmentBucket.Good)]
+    [InlineData("evilaligned -50 839:goodability 29 839:giveability 200 1:minlevel 15", 2, AlignmentBucket.Neutral)]
+    [InlineData("goodability -51 3154:giveability 200 1:minlevel 15", 1, null)]
+    [InlineData("evilaligned -50 839:goodability 29 839:giveability 200 1:minlevel 15", 1, AlignmentBucket.Evil)]
+    public void Crawl_GoodAbilityGate_ReadsAsGoodAligned_OffStock(string chain, int legit, AlignmentBucket? expected)
     {
-        // The engine reads goodability as goodaligned: its first number is an evil-points
-        // ceiling, no ability the quest touches.
+        // Off Stock (Info's Legit 2) goodability is goodaligned, as Anomaly's engine reads it:
+        // its first number is an evil-points ceiling, no ability the quest touches. Stock's
+        // engine passes over the word, so there it gates nothing.
+        Directory.CreateDirectory(Path.Combine(_root, "test-set"));
+        File.WriteAllText(Path.Combine(_root, "test-set", "Info.json"), $$"""[ { "Legit": {{legit}} } ]""");
         CrawledQuest q = Assert.Single(QuestCrawler.Crawl(CacheWithTbInfo(chain), classId: null));
         Assert.Equal(200, q.Flag);
         Assert.Equal(expected, q.RequiredAlignment);

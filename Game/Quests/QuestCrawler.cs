@@ -133,7 +133,8 @@ public static class QuestCrawler
 
         // Pass 5: which alignment (if any) each flag's quest gates on — the Quest tab's
         // Evil/Neutral/Good checkboxes filter on this.
-        IReadOnlyDictionary<int, AlignmentBucket> flagAlignments = DetectFlagAlignments(rawChains);
+        IReadOnlyDictionary<int, AlignmentBucket> flagAlignments =
+            DetectFlagAlignments(rawChains, readsGoodability: cache.ActiveRealm != RealmType.Stock);
 
         // Pass 6: alignment "check" helper flags (GoodCheck/NeutralCheck/EvilCheck — 216/217/218
         // in Paradigm) — sub-markers granted only inside an alignment quest chain, never quests
@@ -303,10 +304,10 @@ public static class QuestCrawler
     }
 
     // The alignment each flag's quest requires, read from the goodaligned/evilaligned
-    // gate directives on the chains that build it. Anomaly's engine also reads goodability
-    // as goodaligned (its first number an evil-points ceiling, not an ability), so it gates
-    // the same way; Stock's passes over the word, whose only Stock uses are the pledge lines
-    // of the alignment ladders below. A chain gating good-only is Good, evil-only is Evil,
+    // gate directives on the chains that build it. Off Stock (readsGoodability) a
+    // goodability is read as goodaligned (its first number an evil-points ceiling, not an
+    // ability): Anomaly's engine enforces it; Stock's passes over the word, as
+    // QuestStepGraph.WithAlignment reads it too. A chain gating good-only is Good, evil-only is Evil,
     // and one bracketed by BOTH (a "not too good, not too evil" neutral range) is Neutral —
     // using only which gate types appear, never their thresholds. A flag is tagged only when
     // every chain that gives it is gated the same way: Blood Champ's chalice (flag 130) goes
@@ -315,7 +316,7 @@ public static class QuestCrawler
     // canonical Good/Neutral/Evil alignment ladders, forced to their known bucket whenever
     // any chain of theirs is gated. A flag with no tag is absent from the map (not
     // alignment-restricted).
-    private static Dictionary<int, AlignmentBucket> DetectFlagAlignments(IReadOnlyList<string> rawChains)
+    private static Dictionary<int, AlignmentBucket> DetectFlagAlignments(IReadOnlyList<string> rawChains, bool readsGoodability)
     {
         var gated = new Dictionary<int, HashSet<AlignmentBucket>>();
         var open = new HashSet<int>();
@@ -329,7 +330,8 @@ public static class QuestCrawler
                 if (p.Length == 0) continue;
                 switch (p[0].ToLowerInvariant())
                 {
-                    case "goodaligned" or "goodability": hasGood = true; break;
+                    case "goodaligned": hasGood = true; break;
+                    case "goodability" when readsGoodability: hasGood = true; break;
                     case "evilaligned": hasEvil = true; break;
                     case "giveability" or "addability" when p.Length >= 2 && int.TryParse(p[1], out int f):
                         flags.Add(f);

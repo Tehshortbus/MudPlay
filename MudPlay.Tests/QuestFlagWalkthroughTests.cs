@@ -154,10 +154,11 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
             [11] = new[] { new RoomKey(1, 100) },
         };
 
-    private GameDataCache NewCache()
+    private GameDataCache NewCache(string? infoJson = null)
     {
         string dir = Path.Combine(_root, "alpha");
         Directory.CreateDirectory(dir);
+        if (infoJson is not null) File.WriteAllText(Path.Combine(dir, "Info.json"), infoJson);
         File.WriteAllText(Path.Combine(dir, "Monsters.json"), MonstersJson);
         File.WriteAllText(Path.Combine(dir, "Spells.json"), SpellsJson);
         File.WriteAllText(Path.Combine(dir, "Rooms.json"), RoomsJson);
@@ -170,9 +171,9 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
         return cache;
     }
 
-    private QuestFlagWalkthrough Walk(int flag = Flag)
+    private QuestFlagWalkthrough Walk(int flag = Flag, string? infoJson = null)
     {
-        GameDataCache cache = NewCache();
+        GameDataCache cache = NewCache(infoJson);
         return QuestFlagWalkthroughBuilder.Build(new QuestFlagIndex(cache), cache, flag, MonsterRooms);
     }
 
@@ -414,13 +415,23 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
     }
 
     [Fact]
-    public void Step_GoodAbilityGate_IsQuotedAsAnAlignmentCheck()
+    public void Step_GoodAbilityGate_IsQuotedAsAnAlignmentCheck_OffStock()
     {
-        // The engine reads goodability as goodaligned, so the -51 is an alignment threshold
-        // to quote as written, not an ability the line checks.
-        QuestFlagStepEntry step = Walk(395).Steps.Single();
+        // Off Stock goodability is goodaligned, as Anomaly's engine reads it, so the -51 is an
+        // alignment threshold to quote as written, not an ability the line checks.
+        QuestFlagStepEntry step = Walk(395, """[ { "Legit": 2 } ]""").Steps.Single();
 
         Assert.Equal(new[] { "Alignment, as the script writes it: goodability -51" }, Needs(step));
+    }
+
+    [Fact]
+    public void Step_GoodAbilityGate_OnStock_IsNoAlignmentCheck()
+    {
+        // Stock's engine passes over the word, so it is quoted like any step it doesn't act on.
+        QuestFlagStepEntry step = Walk(395, """[ { "Legit": 1 } ]""").Steps.Single();
+
+        Assert.DoesNotContain(Needs(step), n => n.StartsWith("Alignment", StringComparison.Ordinal));
+        Assert.Contains(step.Also, l => l.Contains("goodability -51 3005", StringComparison.Ordinal));
     }
 
     [Fact]

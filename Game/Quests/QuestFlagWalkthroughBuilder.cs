@@ -69,12 +69,15 @@ public static class QuestFlagWalkthroughBuilder
             foreach (QuestFlagLine caller in chain.Skip(1)) changingTables.Add(caller.Textblock);
         }
 
+        // Off Stock a goodability is read as the alignment guard it is (QuestStepGraph.WithAlignment).
+        bool readsGoodability = cache.ActiveRealm != RealmType.Stock;
+
         // Readings that say the same thing fold into one entry, keeping the first one's place.
         List<List<Described>> groups = new();
         Dictionary<string, List<Described>> byKey = new(StringComparer.Ordinal);
         foreach ((QuestFlagLine line, List<QuestFlagLine> chain) in readings)
         {
-            Described d = Describe(line, chain, flag, index, names, changingTables);
+            Described d = Describe(line, chain, flag, index, names, changingTables, readsGoodability);
             if (!byKey.TryGetValue(d.Key, out List<Described>? group))
             {
                 byKey[d.Key] = group = new List<Described>();
@@ -212,7 +215,7 @@ public static class QuestFlagWalkthroughBuilder
     // one's steps up to its draw run first, so they are read in front of the line's own.
     private static Described Describe(
         QuestFlagLine line, List<QuestFlagLine> chain, int flag, QuestFlagIndex index,
-        QuestScriptNames names, HashSet<int> changingTables)
+        QuestScriptNames names, HashSet<int> changingTables, bool readsGoodability)
     {
         List<QuestScriptStep> steps = new();
         for (int i = 0; i < chain.Count; i++)
@@ -413,10 +416,11 @@ public static class QuestFlagWalkthroughBuilder
                     AddOnce(Checks().Monsters, $"{names.Monster(monster)} (monster {Id(monster)}) in the room");
                     break;
                 // The threshold's meaning isn't settled, so the step is quoted; its trailing
-                // number is the refusal message and is left off. Anomaly's engine reads
-                // goodability as goodaligned, and its first number is no ability
-                // (GAME_MECHANICS; Stock's passes over the word).
-                case "goodaligned" or "goodability" or "evilaligned" when step.Args.Count > 0:
+                // number is the refusal message and is left off. Off Stock goodability is
+                // goodaligned, and its first number is no ability (GAME_MECHANICS); Stock's
+                // engine passes over the word, so there it is quoted like any other.
+                case "goodaligned" or "evilaligned" when step.Args.Count > 0:
+                case "goodability" when readsGoodability && step.Args.Count > 0:
                     AddOnce(Checks().Alignment, $"{step.Verb} {step.Args[0]}");
                     break;
 
