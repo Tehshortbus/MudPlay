@@ -21,6 +21,8 @@ public sealed class CombatLineDisplayFilterTests
         public CombatLineDisplayFilter Filter { get; }
         public List<string> Party { get; } = new() { "Raine" };
         public HashSet<string> Players { get; } = new(StringComparer.OrdinalIgnoreCase) { "Bob" };
+        // The monsters the room's roster lists, by their shown and their record names.
+        public List<string> RoomMonsters { get; } = new();
         public bool Unrecognized { get; set; }
         // The realm's death rows, as RealmEventLines reads them from the game data.
         public HashSet<string> DeathTexts { get; } = new() { "The giant rat falls to the ground with a tortured squeak." };
@@ -29,7 +31,8 @@ public sealed class CombatLineDisplayFilterTests
         {
             DefaultPatterns.Seed(Router);
             Feed = new ServerFeed(Router);
-            Filter = new CombatLineDisplayFilter(Router, () => Party, Players.Contains, () => Unrecognized, DeathTexts.Contains);
+            Filter = new CombatLineDisplayFilter(Router, () => Party, Players.Contains, () => Unrecognized, DeathTexts.Contains,
+                () => RoomMonsters);
             Filter.SetHidden(hidden);
             Feed.Emulator.FinishedRowFate = Filter.TakeRowFate;
             Feed.Emulator.HeldRowHidden = Filter.HeldRowHidden;
@@ -145,6 +148,22 @@ public sealed class CombatLineDisplayFilterTests
 
         Assert.DoesNotContain("The zombie bludgeons you for 8 damage!", h.Screen());
         Assert.Contains("The river glitters at you!", h.Screen());
+    }
+
+    // A monster that attacks on sight swings as we walk in, before *Combat Engaged*.
+    // Report paradigm-20261203-150113: these showed while every later miss was hidden.
+    [Fact]
+    public void AMissOnUsBeforeOurFight_IsHidden_WhenTheRoomListsTheMonster()
+    {
+        using Harness h = new(CombatLineCategory.MonsterMissesOnYou);
+        h.RoomMonsters.AddRange(new[] { "large lashworm", "lashworm", "big filthbug", "filthbug" });
+
+        h.Say("The large lashworm lunges at you!", Cyan);
+        h.Say("The big filthbug swipes at you with its claws!", Cyan);
+        h.Say("The giant rat lunges at you!", Cyan);
+
+        Assert.Equal(new[] { "The giant rat lunges at you!" }, h.Screen());
+        Assert.Contains("MonsterMissesOnYou 2", h.Filter.Summary());
     }
 
     [Fact]

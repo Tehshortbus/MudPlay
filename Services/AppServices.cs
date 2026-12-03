@@ -5627,6 +5627,10 @@ public sealed class AppServices
             isPlayer: name => Players.Find(name) is not null,
             lastLineUnrecognized: () => MessageCandidateWatcher.LastLineUnrecognized,
             isDeathText: text => RealmEvents.IsDeath(text, out _),
+            roomMonsterNames: () => RoomClassifier.Current?.Entities
+                .Where(e => e.Kind == Game.Combat.EntityKind.Monster)
+                .SelectMany(e => new[] { e.RawName, e.ResolvedName })
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [],
             log: Log);
         MessageCandidateWatcher.ReadsForDisplay = () => CombatLineDisplay.ReadsUnknownLines;
         Profile.ProfileLoaded += _ => ReadHiddenCombatLines();
