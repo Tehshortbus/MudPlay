@@ -1360,8 +1360,9 @@ public sealed class QuestRunner
         string way = loop is null
             ? $"hunting {Droppers(hunt)} for it round {Ground(hunt)} ({Odds(hunt)})"
             : $"farming {FarmDroppers(loop)} for it on the loop '{loop.Name}' ({loop.DropPercent}% a kill)";
+        string why = HuntWhy(hunt, purpose);
         _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
-            $"{HuntWhy(hunt, purpose)}: {way}, "
+            $"{char.ToUpperInvariant(why[0])}{why[1..]}: {way}, "
             + $"at most {_huntMaxKills} kills or {_huntWindow.TotalMinutes:0} minutes{(hunt.Count > 1 ? " for each" : string.Empty)}."));
         HuntNext();
     }

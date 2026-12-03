@@ -284,8 +284,9 @@ public sealed class QuestSectionViewModelTests : IDisposable
             Assert.All(unread.Quests.Single(c => c.Flag == 320).Steps.Where(r => r.IsCheckable), r => Assert.False(r.IsChecked));
 
         Carry("");
+        int serverSays = 0;
         using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(), inventory, Held,
-            serverFlag: _ => 0);
+            serverFlag: _ => serverSays);
         bool[] Ticks() => vm.Quests.Single(c => c.Flag == 320).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
         Assert.Equal(new[] { false, false, false, false, false }, Ticks());
 
@@ -303,6 +304,12 @@ public sealed class QuestSectionViewModelTests : IDisposable
         Carry("thorn ring, ");
         Assert.Equal(new[] { true, true, true, false, false }, Ticks());
         Assert.Null(character.QuestLog?.SingleOrDefault(p => p.Flag == 320)?.CheckedSteps);   // none of them the player's own tick
+
+        // The last step's hand-in changes the pack before the list is rebuilt for the flag: the server's
+        // word is already 2, and nothing is unticked for the moment in between.
+        serverSays = 2;
+        Carry("");
+        Assert.Equal(new[] { true, true, true, true, true }, Ticks());
 
         character.QuestLog = new List<QuestProgress> { new(320, 0) { FlagValue = 2 } };
         vm.QuestAlignGood = true;                                            // a rebuild, as a flag read brings

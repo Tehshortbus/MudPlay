@@ -521,13 +521,16 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         int? complete = def.CompleteValueOverride ?? q.CompleteValue;
         IReadOnlySet<int>? Proven()
         {
-            // The value on record for the quest (or tier); else, for a quest not begun, a
-            // read of 0 or the server's own word that it is at 0. The ability package
-            // lists only what is granted, so a quest not begun is in no read of it: 0
-            // proves no step, but lets the pack show what is fetched.
+            // A quest's first tier goes by the server's own word when it has one. It is
+            // the latest there is: the value on record reaches this list only when it is
+            // rebuilt, and a hand-in changes the pack first. It also says 0 for a quest
+            // not begun, which the ability package lists nowhere (it holds only what is
+            // granted): 0 proves no step, but lets the pack show what is fetched. Without
+            // that word, the value on record, or a read of 0.
             QuestProgress now = GetOrCreateProgress(q.Flag, q.Step);
-            bool notBegun = q.BandOrdinal <= 1 && (FlagRead(q.Flag) is { Value: 0 } || _serverFlag?.Invoke(q.Flag) == 0);
-            if ((now.FlagValue ?? (notBegun ? 0 : null)) is not int stage) return null;
+            bool first = q.BandOrdinal <= 1;
+            int? server = first ? _serverFlag?.Invoke(q.Flag) : null;
+            if ((server ?? now.FlagValue ?? (first && FlagRead(q.Flag) is { Value: 0 } ? 0 : null)) is not int stage) return null;
             return written && complete is > 0 && stage >= complete
                 ? Enumerable.Range(0, proofs.Count).ToHashSet()
                 : WithWaySeen((q.Flag, q.Step), stage, proofs, proofs.Proven(stage, _held));
