@@ -160,7 +160,7 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<ToolbarButtonItem> ToolbarItems { get; } = new();
 
     // File → Quick Connect target. Wins over ResolveActiveBbs once set;
-    // cleared when the user picks a (different) BBS via Settings → BBS + Display, or
+    // cleared when the user picks a (different) BBS via Settings → BBS + Status Bar, or
     // when a new profile loads.
     private (string Host, int Port)? _quickConnectTarget;
 
@@ -1080,7 +1080,7 @@ public partial class MainWindowViewModel : ObservableObject
         // Forward DisplayConfig.FontSize changes to TerminalFontSize so the
         // bound TerminalControl re-renders when Settings → General changes
         // the font live. Also resize the live scrollback when ScrollbackLines
-        // (Settings → BBS + Display) moves.
+        // (Settings → BBS + Status Bar) moves.
         AppServices.Current.Display.PropertyChanged += OnDisplayChanged;
 
         // Seed the Game Data menu's set list. Rebuild on every
@@ -1162,7 +1162,7 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.SetTerminalNotice(
             text => Avalonia.Threading.Dispatcher.UIThread.Post(
                 () => WriteTerminalStatus(text, TerminalStatusKind.Notice)));
-        // Let non-main surfaces (Settings → BBS + Display) open the Profile Management window.
+        // Let non-main surfaces (Settings → BBS + Status Bar) open the Profile Management window.
         AppServices.Current.SetOpenProfileManager(OpenProfileManager);
         AppServices.Current.SetStatusBarPreviewFactory(() => new ViewModels.StatusBar.StatusBarViewModel(this, preview: true));
         RebuildCombatProfilesMenu();
@@ -2754,9 +2754,9 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(Host) || Port <= 0)
         {
-            WriteTerminalStatus("[NO BBS SELECTED - OPEN SETTINGS > BBS + DISPLAY, PICK ONE, AND SAVE.]",
+            WriteTerminalStatus("[NO BBS SELECTED - OPEN SETTINGS > BBS + STATUS BAR, PICK ONE, AND SAVE.]",
                                 TerminalStatusKind.Error);
-            AppServices.Current.Log.Warn("Connect", "No active BBS — open Settings → BBS + Display first.");
+            AppServices.Current.Log.Warn("Connect", "No active BBS — open Settings → BBS + Status Bar first.");
             return;
         }
         AppServices.Current.BuildDeferredGameData("connecting to the game");
@@ -4995,7 +4995,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (BbsToSaveUnder(selectedBbs) is not { } bbs)
         {
             ShowInfoDialog("Save profile",
-                "Add a BBS first (Settings → BBS + Display). Profiles are saved under a BBS.");
+                "Add a BBS first (Settings → BBS + Status Bar). Profiles are saved under a BBS.");
             return;
         }
         if (await NameAndSaveAsync(bbs,
@@ -5091,7 +5091,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (BbsToSaveUnder(selectedBbs) is not { } bbs)
         {
             ShowInfoDialog("Save profile",
-                "Add a BBS first (Settings → BBS + Display). Profiles are saved under a BBS.");
+                "Add a BBS first (Settings → BBS + Status Bar). Profiles are saved under a BBS.");
             return;
         }
         await NameAndSaveAsync(bbs, note: null);
@@ -5707,10 +5707,16 @@ public partial class MainWindowViewModel : ObservableObject
 
     // Per-kind accent brushes for the Favorites flyout names — matched to the
     // CURRENT NAV per-engine colours (goto/walk-to = cyan-blue, loop = green,
-    // auto-lair = amber) so the menu reads the same as the map + rail.
-    private static readonly IBrush GotoFavBrush = new SolidColorBrush(Color.Parse("#5FB3D9"));
-    private static readonly IBrush LoopFavBrush = new SolidColorBrush(Color.Parse("#7AB870"));
-    private static readonly IBrush LairFavBrush = new SolidColorBrush(Color.Parse("#D4A24C"));
+    // auto-lair = amber) so the menu reads the same as the map + rail. They are the
+    // palette's own brushes, so they follow the app theme.
+    private static readonly IBrush GotoFavBrush = PaletteBrush("AccentCyanBrush");
+    private static readonly IBrush LoopFavBrush = PaletteBrush("AccentGreenBrush");
+    private static readonly IBrush LairFavBrush = PaletteBrush("AccentAmberBrush");
+
+    private static IBrush PaletteBrush(string key) =>
+        Avalonia.Application.Current?.TryGetResource(key, null, out object? value) == true && value is IBrush brush
+            ? brush
+            : Brushes.Gray;
 
     // Rebuild the flyout: starred GOTO rooms (walk on click, blue), then
     // favourited loops (start the loop, green), then favourited auto-lair setups

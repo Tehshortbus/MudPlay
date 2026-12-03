@@ -210,16 +210,6 @@ public sealed partial class GeneralSectionViewModel : SettingsSectionViewModel
     // snapshot semantics as LoopNames.
     public ObservableCollection<string> AutoLairNames { get; } = new();
 
-    // Navigation-line appearance rows (Global tier — see NavLineDefaults). One row
-    // per map polyline; each edits colour + thickness. Built once, re-seeded from
-    // GlobalSettings on every LoadFromProfile, written back in Apply.
-    public ObservableCollection<NavLineStyleRowViewModel> NavLineRows { get; } = new();
-
-    // The terminal's 16 base colours: the standard ones, a scheme for a kind of
-    // colour blindness, or the user's own (Global tier). Seeded from GlobalSettings
-    // on every LoadFromProfile, written back in Apply; the terminal repaints off
-    // GlobalSettingsChanged.
-    public TerminalColorsEditorViewModel TerminalColors { get; }
 
     // ----- Terminal font (char-tier) -----
     // Font family + size the terminal canvas renders with. Both used to live in
@@ -358,30 +348,8 @@ public sealed partial class GeneralSectionViewModel : SettingsSectionViewModel
             _profile.ProfileClosed -= OnProfileClosedExternally;
         });
 
-        foreach (NavLineKind kind in NavLineDefaults.All)
-            NavLineRows.Add(new NavLineStyleRowViewModel(kind, Dirty));
-        TerminalColors = new TerminalColorsEditorViewModel(Dirty);
-
         LoadFromProfile();
         _suppressDirty = false;
-    }
-
-    // Reset every nav-line colour + thickness to its factory default (NavLineDefaults).
-    // Marks dirty via the rows' change callbacks; Apply persists the cleared deltas.
-    [RelayCommand]
-    private void RestoreNavLineDefaults()
-    {
-        foreach (NavLineStyleRowViewModel row in NavLineRows)
-            row.ResetCommand.Execute(null);
-    }
-
-    // Build the Global-tier delta from the rows, or null when every line is default.
-    private NavLineStyles? SnapshotNavLines()
-    {
-        NavLineStyles styles = new();
-        foreach (NavLineStyleRowViewModel row in NavLineRows)
-            styles.Set(row.Kind, row.ToOverride());
-        return styles.IsEmpty ? null : styles;
     }
 
     public override void Apply()
@@ -488,14 +456,7 @@ public sealed partial class GeneralSectionViewModel : SettingsSectionViewModel
         // profile swaps rather than living on this character's tier.
         _profile.WriteDefaultProfileStartupAnimation(ShowStartupMudAnimation);
 
-        // Nav-line appearance is install-global — persist to GlobalSettings and Save.
-        // Save fires GlobalSettingsChanged, so the live map (NavigationViewModel
-        // listens) repaints with the new colours / thickness immediately.
-        _globalSettings.Current.NavLines = SnapshotNavLines();
-        // Terminal colours are install-global too; AppServices pushes them to the
-        // palette off the same GlobalSettingsChanged, and the terminal repaints.
-        _globalSettings.Current.TerminalColors = TerminalColors.ToSettings();
-        // Window snapping is install-global too; WindowSnapManager reads it live off
+        // Window snapping is install-global; WindowSnapManager reads it live off
         // the same GlobalSettings, so this is all the wiring the toggle needs.
         _globalSettings.Current.SnapWindows = SnapWindows;
         _globalSettings.Current.DrawWithGraphicsCard = DrawWithGraphicsCard;
@@ -578,13 +539,6 @@ public sealed partial class GeneralSectionViewModel : SettingsSectionViewModel
         // The splash is install-global — always reflect the Global default profile's
         // value, not the loaded profile's (possibly stale) copy of the field.
         ShowStartupMudAnimation = _profile.ReadDefaultProfileStartupAnimation();
-
-        // Nav-line appearance is Global-tier too — seed the rows from GlobalSettings
-        // (delta), not the loaded profile.
-        NavLineStyles? navLines = _globalSettings.Current.NavLines;
-        foreach (NavLineStyleRowViewModel row in NavLineRows)
-            row.Load(navLines?.Get(row.Kind));
-        TerminalColors.Load(_globalSettings.Current.TerminalColors);
 
         // Window snapping is Global-tier — reflect the live GlobalSettings value.
         SnapWindows = _globalSettings.Current.SnapWindows;

@@ -129,14 +129,14 @@
                                 Command="{Binding LoadRoomsMdCommand}"
                                 ToolTip.Tip="Point at the MegaMUD Rooms.md this loop was made with. Its room names carry their map/room numbers, which pin down the start room and named rooms the hashes alone can't."/>
                     </StackPanel>
-                    <Border IsVisible="{Binding NeedsRoomsMd}" Background="#33E0A040" CornerRadius="3" Padding="8,4">
+                    <Border IsVisible="{Binding NeedsRoomsMd}" Background="{StaticResource AccentAmberSoftBrush}" CornerRadius="3" Padding="8,4">
                         <TextBlock Classes="Value"
                                    Text="The file's name doesn't say where this loop starts, so its start room is only a guess from the room hash. Load the Rooms.md the loop was made with to pin it down."/>
                     </Border>
                     <ItemsControl ItemsSource="{Binding Problems}" IsVisible="{Binding HasProblems}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Classes="Value" Foreground="#E0A040" Text="{Binding StringFormat='⚠ {0}'}"/>
+                                <TextBlock Classes="Value" Foreground="{StaticResource AccentYellowBrush}" Text="{Binding StringFormat='⚠ {0}'}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -238,7 +238,7 @@
                             <CheckBox Grid.Column="16" Classes="Cell" IsChecked="{Binding RestHereMana, Mode=TwoWay}"
                                       ToolTip.Tip="Rest up here — rest until mana is back to its rest-max"/>
                             <Panel Grid.Column="17">
-                                <TextBlock Classes="Cell" Text="⚠" Foreground="#E05050"
+                                <TextBlock Classes="Cell" Text="⚠" Foreground="{StaticResource AccentRedBrush}"
                                            IsVisible="{Binding Unreachable}"
                                            ToolTip.Tip="Verify found no route onward from this room — set a different room on this step or the next."/>
                                 <TextBlock Classes="Cell" Text="ⓘ"
@@ -268,9 +268,9 @@
             </ListBox>
 
             <Panel Grid.Row="3">
-                <TextBlock Classes="Value" Text="{Binding Status}" Foreground="#E0A040"
+                <TextBlock Classes="Value" Text="{Binding Status}" Foreground="{StaticResource AccentYellowBrush}"
                            IsVisible="{Binding !StatusIsGood}"/>
-                <TextBlock Classes="Value" Text="{Binding Status}" Foreground="#60C060"
+                <TextBlock Classes="Value" Text="{Binding Status}" Foreground="{StaticResource AccentGreenBrush}"
                            IsVisible="{Binding StatusIsGood}"/>
             </Panel>
 
@@ -289,7 +289,7 @@
                             IsVisible="{Binding DisplayOnMap}"/>
                     <TextBlock Classes="Value" Text="MudPlay conversion" FontSize="11" VerticalAlignment="Center"
                                IsVisible="{Binding DisplayOnMap}"/>
-                    <TextBlock Classes="Value" Text="✕ recorded step can't be followed" FontSize="11" Foreground="#FF3B3B"
+                    <TextBlock Classes="Value" Text="✕ recorded step can't be followed" FontSize="11" Foreground="{StaticResource AccentRedBrush}"
                                VerticalAlignment="Center" IsVisible="{Binding DisplayOnMap}"/>
                 </StackPanel>
                 <TextBlock Grid.Column="2" Classes="Value" VerticalAlignment="Center"

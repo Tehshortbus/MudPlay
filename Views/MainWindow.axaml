@@ -448,7 +448,7 @@
         </Border>
 
         <!-- ============ Status bar ============ -->
-        <!-- One or more rows the user lays out in Settings → BBS + Display. The
+        <!-- One or more rows the user lays out in Settings → BBS + Status Bar. The
              default is a single row: engine chip and location on the left, the
              looked-at target in the middle, ticks and the connection light on the
              right. -->

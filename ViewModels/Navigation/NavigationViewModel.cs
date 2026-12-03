@@ -31,6 +31,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         RoomInfo = new RoomInfoViewModel(services);
+        _roomInfoFollow = new RoomInfoFollow(RoomInfo.Show, () => MapRecenterHoldSeconds, () => IsRoomInfoExpanded);
 
         // Seed the nav-line appearance from the Global settings and stay live off
         // it — a Settings → General Apply raises GlobalSettingsChanged and repaints
@@ -340,6 +341,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         _gotoFilterDebounce?.Stop();
         _whereHighlightPump?.Stop();
         _leaderRouteTimer?.Stop();
+        _roomInfoFollow.Stop();
         _services.Settings.GlobalSettingsChanged -= OnGlobalSettingsChanged;
         _services.RoomTracker.StateChanged -= OnTrackerStateChanged;
         _services.Recovery.TierChanged    -= OnRecoveryTierChanged;
@@ -1322,6 +1324,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     partial void OnCurrentRoomKeyChanged(RoomKey? value)
     {
         AdvanceLeaderRoute(value);
+        FollowPlayerInRoomInfo(value);
         // Don't recompute the armed goto/search preview on every room while a loop
         // or auto-lair is running. That recompute is an uncached full-graph BFS plus
         // a full-map repaint, and the loop is round-trip-driven on this same UI
@@ -1728,6 +1731,19 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isGotoExpanded;
     [ObservableProperty] private bool _isLoopsExpanded;
     [ObservableProperty] private bool _isRoomInfoExpanded;
+
+    // ROOM INFO follows the player; a room picked by hand holds it for the map's
+    // recentre hold (RoomInfoFollow).
+    private readonly RoomInfoFollow _roomInfoFollow;
+
+    private void FollowPlayerInRoomInfo(RoomKey? here) => _roomInfoFollow.PlayerMoved(here);
+
+    partial void OnIsRoomInfoExpandedChanged(bool value)
+    {
+        if (value) _roomInfoFollow.PanelOpened();
+    }
+
+    private void ShowInRoomInfo(RoomKey key) => _roomInfoFollow.Picked(key);
 
     public bool HasQueuedDestination => QueuedDestination is not null;
 
@@ -3549,8 +3565,8 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         // Any left-click refreshes the ROOM INFO panel's contents (it's informational
         // and doesn't consume the click), but never forces the panel open — its expand
         // state is the user's to set. Collapsed stays collapsed; when the user expands
-        // it, it already shows the last-clicked room.
-        RoomInfo.Show(key);
+        // it, it shows the clicked room, unless its hold has run out since.
+        ShowInRoomInfo(key);
 
         // A Create/Edit Loop dialog open elsewhere can capture map clicks to build its
         // waypoint list; when one does, the click is consumed here so it doesn't also
@@ -3666,7 +3682,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         if (_services.RoomGraph.GetRoom(key) is null) return;
         SelectedRoomKey = key;
         JumpTo(key);
-        RoomInfo.Show(key);
+        ShowInRoomInfo(key);
         IsRoomInfoExpanded = true;
     }
 

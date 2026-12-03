@@ -183,11 +183,12 @@ public sealed class RadioGroupScopeTests
 
     // Radios a template makes are built only once their view is in a window, after
     // the constructor has run, so ToThisView can't rename them. These are reviewed:
-    // neither is a pair bound to one bool and its inverse.
+    // none is a pair bound to one bool and its inverse.
     private static readonly string[] TemplatedGroups =
     {
         "MonsterIntelWindow.axaml: MiRoundsAttack",
-        "Settings/GeneralSectionView.axaml: TerminalColorScheme",
+        "Settings/DisplaySectionView.axaml: AppTheme",
+        "Settings/DisplaySectionView.axaml: TerminalColorScheme",
     };
 
     // Every view or window that names a radio group outside a template scopes it,

@@ -395,7 +395,7 @@ public sealed class SysopGotoManager
         bool stopped = _landedElsewhere($"sys goto '{keyword}' landed in '{landed}', not {key}");
         _writeStatus($"[Sys goto '{keyword}' landed in {landed}, but your Sys Goto table says {expected} ({key}). "
             + (stopped ? "Navigation stopped. " : string.Empty)
-            + "Correct its room in Settings → BBS + Display.]");
+            + "Correct its room in Settings → BBS + Status Bar.]");
     }
 
     // True when a jump is fired but its landing hasn't been confirmed yet — surfaced

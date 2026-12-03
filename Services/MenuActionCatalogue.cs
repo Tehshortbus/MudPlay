@@ -164,7 +164,8 @@ public static class MenuActionCatalogue
     {
         new("settings.general", "Settings: General", Kind.SettingsTab, "Settings tabs", Parameter: "general"),
         new("settings.toolbar", "Settings: Toolbar + Shortcuts", Kind.SettingsTab, "Settings tabs", Parameter: "toolbar"),
-        new("settings.bbs", "Settings: BBS + Display", Kind.SettingsTab, "Settings tabs", Parameter: "bbs"),
+        new("settings.bbs", "Settings: BBS + Status Bar", Kind.SettingsTab, "Settings tabs", Parameter: "bbs"),
+        new("settings.display", "Settings: Display", Kind.SettingsTab, "Settings tabs", Parameter: "display"),
         new("settings.health", "Settings: Health", Kind.SettingsTab, "Settings tabs", Parameter: "health"),
         new("settings.spells", "Settings: Spells + Ailments", Kind.SettingsTab, "Settings tabs", Parameter: "spells"),
         new("settings.combat", "Settings: Combat", Kind.SettingsTab, "Settings tabs", Parameter: "combat"),

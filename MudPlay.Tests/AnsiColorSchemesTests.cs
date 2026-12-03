@@ -108,4 +108,17 @@ public sealed class AnsiColorSchemesTests
         Assert.Equal(new Dictionary<int, string> { [3] = "#F0E442", [9] = "#CC79A7" }, delta);
         Assert.True(AnsiColorSchemes.CustomColors(delta).SequenceEqual(colors));
     }
+
+    // The saved Background is drawn under every choice but Default, which stays black.
+    [Theory]
+    [InlineData(null, "#102030", null)]
+    [InlineData("Standard", "#102030", null)]
+    [InlineData("Deuteranopia", "#102030", 0x102030u)]
+    [InlineData("Custom", "#102030", 0x102030u)]
+    [InlineData("Custom", null, null)]
+    [InlineData("Custom", "navy", null)]
+    public void Background_IsTheUsersOwn_UnderAnyChoiceButDefault(string? scheme, string? hex, uint? expected)
+    {
+        Assert.Equal(expected, AnsiColorSchemes.Background(scheme, hex));
+    }
 }

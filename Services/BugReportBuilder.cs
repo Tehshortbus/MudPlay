@@ -207,7 +207,7 @@ public static class BugReportBuilder
             new("Monster observations (this character, newest first)", SafeSection(() => BuildMonsterObservations(svc))),
             new("Item overrides", SafeSection(() => BuildItemOverrides(svc))),
             new("Effective settings (resolved)", SafeSection(() => BuildEffectiveSettings(svc))),
-            new("Settings overrides (deltas, excluding BBS + Display)", SafeSection(() => BuildSettings(svc))),
+            new("Settings overrides (deltas, excluding BBS + Status Bar)", SafeSection(() => BuildSettings(svc))),
             new($"Tick timing (last {Game.TickTimingLog.Capacity} events, oldest first)", SafeSection(() => BuildTickTiming(svc))),
         ];
 
@@ -525,6 +525,7 @@ public static class BugReportBuilder
             ? Game.Map.SpellDisplayModes.Read(mapProfile).ToString() : "(no profile)");
         // What a colour in a screenshot or a "the red text" in a report really is.
         Kv(sb, "Terminal colours", svc.DescribeTerminalColors());
+        Kv(sb, "App theme", svc.DescribeAppTheme());
         Kv(sb, "Last update check", DescribeUpdate(svc));
         Kv(sb, "Next update check", svc.Update.NextAutoCheck is { } due
             ? due.ToString("yyyy-MM-dd HH:mm") : "(not scheduled)");
@@ -3424,7 +3425,7 @@ public static class BugReportBuilder
     }
 
     // Emit one settings tier's deltas as JSON, dropping any BBS / Display keys
-    // per the "everything except BBS + Display" scope. Those live in separate
+    // per the "everything except BBS + Status Bar" scope. Those live in separate
     // stores today (BbsProfileStore / DisplayConfig), so this is belt-and-
     // braces — the tab dictionary shouldn't contain them anyway.
     private static void AppendTier(StringBuilder sb, string label, Dictionary<string, JsonElement>? tier)

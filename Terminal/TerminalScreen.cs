@@ -43,7 +43,7 @@ public sealed class TerminalScreen
     // pushed in ScrollUp whenever the scroll region starts at the top of the
     // screen (the BBS-typical case — partial-region scrolls from vi-style apps
     // don't lose anything to history). Default capacity is
-    // ScrollbackBuffer.DefaultCapacity; Settings → BBS + Display's Scrollback
+    // ScrollbackBuffer.DefaultCapacity; Settings → BBS + Status Bar's Scrollback
     // (lines) resizes it live.
     public ScrollbackBuffer Scrollback { get; } = new();
 

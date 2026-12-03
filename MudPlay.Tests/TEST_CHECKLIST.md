@@ -70,13 +70,13 @@ How to keep it current:
 
 ### AnsiColorSchemesTests.cs
 - Covers: Terminal/AnsiColorSchemes
-- Checks: colour-blind schemes are 16 distinct opaque colours readable on black, with bold brighter. Saved scheme names parse; Custom lays user colours over the standard set; invalid custom entries are dropped; CustomDelta saves only the differences and round-trips.
-- Why: Settings → General colour-blind palettes.
+- Checks: colour-blind schemes are 16 distinct opaque colours readable on black, with bold brighter. Saved scheme names parse; Custom lays user colours over the standard set; invalid custom entries are dropped; CustomDelta saves only the differences and round-trips. The saved Background applies under every choice but Default.
+- Why: Settings → General colour-blind palettes and the background (user, 2026-12-03).
 
 ### AnsiPaletteBaseColorTests.cs
 - Covers: Terminal/AnsiPalette
-- Checks: redrawn base colours apply to foreground, background and bold-bright; the default fg/bg follow white and the backdrop stays black; 256-colour and true-colour cells are untouched; Changed fires only on a real change; a set that isn't 16 colours falls back to the standard set.
-- Why: only how an index is drawn may change, never the index itself.
+- Checks: redrawn base colours apply to foreground, background and bold-bright; the default fg/bg follow white and the backdrop stays black; 256-colour and true-colour cells are untouched; Changed fires only on a real change; a set that isn't 16 colours falls back to the standard set. A backdrop the user sets is drawn under untouched and named-black cells but not black text, and raises Changed only when it differs.
+- Why: only how an index is drawn may change, never the index itself; the user's background (user, 2026-12-03).
 
 ### AnsiPaletteCollection.cs
 - Test infrastructure.
@@ -88,6 +88,16 @@ How to keep it current:
 - Covers: Services/AppPaths (CopyMissing, FlattenDataSubfolder)
 - Checks: the legacy FujinTerm copy backfills only missing files and never overwrites; the 3.0–3.2 `Data/` subfolder is lifted to the app-folder root, merging without clobbering newer flat files.
 - Why: non-destructive upgrades from older installs.
+
+### AppThemeEditorViewModelTests.cs
+- Covers: ViewModels/Settings/AppThemeEditorViewModel, AppThemeColorRowViewModel
+- Checks: nothing saved is Dark and saves nothing; picking Light shows and saves its name; Custom starts from the theme on show and its rows can be edited; the user's own colours survive a switch away and back; Start from Light copies Light over them; showing a theme, or a row set under a built-in theme, is no edit.
+- Why: the application theme picker on Settings → Display (user, 2026-12-03).
+
+### AppThemePaletteTests.cs
+- Covers: Services/AppThemePalette, and Themes/Palette.axaml's keys
+- Checks: saved theme names parse (unknown is Dark); Dark is the palette as defined and Light sets every token; Custom lays the user's colours over Dark, leaving out bad values and unknown tokens; the Fluent variant follows the window background; Apply recolours the brushes in place (same instance), writes each Color, and drives the soft washes and severity brushes; Palette.axaml defines every token's Color and Brush.
+- Why: Dark / Light / Custom app themes (user, 2026-12-03). Recolouring the brush a window already holds is what lets open windows follow a switch.
 
 ### AreaRankingFilesSafetyTests.cs
 - Covers: Services/AreaRankingFiles path building (through Services/PathGuard)
@@ -1128,6 +1138,11 @@ How to keep it current:
 - Covers: Game/Map/DetourCombatHold
 - Checks: the deposit/sell detour holds combat only outside the loop's rooms, releases when the detour ends, never holds with the box off, holds for a whole lair detour.
 - Why: report paradigm-20260929-224330 (a deposit trip walked past monsters).
+
+### DisplaySectionViewModelTests.cs
+- Covers: ViewModels/Settings/DisplaySectionViewModel
+- Checks: the Conversation channel colours load from the character's Talk record, and saving writes them back into it without touching the Talk tab's other fields.
+- Why: the Display tab gathers how things look (user, 2026-12-03); the channel colours stay stored with the Talk settings, which two tabs now write.
 
 ### DisposingCacheTests.cs
 - Covers: Controls/DisposingCache (the text-layout cache of MapControl, ManaRegenChart and CellRunText).
@@ -3484,7 +3499,7 @@ How to keep it current:
 ### RadioGroupScopeTests.cs
 - Covers: Controls/RadioGroupScope (ToThisView, Release), and every view or window under Views/ whose XAML names a radio group
 - Checks: two copies of a view built while not attached to a window, their named radios bound to one bool and its inverse, both build (unscoped, Avalonia 12.0.2's shared group registry spun forever) and building and checking the second never writes into the first copy's model (unscoped, it does on 12.1.4 too, though its two flips can leave the first box where it started); within one copy the radios still exclude each other; a released copy is out of its group, so a box checked under its old name leaves its choice alone; every view or window naming a group outside a template calls ToThisView right after InitializeComponent, and the named groups inside templates are exactly the reviewed ones. Each test first checks the model did check its box. A box and its model are joined as a TwoWay binding joins them on the UI thread, by hand: an Avalonia binding off the thread owning the UI dispatcher only posts its update there, and which test thread owns it depends on test order. Each test runs on a fresh thread of its own, so a spin times out and fails only that test.
-- Why: report paradigm-20261019-095332: a Settings reopen while the closed window's section views were still uncollected froze the client.
+- Why: report paradigm-20261019-095332: a Settings reopen while the closed window's section views were still uncollected froze the client. The reviewed templated groups are the Monster Intel rounds choice and the Display tab's theme and terminal-colour choices.
 
 ### RankingStampTests.cs
 - Covers: Game/Simulation/RankingWorld, RankingWorldWatch, Services/RankingStampReader, MonsterOverlaySeedStore.StampOf, RankingCharacter, RankingCheck, RankingReach
@@ -3579,6 +3594,11 @@ How to keep it current:
 - Covers: Game/Remote/RemoteCommandCatalog.Help
 - Checks: the `@help <command>` wording that goes out on the wire ("Syntax - Description") for the commands whose behaviour it describes, `@auto-get`'s item forms among them; every line fits one telepath.
 - Why: @help accuracy is user-visible; the game truncates long telepaths.
+
+### RoomInfoFollowTests.cs
+- Covers: ViewModels/Navigation/RoomInfoFollow
+- Checks: with nothing picked the panel follows the player; a picked room holds through moves for the map's recentre hold, then the panel shows the player's room and follows again; a second pick restarts the hold; a hold of 0 keeps a pick until the next move; a collapsed panel builds nothing and opening it shows the latest room, or a pick made while collapsed; Stop cancels a hold in flight. Time runs on ManualTimers.
+- Why: ROOM INFO follows the current room, and a clicked room holds as the map holds a browsed view (user, 2026-12-03).
 
 ### SelfRemoteCommandTests.cs
 - Covers: Game/Remote/SelfRemoteCommand
@@ -4443,8 +4463,8 @@ How to keep it current:
 
 ### TerminalColorsEditorViewModelTests.cs
 - Covers: ViewModels/Settings/TerminalColorsEditorViewModel
-- Checks: standard colours save nothing; picking a scheme shows and saves its name; custom colours start from the shown scheme and can be edited; the user's own colours survive switching schemes; reset and restore.
-- Why: colour-blind schemes and keeping the user's custom colours.
+- Checks: standard colours save nothing; picking a scheme shows and saves its name; custom colours start from the shown scheme and can be edited; the user's own colours survive switching schemes; reset and restore. The background is black and fixed under Default, the user's own elsewhere (samples drawn on it), kept across a switch, and reset to black.
+- Why: colour-blind schemes and keeping the user's custom colours; the background (user, 2026-12-03).
 
 ### TerminalInputRoutingTests.cs
 - Covers: Controls/DialogKeyboardFallthrough.ShouldForwardKey, Services/TerminalInputRouter

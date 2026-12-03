@@ -181,7 +181,7 @@ public sealed partial class AppServices
     public void OpenProfileManager() => _openProfileManager?.Invoke();
 
     // A status bar that draws a layout with sample values, for the preview in
-    // Settings → BBS + Display. The bar's chip and connection light read the main
+    // Settings → BBS + Status Bar. The bar's chip and connection light read the main
     // VM's state, so the main VM makes it; null until it binds this.
     private Func<ViewModels.StatusBar.StatusBarViewModel>? _statusBarPreviewFactory;
     public void SetStatusBarPreviewFactory(Func<ViewModels.StatusBar.StatusBarViewModel> create) =>
@@ -1102,7 +1102,7 @@ public sealed partial class AppServices
     // Read by the Player Workshop's Character Info tab.
     public Game.AlignmentTracker Alignment { get; }
 
-    // Add / rename / remove a BBS's realms (Profile Management, Settings → BBS + Display).
+    // Add / rename / remove a BBS's realms (Profile Management, Settings → BBS + Status Bar).
     public RealmCatalog Realms { get; }
 
     // Drives the train stats screen to apply the saved CP plan. Wrapped
@@ -3195,13 +3195,16 @@ public sealed partial class AppServices
         Dialogs = new DialogService();
         Confirm = new ConfirmService(Dialogs);
         // Hydrate the live confirm mirror from Global tier now and on
-        // every subsequent global-settings save (Settings → BBS + Display's
+        // every subsequent global-settings save (Settings → BBS + Status Bar's
         // confirm checkboxes write to Global through this path).
         ApplyConfirmFromGlobalSettings();
         Settings.GlobalSettingsChanged += _ => ApplyConfirmFromGlobalSettings();
         // The terminal's 16 base colours follow the Global setting the same way.
         ApplyTerminalColorsFromGlobalSettings();
         Settings.GlobalSettingsChanged += _ => ApplyTerminalColorsFromGlobalSettings();
+        // And the look of the client's own windows.
+        ApplyAppThemeFromGlobalSettings();
+        Settings.GlobalSettingsChanged += _ => ApplyAppThemeFromGlobalSettings();
         // Log already set by ctor parameter — bootstrap log carries the
         // DataMigration entries from before AppServices was constructed.
         // Loopback control API. Constructed always, listening only while the
@@ -12701,7 +12704,7 @@ public sealed partial class AppServices
             : $"in {named}";
     }
 
-    // Says in the program log what the realm's hang-up penalty (Settings → BBS + Display)
+    // Says in the program log what the realm's hang-up penalty (Settings → BBS + Status Bar)
     // makes of a hang-up the client has just sent: the health settings', the PvP
     // response's, a Hangup-relationship monster's, or an @panic / @hangup /
     // @relog. Which side applies comes from what is already tracked, a fight
@@ -16902,7 +16905,7 @@ public sealed partial class AppServices
         AutoLair.TravelCostModel = BuildTravelCostModel(defaults);
     }
 
-    // Push the saved colour scheme (Settings → General) to the terminal's palette.
+    // Push the saved colour scheme (Settings → Display) to the terminal's palette.
     // The palette raises its own change only when the 16 colours really differ, so
     // the saves of every other global setting cost nothing here.
     private string _terminalColorsApplied = "Standard";
@@ -16910,17 +16913,76 @@ public sealed partial class AppServices
     {
         Models.Settings.TerminalColorSettings? saved = Settings.Current.TerminalColors;
         Terminal.AnsiPalette.SetBaseColors(Terminal.AnsiColorSchemes.Resolve(saved?.Scheme, saved?.Colors));
+        Terminal.AnsiPalette.SetBackground(Terminal.AnsiColorSchemes.Background(saved?.Scheme, saved?.Background));
         string now = DescribeTerminalColors();
         if (now == _terminalColorsApplied) return;
         _terminalColorsApplied = now;
         Log.Info("Settings", $"Terminal colours: {now}.");
     }
 
+    // The Dark theme's colours: the palette as Themes/Palette.axaml defines it, read
+    // before the first recolour (the Settings editor shows them too).
+    private IReadOnlyDictionary<string, Avalonia.Media.Color>? _appThemeDark;
+    public IReadOnlyDictionary<string, Avalonia.Media.Color> AppThemeDark =>
+        _appThemeDark ??= Avalonia.Application.Current is { } app
+            ? AppThemePalette.ReadColors(app.Resources)
+            : new Dictionary<string, Avalonia.Media.Color>();
+
+    // Push the saved theme (Settings → Display) to the application palette. The
+    // palette starts as Dark, and a save that leaves the theme as it was doesn't
+    // recolour anything: every global save comes through here.
+    private string _appThemeApplied = "Dark";
+    private void ApplyAppThemeFromGlobalSettings()
+    {
+        if (Avalonia.Application.Current is not { } app) return;
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(ApplyAppThemeFromGlobalSettings);
+            return;
+        }
+        IReadOnlyDictionary<string, Avalonia.Media.Color> dark = AppThemeDark;
+        string now = DescribeAppTheme();
+        if (now == _appThemeApplied) return;
+        Models.Settings.AppThemeSettings? saved = Settings.Current.AppTheme;
+        Dictionary<string, Avalonia.Media.Color> colors =
+            AppThemePalette.ColorsOf(AppThemePalette.Parse(saved?.Theme), dark, saved?.Colors);
+        AppThemePalette.Apply(app.Resources, colors);
+        app.RequestedThemeVariant = AppThemePalette.VariantOf(colors);
+        _appThemeApplied = now;
+        Log.Info("Settings", $"App theme: {now}.");
+    }
+
+    // The theme in use, for the program log and the bug report: its name, and for
+    // Custom each colour that differs from Dark's.
+    public string DescribeAppTheme()
+    {
+        Models.Settings.AppThemeSettings? saved = Settings.Current.AppTheme;
+        AppTheme theme = AppThemePalette.Parse(saved?.Theme);
+        if (theme != AppTheme.Custom) return theme.ToString();
+        IReadOnlyDictionary<string, Avalonia.Media.Color> dark = AppThemeDark;
+        Dictionary<string, Avalonia.Media.Color> colors = AppThemePalette.ColorsOf(theme, dark, saved?.Colors);
+        List<string> changed = AppThemePalette.Tokens
+            .Where(t => colors.TryGetValue(t.Name, out Avalonia.Media.Color c)
+                        && (!dark.TryGetValue(t.Name, out Avalonia.Media.Color d) || d != c))
+            .Select(t => $"{t.Label} {AppThemePalette.ToHex(colors[t.Name])}")
+            .ToList();
+        return changed.Count == 0 ? "Custom (every colour at Dark's)" : $"Custom ({string.Join(", ", changed)})";
+    }
+
     // The colour scheme in use, for the program log and the bug report: the scheme's
-    // name, and for Custom each colour the user changed.
+    // name, for Custom each colour the user changed, and the backdrop when it isn't
+    // black.
     public string DescribeTerminalColors()
     {
         Models.Settings.TerminalColorSettings? saved = Settings.Current.TerminalColors;
+        string background = Terminal.AnsiColorSchemes.Background(saved?.Scheme, saved?.Background) is { } bg and not 0
+            ? $", background {Terminal.AnsiColorSchemes.ToHex(bg)}"
+            : string.Empty;
+        return DescribeTerminalColorScheme(saved) + background;
+    }
+
+    private static string DescribeTerminalColorScheme(Models.Settings.TerminalColorSettings? saved)
+    {
         Terminal.AnsiColorScheme scheme = Terminal.AnsiColorSchemes.Parse(saved?.Scheme);
         if (scheme != Terminal.AnsiColorScheme.Custom) return scheme.ToString();
         Dictionary<int, string>? changed =

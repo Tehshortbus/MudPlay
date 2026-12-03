@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace MudPlay.Terminal;
 
-// The colour schemes offered for the 16 base ANSI colours (Settings → General), and
+// The colour schemes offered for the 16 base ANSI colours (Settings → Display), and
 // the reading and writing of the user's own.
 //
 // The three schemes for colour blindness were worked out, not picked by eye. Each
@@ -82,6 +82,12 @@ public static class AnsiColorSchemes
         AnsiColorScheme scheme = Parse(schemeName);
         return scheme == AnsiColorScheme.Custom ? CustomColors(custom) : For(scheme);
     }
+
+    // The backdrop to draw for a saved choice: the user's Background colour under any
+    // scheme but the standard one, or null for the standard black. The standard
+    // scheme keeps the terminal as it has always looked.
+    public static uint? Background(string? schemeName, string? backgroundHex) =>
+        Parse(schemeName) != AnsiColorScheme.Standard && TryParseHex(backgroundHex, out uint rgb) ? rgb : null;
 
     // The user's own 16: the standard colours with each saved "#RRGGBB" laid over
     // its index. A value that isn't a colour, or an index outside the 16, is left

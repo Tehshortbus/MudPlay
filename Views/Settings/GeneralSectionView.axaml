@@ -7,50 +7,6 @@
              x:Class="MudPlay.Views.Settings.GeneralSectionView"
              x:DataType="vm:GeneralSectionViewModel">
 
-    <UserControl.Resources>
-        <!-- One of the 16 terminal colours: its name, a swatch that opens a picker
-             under the Custom scheme, a sample of text in it on the terminal's
-             black, and (Custom only) a Reset back to the standard colour. Kept
-             narrow enough that two of these, Reset included, sit side by side in
-             the section's 640 width. -->
-        <DataTemplate x:Key="TerminalColorRow" x:DataType="vm:TerminalColorRowViewModel">
-            <Grid ColumnDefinitions="104,Auto,Auto,Auto" Margin="0,3">
-                <TextBlock Grid.Column="0" Classes="FieldLabel" Text="{Binding Label}"
-                           VerticalAlignment="Center"/>
-                <Button Grid.Column="1" Padding="2" VerticalAlignment="Center"
-                        IsEnabled="{Binding CanEdit}"
-                        ToolTip.Tip="This colour as it is drawn. Under Custom, click to pick another.">
-                    <Border Width="38" Height="18"
-                            Background="{Binding Brush}"
-                            BorderBrush="{StaticResource ChromeBorderSoftBrush}"
-                            BorderThickness="1"
-                            CornerRadius="{StaticResource CornerSm}"/>
-                    <Button.Flyout>
-                        <Flyout>
-                            <LayoutTransformControl>
-                                <LayoutTransformControl.LayoutTransform>
-                                    <ScaleTransform ScaleX="0.7" ScaleY="0.7"/>
-                                </LayoutTransformControl.LayoutTransform>
-                                <ColorView Color="{Binding Color, Mode=TwoWay}"
-                                           IsAlphaEnabled="False"/>
-                            </LayoutTransformControl>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-                <Border Grid.Column="2" Background="Black" Margin="6,0,0,0" Padding="6,2"
-                        VerticalAlignment="Center"
-                        CornerRadius="{StaticResource CornerSm}">
-                    <TextBlock Text="Sample" Foreground="{Binding Brush}"
-                               FontWeight="SemiBold" VerticalAlignment="Center"/>
-                </Border>
-                <Button Grid.Column="3" Content="Reset" Margin="6,0,0,0" Padding="8,3"
-                        VerticalAlignment="Center"
-                        IsVisible="{Binding CanEdit}"
-                        Command="{Binding ResetCommand}"
-                        ToolTip.Tip="Put this colour back to the standard one."/>
-            </Grid>
-        </DataTemplate>
-    </UserControl.Resources>
 
     <UserControl.Styles>
         <Style Selector="TextBlock.SectionHeader">
@@ -288,7 +244,7 @@
 
                 <CheckBox IsChecked="{Binding AutoSyncQuestFlagsOnLogin, Mode=TwoWay}"
                           Content="Auto-detect completed quests from flags on login"
-                          ToolTip.Tip="When checked, MudPlay reads your live quest-flag values right after login and auto-marks any quest whose flag has reached its complete value (in the Player Workshop → Quest Status tab), then sends the availability announce so freshly-completed quests drop off it. It only ever MARKS complete, never un-marks. Paradigm queries each incomplete quest's flag with `abil`; Stock uses the one-shot `sys god &lt;name&gt; abil`, which needs sys-god powers granted for the BBS (Settings → BBS + Display). Off by default because it sends commands on connect. The complete value the sync looks for is shown (and editable) per quest in the Quest editor."/>
+                          ToolTip.Tip="When checked, MudPlay reads your live quest-flag values right after login and auto-marks any quest whose flag has reached its complete value (in the Player Workshop → Quest Status tab), then sends the availability announce so freshly-completed quests drop off it. It only ever MARKS complete, never un-marks. Paradigm queries each incomplete quest's flag with `abil`; Stock uses the one-shot `sys god &lt;name&gt; abil`, which needs sys-god powers granted for the BBS (Settings → BBS + Status Bar). Off by default because it sends commands on connect. The complete value the sync looks for is shown (and editable) per quest in the Quest editor."/>
 
                 <CheckBox IsChecked="{Binding BackupOnSave, Mode=TwoWay}"
                           Content="Backup profile when making changes"
@@ -409,8 +365,8 @@
 
                 <!-- ============================================================
                      Global client settings (app-wide, not per-character).
-                     Nav-line appearance + the startup-animation / snap-windows
-                     toggles persist to GlobalSettings; the data-folder location
+                     The startup-animation / snap-windows toggles persist to
+                     GlobalSettings; the data-folder location
                      is a machine-level install pointer (closest to app-wide, so
                      it lives here too).
                      ============================================================ -->
@@ -530,122 +486,6 @@
                               Content="Draw route lines on other floors"
                               ToolTip.Tip="When checked (default), a route line runs on through the shadowed floors' rooms. The game doesn't always lay two floors out so they line up, so a route crossing between them can draw as a long diagonal; uncheck this to keep route lines to the floor shown, broken off where the route leaves it. Install-wide; applies on Apply."/>
                 </StackPanel>
-
-                <TextBlock Classes="SectionHeader" Text="Navigation line appearance"/>
-                <TextBlock Text="Colour and thickness for each route line drawn on the map. Applies to every character."
-                           Foreground="{StaticResource ChromeFgSecBrush}"
-                           FontSize="{StaticResource FontSizeSm}"
-                           TextWrapping="Wrap" Margin="0,0,0,6"/>
-                <ItemsControl ItemsSource="{Binding NavLineRows}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:NavLineStyleRowViewModel">
-                            <Grid ColumnDefinitions="210,Auto,Auto,Auto" Margin="0,3">
-                                <TextBlock Grid.Column="0" Classes="FieldLabel" Text="{Binding Label}"
-                                           VerticalAlignment="Center"/>
-
-                                <!-- Colour picker: swatch button opens a ColorView flyout. -->
-                                <Button Grid.Column="1" Padding="2" VerticalAlignment="Center"
-                                        ToolTip.Tip="Line colour. Click to pick.">
-                                    <Border Width="46" Height="18"
-                                            Background="{Binding Swatch}"
-                                            BorderBrush="{StaticResource ChromeBorderSoftBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="{StaticResource CornerSm}"/>
-                                    <Button.Flyout>
-                                        <Flyout>
-                                            <LayoutTransformControl>
-                                                <LayoutTransformControl.LayoutTransform>
-                                                    <ScaleTransform ScaleX="0.7" ScaleY="0.7"/>
-                                                </LayoutTransformControl.LayoutTransform>
-                                                <ColorView Color="{Binding Color, Mode=TwoWay}"
-                                                           IsAlphaEnabled="False"/>
-                                            </LayoutTransformControl>
-                                        </Flyout>
-                                    </Button.Flyout>
-                                </Button>
-
-                                <!-- Thickness -->
-                                <NumericUpDown Grid.Column="2" Width="120" Margin="8,0,0,0"
-                                               VerticalAlignment="Center"
-                                               Minimum="{Binding MinThickness}"
-                                               Maximum="{Binding MaxThickness}"
-                                               Increment="0.5"
-                                               FormatString="0.0"
-                                               Value="{Binding Thickness, Mode=TwoWay}"
-                                               ToolTip.Tip="Line thickness in pixels."/>
-
-                                <Button Grid.Column="3" Content="Reset" Margin="8,0,0,0"
-                                        VerticalAlignment="Center"
-                                        Command="{Binding ResetCommand}"
-                                        ToolTip.Tip="Reset this line's colour and thickness to the default."/>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Content="Restore Defaults" Margin="0,8,0,0"
-                        HorizontalAlignment="Left"
-                        Command="{Binding RestoreNavLineDefaultsCommand}"
-                        ToolTip.Tip="Reset every navigation line's colour and thickness to the factory defaults."/>
-
-                <!-- ============================================================
-                     Visual impairment: how the 16 base ANSI colours are drawn.
-                     Global tier; pushed to the terminal's palette on Apply.
-                     ============================================================ -->
-                <TextBlock Classes="SectionHeader" Text="Visual impairment: terminal colours"/>
-                <TextBlock Text="How the 16 colours the game uses are drawn in the terminal and the backscroll. Pick the choice made for a kind of colour blindness, or Custom to set each colour yourself. Only how a colour looks changes; nothing the client reads from the game is affected. Applies to every character."
-                           Foreground="{StaticResource ChromeFgSecBrush}"
-                           FontSize="{StaticResource FontSizeSm}"
-                           TextWrapping="Wrap" Margin="0,0,0,6"/>
-                <ContentControl Content="{Binding TerminalColors}">
-                    <ContentControl.ContentTemplate>
-                        <DataTemplate x:DataType="vm:TerminalColorsEditorViewModel">
-                            <StackPanel>
-                                <WrapPanel Orientation="Horizontal">
-                                    <RadioButton GroupName="TerminalColorScheme" Margin="0,0,18,4"
-                                                 IsChecked="{Binding IsStandard, Mode=TwoWay}"
-                                                 Content="Default"
-                                                 ToolTip.Tip="The standard colours, as the terminal has always drawn them."/>
-                                    <RadioButton GroupName="TerminalColorScheme" Margin="0,0,18,4"
-                                                 IsChecked="{Binding IsDeuteranopia, Mode=TwoWay}"
-                                                 Content="Deuteranopia"
-                                                 ToolTip.Tip="Red-green colour blindness of the green-weak kind, the most common. Under the standard colours green and yellow, and yellow and bright red, are hard to tell apart."/>
-                                    <RadioButton GroupName="TerminalColorScheme" Margin="0,0,18,4"
-                                                 IsChecked="{Binding IsProtanopia, Mode=TwoWay}"
-                                                 Content="Protanopia"
-                                                 ToolTip.Tip="Red-green colour blindness of the red-weak kind. Under the standard colours green and yellow look the same, and red is very dim."/>
-                                    <RadioButton GroupName="TerminalColorScheme" Margin="0,0,18,4"
-                                                 IsChecked="{Binding IsTritanopia, Mode=TwoWay}"
-                                                 Content="Tritanopia"
-                                                 ToolTip.Tip="Blue-yellow colour blindness. Under the standard colours green and cyan are hard to tell apart."/>
-                                    <RadioButton GroupName="TerminalColorScheme" Margin="0,0,18,4"
-                                                 IsChecked="{Binding IsCustom, Mode=TwoWay}"
-                                                 Content="Custom"
-                                                 ToolTip.Tip="Your own colours. Starts from the choice you were looking at, and is kept if you pick another choice and come back."/>
-                                </WrapPanel>
-                                <TextBlock Text="{Binding Hint}"
-                                           Foreground="{StaticResource ChromeFgSecBrush}"
-                                           FontSize="{StaticResource FontSizeSm}"
-                                           TextWrapping="Wrap" Margin="0,2,0,6"/>
-                                <!-- Normal colours on the left, bright on the right, for
-                                     every choice. A Grid, not a wrapping panel: the
-                                     Reset buttons Custom adds must not drop the bright
-                                     column underneath. -->
-                                <Grid ColumnDefinitions="Auto,Auto">
-                                    <ItemsControl Grid.Column="0" ItemsSource="{Binding NormalRows}"
-                                                  Margin="0,0,20,0"
-                                                  ItemTemplate="{StaticResource TerminalColorRow}"/>
-                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding BrightRows}"
-                                                  ItemTemplate="{StaticResource TerminalColorRow}"/>
-                                </Grid>
-                                <Button Content="Restore standard colours" Margin="0,8,0,0"
-                                        HorizontalAlignment="Left"
-                                        IsVisible="{Binding IsCustom}"
-                                        Command="{Binding RestoreStandardColorsCommand}"
-                                        ToolTip.Tip="Put every one of your own colours back to the standard colour."/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ContentControl.ContentTemplate>
-                </ContentControl>
 
             </StackPanel>
 

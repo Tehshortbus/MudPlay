@@ -1,52 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.215.0**
+> **Version 3.215.1**
 >
-> - Quest Status can run one picked quest by itself on Anomaly: Auto-run… shows the plan, Start runs it, with Pause, Resume and Stop
-> - A run checks each step against the quest flag the server reports, never a Complete box, a tick, a death or an item
-> - Anomaly's ability package, when Active, marks quests and ticks checklists from its granted values
-> - An `abil` reply gives a quest its value from the granted row only, not from worn or spell rows
-> - Anomaly's `goodability` is read as the alignment gate it is
-> - A quest with no known level reads "Level unknown" and comes last on its Quest Status shelf
-> - Progress marks (gryphon roost marks, the weapon voucher) no longer show as quests; their values are still read
-> - A quest run's preview counts the sys goto its walk would take: Rhudaur's steps are no longer "no route"
-> - A quest run kills a monster whose death hands over an item a step needs, after checking the flag's value and the pack
-> - A walk whose sys goto lands on the goal itself is no longer refused
-> - A quest run hunts a door's key that only monsters drop (Rhudaur's black serpent key, 20%), shown in the preview, bounded by kills and time
-> - A key hunt patrols the droppers' lairs nearest the door and leaves an empty one at once; it no longer waits in rooms the monster only wanders through
-> - A key hunt counts every dropper killed, and picks the key up wherever it lands, whatever Auto-Get is set to
-> - A quest run's preview names a teleport its walks need and offers it for that run only; left unticked, the run pauses before that walk and asks
-> - A quest run switches evil warnings off itself for a fight the game refuses because of them, and back on after it; the preview marks such a kill before Start
-> - A flag read ticks the shipped guides' checklists too (every alignment quest has one), by the step each line names; before, only drafted checklists were ticked
-> - A checklist line that fetches something is ticked as soon as the pack holds what it brings, as many as the hand-in takes, so each line is ticked as a run moves on from it
-> - A written checklist line is matched by any wording the game data lists for its step (`harvest mushrooms` for `cut mushrooms`) or by the item it names
-> - Ticking a step by hand no longer drops the flag values other quests' ticks are read from
-> - A step several script lines can set off is read as the game runs it: the flag values each line runs at, class, race and alignment; the run no longer stops on "ambiguous" for lines that come to the same
-> - A step that hands over different things by the way it is done (the Bishop's Quest's chalice: the bishop or, for an evil character, the greasy thief) is yours to tick in the preview; a way your character has no way to is left out
-> - A quest run gets an item from a monster that always drops it, a hand-over or a trade anywhere in the game data, or a hunt of its droppers, as many copies as the step takes; a trade's own items are fetched first
-> - A quest run gets what opens a gate on its way (a hazard's counter, a key, a pass) before the walk, and only for a gate with no way round it
-> - A quest run asks an NPC for a transport where no walk leads (Jorah's to the Floating Citadel for the Neutral quests) and brings a step's monster a room command summons
-> - A pause for a walk with no way names the item the way needs and why the run couldn't get it
-> - A quest run sends `who` itself when the client hasn't seen your alignment yet, and plans by it
-> - A quest run's walk goes into a boss room marked stop-before instead of ending one room short and waiting out its 20 minutes
-> - A monster your combat engine kills as you walk in still counts for the item its death hands over: the pack is read before the run calls it missing
-> - The journal no longer tags a quest with an alignment when only some of its lines ask for one
-> - A quest run takes a walk the walker gave up part-way up again three times, fifteen seconds apart, before it pauses (moves refused while confused go through once it wears off)
-> - A gate's item whose dropper stands past a teleport is planned with that teleport offered before Start, instead of reading as a gate nothing opens
-> - A quest run reads where a hand-over sends you (the duergar lord's `transport` in the Evil 3rd quest) and lays the next walk out from there
-> - A quest run types the room command that brings a monster whose death hands over a step's item (`tip coffin` for the Death Mist of Ozrinom's black gem)
-> - A quest run hunts a dropper only another monster's death brings where that monster stands (the Mayor of Arlysia, then the arachnigoth)
-> - A pause for an item only another quest hands over names that quest and its step
-> - A quest run farms an item on the loop the game data holds for it (the darkwood ring on the Elder Grove Darkwood Ring Loop) until it is in the pack, then goes on with the quest
-> - A quest run buys only from a shop that always restocks the item; an item a shop only trickles in is hunted or farmed instead
-> - A hunt or farm at a low drop chance runs to as many more kills and minutes (60 kills or 80 minutes at 5%)
-> - Leading a party, a quest run gets one copy each of an item an exit wants in every pack
-> - A quest run follows a walk through the walker's own side trip instead of pausing where the side trip ends
-> - An item already in the pack when a run comes to fetch it (a boss the combat engine killed on the way in) is no longer a pause
-> - A quest run waits out a bank or sell trip instead of pausing, and takes up again a walk the walker let go of
-> - A quest not yet begun has its checklist ticked from the pack while the ability package is Active
-> - A guide's lines for what opens the way (a key a boss drops, the ring for an arch) are ticked from the pack, and stay ticked once the item is spent
+> - Navigation Room Info follows the room you're in; a clicked room holds for the map's recentre time
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

@@ -5,9 +5,9 @@ using MudPlay.Terminal;
 
 namespace MudPlay.ViewModels.Settings;
 
-// One of the 16 base ANSI colours in the Settings → General colour list: what it is
+// One of the 16 base ANSI colours in the Settings → Display colour list: what it is
 // called, the colour it is drawn in under the scheme picked, and a sample of text
-// in it on the terminal's black. Under the Custom scheme the swatch opens a picker
+// in it on the terminal's backdrop. Under the Custom scheme the swatch opens a picker
 // and Reset puts the standard colour back; under the others the row only shows.
 public sealed partial class TerminalColorRowViewModel : ObservableObject
 {
@@ -23,6 +23,9 @@ public sealed partial class TerminalColorRowViewModel : ObservableObject
 
     // The row can be edited: the Custom scheme is the one picked.
     [ObservableProperty] private bool _canEdit;
+
+    // The backdrop the sample is shown on, as the scheme picked draws it.
+    [ObservableProperty] private IBrush _sampleBackground = Brushes.Black;
 
     public IBrush Brush => new SolidColorBrush(Color);
 

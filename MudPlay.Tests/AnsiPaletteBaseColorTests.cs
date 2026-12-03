@@ -5,13 +5,17 @@ using Xunit;
 
 namespace MudPlay.Tests;
 
-// The 16 base colours can be redrawn (Settings → General, for colour blindness).
+// The 16 base colours can be redrawn (Settings → Display, for colour blindness).
 // Only how an index is drawn moves: the index itself, the 240 colours above the
 // base 16 and true-colour cells stay as they were.
 [Collection(AnsiPaletteCollection.Name)]
 public sealed class AnsiPaletteBaseColorTests : IDisposable
 {
-    public void Dispose() => AnsiPalette.SetBaseColors(null);
+    public void Dispose()
+    {
+        AnsiPalette.SetBaseColors(null);
+        AnsiPalette.SetBackground(null);
+    }
 
     private static uint[] StandardWith(int index, uint argb)
     {
@@ -55,9 +59,44 @@ public sealed class AnsiPaletteBaseColorTests : IDisposable
     {
         AnsiPalette.SetBaseColors(StandardWith(0, 0xFF202040));
 
-        Assert.Equal(AnsiPalette.DefaultBackgroundArgb, AnsiPalette.ResolveBackground(TerminalColor.Default));
+        Assert.Equal(AnsiPalette.StandardBackgroundArgb, AnsiPalette.ResolveBackground(TerminalColor.Default));
         // A cell that names black as its background is drawn in the new colour.
         Assert.Equal(0xFF202040u, AnsiPalette.ResolveBackground(TerminalColor.Indexed(0)));
+    }
+
+    // The backdrop can be set (Settings → Display, under any choice but Default; user,
+    // 2026-12-03). Untouched cells and a background the game names as black both take
+    // it, so a board's black blocks don't stand out on it; black text keeps colour 0.
+    [Fact]
+    public void ASetBackdrop_IsDrawnUnderUntouchedAndNamedBlackCells_ButNotUnderBlackText()
+    {
+        AnsiPalette.SetBackground(0x102030);
+
+        Assert.Equal(0xFF102030u, AnsiPalette.BackgroundArgb);
+        Assert.Equal(0xFF102030u, AnsiPalette.ResolveBackground(TerminalColor.Default));
+        Assert.Equal(0xFF102030u, AnsiPalette.ResolveBackground(TerminalColor.Indexed(0)));
+        Assert.Equal(AnsiPalette.Default16[0], AnsiPalette.ResolveForeground(TerminalColor.Indexed(0), bold: false));
+        Assert.Equal(AnsiPalette.Default16[4], AnsiPalette.ResolveBackground(TerminalColor.Indexed(4)));
+
+        AnsiPalette.SetBackground(null);
+        Assert.Equal(AnsiPalette.StandardBackgroundArgb, AnsiPalette.ResolveBackground(TerminalColor.Default));
+    }
+
+    [Fact]
+    public void SettingTheBackdrop_RaisesChanged_OnlyWhenItDiffers()
+    {
+        int raised = 0;
+        void OnChanged() => raised++;
+        AnsiPalette.Changed += OnChanged;
+        try
+        {
+            AnsiPalette.SetBackground(0x102030);
+            AnsiPalette.SetBackground(0x102030);
+            Assert.Equal(1, raised);
+            AnsiPalette.SetBackground(null);
+            Assert.Equal(2, raised);
+        }
+        finally { AnsiPalette.Changed -= OnChanged; }
     }
 
     [Fact]

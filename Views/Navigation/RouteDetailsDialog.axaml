@@ -195,12 +195,12 @@
                                             IsVisible="{Binding CrossesTrap}"
                                             Margin="20,0,0,2">
                                     <TextBlock Text="⚠"
-                                               Foreground="#DC3C3C"
+                                               Foreground="{StaticResource AccentRedBrush}"
                                                FontSize="11"
                                                VerticalAlignment="Center"
                                                Margin="0,0,4,0"/>
                                     <TextBlock Text="{Binding TrapText}"
-                                               Foreground="#DC3C3C"
+                                               Foreground="{StaticResource AccentRedBrush}"
                                                FontFamily="{StaticResource FontMono}"
                                                FontSize="11"
                                                VerticalAlignment="Center"/>

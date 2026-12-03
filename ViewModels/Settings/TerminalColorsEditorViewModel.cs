@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Models.Settings;
@@ -6,16 +7,21 @@ using MudPlay.Terminal;
 
 namespace MudPlay.ViewModels.Settings;
 
-// The terminal-colour picker in Settings → General: one of five schemes for the 16
+// The terminal-colour picker in Settings → Display: one of five schemes for the 16
 // base ANSI colours (the standard colours, one made for each of three kinds of
 // colour blindness, or the user's own), and the 16 colours of the scheme picked.
 // The user's own colours are kept while another scheme is picked, so going back to
-// Custom finds them as they were left.
+// Custom finds them as they were left. The terminal's backdrop is set here too: black
+// under the standard colours, the user's Background colour under any other choice
+// (user, 2026-12-03), kept across a switch to the standard colours.
 public sealed partial class TerminalColorsEditorViewModel : ObservableObject
 {
     private readonly Action _onChanged;
     private readonly uint[] _custom = AnsiPalette.Default16.ToArray();
     private bool _loading;
+    private bool _showingBackground;
+    // The user's Background colour, black until they pick one.
+    private uint _background = AnsiPalette.StandardBackgroundArgb;
     // The scheme on show before the one just picked.
     private AnsiColorScheme _shown = AnsiColorScheme.Standard;
 
@@ -23,13 +29,24 @@ public sealed partial class TerminalColorsEditorViewModel : ObservableObject
     public ObservableCollection<TerminalColorRowViewModel> NormalRows { get; } = new();
     public ObservableCollection<TerminalColorRowViewModel> BrightRows { get; } = new();
 
-    [ObservableProperty] private bool _isStandard = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditBackground))]
+    private bool _isStandard = true;
     [ObservableProperty] private bool _isDeuteranopia;
     [ObservableProperty] private bool _isProtanopia;
     [ObservableProperty] private bool _isTritanopia;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Hint))]
     private bool _isCustom;
+
+    // The backdrop as this choice draws it. Under any choice but the standard one the
+    // swatch opens a picker.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BackgroundBrush))]
+    private Color _backgroundColor = Colors.Black;
+
+    public IBrush BackgroundBrush => new SolidColorBrush(BackgroundColor);
+    public bool CanEditBackground => !IsStandard;
 
     public string Hint => IsCustom
         ? "Click a colour to change it. Reset puts that one back to the standard colour."
@@ -54,6 +71,9 @@ public sealed partial class TerminalColorsEditorViewModel : ObservableObject
     {
         _loading = true;
         AnsiColorSchemes.CustomColors(saved?.Colors).CopyTo(_custom, 0);
+        _background = AnsiColorSchemes.TryParseHex(saved?.Background, out uint rgb)
+            ? 0xFF000000u | rgb
+            : AnsiPalette.StandardBackgroundArgb;
         AnsiColorScheme scheme = AnsiColorSchemes.Parse(saved?.Scheme);
         IsStandard     = scheme == AnsiColorScheme.Standard;
         IsDeuteranopia = scheme == AnsiColorScheme.Deuteranopia;
@@ -72,6 +92,7 @@ public sealed partial class TerminalColorsEditorViewModel : ObservableObject
         {
             Scheme = Scheme == AnsiColorScheme.Standard ? null : Scheme.ToString(),
             Colors = AnsiColorSchemes.CustomDelta(_custom),
+            Background = _background == AnsiPalette.StandardBackgroundArgb ? null : AnsiColorSchemes.ToHex(_background),
         };
         return settings.IsEmpty ? null : settings;
     }
@@ -82,6 +103,18 @@ public sealed partial class TerminalColorsEditorViewModel : ObservableObject
     {
         AnsiPalette.Default16.CopyTo(_custom, 0);
         if (IsCustom) ShowScheme();
+        _onChanged();
+    }
+
+    // Put the backdrop back to black.
+    [RelayCommand]
+    private void ResetBackground() => BackgroundColor = Colors.Black;
+
+    partial void OnBackgroundColorChanged(Color value)
+    {
+        foreach (TerminalColorRowViewModel row in NormalRows.Concat(BrightRows)) row.SampleBackground = BackgroundBrush;
+        if (_showingBackground || !CanEditBackground) return;
+        _background = 0xFF000000u | ((uint)value.R << 16) | ((uint)value.G << 8) | value.B;
         _onChanged();
     }
 
@@ -114,6 +147,10 @@ public sealed partial class TerminalColorsEditorViewModel : ObservableObject
             row.CanEdit = IsCustom;
             row.Show(colors[row.Index]);
         }
+        uint backdrop = IsStandard ? AnsiPalette.StandardBackgroundArgb : _background;
+        _showingBackground = true;
+        BackgroundColor = Color.FromRgb((byte)(backdrop >> 16), (byte)(backdrop >> 8), (byte)backdrop);
+        _showingBackground = false;
     }
 
     private void OnRowEdited(TerminalColorRowViewModel row)
