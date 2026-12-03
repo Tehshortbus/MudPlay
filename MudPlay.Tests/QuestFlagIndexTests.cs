@@ -175,7 +175,7 @@ public sealed class QuestFlagIndexTests : IDisposable
         Assert.Equal(QuestTriggerKind.Kill, kill.Kind);
         Assert.Equal(63, kill.Monster);
         Assert.Equal(0, kill.Spell);
-        Assert.Equal(new[] { 63 }, QuestStepGraph.Build(cache, 204).Single().KillHooks);
+        Assert.Equal(new[] { 63 }, QuestDeathSpells.KilledAt(cache, QuestStepGraph.Build(cache, 204).Single()));
     }
 
     [Fact]

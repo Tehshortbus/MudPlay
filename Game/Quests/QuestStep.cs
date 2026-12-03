@@ -40,10 +40,6 @@ namespace MudPlay.Game.Quests;
 //     step's own textblock with no block between, the step's Called-From before the
 //     ask re-anchored it; null otherwise. Drafts before that ask was read had no
 //     command there, so the step-tick migration rebuilds their lines from it.
-//   KillHooks — the monsters whose death the engine runs the step's script for, when its
-//     textblock hangs straight off the monster (`Monster #N`) yet that monster's greeting
-//     and ask keywords never reach it (QuestKillHooks); null for any other step. Kills
-//     told from a death spell are not listed here (QuestKillTargets.Of reads both).
 //   Script — the ':'-separated TBInfo line the step was built from, without the space
 //     round it (QuestScriptLine.Raw), so a step can be told from one that lands the flag
 //     the same way for another class, race or flag; null for a gather step QuestItemGathering
@@ -63,7 +59,6 @@ public sealed record QuestStep(
     int Block = 0,
     int? EvilAtLeast = null,
     int? EvilAtMost = null,
-    IReadOnlyList<int>? KillHooks = null,
     string? Script = null)
 {
     // The step's place among the lines of its textblock (Block), -1 when not known (a

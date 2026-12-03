@@ -21,8 +21,7 @@ namespace MudPlay.Game.Quests;
 // (QuestStep.Script), so lines that differ only in a class, race or flag guard stay
 // apart. A chain that checks the flag and hands an item over without changing the
 // flag is a gather step (QuestStep.Gathers), drafted ahead of the step that takes
-// the item. A command-less step whose block a monster's death runs by the
-// Called-From alone carries that monster as a kill hook (QuestStep.KillHooks).
+// the item.
 public static class QuestStepGraph
 {
     // Build the ordered step draft for flag in the active set. Empty when no set is
@@ -51,7 +50,6 @@ public static class QuestStepGraph
     {
         GameTable? tbinfo = cache.GetTable("TBInfo");
         if (tbinfo is null) return Array.Empty<QuestStep>();
-        IReadOnlyDictionary<int, IReadOnlyList<int>> hooks = QuestKillHooks.For(cache);
 
         var steps = new List<QuestStep>();
         var gathers = new List<QuestStep>();
@@ -78,7 +76,6 @@ public static class QuestStepGraph
             string? location = ReadLocation(block);
             int number = block.TryGetProperty("Number", out GameValue numEl)
                 && numEl.ValueKind == JsonValueKind.Number && numEl.TryGetInt32(out int n) ? n : 0;
-            IReadOnlyList<int>? killHooks = hooks.TryGetValue(number, out IReadOnlyList<int>? killed) ? killed : null;
 
             string[] lines = action.Split('\n', StringSplitOptions.RemoveEmptyEntries);
             for (int at = 0; at < lines.Length; at++)
@@ -90,11 +87,11 @@ public static class QuestStepGraph
                 {
                     // The value axis already takes every line that gates on the flag.
                     if (!byAbilityValue && BuildGatherStep(raw, flag, location) is { } gather)
-                        gathers.Add(WithKillHooks(ResolveAsk(WithAlignment(gather with { Block = number, Line = at }, raw, readsGoodability), number, cache, tbinfo), killHooks));
+                        gathers.Add(ResolveAsk(WithAlignment(gather with { Block = number, Line = at }, raw, readsGoodability), number, cache, tbinfo));
                     continue;
                 }
-                step = WithKillHooks(ResolveAsk(WithAlignment(step with { Block = number, Line = at }, raw, readsGoodability), number, cache, tbinfo), killHooks);
-                if (seen.Add(CanonicalKey(step))) steps.Add(step);
+                step = ResolveAsk(WithAlignment(step with { Block = number, Line = at }, raw, readsGoodability), number, cache, tbinfo);
+                if (seen.Add(CanonicalKey(step, cache))) steps.Add(step);
             }
         }
 
@@ -110,7 +107,7 @@ public static class QuestStepGraph
                 .FirstOrDefault();
             if (consumer is null) continue;
             QuestStep placed = gather with { Order = consumer.Order };
-            if (seen.Add(CanonicalKey(placed))) steps.Add(placed);
+            if (seen.Add(CanonicalKey(placed, cache))) steps.Add(placed);
         }
 
         return steps
@@ -321,12 +318,6 @@ public static class QuestStepGraph
         return string.IsNullOrWhiteSpace(s) ? null : s;
     }
 
-    // A step with no player command that its block's kill hooks run carries them: the
-    // block hangs off those monsters directly, the engine runs it when one dies, and
-    // nothing in the data tells that from the NPC's own dialogue but QuestKillHooks.
-    private static QuestStep WithKillHooks(QuestStep step, IReadOnlyList<int>? killHooks) =>
-        killHooks is not null && step.Command is null ? step with { KillHooks = killHooks } : step;
-
     // Enrich a guard-led step anchored on a textblock with the player command that
     // reaches it: an "ask <npc> <keyword>" recovered by walking the Called-From chain
     // up to the NPC whose dialogue keyword branches into the step, re-anchoring the
@@ -459,18 +450,20 @@ public static class QuestStepGraph
     // Stable structural fingerprint so the same step echoed from many rooms folds
     // to one entry (record equality is reference-based for the list fields). Two lines
     // that read alike but differ in their script (a class, race or flag guard) are two steps.
-    private static string CanonicalKey(QuestStep s) => ReadKey(s) + "|" + s.Script;
+    private static string CanonicalKey(QuestStep s, GameDataCache cache) => ReadKey(s, cache) + "|" + s.Script;
 
     // The same without the script: all a drafted line shows of a step, so the checklist
-    // folds steps that differ only in it (QuestItemGathering.Draft).
-    internal static string ReadKey(QuestStep s)
+    // folds steps that differ only in it (QuestItemGathering.Draft). The monsters whose
+    // death runs it are part of what it shows: a monster's greeting and its death script
+    // can carry the same line off the same `Monster #N`, and only the second is a kill.
+    internal static string ReadKey(QuestStep s, GameDataCache cache)
     {
         var sb = new StringBuilder();
         sb.Append(s.Order).Append('|').Append(s.Gathers).Append('|').Append(s.Command).Append('|').Append(s.Location).Append('|');
         sb.AppendJoin(',', s.RequiredItems).Append('|');
         sb.AppendJoin(',', s.TurnInItems).Append('|');
         sb.AppendJoin(',', s.GrantedItems).Append('|');
-        if (s.KillHooks is not null) sb.AppendJoin(',', s.KillHooks);
+        sb.AppendJoin(',', QuestDeathSpells.KilledAt(cache, s));
         return sb.ToString();
     }
 

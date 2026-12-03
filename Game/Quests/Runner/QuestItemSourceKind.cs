@@ -9,7 +9,7 @@ public enum QuestItemSourceKind
     // A shop that stocks it.
     Buy,
     // A monster whose death runs a line of the quest's own script that hands the item over
-    // (QuestStep.Gathers with no command, its kill told by QuestKillTargets): Markus's
+    // (QuestStep.Gathers with no command, its kill told by QuestDeathSpells.KilledAt): Markus's
     // head and box in Anomaly's Evil 1st Alignment Quest. Its terms are QuestItemSource.Kill.
     Kill,
     // An NPC's keyword or a room's command elsewhere in the game data that hands the item

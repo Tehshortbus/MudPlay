@@ -104,7 +104,7 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
     // 783 — an exact value pinned, then added to, set lower, or cleared, then checked.
     // 795 — a room command gated on the alignment, written `goodability`.
     // 801 — a second line drawing table 810. 820 → 821 → 822 — a table drawn from a drawn table;
-    //       822 also names the town crier (a kill hook) and spell 70 (a root nothing accounts for).
+    //       822 also names the town crier and spell 70 (roots nothing accounts for).
     // 3323, 4703 — gives written ahead of the conditions (the two real lines, with this
     //       fixture's rooms, items and spell).
     private const string TBInfoJson = """
@@ -789,10 +789,9 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
         Assert.Equal(new[]
         {
             "Type \"spin\" in Mossy Shrine (1/100)",
-            // A monster the line names directly is a kill hook, which accounts for it.
-            "Kill town crier (monster 12) — its death runs this script",
-            // A root none of the ways in accounts for is still named.
-            "Also reached from spell fireball (#70)",
+            // Roots none of the ways in accounts for are still named: a block a textblock
+            // also leads to is no monster's death script.
+            "Also reached from monster town crier (#12), spell fireball (#70)",
             "Then a random draw: textblock #820 draws from textblock #821 with `random 821`, and this outcome is the band up to 100 (100% of draws)",
             "Then a random draw: textblock #821 draws from textblock #822 with `random 822`, and this outcome is the band up to 100 (60% of draws)",
         }, drawn.Do);

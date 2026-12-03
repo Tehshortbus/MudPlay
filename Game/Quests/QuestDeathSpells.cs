@@ -28,22 +28,22 @@ internal static partial class QuestDeathSpells
     // itself while the block is not that monster's dialogue (its GreetTXT): those sets
     // run a quest monster's death script with no death spell to show it (user,
     // 2026-12-02; the spectral knight's `Monster #409, Spell #559` lists both). Any
-    // other script that hangs off a monster is that NPC's dialogue or a kill hook the
-    // block shares with dialogue (QuestKillHooks), not read here (GAME_MECHANICS "Quest
-    // kill steps & monster placement").
+    // other script that hangs off a monster is that NPC's dialogue, not its death
+    // (GAME_MECHANICS "Quest kill steps & monster placement").
     public static List<int> KilledAt(GameDataCache cache, QuestStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
         List<int> targets = new();
-        if (!string.IsNullOrWhiteSpace(step.Command) || string.IsNullOrWhiteSpace(step.Location)) return targets;
+        string calledFrom = QuestCalledFrom.Intact(step.Location);
+        if (!string.IsNullOrWhiteSpace(step.Command) || calledFrom.Length == 0) return targets;
         IReadOnlyDictionary<int, IReadOnlyList<int>> deaths = For(cache);
-        foreach (Match m in SpellRef().Matches(step.Location))
+        foreach (Match m in SpellRef().Matches(calledFrom))
             if (int.TryParse(m.Groups[1].Value, out int spell) && deaths.TryGetValue(spell, out IReadOnlyList<int>? monsters))
                 foreach (int id in monsters)
                     if (!targets.Contains(id)) targets.Add(id);
-        foreach (Match m in MonsterRef().Matches(step.Location))
+        foreach (Match m in MonsterRef().Matches(calledFrom))
             if (int.TryParse(m.Groups[1].Value, out int monster) && !targets.Contains(monster)
-                && RunsOnDeath(cache, monster, step.Block, step.Location))
+                && RunsOnDeath(cache, monster, step.Block, calledFrom))
                 targets.Add(monster);
         return targets;
     }

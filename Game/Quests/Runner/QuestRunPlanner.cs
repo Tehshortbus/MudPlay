@@ -397,9 +397,8 @@ public static partial class QuestRunPlanner
         return WithBringers(cache, new List<int> { monster }).Skip(1).Select(b => (b, MonsterName(cache, b))).ToList();
     }
 
-    // The monsters whose death runs a command-less step: its death-spell chain and the
-    // engine's kill hooks.
-    private static List<int> KillTargets(GameDataCache cache, QuestStep s) => QuestKillTargets.Of(cache, s);
+    // The monsters whose death runs a command-less step.
+    private static List<int> KillTargets(GameDataCache cache, QuestStep s) => QuestDeathSpells.KilledAt(cache, s);
 
     // `evilaligned N` passes at N evil points or more, `goodaligned N` (and its `goodability`
     // spelling) at N or fewer (GAME_MECHANICS "Textblock directives"). Only a check ahead
@@ -687,7 +686,7 @@ public static partial class QuestRunPlanner
     }
 
     // A line of the quest's own script that a monster's death runs and that hands over an
-    // item (QuestKillTargets: its death-spell chain or the engine's kill hook), as a source
+    // item (QuestDeathSpells.KilledAt), as a source
     // for each item it gives in each room the monster stands in. A line for another class or
     // race is not this character's, and one that wants another item checked first is left
     // out, as a fetch for a fetch is.
@@ -700,7 +699,7 @@ public static partial class QuestRunPlanner
         if ((classId is int c && line.Classes.Count > 0 && !line.Classes.Contains(c))
             || (raceId is int r && line.Races.Count > 0 && !line.Races.Contains(r))) yield break;
 
-        foreach (int monster in QuestKillTargets.Of(cache, gather))
+        foreach (int monster in QuestDeathSpells.KilledAt(cache, gather))
         {
             QuestKillTerms terms = QuestKillTerms.Read(WithBringers(cache, new List<int> { monster }), flag, line);
             string label = MonsterName(cache, monster);

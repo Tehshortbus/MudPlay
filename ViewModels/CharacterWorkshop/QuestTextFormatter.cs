@@ -114,7 +114,7 @@ internal static partial class QuestTextFormatter
     // The Called-From location's rooms become clickable (map/room) links (all of
     // them, for a multi-room list); a player command is backtick-wrapped as the
     // literal to type; a command-less step whose script a monster's death runs
-    // (QuestKillTargets) is narrated "kill <monster> (get <drop>)" and a bare item grant
+    // (QuestDeathSpells.KilledAt) is narrated "kill <monster> (get <drop>)" and a bare item grant
     // "obtain <item>", matching how the seed guides read. Items the step needs or
     // turns in come first, "(… required)", the way the seed guides write them.
     //
@@ -160,10 +160,10 @@ internal static partial class QuestTextFormatter
         int monster = 0;
         bool monsterLoc = TryMonsterRef(s.Location, out monster);
         bool hasCommand = !string.IsNullOrWhiteSpace(s.Command);
-        List<int> killTargets = QuestKillTargets.Of(gameData, s);
+        List<int> killTargets = QuestDeathSpells.KilledAt(gameData, s);
         if (killTargets.Count > 0 && sameStep is not null)
             foreach (QuestStep other in sameStep)
-                foreach (int id in QuestKillTargets.Of(gameData, other))
+                foreach (int id in QuestDeathSpells.KilledAt(gameData, other))
                     if (!killTargets.Contains(id)) killTargets.Add(id);
 
         // Room link(s): a kill step links where its target stands, an ask step the NPC
@@ -412,7 +412,7 @@ internal static partial class QuestTextFormatter
             string? alignment = AlignmentNote(st);
             if (items is null && alignment is null) continue;
             bool hasCommand = !string.IsNullOrWhiteSpace(st.Command);
-            IEnumerable<int> killed = st.Droppers ?? QuestKillTargets.Of(gameData, st);
+            IEnumerable<int> killed = st.Droppers ?? QuestDeathSpells.KilledAt(gameData, st);
             notes.Add((hasCommand ? st.Command!.Trim() : null,
                 killed.Select(m => MonsterName(gameData, m)).ToList(), items, alignment));
         }
@@ -576,7 +576,7 @@ internal static partial class QuestTextFormatter
     // whether it is a gather line (the draft had none of those before them either), and
     // whether revision 1 had a line for it: that draft read no ask straight off an NPC's
     // keyword block (QuestStep.StraightAskFrom), no Anomaly monster death script
-    // (QuestDeathSpells.KilledAt, off QuestStep.Block) and no kill hook (QuestStep.KillHooks).
+    // (QuestDeathSpells.KilledAt, off QuestStep.Block).
     // range filters to one tier's span; null takes every step.
     private static IEnumerable<(int Position, int Order, string? Body, bool HadLineBefore, bool Gathers, bool HadLineInRevision1, QuestStep Step)> DraftSteps(
         GameDataCache gameData, int flag, bool byAbilityValue, (int Start, int End)? range,
@@ -594,8 +594,8 @@ internal static partial class QuestTextFormatter
                 ? null : steps.Where(o => !o.Gathers && o.Order == s.Order);
             string? body = StepOrNull(gameData, s, monsterRooms, sameStep);
             QuestStep revision1 = s.StraightAskFrom is { } from
-                ? s with { Command = null, Location = from, StraightAskFrom = null, Block = 0, KillHooks = null }
-                : s with { Block = 0, KillHooks = null };
+                ? s with { Command = null, Location = from, StraightAskFrom = null, Block = 0 }
+                : s with { Block = 0 };
             yield return (position, s.Order, body, !s.Gathers && HadLineBeforeKillSteps(revision1), s.Gathers,
                 StepOrNull(gameData, revision1, monsterRooms, sameStep) is not null, s);
         }
@@ -636,7 +636,7 @@ internal static partial class QuestTextFormatter
     // both of which ran every tier over StepRangeStart..StepRangeEnd; revision 1 added
     // the gather lines and ended each tier with its reward hand-in, which moves that line
     // onto the tier before (DraftRange); today's also reads an ask straight off an NPC's
-    // keyword block and an Anomaly monster's death script or kill hook, which give a line
+    // keyword block and an Anomaly monster's death script, which give a line
     // to a step none of those drafts had one for. A drop fetched on such a kill was a line
     // of its own ahead of the step that takes the item; its tick is placed at the kill,
     // which is the same number while no listed line stands between the two. The gather

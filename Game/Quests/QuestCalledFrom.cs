@@ -7,9 +7,7 @@ namespace MudPlay.Game.Quests;
 
 // The Called-From provenance walk over a set's TBInfo table: which monsters, rooms and spells
 // a textblock hangs off, hopping up through the textblocks that call it. The quest flag index
-// (who reaches a script line) and the kill-hook rule (which monsters a block hangs off
-// directly) both read provenance here, so the two can't disagree on what a block's
-// Called-From says. A deliberately small copy of the Called-From grammar ItemSourceIndex owns:
+// (who reaches a script line) reads provenance here. A deliberately small copy of the Called-From grammar ItemSourceIndex owns:
 // unlike the item walk, a Spell root is reported (a flag set/checked by a cast is a real
 // source), not dead-ended.
 internal static class QuestCalledFrom
@@ -87,10 +85,22 @@ internal static class QuestCalledFrom
 
     // Comma-separated provenance tokens: "Monster #61", "Room 7/1008", "Textblock #349",
     // "Textblock(rndm) #868", "Spell #559". Unknown / malformed tokens are skipped.
+    // The Called-From without its last token when the data cut the list short: a list
+    // longer than 250 characters is truncated mid-token and ends in `+`, so the token it
+    // stops on (`Monster #221+` for `Monster #2210`) names nothing reliably.
+    internal static string Intact(string? calledFrom)
+    {
+        string text = (calledFrom ?? string.Empty).Replace("\0", string.Empty).Trim();
+        if (!text.EndsWith('+')) return text;
+        int comma = text.LastIndexOf(',');
+        return comma < 0 ? string.Empty : text[..comma];
+    }
+
     internal static IEnumerable<CalledFromRef> ParseCalledFrom(string? calledFrom)
     {
-        if (string.IsNullOrWhiteSpace(calledFrom)) yield break;
-        foreach (string raw in calledFrom.Split(','))
+        string intact = Intact(calledFrom);
+        if (intact.Length == 0) yield break;
+        foreach (string raw in intact.Split(','))
         {
             string part = raw.Trim();
             if (part.Length == 0) continue;

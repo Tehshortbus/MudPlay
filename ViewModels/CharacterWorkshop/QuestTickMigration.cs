@@ -10,8 +10,8 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // time the drafted checklists changed shape: first their kill lines, then their gather
 // lines (fetching an item a later step needs) and each tier ending with its reward
 // hand-in, which moves that line onto the tier before, then the asks an NPC's keyword
-// block names straight and the kills of an Anomaly monster's death script or kill hook
-// (QuestStep.KillHooks), which give a line to a step that had none. A tick is kept as the number of
+// block names straight and the kills of an Anomaly monster's death script, which give a
+// line to a step that had none. A tick is kept as the number of
 // its checkbox on its tier's card, and a line drafted ahead of a ticked step pushes that
 // step down; left alone, every later tick would sit too early and the last would fall
 // off, and a moved hand-in's tick would land on another step.
@@ -24,7 +24,7 @@ internal static class QuestTickMigration
 {
     // The drafted checklists' current shape: 1 = with gather lines, tiers ending on
     // their reward hand-in; 2 = with the asks an NPC's keyword block names straight and
-    // Anomaly's monster death scripts and kill hooks.
+    // Anomaly's monster death scripts.
     public const int CurrentDraftRevision = 2;
 
     // resolve gives a quest's definition by flag and step; itemSources / itemDrops are

@@ -11,20 +11,19 @@ using Xunit;
 
 namespace MudPlay.Tests;
 
-// Pins which TBInfo blocks are a monster's kill hook: a block whose Called-From names a
-// monster directly although the monster neither greets with it (its GreetTXT) nor reaches it
-// through a textblock of its dialogue, so the engine's quest kill step is the data's only
-// trace of it (Anomaly's QuestKillSteps). The step graph carries the monsters on the step
-// (QuestStep.KillHooks) and QuestKillTargets.Of reads them with the death-spell chain, so a
-// hook is drafted as `kill <monster>`; a greeting, a keyword block, a typed command and a
+// Pins which monsters' deaths run a command-less quest step (QuestDeathSpells.KilledAt): the
+// monster whose death-spell chain ends at the step's spell, and on Anomaly a monster the
+// step's block hangs off directly while it neither greets with it (its GreetTXT) nor
+// reaches it through a textblock of its dialogue. Such a step is drafted as `kill
+// <monster>`; a greeting, a keyword block, a typed command and the last token of a
 // Called-From the data cut short are not.
-public sealed class QuestKillHooksTests : IDisposable
+public sealed class QuestDeathSpellsTests : IDisposable
 {
     private readonly string _root;
 
-    public QuestKillHooksTests()
+    public QuestDeathSpellsTests()
     {
-        _root = Path.Combine(Path.GetTempPath(), "mudplay-questhooks-tests-" + Path.GetRandomFileName());
+        _root = Path.Combine(Path.GetTempPath(), "mudplay-questdeaths-tests-" + Path.GetRandomFileName());
         Directory.CreateDirectory(_root);
     }
 
@@ -71,7 +70,7 @@ public sealed class QuestKillHooksTests : IDisposable
     }
 
     [Fact]
-    public void BlockOffAMonsterThatNeitherGreetsWithItNorAsksIt_IsItsKillHook()
+    public void BlockOffAMonsterThatNeitherGreetsWithItNorAsksIt_RunsOnItsDeath()
     {
         GameDataCache cache = CacheWith(
             new[] { Monster(63, "Kobold King") },
@@ -80,13 +79,11 @@ public sealed class QuestKillHooksTests : IDisposable
         QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 170));
 
         Assert.Null(step.Command);
-        Assert.Equal(new[] { 63 }, step.KillHooks);
-        Assert.Equal(new[] { 63 }, QuestKillTargets.Of(cache, step));
-        Assert.Equal(new[] { 63 }, QuestKillHooks.For(cache)[13000]);
+        Assert.Equal(new[] { 63 }, QuestDeathSpells.KilledAt(cache, step));
     }
 
     [Fact]
-    public void HookThatOnlyHandsAnItemOver_IsAGatherStep_DraftedAsKillWithTheItem()
+    public void DeathScriptThatOnlyHandsAnItemOver_IsAGatherStep_DraftedAsKillWithTheItem()
     {
         // The line hands the troll tusk over while the flag is at 1 and moves nothing; the
         // hand-in takes it, so the draft fetches it on the kill ahead of the hand-in.
@@ -101,7 +98,7 @@ public sealed class QuestKillHooksTests : IDisposable
             items: new[] { new Dictionary<string, object?> { ["Number"] = 802, ["Name"] = "troll tusk" } });
 
         QuestStep gather = Assert.Single(QuestStepGraph.Build(cache, 177), s => s.Gathers);
-        Assert.Equal(new[] { 69 }, gather.KillHooks);
+        Assert.Equal(new[] { 69 }, QuestDeathSpells.KilledAt(cache, gather));
 
         Dictionary<int, IReadOnlyList<RoomKey>> rooms = new() { [69] = new[] { new RoomKey(9, 69) } };
         Assert.Equal(new[]
@@ -113,17 +110,14 @@ public sealed class QuestKillHooksTests : IDisposable
     }
 
     [Fact]
-    public void MonstersOwnGreeting_IsNotAKillHook()
+    public void MonstersOwnGreeting_IsNotItsDeath()
     {
         GameDataCache cache = CacheWith(
             new[] { Monster(64, "Keeper", greeting: 13010) },
             new[] { Block(13010, "checkability 171 1:testability 171 1:giveability 171 2", "Monster #64") });
 
         QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 171));
-
-        Assert.Null(step.KillHooks);
-        Assert.Empty(QuestKillTargets.Of(cache, step));
-        Assert.Empty(QuestKillHooks.For(cache));
+        Assert.Empty(QuestDeathSpells.KilledAt(cache, step));
     }
 
     [Fact]
@@ -141,8 +135,7 @@ public sealed class QuestKillHooksTests : IDisposable
         QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 172));
 
         Assert.Equal("ask keeper crystal", step.Command);
-        Assert.Null(step.KillHooks);
-        Assert.Empty(QuestKillHooks.For(cache));
+        Assert.Empty(QuestDeathSpells.KilledAt(cache, step));
     }
 
     [Fact]
@@ -153,15 +146,13 @@ public sealed class QuestKillHooksTests : IDisposable
             new[] { Block(13050, "checkability 173 1:testability 173 1:giveability 173 2", "Monster #65, Monster #63, Monster #65") });
 
         QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 173));
-
-        Assert.Equal(new[] { 65, 63 }, step.KillHooks);
-        Assert.Equal(new[] { 65, 63 }, QuestKillTargets.Of(cache, step));
+        Assert.Equal(new[] { 65, 63 }, QuestDeathSpells.KilledAt(cache, step));
     }
 
     [Theory]
     [InlineData("Monster #72, Monster #7+\0", new[] { 72 })]
     [InlineData("Monster #7+\0", new int[0])]
-    public void CalledFromTheDataCutShort_DropsTheTokenItStopsOn(string calledFrom, int[] hooked)
+    public void CalledFromTheDataCutShort_DropsTheTokenItStopsOn(string calledFrom, int[] killed)
     {
         // A Called-From over 250 characters is cut mid-token and ends in `+`: `Monster #7+` may
         // be monster 7, 70 or 721, so it names none.
@@ -169,9 +160,23 @@ public sealed class QuestKillHooksTests : IDisposable
             new[] { Monster(72, "Gedric"), Monster(7, "Rat") },
             new[] { Block(13060, "checkability 174 1:testability 174 1:giveability 174 2", calledFrom) });
 
-        IReadOnlyDictionary<int, IReadOnlyList<int>> hooks = QuestKillHooks.For(cache);
+        QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 174));
 
-        Assert.Equal(hooked, hooks.TryGetValue(13060, out IReadOnlyList<int>? listed) ? listed : Array.Empty<int>());
+        Assert.Equal(killed, QuestDeathSpells.KilledAt(cache, step));
+    }
+
+    // The Quest Flags browser and the walkthroughs read the same Called-From through the
+    // index: the token a cut-short list stops on names no monster to kill there either.
+    [Fact]
+    public void CalledFromTheDataCutShort_GivesTheIndexNoKillForTheTokenItStopsOn()
+    {
+        GameDataCache cache = CacheWith(
+            new[] { Monster(72, "Gedric"), Monster(7, "Rat") },
+            new[] { Block(13060, "checkability 174 1:testability 174 1:giveability 174 2", "Monster #72, Monster #7+\0") });
+
+        QuestFlagRef grant = new QuestFlagIndex(cache).Entries.Single(e => e.Flag == 174 && e.Relation == QuestFlagRelation.Grants);
+
+        Assert.Equal(new[] { 72 }, grant.Line.Triggers.Where(t => t.Kind == QuestTriggerKind.Kill).Select(t => t.Monster));
     }
 
     [Fact]
@@ -184,12 +189,11 @@ public sealed class QuestKillHooksTests : IDisposable
         QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 174));
 
         Assert.NotNull(step.Command);
-        Assert.Null(step.KillHooks);
-        Assert.Empty(QuestKillTargets.Of(cache, step));
+        Assert.Empty(QuestDeathSpells.KilledAt(cache, step));
     }
 
     [Fact]
-    public void Targets_ListTheDeathChainMonsterFirst_ThenTheHooks_EachOnce()
+    public void Targets_ListTheDeathChainMonsterFirst_ThenTheOnesNamedDirectly_EachOnce()
     {
         // Monster 66 dies into spell 700, which ends by casting 701; the block hangs off 701 and
         // names both 67 and 66 directly, so 66 is reached twice and counted once.
@@ -199,13 +203,11 @@ public sealed class QuestKillHooksTests : IDisposable
             new[] { Spell(700, targets: 12, endCast: 701), Spell(701, targets: 1) });
 
         QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 175));
-
-        Assert.Equal(new[] { 67, 66 }, step.KillHooks);
-        Assert.Equal(new[] { 66, 67 }, QuestKillTargets.Of(cache, step));
+        Assert.Equal(new[] { 66, 67 }, QuestDeathSpells.KilledAt(cache, step));
     }
 
     [Fact]
-    public void GreetingAndKillHookOfOneMonster_WithTheSameLine_AreTwoSteps()
+    public void GreetingAndDeathScriptOfOneMonster_WithTheSameLine_AreTwoSteps()
     {
         const string line = "checkability 176 1:testability 176 1:giveability 176 2:giveitem 801";
         GameDataCache cache = CacheWith(
@@ -215,7 +217,8 @@ public sealed class QuestKillHooksTests : IDisposable
         IReadOnlyList<QuestStep> steps = QuestStepGraph.Build(cache, 176);
 
         Assert.Equal(2, steps.Count);
-        Assert.Single(steps, s => s.KillHooks is null);
-        Assert.Equal(new[] { 68 }, Assert.Single(steps, s => s.KillHooks is not null).KillHooks);
+        Assert.Single(steps, s => QuestDeathSpells.KilledAt(cache, s).Count == 0);
+        Assert.Equal(new[] { 68 }, Assert.Single(steps, s => QuestDeathSpells.KilledAt(cache, s).Count > 0) is { } kill
+            ? QuestDeathSpells.KilledAt(cache, kill) : null);
     }
 }

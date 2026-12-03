@@ -346,9 +346,9 @@ public sealed class QuestTextFormatterTests
     [Fact]
     public void Step_CommandlessStepOffAnNpc_IsNotAKill()
     {
-        // A script that hangs off a monster with no command and no kill hook (QuestStep.
-        // KillHooks) is that NPC's dialogue (a keyword it shows by itself), not its death:
-        // nothing to kill and no room to walk to.
+        // A script that hangs off a monster with no command, from no block known to be its
+        // death script (QuestStep.Block 0), is that NPC's dialogue (a keyword it shows by
+        // itself), not its death: nothing to kill and no room to walk to.
         GameDataCache set = KillSet();
         Assert.Equal("obtain #100",
             QuestTextFormatter.StepOrNull(set, MakeStep(2, null, "Monster #40", granted: new[] { 100 }),
@@ -358,16 +358,16 @@ public sealed class QuestTextFormatterTests
     }
 
     [Fact]
-    public void Step_KillHook_NarratesKillAtTheMonstersRoom_EvenWhenItHandsNothingOver()
+    public void Step_DeathScript_NarratesKillAtTheMonstersRoom_EvenWhenItHandsNothingOver()
     {
         GameDataCache set = KillSet();
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>> placement = Placement(40, new RoomKey(2, 340));
 
         Assert.Equal("(2/340) kill old hermit (get #100)",
             QuestTextFormatter.StepOrNull(set,
-                MakeStep(2, null, "Monster #40", granted: new[] { 100 }) with { KillHooks = new[] { 40 } }, placement));
+                MakeStep(2, null, "Monster #40", granted: new[] { 100 }) with { Block = 13000 }, placement));
         Assert.Equal("(2/340) kill old hermit",
-            QuestTextFormatter.StepOrNull(set, MakeStep(2, null, "Monster #40") with { KillHooks = new[] { 40 } }, placement));
+            QuestTextFormatter.StepOrNull(set, MakeStep(2, null, "Monster #40") with { Block = 13000 }, placement));
     }
 
     [Fact]

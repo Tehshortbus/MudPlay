@@ -124,8 +124,7 @@ public sealed class QuestFlagIndex
         {
             Dictionary<int, TbRow> tb = Rows(doc);
 
-            LineBuilder builder = new(
-                this, tb, new QuestScriptNames(_cache), QuestDeathSpells.For(_cache), QuestKillHooks.For(_cache), _cache);
+            LineBuilder builder = new(this, tb, new QuestScriptNames(_cache), QuestDeathSpells.For(_cache), _cache);
             List<QuestFlagRef> refs = new();
             Dictionary<int, List<QuestFlagLine>> linesByFlag = new();
             HashSet<int> granted = QuestCrawler.DiscoverGrantedFlags(
@@ -231,7 +230,6 @@ public sealed class QuestFlagIndex
         private readonly QuestFlagIndex _owner;
         private readonly Dictionary<int, TbRow> _tb;
         private readonly IReadOnlyDictionary<int, IReadOnlyList<int>> _deaths;
-        private readonly IReadOnlyDictionary<int, IReadOnlyList<int>> _hooks;
         private readonly GameDataCache _cache;
         private readonly Dictionary<int, List<SourceRoot>> _roots = new();
         // Textblock → the (textblock, line) pairs that name it in a `random` step.
@@ -241,13 +239,11 @@ public sealed class QuestFlagIndex
 
         public LineBuilder(
             QuestFlagIndex owner, Dictionary<int, TbRow> tb, QuestScriptNames names,
-            IReadOnlyDictionary<int, IReadOnlyList<int>> deaths, IReadOnlyDictionary<int, IReadOnlyList<int>> hooks,
-            GameDataCache cache)
+            IReadOnlyDictionary<int, IReadOnlyList<int>> deaths, GameDataCache cache)
         {
             _owner = owner;
             _tb = tb;
             _deaths = deaths;
-            _hooks = hooks;
             _cache = cache;
             Names = names;
 
@@ -316,8 +312,8 @@ public sealed class QuestFlagIndex
         // NPC (asked as a keyword) its textblock hangs off. A line that opens with a directive
         // is reached through an NPC's keyword — askable, or one the NPC shows by itself — or,
         // when its chain starts at a spell some monster's death casts, or its textblock is an
-        // Anomaly monster's death script (QuestDeathSpells.RunsOnDeath) or kill hook
-        // (QuestKillHooks), by killing that monster. Anything else is left unresolved.
+        // Anomaly monster's death script (QuestDeathSpells.RunsOnDeath), by killing that
+        // monster. Anything else is left unresolved.
         private List<QuestTrigger> ResolveTriggers(
             int number, QuestScriptLine script, string? calledFrom, List<SourceRoot> roots)
         {
@@ -375,14 +371,6 @@ public sealed class QuestFlagIndex
                         QuestTriggerKind.Kill, "kill " + Names.Monster(monster).ToLowerInvariant(),
                         monster, Spell: root.Number));
             }
-
-            // A kill hook has no spell in between, so its trigger names none; the death script
-            // above may already have named the same monster.
-            if (_hooks.TryGetValue(number, out IReadOnlyList<int>? hooked))
-                foreach (int monster in hooked)
-                    if (!triggers.Exists(t => t.Kind == QuestTriggerKind.Kill && t.Spell == 0 && t.Monster == monster))
-                        triggers.Add(new QuestTrigger(
-                            QuestTriggerKind.Kill, "kill " + Names.Monster(monster).ToLowerInvariant(), monster));
             return triggers;
         }
 

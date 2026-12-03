@@ -55,7 +55,7 @@ internal static class QuestItemGathering
         var seenOrders = new HashSet<int>();
         var seenReads = new HashSet<string>(StringComparer.Ordinal);
         List<QuestStep> kept = steps
-            .Where(s => seenReads.Add(QuestStepGraph.ReadKey(s)))
+            .Where(s => seenReads.Add(QuestStepGraph.ReadKey(s, cache)))
             .Where(s => s.Gathers || byAbilityValue || seenOrders.Add(s.Order))
             .ToList();
 
@@ -123,9 +123,9 @@ internal static class QuestItemGathering
 
     // The monsters a drafted line has the player kill: a drop fetch's droppers (a
     // summoned one's too, which leads with its command), or the monsters whose death
-    // runs a command-less step (QuestKillTargets).
+    // runs a command-less step (QuestDeathSpells.KilledAt).
     private static IEnumerable<int> Kills(GameDataCache cache, QuestStep s) =>
-        s.Droppers is { Count: > 0 } droppers ? droppers : QuestKillTargets.Of(cache, s);
+        s.Droppers is { Count: > 0 } droppers ? droppers : QuestDeathSpells.KilledAt(cache, s);
 
     private static QuestStep? SourceStep(GameDataCache cache, int order, int item, ItemSourceIndex? givers, MonsterDropIndex? drops)
     {
