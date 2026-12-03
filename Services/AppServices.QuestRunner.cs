@@ -45,6 +45,8 @@ public sealed partial class AppServices
         ReadFresh = QuestFlagSync.ReadAsync,
         Epoch = () => QuestFlagSync.Epoch,
         CannotRead = QuestFlagSync.CannotRead,
+        ExpectResponse = StockQuestResponses.Expect,
+        RecordGuide = (flag, value) => QuestFlagSync.MarkObserved(new Dictionary<int, int> { [flag] = value }),
 
         // The game-data set is part of who the run is for: its plan is that set's quest graph.
         Identity = () => Profile.CurrentProfileName is { } name

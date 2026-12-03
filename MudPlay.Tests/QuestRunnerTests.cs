@@ -462,16 +462,92 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 
-    // No flag read, no run: on Stock without sys-god powers nothing reads the flag yet.
+    // On Stock without sys-god powers the quest's own responses are the reads: each step's
+    // response, seen on the wire, records the value it sets on the quest log, which the
+    // run reads back as the guide, and the run goes on to the end (user, 2026-12-03).
     [Fact]
-    public async Task Start_IsRefusedWhenTheFlagCantBeRead()
+    public async Task OnStockWithoutSysGodPowers_EachStepIsConfirmedByItsResponse_ToTheEnd()
     {
         _w.Realm = RealmType.Stock;
+        _w.Present.Add(Annora);
+        _w.Respond["ask annora quest"] = () => { _w.Line(Responses[0].Line); _w.Carry("sealed letter"); };
+        _w.Respond["pull lever"] = () => _w.Line(Responses[1].Line);
+        _w.Respond["buy silver ring"] = () =>
+        {
+            _w.Line("You just bought silver ring for 25 copper farthings.");
+            _w.Carry("sealed letter", "silver ring");
+        };
+        _w.Respond["ask annora return"] = () => { _w.Line(Responses[2].Line); _w.Carry("sealed letter"); };
 
         await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();                       // to Annora
+        _w.Wait(Settle);
+        _w.WalkThere();                       // to the lever
+        _w.Wait(Settle);
+        _w.WalkThere();                       // to the ring shop
+        _w.WalkThere();                       // back to Annora
+        _w.Wait(Settle);
 
-        Assert.Equal(QuestRunState.Idle, _w.Status.State);
-        Assert.Contains("sys-god powers", _w.Status.Reason);
+        Assert.Equal(new[] { "ask annora quest", "pull lever", "buy silver ring", "ask annora return" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Equal("the quest guide", _w.Status.ProgressSource);
+        Assert.Equal(0, _w.Reads);
+    }
+
+    // A Stock step whose response the client doesn't know shows nothing done, and doing it
+    // again isn't safe to guess at: the run pauses for the player, whose tick on the card
+    // carries it on at Resume. A hand-in that took its items needs no tick: on Stock the
+    // pack is that step's proof.
+    [Fact]
+    public async Task OnStock_ASilentStepPausesForATick_AndASilentHandInIsProvedByThePack()
+    {
+        _w.Realm = RealmType.Stock;
+        _w.Present.Add(Annora);
+        _w.Respond["ask annora quest"] = () => { _w.Line(Responses[0].Line); _w.Carry("sealed letter"); };
+        _w.Respond["pull lever"] = () => { };                                   // prints nothing the client knows
+        _w.Respond["buy silver ring"] = () =>
+        {
+            _w.Line("You just bought silver ring for 25 copper farthings.");
+            _w.Carry("sealed letter", "silver ring");
+        };
+        _w.Respond["ask annora return"] = () => _w.Carry("sealed letter");      // takes the ring, says nothing known
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        _w.WalkThere();                       // to the lever
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.StartsWith("on Stock the client saw nothing that shows pull lever", _w.Status.Reason);
+        Assert.Equal(new[] { "ask annora quest", "pull lever" }, _w.Sent);
+
+        _w.Runner.Resume(guideStage: 2);      // the player ticked the lever's line
+        _w.WalkThere();                       // to the ring shop
+        _w.WalkThere();                       // back to Annora
+        _w.Wait(Settle);
+        _w.Carry("sealed letter");            // the fresh `i` the run asks for: the ring is gone
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "ask annora quest", "pull lever", "buy silver ring", "ask annora return" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // On Stock without sys-god powers nothing reads the flag: a run starts from the guide
+    // (user, 2026-12-03), the value its card shows reached, and sends no read.
+    [Fact]
+    public async Task OnStockWithoutSysGodPowers_StartsFromTheGuide_AndSendsNoRead()
+    {
+        _w.Realm = RealmType.Stock;
+        _w.ServerFlags[RingFlag] = 2;            // the server's, which nothing reads here
+        _w.Carry("silver ring");
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RingFlag, 0, guideStage: 2);
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+        Assert.Equal(new[] { "hand over 1 silver ring: ask annora return (1/2)" }, preview.NextActions);
+
+        await _w.Runner.StartAsync(RingFlag, 0, guideStage: 2);
+        Assert.Equal("the quest guide", _w.Status.ProgressSource);
+        Assert.Equal(Hall, _w.Walker.Destination);
         Assert.Equal(0, _w.Reads);
     }
 

@@ -337,20 +337,22 @@ public sealed class QuestFlagSyncManager
         _log?.Info("QuestFlags", $"Flag values read so far no longer hold: {why}.");
     }
 
-    // Why one flag can't be read now, or null when it can: in the realm, and on Paradigm
-    // (or Anomaly, the same `abil`) or on Stock with sys-god powers for this BBS.
-    public string? CannotRead() =>
-        !_isInRealm() ? "not in the game"
-        : _realm() == RealmType.ParaMud || _hasSysopPowers() ? null
-        : "on Stock a quest flag is read with `sys god <name> abil`, which needs sys-god powers for this BBS (Settings → BBS + Status Bar)";
+    // Why one flag can't be read now, or null when it can: only out of the game. Paradigm
+    // and Anomaly read it with `abil`, Stock with `sys god <name> abil` given sys-god
+    // powers for this BBS, and otherwise from the guide.
+    public string? CannotRead() => _isInRealm() ? null : "not in the game";
 
     // One flag, read now, the way the login sync reads (ReadFlagsAsync). Unknown when it
     // can't be read, no answer named it, or what was read stopped holding while it was
     // read. On Stock the god dump lists every flag the character holds, so a flag it
     // leaves out is held at 0; an `abil <flag>` reply with no granted row says nothing.
+    // On Stock without sys-god powers nothing reads the flag: the value is what Quest
+    // Status has on record, the guide (user, 2026-12-03), which a quest's own responses
+    // keep current as its steps are done.
     public async Task<QuestFlagReading> ReadAsync(int flag, CancellationToken ct = default)
     {
         if (flag <= 0 || CannotRead() is not null) return QuestFlagReading.Unknown(flag, _now());
+        if (_realm() != RealmType.ParaMud && !_hasSysopPowers()) return FromGuide(flag);
         try { await _reading.WaitAsync(ct).ConfigureAwait(true); }
         catch (OperationCanceledException) { return QuestFlagReading.Unknown(flag, _now()); }
         try
@@ -368,6 +370,15 @@ public sealed class QuestFlagSyncManager
                 : QuestFlagReading.Unknown(flag, at);
         }
         finally { _reading.Release(); }
+    }
+
+    private QuestFlagReading FromGuide(int flag)
+    {
+        int? recorded = _profile.Current?.QuestLog?.Where(p => p.Flag == flag && p.FlagValue is not null)
+            .Select(p => p.FlagValue!.Value).DefaultIfEmpty().Max();
+        return recorded is > 0
+            ? new QuestFlagReading(flag, QuestFlagReadKind.Granted, recorded.Value, QuestFlagReadSource.Guide, _now())
+            : new QuestFlagReading(flag, QuestFlagReadKind.NotGranted, 0, QuestFlagReadSource.Guide, _now());
     }
 
     // Paradigm: `abil` per flag. Stock: the one `sys god <name> abil` dump, only with

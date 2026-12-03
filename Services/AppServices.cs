@@ -1145,6 +1145,10 @@ public sealed partial class AppServices
     // Any other `abil` the game answers (one the user typed), kept as a live flag read.
     public Game.Quests.QuestFlagReadout QuestFlagReadout { get; private set; } = null!;
 
+    // Stock's quest responses, recorded on the quest log as the steps they show done:
+    // without sys-god powers nothing else reads a Stock quest flag.
+    public Game.Quests.StockQuestResponseWatcher StockQuestResponses { get; private set; } = null!;
+
     // The automatic quest run: one quest the player picked and started from the Quest
     // Status tab, carried through its steps on the client's own walker, buy path and
     // combat engine. Idle until Start is pressed there.
@@ -10411,6 +10415,11 @@ public sealed partial class AppServices
                 GameData, Quests, PlayerStats, Profile,
                 resolveName: (q, _) => ViewModels.CharacterWorkshop.QuestTextFormatter.Title(Quests, q),
                 PlayerStats.Level),
+            log: Log);
+        StockQuestResponses = new Game.Quests.StockQuestResponseWatcher(
+            Game.Quests.QuestResponseTable.Load(AppPaths.BundledStockQuestResponsesFile),
+            onStock: () => GameData.ActiveRealm == Game.RealmType.Stock,
+            record: values => QuestFlagSync.MarkObserved(values),
             log: Log);
         // An `abil` the user typed is a live read like `@quest`'s: its values are kept for
         // the quest cards and mark what they prove. The client's own reads keep theirs.

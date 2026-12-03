@@ -23,6 +23,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     private QuestRunPreview? _preview;
     // The latest preview asked for: an answer to an earlier one is dropped.
     private int _previewRequest;
+    // The quest card's guide stage, for the preview, Start and Resume.
+    private Func<int> _guideStage = static () => 0;
     // Whether the last status shown was of a run under way.
     private bool _runActive;
 
@@ -102,10 +104,14 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
 
     // A quest's Auto-run… button: reads the quest's flag fresh off the server and lays
     // out what a run would do from there. Starts nothing.
-    public async Task PreviewAsync(int flag, int step, string title)
+    // guideStage gives the flag value the quest's card shows reached
+    // (QuestSectionViewModel.GuideStage): where a run starts when the flag can be read only
+    // from the guide (Stock without sys-god powers), asked again at Start and Resume.
+    public async Task PreviewAsync(int flag, int step, string title, Func<int>? guideStage = null)
     {
         int request = ++_previewRequest;
         _preview = null;
+        _guideStage = guideStage ?? (static () => 0);
         PreviewTitle = title;
         PreviewNote = "Reading the quest's flag from the server…";
         Fill(NextActions, [], v => HasNextActions = v);
@@ -120,7 +126,7 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         IsPreviewing = true;
         Refresh();
         QuestRunPreview preview;
-        try { preview = await _runner.PreviewAsync(flag, step); }
+        try { preview = await _runner.PreviewAsync(flag, step, guideStage: _guideStage()); }
         finally { if (request == _previewRequest) IsPreviewing = false; }
         if (request != _previewRequest) return;
         ShowPreview(preview);
@@ -188,14 +194,14 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
                 + "the quest is done. Start the run?");
             if (!evilAgreed) return;
         }
-        await _runner.StartAsync(preview.Flag, preview.Step, AllowedTeleports(), PickedChoices(), evilAgreed);
+        await _runner.StartAsync(preview.Flag, preview.Step, AllowedTeleports(), PickedChoices(), evilAgreed, _guideStage());
     }
 
     [RelayCommand(CanExecute = nameof(CanPause))]
     private void Pause() => _runner.Pause();
 
     [RelayCommand(CanExecute = nameof(CanResume))]
-    private void Resume() => _runner.Resume();
+    private void Resume() => _runner.Resume(_guideStage());
 
     [RelayCommand(CanExecute = nameof(CanRevalidate))]
     private void Revalidate() => _runner.RevalidateAfterReconnect();

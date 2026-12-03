@@ -32,9 +32,14 @@ public sealed class QuestRunPorts
     public required Func<int, CancellationToken, Task<QuestFlagReading>> ReadFresh { get; init; }
     // Bumps when held flag data stops being current (disconnect, character or data-set change).
     public required Func<int> Epoch { get; init; }
-    // Why a quest flag can't be read now (not in the game; Stock without sys-god
-    // powers), or null when it can.
+    // Why a quest flag can't be read now (not in the game), or null when it can.
     public required Func<string?> CannotRead { get; init; }
+    // The step the run is about to do, (flag, value it sets): a Stock response several
+    // steps print counts for it (StockQuestResponseWatcher.Expect). (0, 0) clears it.
+    public Action<int, int> ExpectResponse { get; init; } = static (_, _) => { };
+    // Records a step as done on the quest log, (flag, value), when on Stock the pack is
+    // its only proof (a hand-in that took its items): the guide, which reads it back.
+    public Action<int, int> RecordGuide { get; init; } = static (_, _) => { };
 
     // ----- Identity and position ---------------------------------------------
     // "bbs/realm/character": a run never carries on under another.

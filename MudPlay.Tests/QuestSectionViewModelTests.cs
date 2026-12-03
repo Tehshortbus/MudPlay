@@ -98,6 +98,34 @@ public sealed class QuestSectionViewModelTests : IDisposable
         Assert.Equal("Level unknown", vm.Quests[^1].RequiredLevelText);
     }
 
+    // On Stock a run starts from the guide (user, 2026-12-03): the highest flag value
+    // whose lines the card has ticked, or the value on record when that is higher. The
+    // Last March's card is two fetches (the kill proofs) and the hand-in at 2: a fetch
+    // ticked proves no value of the flag; all three ticked prove 2.
+    [Fact]
+    public void GuideStage_IsTheValueTheTicksShowReached_OrTheValueOnRecord()
+    {
+        CharacterProfile character = _profile.Current!;
+        character.QuestDraftRevision = QuestTickMigration.CurrentDraftRevision;
+        character.QuestLog = null;
+        using QuestSectionViewModel vm = Build();
+        QuestCardViewModel card = vm.Quests.Single(c => c.Flag == 209);
+        List<QuestStepRowViewModel> lines = card.Steps.Where(r => r.IsCheckable).ToList();
+        Assert.Equal(3, lines.Count);
+        Assert.Equal(0, vm.GuideStage(card));
+
+        lines[0].IsChecked = true;
+        Assert.Equal(0, vm.GuideStage(card));
+
+        lines[1].IsChecked = true;
+        lines[2].IsChecked = true;
+        Assert.Equal(2, vm.GuideStage(card));
+
+        lines[2].IsChecked = false;
+        character.QuestLog!.Single(p => p.Flag == 209).FlagValue = 2;
+        Assert.Equal(2, vm.GuideStage(card));
+    }
+
     [Fact]
     public void ProgressMarks_GetNoCard_YetTheirProgressAndTheParentsStay()
     {

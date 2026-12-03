@@ -1393,6 +1393,7 @@ public partial class MainWindowViewModel : ObservableObject
         // The @quest command's dedicated on-demand reader shares the same reply shapes.
         AppServices.Current.QuestQueryReader.AttachLineExtractor(Lines);
         AppServices.Current.QuestFlagReadout.AttachLineExtractor(Lines);
+        AppServices.Current.StockQuestResponses.AttachLineExtractor(Lines);
         // Let a replaced / re-imported user emote image drop its cached bitmap.
         AppServices.Current.Emotes.ConversationImageInvalidate = Views.ConversationMessageInlines.InvalidateEmoteImage;
         // Token charge tracker — parses each held token's `look` "Uses remaining: N"

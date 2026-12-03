@@ -15,6 +15,7 @@ public readonly record struct QuestFlagReading(
     {
         QuestFlagReadSource.AbilRead => "abil read",
         QuestFlagReadSource.SysGodRead => "sys god abil read",
+        QuestFlagReadSource.Guide => "the quest guide",
         _ => "none",
     };
 

@@ -161,6 +161,8 @@ public sealed class QuestRunner
     private QuestRunStep? _fightStep;
     // The run holds the walker's coin reserve for a buy it is walking to.
     private bool _reserving;
+    // The flag value the quest's card showed reached at Start (QuestSectionViewModel.GuideStage).
+    private int _guideStage;
     // The player agreed at Start to the evil acts the preview named (QuestRunPreview.EvilActs).
     private bool _evilAgreed;
     // Evil warnings this run switched off: the game's refusal showed them on, so on is
@@ -209,14 +211,14 @@ public sealed class QuestRunner
     // for the run on an earlier preview (QuestRunPreview.Teleports).
     public async Task<QuestRunPreview> PreviewAsync(int flag, int step,
         IReadOnlyCollection<(RoomKey From, RoomKey To)>? allowTeleports = null, CancellationToken ct = default,
-        IReadOnlyDictionary<int, string>? choices = null)
+        IReadOnlyDictionary<int, string>? choices = null, int guideStage = 0)
     {
         await LearnAlignmentAsync().ConfigureAwait(true);
         (QuestRunTarget? target, QuestRunPlan? plan, string? cannot) = Prepare(flag, step);
         if (cannot is not null || plan is null)
             return new(flag, step, target?.Name ?? string.Empty, false, cannot, [], [], [], []);
 
-        QuestFlagReading reading = await _p.ReadFresh(flag, ct).ConfigureAwait(true);
+        QuestFlagReading reading = WithGuide(await _p.ReadFresh(flag, ct).ConfigureAwait(true), guideStage);
         if (!reading.IsKnown)
             return new(flag, step, plan.QuestName, false, NoReading(flag), [], [], [], []);
         return Disclose(plan, reading.Stage, allowTeleports ?? NoTeleports, choices ?? NoChoices).Preview;
@@ -270,7 +272,7 @@ public sealed class QuestRunner
     // change nothing on Settings → Teleports. choices are the ways the player picked on
     // the preview for the steps that are theirs to choose (QuestRunChoice), by step value.
     public async Task StartAsync(int flag, int step, IReadOnlyCollection<(RoomKey From, RoomKey To)>? allowTeleports = null,
-        IReadOnlyDictionary<int, string>? choices = null, bool evilActsAgreed = false)
+        IReadOnlyDictionary<int, string>? choices = null, bool evilActsAgreed = false, int guideStage = 0)
     {
         await LearnAlignmentAsync().ConfigureAwait(true);
         if (Active)
@@ -281,6 +283,7 @@ public sealed class QuestRunner
 
         ResetRun();
         _evilAgreed = evilActsAgreed;
+        _guideStage = guideStage;
         if (allowTeleports is not null) _allowedTeleports.UnionWith(allowTeleports);
         if (choices is not null)
             foreach ((int value, string way) in choices) _choices[value] = way;
@@ -348,8 +351,11 @@ public sealed class QuestRunner
         if (_state is QuestRunState.Starting or QuestRunState.Running) Pause("paused by the player");
     }
 
-    public void Resume()
+    // guideStage: what the quest's card shows reached now (QuestSectionViewModel.GuideStage),
+    // which on Stock a step ticked by hand during the pause has moved on.
+    public void Resume(int guideStage = 0)
     {
+        _guideStage = Math.Max(_guideStage, guideStage);
         if (_state != QuestRunState.Paused || _plan is null) return;
         if (_needsRevalidation)
         {
@@ -930,6 +936,7 @@ public sealed class QuestRunner
     {
         _step = step;
         _stepFrom = _stage;
+        if (_plan is { } plan) _p.ExpectResponse(plan.Flag, step.SetsValue);
         _stepSummoned = false;
         if (step.NeedsOneOf is { } sets && sets.Any(set => set.All(i => _p.CarriedCount(i) > 0)))
         {
@@ -2510,6 +2517,15 @@ public sealed class QuestRunner
             FreshInventoryThen(() =>
             {
                 List<int> gone = _handInBaseline.Where(kv => _p.CarriedCount(kv.Key) < kv.Value).Select(kv => kv.Key).ToList();
+                // On Stock without sys-god powers nothing reads the flag, so the items the
+                // hand-in took are the step's proof: the guide records it (user, 2026-12-03).
+                if (gone.Count > 0 && reading.Source == QuestFlagReadSource.Guide)
+                {
+                    _p.Log?.Info(LogCategory, $"{step.Text} took {string.Join(", ", gone.Select(ItemName))}: on Stock that is the step done; recording flag {plan.Flag} = {step.SetsValue}.");
+                    _p.RecordGuide(plan.Flag, step.SetsValue);
+                    ReadThenAdvance();
+                    return;
+                }
                 if (gone.Count > 0)
                 {
                     Fail($"handed over {string.Join(", ", gone.Select(ItemName))} but flag {plan.Flag} stayed at {reading.Stage}: not repeating the hand-in");
@@ -2518,6 +2534,15 @@ public sealed class QuestRunner
                 _p.Log?.Info(LogCategory, $"Flag {plan.Flag} didn't move and the items are still held — the hand-in wasn't taken.");
                 Advance(reading);
             }, "no fresh inventory after a hand-in that didn't move the flag: not repeating it");
+            return;
+        }
+
+        // A Stock step whose response the client doesn't know, or that prints none, shows
+        // nothing done. Doing a quest step again isn't safe to guess at, so the player says.
+        if (reading.Source == QuestFlagReadSource.Guide)
+        {
+            Confirmed(reading);
+            Pause($"on Stock the client saw nothing that shows {step.Text} done: if it is, tick it on the quest's card and Resume; Resume without a tick tries it again");
             return;
         }
 
@@ -2595,7 +2620,7 @@ public sealed class QuestRunner
     {
         try
         {
-            QuestFlagReading reading = await _p.ReadFresh(flag, _cts.Token).ConfigureAwait(true);
+            QuestFlagReading reading = WithGuide(await _p.ReadFresh(flag, _cts.Token).ConfigureAwait(true), _guideStage);
             _p.Log?.Debug(LogCategory, $"Read flag {flag}: {reading.Kind} {reading.Value} ({reading.SourceText}).");
             return reading;
         }
@@ -2712,6 +2737,7 @@ public sealed class QuestRunner
     private void CancelWork(string reason)
     {
         _tick++;
+        _p.ExpectResponse(0, 0);
         _cts.Cancel();
         _cts.Dispose();
         _cts = new CancellationTokenSource();
@@ -3264,6 +3290,14 @@ public sealed class QuestRunner
         && row.TryGetProperty("Align", out Services.GameValue align)
         && align.ValueKind == System.Text.Json.JsonValueKind.Number
         && align.TryGetInt32(out int value) && value is 0 or 4;
+
+    // A value from the guide (Stock without sys-god powers: what Quest Status has on
+    // record) is never below what the quest's card showed reached when the run began
+    // (user, 2026-12-03: a Stock run starts from the guide).
+    private static QuestFlagReading WithGuide(QuestFlagReading reading, int guideStage) =>
+        reading.Source == QuestFlagReadSource.Guide && guideStage > reading.Stage
+            ? reading with { Kind = QuestFlagReadKind.Granted, Value = guideStage }
+            : reading;
 
     private static string NoReading(int flag) =>
         string.Create(CultureInfo.InvariantCulture, $"no current reading of flag {flag} from the server");

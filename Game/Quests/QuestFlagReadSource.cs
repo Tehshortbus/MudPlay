@@ -8,4 +8,6 @@ public enum QuestFlagReadSource
     AbilRead,
     // The `sys god <name> abil` dump (Stock, with sys-god powers).
     SysGodRead,
+    // What Quest Status has on record (Stock without sys-god powers): the guide.
+    Guide,
 }

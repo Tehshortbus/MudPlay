@@ -433,6 +433,15 @@ internal sealed class QuestRunWorld : IDisposable
     public InventoryManager Inventory { get; } = new();
     public QuestFlagProbe Probe { get; }
     public QuestFlagSyncManager Flags { get; }
+    // Stock's quest responses, recorded on the quest log as the client records them.
+    public StockQuestResponseWatcher StockResponses { get; }
+    // The ring quest's responses: the first line each of its steps prints on Stock.
+    public static readonly (string Line, IReadOnlyList<(int Flag, int Value)> Steps)[] Responses =
+    {
+        ("Annora unfolds a map and points to the lever room.", new[] { (RingFlag, 1) }),
+        ("The lever groans and a vault door rumbles open.", new[] { (RingFlag, 2) }),
+        ("Annora slips the silver ring onto her finger and smiles.", new[] { (RingFlag, 3) }),
+    };
     public ManualTimers Timers { get; } = new();
     public QuestRunner Runner { get; }
     public LogService Log { get; } = new();
@@ -559,6 +568,9 @@ internal sealed class QuestRunWorld : IDisposable
             realm: () => Realm, hasSysopPowers: () => SysGodPowers, characterName: () => "Ermias",
             classId: () => ClassId, enabled: () => false, isInRealm: () => InGame, reannounce: () => { },
             availableQuests: () => Array.Empty<QuestAvailabilityInfo>(), now: () => Now);
+        StockResponses = new StockQuestResponseWatcher(new QuestResponseTable(Responses),
+            onStock: () => Realm == RealmType.Stock, record: values => Flags.MarkObserved(values), log: Log);
+        StockResponses.AttachLineExtractor(_server.Lines);
 
         Runner = new QuestRunner(new QuestRunPorts
         {
@@ -575,6 +587,8 @@ internal sealed class QuestRunWorld : IDisposable
             ReadFresh = ReadFresh,
             Epoch = () => Flags.Epoch,
             CannotRead = Flags.CannotRead,
+            ExpectResponse = StockResponses.Expect,
+            RecordGuide = (flag, value) => Flags.MarkObserved(new Dictionary<int, int> { [flag] = value }),
             Identity = () => Identity,
             CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
             Distance = (a, b, terms) => QuestRunRoutes.Steps(Bfs, Walker, Filter, terms, a, b),

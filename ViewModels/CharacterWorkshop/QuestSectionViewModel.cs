@@ -62,6 +62,9 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // What the flag on record and the pack prove of each card's checklist (null with no
     // flag read to go by), asked at build time and again whenever the pack changes.
     private readonly Dictionary<(int Flag, int Step), Func<IReadOnlySet<int>?>> _proofs = new();
+    // Each card's checklist proofs and complete value, for the stage its ticks show
+    // reached (GuideStage).
+    private readonly Dictionary<(int Flag, int Step), (QuestChecklistProofs Proofs, int? Complete)> _guides = new();
     // The lines of each card that get what opens the way (QuestChecklistProofs.WayLines)
     // and have been seen done, with the flag's value then. The pack shows such a line
     // done and loses what showed it as the way is opened (a key a door takes), so a line
@@ -175,7 +178,34 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     private async Task PreviewRunAsync(QuestCardViewModel? card)
     {
         if (card is null || RunPanel is null) return;
-        await RunPanel.PreviewAsync(card.Flag, card.Step, card.Title);
+        await RunPanel.PreviewAsync(card.Flag, card.Step, card.Title, () => GuideStage(card));
+    }
+
+    // The flag value the card shows reached (user, 2026-12-03: on Stock, where the flag
+    // can't be read without sys-god powers, a run starts from the guide): the value on
+    // record, the complete value for a quest marked complete, or the highest value whose
+    // lines are all ticked, whichever is highest. A value counts from the ticks only when
+    // it proves a line the value below it doesn't, so a value with no line of its own is
+    // never taken as reached.
+    internal int GuideStage(QuestCardViewModel card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        QuestProgress prog = GetOrCreateProgress(card.Flag, card.Step);
+        int stage = prog.FlagValue ?? 0;
+        if (!_guides.TryGetValue((card.Flag, card.Step), out (QuestChecklistProofs Proofs, int? Complete) guide)) return stage;
+        if (guide.Complete is int complete)
+        {
+            if (prog.Complete) return Math.Max(stage, complete);
+            HashSet<int> ticked = card.Steps.Where(r => r.IsCheckable && r.IsChecked).Select(r => r.Order).ToHashSet();
+            int below = 0;
+            for (int value = 1; value <= complete; value++)
+            {
+                IReadOnlySet<int> proven = guide.Proofs.Proven(value, null);
+                if (proven.Count > below && proven.IsSubsetOf(ticked)) stage = Math.Max(stage, value);
+                below = proven.Count;
+            }
+        }
+        return stage;
     }
 
     private void OnQuestFlagsSynced() => Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild);
@@ -211,6 +241,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             _bonusesByCard.Clear();
             _abilityAwardByCard.Clear();
             _proofs.Clear();
+            _guides.Clear();
             LoadProgressFromProfile();
 
             // Where each quest-kill / quest-NPC monster stands, resolved once (this loop
@@ -527,6 +558,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                 : WithWaySeen((q.Flag, q.Step), stage, proofs, proofs.Proven(stage, _held));
         }
         _proofs[(q.Flag, q.Step)] = Proven;
+        _guides[(q.Flag, q.Step)] = (proofs, complete);
 
         if (written)
         {
