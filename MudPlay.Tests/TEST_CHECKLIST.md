@@ -673,7 +673,7 @@ How to keep it current:
 
 ### ChatRouterTests.cs
 - Covers: Game/ChatRouter (+ TelepathPacer)
-- Checks: channel classification; telepath send/confirmation pairing and whose send; stale discards; not-sent/ambiguous telepaths; yells/says/realm/server events; Anomaly's `REALM FIRST! <boss> has been slain!` is a Server entry kept whole on any realm, while a player gossiping the same text stays gossip.
+- Checks: channel classification; telepath send/confirmation pairing and whose send; stale discards; not-sent/ambiguous telepaths; yells/says/realm/server events; Anomaly's `REALM FIRST! <boss> has been slain!` and `Daily maintenance is starting...` / `Daily maintenance complete.` are Server entries kept whole on any realm, while a player gossiping the same text stays gossip.
 - Why: misattributed telepath replies (paradigm-20260915-055754); timer-sync standing; Anomaly's realm-first kills never reached the conversation (user, 2026-12-03).
 
 ### ChestContentsReaderTests.cs

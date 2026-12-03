@@ -380,8 +380,9 @@ public static class KnownPatterns
     // "Server PvP Message: " prefix (a kill, "X just killed Y!", is one form).
     // ChatRouter realm-gates these to paradigm before emitting.
     public const string ConversationServerPvp   = "conversation.server-pvp";
-    // Anomaly's realm-first boss kill: "REALM FIRST! <boss> has been slain!".
-    public const string ConversationRealmFirst  = "conversation.realm-first";
+    // Anomaly's own server notices: "REALM FIRST! <boss> has been slain!" and the
+    // daily maintenance pair.
+    public const string ConversationAnomalyNotice = "conversation.anomaly-notice";
     // UserEmote intentionally omitted — the emote line is distinguished purely
     // by ANSI colour bytes the LineExtractor consumes. Re-add when
     // attribute-aware matching ships.

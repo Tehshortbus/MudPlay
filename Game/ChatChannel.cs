@@ -31,7 +31,7 @@ public enum ChatChannel
     // Server-authored announcements: Paradigm's PvP notices, every one
     // prefixed "Server PvP Message: …" (a kill, "X just killed Y!", is one
     // form; realm-gated at the router), and Anomaly's "REALM FIRST! <boss> has
-    // been slain!".
+    // been slain!" and daily maintenance notices.
     Server,
 
     // BBS actions / emotes (MUD socials from the customizable `action list`) —

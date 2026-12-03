@@ -217,8 +217,8 @@ public sealed partial class ChatRouter : IDisposable
                 result.Line.Text));
         }));
 
-        // Anomaly's realm-first boss kills, kept whole: the prefix is the news.
-        _subs.Add(router.Subscribe(KnownPatterns.ConversationRealmFirst, result =>
+        // Anomaly's own notices, kept whole: "REALM FIRST!" is the news.
+        _subs.Add(router.Subscribe(KnownPatterns.ConversationAnomalyNotice, result =>
             Raise(new ChatLogEntry(
                 result.Line.Timestamp,
                 ChatChannel.Server,

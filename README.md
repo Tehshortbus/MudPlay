@@ -1,9 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.212.3**
+> **Version 3.212.4**
 >
 > - Anomaly's REALM FIRST boss-kill announcements show in the Conversation window (SERVER)
+> - Anomaly's daily maintenance start and end show there too
 > - Those announcements are no longer read as the boss arriving and attacked
 <!-- current-version:end -->
 
