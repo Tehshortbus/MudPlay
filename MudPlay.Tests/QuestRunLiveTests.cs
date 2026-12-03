@@ -137,7 +137,7 @@ public sealed partial class GmcpIntegrationTests
                 CurrentRoom = () => s.Tracker.State.CurrentRoom?.Key,
                 Distance = (a, b, terms) => QuestRunRoutes.Steps(Bfs, Walker, Filter, terms, a, b),
                 StepsToEach = (from, rooms, terms) => QuestRunRoutes.StepsToEach(Bfs, Walker, Filter, terms, from, rooms),
-                WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
+                WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, key, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
                 WalkDestination = () => Walker.Destination,
                 StopWalk = reason => Walker.Stop(reason),
                 MovementBusy = () => Walker.State != WalkState.Idle ? "a walk under way" : null,

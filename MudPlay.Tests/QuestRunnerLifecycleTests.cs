@@ -632,6 +632,47 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.AssertNothingMoreHappens();
     }
 
+    // The combat engine can kill the monster as the character walks into its room, before
+    // the fight is the run's to start: nobody is there and what the death handed over is
+    // in the pack, unannounced. A fresh pack is read before the run calls him missing.
+    [Fact]
+    public async Task AKillForItemsThatHappenedOnTheWayIn_IsSeenInAFreshPack_AndTheRunGoesOn()
+    {
+        ServerPlaysMarkus();
+        _w.Present.Remove(Markus);
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        _w.WalkThere();
+        WaitForThePackToBeAskedFor();
+        _w.Carry("severed head", "locked box");
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Square, _w.Walker.Destination);
+        Assert.Empty(_w.Engaged);
+    }
+
+    // The wait for an absent monster runs out a poll at a time, and then a fresh `i` is asked for.
+    private void WaitForThePackToBeAskedFor()
+    {
+        for (int polls = 0; polls < 20 && _w.InventoryRefreshes == 0; polls++) _w.Wait(Poll);
+        Assert.Equal(1, _w.InventoryRefreshes);
+    }
+
+    [Fact]
+    public async Task AKillForItemsWhoseMonsterIsGone_WithNothingInTheFreshPack_PausesSayingSo()
+    {
+        ServerPlaysMarkus();
+        _w.Present.Remove(Markus);
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        _w.WalkThere();
+        WaitForThePackToBeAskedFor();
+        _w.Carry();
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("isn't here (not spawned yet, or killed by someone else)", _w.Status.Reason);
+        Assert.Empty(_w.Engaged);
+        _w.AssertNothingMoreHappens();
+    }
+
     [Fact]
     public async Task AKillACarriedItemWouldStop_PausesBeforeAnyFight()
     {

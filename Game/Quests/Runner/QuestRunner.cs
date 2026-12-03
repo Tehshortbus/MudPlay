@@ -66,6 +66,9 @@ public sealed class QuestRunner
     private QuestRunPhase _phase;
     private QuestRunTarget? _target;
     private QuestRunPlan? _plan;
+    // Where the character's evil points lay when the plan was laid out: it is laid out
+    // again when they are read differently (a `who`, an evil act's dark cloud).
+    private (double Lo, double Hi)? _planEvil;
     private QuestRunStep? _step;
     // The stage the step under way was begun from: its own move stays "7 → 8" once the
     // flag has reached 8.
@@ -150,8 +153,10 @@ public sealed class QuestRunner
     private int _huntHeld;
     private bool _huntSummoned;
     private bool _stepSummoned;
-    // Items being fetched because a gate on a walk's way needs one: an item whose own
-    // source lies behind the gate it opens is not fetched round in circles.
+    // Items whose fetch for a gate on a walk's way is being set off right now: the walk
+    // to an item's own source that meets the gate it opens doesn't set the same fetch
+    // off again. Held only while that fetch is being started, so a fetch that takes
+    // several trips (a trade's items, one hunt each) is taken up again after each.
     private readonly HashSet<int> _gateItems = new();
 
     public QuestRunner(QuestRunPorts ports)
@@ -174,6 +179,7 @@ public sealed class QuestRunner
         IReadOnlyCollection<(RoomKey From, RoomKey To)>? allowTeleports = null, CancellationToken ct = default,
         IReadOnlyDictionary<int, string>? choices = null)
     {
+        await LearnAlignmentAsync().ConfigureAwait(true);
         (QuestRunTarget? target, QuestRunPlan? plan, string? cannot) = Prepare(flag, step);
         if (cannot is not null || plan is null)
             return new(flag, step, target?.Name ?? string.Empty, false, cannot, [], [], [], []);
@@ -197,6 +203,31 @@ public sealed class QuestRunner
             : Disclose(plan, stage, allowTeleports, choices ?? NoChoices).Preview;
     }
 
+    // The character's alignment says which lines are theirs (`evilaligned 40`), which
+    // exits are shut to them and which transports will carry them. The client knows it
+    // only once a `who` has listed the character: when it doesn't, the run asks for one
+    // and gives the answer a moment. In the game only; never at a board's prompt.
+    private Task LearnAlignmentAsync()
+    {
+        if (_p.EvilPoints() is not null || _p.AskAlignment is not { } ask) return Task.CompletedTask;
+        if (!_p.OnAnomaly() || _p.CurrentRoom() is null) return Task.CompletedTask;
+        _p.Log?.Info(LogCategory, "The character's alignment isn't known yet: sending `who` to read it.");
+        ask();
+        if (_p.EvilPoints() is not null) return Task.CompletedTask;
+        TaskCompletionSource known = new();
+        int looks = 0;
+        void Look()
+        {
+            if (_p.EvilPoints() is not null || ++looks >= AlignmentLooks) known.TrySetResult();
+            else _p.ArmTimer(AlignmentPoll, Look);
+        }
+        _p.ArmTimer(AlignmentPoll, Look);
+        return known.Task;
+    }
+
+    private static readonly TimeSpan AlignmentPoll = TimeSpan.FromMilliseconds(500);
+    private const int AlignmentLooks = 6;
+
     private static readonly IReadOnlyCollection<(RoomKey From, RoomKey To)> NoTeleports = Array.Empty<(RoomKey, RoomKey)>();
     private static readonly IReadOnlyDictionary<int, string> NoChoices = new Dictionary<int, string>();
 
@@ -209,6 +240,7 @@ public sealed class QuestRunner
     public async Task StartAsync(int flag, int step, IReadOnlyCollection<(RoomKey From, RoomKey To)>? allowTeleports = null,
         IReadOnlyDictionary<int, string>? choices = null)
     {
+        await LearnAlignmentAsync().ConfigureAwait(true);
         if (Active)
         {
             _p.Log?.Info(LogCategory, $"Start ignored — a run of {_plan?.QuestName ?? "a quest"} is already {_state}.");
@@ -240,6 +272,7 @@ public sealed class QuestRunner
 
         _target = target;
         _plan = plan;
+        _planEvil = _p.EvilPoints();
         _identity = _p.Identity();
         _epoch = _p.Epoch();
         _state = QuestRunState.Starting;
@@ -321,7 +354,6 @@ public sealed class QuestRunner
         _stepTries.Clear();
         _gatherTries.Clear();
         _gatherByKill.Clear();
-        _gateItems.Clear();
         _state = QuestRunState.Running;
         _reason = null;
         _p.Log?.Info(LogCategory, $"Resumed {_plan.QuestName}.");
@@ -444,10 +476,8 @@ public sealed class QuestRunner
         string warnings = _warningsOff ? "; evil warnings switched off by this run, to be switched back on" : string.Empty;
         string ways = _choices.Count == 0 ? string.Empty
             : "; ways picked: " + string.Join(", ", _choices.Select(c => string.Create(CultureInfo.InvariantCulture, $"to {c.Key} by {c.Value}")));
-        string gates = _gateItems.Count == 0 ? string.Empty
-            : "; getting for a gate on the way: " + string.Join(", ", _gateItems.Select(ItemName));
         return $"{_state}/{_phase} — {_plan?.QuestName} (flag {_plan?.Flag}, step {_plan?.Step}, complete at {_plan?.CompleteValue}); "
-            + reading + step + walk + gather + hunting + gates + teleports + ways + money + warnings + reval + reason;
+            + reading + step + walk + gather + hunting + teleports + ways + money + warnings + reval + reason;
     }
 
     // ----- Lifecycle inputs (UI thread) -----------------------------------------------
@@ -472,6 +502,13 @@ public sealed class QuestRunner
             case WalkEventKind.Failed or WalkEventKind.Finished when ours && !_drivingWalker:
                 _walkTarget = null;
                 Pause($"couldn't reach {target} ({e.Detail})");
+                break;
+            // The walker ended the run's walk somewhere else (it re-points a walk one
+            // room short of a room it won't enter): that walk is over, and waiting out
+            // its window would say nothing.
+            case WalkEventKind.Finished when !_drivingWalker && _p.WalkDestination() is null:
+                _walkTarget = null;
+                Pause($"the walk to {target} ended at {_p.CurrentRoom()} ({e.Detail}): go in yourself, then Resume");
                 break;
         }
     }
@@ -703,6 +740,15 @@ public sealed class QuestRunner
             return;
         }
         Confirmed(reading);
+        // The alignment reads differently from when the plan was laid out: which lines
+        // are this character's is read again.
+        (double Lo, double Hi)? evil = _p.EvilPoints();
+        if (!Nullable.Equals(evil, _planEvil) && Prepare(plan.Flag, plan.Step) is { Plan: { } again, Cannot: null })
+        {
+            _p.Log?.Info(LogCategory, "The character's alignment reads differently now: the quest's lines are read again for it.");
+            _plan = plan = again;
+        }
+        _planEvil = evil;
         DiscloseOnce(plan, reading.Stage);
 
         if (reading.Stage >= plan.CompleteValue)
@@ -818,8 +864,9 @@ public sealed class QuestRunner
     private const int MaxFetchDepth = 3;
 
     // Gets one more copy of an item of which count are wanted in all. Whatever happens
-    // next ends in Begin, which looks again at what the step still needs.
-    private void Gather(int item, int count, int depth)
+    // next ends in Begin, which looks again at what the step still needs. forWhat says
+    // what wants the item when that isn't the step itself: a trade, a gate on a walk.
+    private void Gather(int item, int count, int depth, string? forWhat = null)
     {
         _phase = QuestRunPhase.Gathering;
         string name = ItemName(item);
@@ -851,7 +898,7 @@ public sealed class QuestRunner
                 return;
             }
             _p.Log?.Info(LogCategory, $"{name} comes from {source.Label} for {price}: getting that first.");
-            Gather(taken, wanted, depth + 1);
+            Gather(taken, wanted, depth + 1, $"{name} (`{source.Command}`)");
             return;
         }
 
@@ -872,7 +919,7 @@ public sealed class QuestRunner
                     to => $"{to} to hunt {Droppers(source.Hunt)} for {name}");
                 return;
             }
-            StartHunt(source.Hunt with { Count = count }, here, _step is { } step ? $"\"{Doing(step)}\"" : name,
+            StartHunt(source.Hunt with { Count = count }, here, forWhat ?? (_step is { } step ? $"\"{Doing(step)}\"" : name),
                 () => { if (_step is { } again) Begin(again); });
             return;
         }
@@ -1074,14 +1121,29 @@ public sealed class QuestRunner
             Pause(why);
             return;
         }
-        _gatherBaseline = _p.CarriedCount(kill.ItemId);
+        // The count to beat stays the one taken as the fetch began (Gather): the combat
+        // engine can kill the monster as the character walks into its room, and what its
+        // death hands over is then in the pack before this fight is the run's to start.
         if (Here(fight) is { } name)
         {
             FightOrWatch(fight, name);
             return;
         }
+        // Not here: gone to the combat engine on the way in, perhaps. A fresh pack says
+        // whether its item came before the run calls it missing.
         WhenIdle(() => WhenPresent(fight, n => FightOrWatch(fight, n), _p.Now(),
-            () => Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — {ComeBackIn}")), _p.Now());
+            () => FreshInventoryThen(() =>
+            {
+                if (_p.CarriedCount(kill.ItemId) <= _gatherBaseline)
+                {
+                    Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — {ComeBackIn}");
+                    return;
+                }
+                _gathering = null;
+                _gatherTries.Remove(kill.ItemId);
+                _p.Log?.Info(LogCategory, $"{kill.Label} isn't here and {ItemName(kill.ItemId)} is in the pack: it died on the way in, before the run's own fight.");
+                if (_step is { } step) Begin(step);
+            }, $"no fresh inventory to see whether {ItemName(kill.ItemId)} came")), _p.Now());
     }
 
     // The fight a kill source asks for, in the shape the kill step's fight code reads.
@@ -1587,7 +1649,6 @@ public sealed class QuestRunner
             // its own): the run gets what opens the first of them the way it gets what a
             // step needs, and Begin comes back to this walk with it in the pack. What the
             // walk fetches on its own way is left to it.
-            _gateItems.RemoveWhere(i => _p.CarriedCount(i) > 0);
             IReadOnlyList<int> walkFetches = _p.RouteFetches(here, to);
             if (_hunt is null
                 && _p.RouteGates(here, to, Terms).FirstOrDefault(g => !g.Any(i => _p.CarriedCount(i) > 0 || walkFetches.Contains(i))) is { } gate)
@@ -1601,9 +1662,10 @@ public sealed class QuestRunner
                 int? opens = gate.Where(i => !_gateItems.Contains(i)).Select(i => (int?)i).FirstOrDefault(i => Fetchable(i!.Value));
                 if (opens is int item)
                 {
-                    _gateItems.Add(item);
                     _p.Log?.Info(LogCategory, $"The way to {purpose(to)} needs {ItemName(item)}: getting it first.");
-                    Gather(item, 1, 0);
+                    _gateItems.Add(item);
+                    try { Gather(item, 1, 0, $"the way to {purpose(to)}"); }
+                    finally { _gateItems.Remove(item); }
                     return;
                 }
                 if (Ridden()) return;

@@ -35,6 +35,7 @@ public sealed partial class AppServices
         Ineligible = QuestRunIneligible,
         MonsterRooms = QuestRunMonsterRooms,
         EvilPoints = () => Alignment.SelfEvilPoints(GameData.ActiveRealm) is { } range ? (range.Lo, range.Hi) : null,
+        AskAlignment = () => SendGameCommand("who"),
 
         ReadFresh = QuestFlags.ReadFreshAsync,
         Epoch = () => QuestFlags.Epoch,
@@ -158,9 +159,9 @@ public sealed partial class AppServices
     {
         if (RoomTracker.State.CurrentRoom?.Key is not { } here) return "the current room isn't known";
         IReadOnlyList<int> items = QuestRouteItems(here, to);
-        if (items.Count == 0) return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(to, alsoAllowTeleports: allowed));
+        if (items.Count == 0) return QuestRunWalkStart.Start(Walker, to, () => Walker.WalkTo(to, alsoAllowTeleports: allowed));
         Log.Info(QuestRunner.LogCategory, $"walk {here} -> {to} fetches item(s) {string.Join(", ", items)} on the way");
-        return QuestRunWalkStart.Start(Walker,
+        return QuestRunWalkStart.Start(Walker, to,
             () => Walker.WalkTo(to, planThroughAcquirableGates: true, fetch: NewJourneyFetch(items), alsoAllowTeleports: allowed));
     }
 

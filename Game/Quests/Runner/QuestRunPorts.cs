@@ -23,6 +23,10 @@ public sealed class QuestRunPorts
     // while not known: a line an alignment check shuts isn't this character's way.
     public Func<(double Lo, double Hi)?> EvilPoints { get; init; } = static () => null;
 
+    // Asks the game who is on, which shows the character's own alignment (`who`): the
+    // client knows it only once one has listed them. Unbound, a run goes by what is known.
+    public Action? AskAlignment { get; init; }
+
     // ----- Progress (QuestFlagAuthority) ------------------------------------
     // Asks the server now; Unknown when nothing current can be had.
     public required Func<int, CancellationToken, Task<QuestFlagReading>> ReadFresh { get; init; }

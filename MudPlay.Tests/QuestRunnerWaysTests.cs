@@ -204,6 +204,37 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 
+    // The Loft's exit wants the great gear, which takes two trips to make: the shop's
+    // cog, then the golem's. The run comes back to the walk after each, and goes on
+    // with the fetch rather than take it for one going round in circles.
+    [Fact]
+    public async Task AGateItemThatTakesSeveralTrips_IsFetchedTripByTrip()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(LoftFlag, 0);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(new[]
+        {
+            "buy bronze cog at Ring Shop (1/4)",
+            "kill cog golem for iron cog (1/25; it drops it every time)",
+            "get great gear: fit cogs (1/3)",
+            "on to 1/30 with the great gear",
+            "sweep loft (1/30)",
+        }, preview.NextActions);
+
+        _w.Respond["buy bronze cog"] = () =>
+        {
+            _w.Line("You just bought bronze cog for 10 copper farthings.");
+            _w.Carry("bronze cog");
+        };
+        await _w.Runner.StartAsync(LoftFlag, 0);
+        Assert.Equal(RingShop, _w.Walker.Destination);
+        _w.WalkThere();
+        Assert.Equal(new[] { "buy bronze cog" }, _w.Sent);
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(GolemPen, _w.Walker.Destination);
+    }
+
     // The shortest way to the Cellar with every gate open takes the Square's short cut,
     // which wants an old token nothing supplies. The way through the Hall needs only the
     // cellar pass: a gate there is a way round is no gate of the walk.
@@ -263,6 +294,32 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Equal("no route as things stand from 1/1 to 1/27 (touch orb (1/27))", Assert.Single(preview.Unsupported));
     }
 
+    // The client knows the character's alignment only once a `who` has listed them. A run
+    // that needs it asks, and plans by the answer; with no answer it goes on without,
+    // after a moment.
+    [Fact]
+    public async Task WithTheAlignmentNotKnown_TheRunAsksWhoIsOn_AndPlansByTheAnswer()
+    {
+        using QuestRunWorld answered = new(asksAlignment: true);
+        answered.ServerFlags[SkyFlag] = 1;
+        answered.Respond["who"] = () => answered.EvilPoints = (0, 0);
+
+        QuestRunPreview preview = await answered.Runner.PreviewAsync(SkyFlag, 0);
+
+        Assert.Equal(new[] { "who" }, answered.Sent);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal("ask ferryman passage (1/28), which carries the character to 1/26", preview.NextActions[0]);
+
+        using QuestRunWorld silent = new(asksAlignment: true);
+        silent.ServerFlags[SkyFlag] = 1;
+        Task<QuestRunPreview> waiting = silent.Runner.PreviewAsync(SkyFlag, 0);
+        Assert.False(waiting.IsCompleted);
+        silent.Wait(TimeSpan.FromSeconds(3));
+        QuestRunPreview without = await waiting;
+        Assert.Equal(new[] { "who" }, silent.Sent);
+        Assert.Equal("no route as things stand from 1/1 to 1/27 (touch orb (1/27))", Assert.Single(without.Unsupported));
+    }
+
     // Refused, the game leaves the character where it stood: the run pauses rather than
     // ask again.
     [Fact]
@@ -280,6 +337,22 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.StartsWith("`ask ferryman passage` didn't carry the character to 1/26 (the room read is 1/28)", _w.Status.Reason);
         Assert.Equal(new[] { "ask ferryman passage" }, _w.Sent);
         _w.AssertNothingMoreHappens();
+    }
+
+    // The walker ends a walk to a boss room marked "stop before entering" one room short.
+    // A run's kill is in that room: its walk goes in.
+    [Fact]
+    public async Task AKillInABossRoomMarkedStopBefore_IsWalkedInto()
+    {
+        _w.StopBeforeRooms.Add(Lair);
+        _w.Present.Add(RatKing);
+
+        await _w.Runner.StartAsync(RatFlag, 0);
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Lair, _w.Walker.Destination);
+        _w.WalkThere();
+        Assert.Equal(new[] { "rat king" }, _w.Engaged);
     }
 
     // The badge's only dropper stands in the Outpost, past the Hill's hole: the walk to

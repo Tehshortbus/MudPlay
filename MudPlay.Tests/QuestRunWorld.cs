@@ -101,6 +101,8 @@ namespace MudPlay.Tests;
 // ruby`, which goes straight to 3 from anything up to 2.
 // Flag 922, "Badge" (complete at 1): `pin badge` in the Square takes the sentry's badge
 // (every time), and the sentry stands past the Hill's hole.
+// Flag 923, "Loft" (complete at 1): `sweep loft` in the Gear Loft (1/30), south of the
+// Ring Shop behind an exit that wants the great gear.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -133,6 +135,7 @@ internal sealed class QuestRunWorld : IDisposable
     public const int TailsFlag = 920;
     public const int RubyFlag = 921;
     public const int BadgeFlag = 922;
+    public const int LoftFlag = 923;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
@@ -169,6 +172,7 @@ internal sealed class QuestRunWorld : IDisposable
     public static readonly RoomKey SkyHall = new(1, 27);
     public static readonly RoomKey Dock = new(1, 28);
     public static readonly RoomKey Sewer = new(1, 29);
+    public static readonly RoomKey Loft = new(1, 30);
 
     private const string Rooms = """
         [
@@ -179,7 +183,7 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
             "N": "0", "S": "1/24 (Item: 311)", "E": "1/4", "W": "1/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 4, "Name": "Ring Shop", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "0", "S": "0", "E": "1/6 (Item: 302)", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "0", "S": "1/30 (Item: 312)", "E": "1/6 (Item: 302)", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 5, "Name": "Rat Lair", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 7,
             "N": "0", "S": "1/1", "E": "0", "W": "1/25", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 6, "Name": "Vault", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
@@ -225,6 +229,8 @@ internal sealed class QuestRunWorld : IDisposable
             "N": "0", "S": "1/26", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 28, "Name": "Dock", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 16,
             "N": "0", "S": "0", "E": "0", "W": "1/29", "NE": "0", "NW": "0", "SE": "1/1", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 30, "Name": "Gear Loft", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/4", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 29, "Name": "Sewer", "Light": 0, "Shop": 0, "Lair": "(Max 2): 17,[3-1-1-2]", "Delay": 2, "NPC": 0,
             "N": "0", "S": "0", "E": "1/28", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
@@ -329,6 +335,7 @@ internal sealed class QuestRunWorld : IDisposable
         (7360, "move ruby:failability 921:giveability 921 1\nget ruby:checkability 921 1:testability 921 1:giveability 921 2\n"
             + "touch ruby:testability 921 2:giveability 921 3", "Room 1/1"),
         (7370, "pin badge:checkitem 320:takeitem 320:failability 922:giveability 922 1", "Room 1/1"),
+        (7380, "sweep loft:failability 923:giveability 923 1", "Room 1/30"),
         // The Hill's hole and the Tunnel's way back up: room commands that teleport.
         (7200, "go hole:teleport 16 1", "Room 1/15"),
         (7201, "go hole:teleport 15 1", "Room 1/16"),
@@ -396,6 +403,8 @@ internal sealed class QuestRunWorld : IDisposable
     // Settings → Teleports' list: the teleports an automatic walk may use. Empty, as a
     // profile starts.
     public HashSet<(RoomKey From, RoomKey To)> AutomaticTeleports { get; } = new();
+    // The boss rooms marked "stop before entering": the walker ends a walk to one a room short.
+    public HashSet<RoomKey> StopBeforeRooms { get; } = new();
     // lair → when the server says a slot of it is back.
     public Dictionary<RoomKey, DateTimeOffset> LairReady { get; } = new();
     public long? Reserved { get; private set; }
@@ -404,7 +413,9 @@ internal sealed class QuestRunWorld : IDisposable
     public List<string> SysGotosFired { get; } = new();
     public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
 
-    public QuestRunWorld()
+    // asksAlignment binds the run's `who` (QuestRunPorts.AskAlignment), as AppServices does:
+    // a test answers it through Respond. Left unbound, a run goes by EvilPoints as set.
+    public QuestRunWorld(bool asksAlignment = false)
     {
         _root = Path.Combine(Path.GetTempPath(), "mudplay-questrun-" + Path.GetRandomFileName());
         string set = Path.Combine(_root, "alpha");
@@ -443,6 +454,7 @@ internal sealed class QuestRunWorld : IDisposable
         // Teleports as AppServices wires them: the automatic-walk list, the lines of the
         // Settings → Teleports tab, and what is typed to take one.
         Walker.SetAutomaticWalkTeleports(() => AutomaticTeleports);
+        Walker.SetBossStopRooms(() => StopBeforeRooms);
         IReadOnlyList<TeleportChoice> teleportLines = TeleportCatalog.Build(Graph, (_, _) => "go hole");
         Walker.SetTeleportChoices(() => teleportLines);
         Walker.SetTeleportResolver((_, _) => "go hole");
@@ -475,7 +487,7 @@ internal sealed class QuestRunWorld : IDisposable
                     GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb", MarkusFlag => "Markus Proof",
                     LedgerFlag => "Ledger", CryptFlag => "Crypt Candle", OrdersFlag => "Outpost Orders",
                     ChaliceFlag => "Chalice", CellarFlag => "Cellar", GearFlag => "Great Gear", SkyFlag => "Sky Hall",
-                    TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge",
+                    TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge", LoftFlag => "Loft",
                     _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
@@ -484,6 +496,7 @@ internal sealed class QuestRunWorld : IDisposable
                 ? "the quest is for another class" : null,
             MonsterRooms = MonsterRooms,
             EvilPoints = () => EvilPoints,
+            AskAlignment = asksAlignment ? () => Send("who") : null,
             ReadFresh = ReadFresh,
             Epoch = () => Authority.Epoch,
             OnAnomaly = () => OnAnomaly,
@@ -494,7 +507,7 @@ internal sealed class QuestRunWorld : IDisposable
             SysGotoWay = (a, b) => Walker.SysGotoCardPlan(a, b, stepsToBeat: null) is { } jump
                 ? (jump.Location.Name, jump.LandHops) : null,
             // The walk AppServices makes when the way needs nothing fetched.
-            WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
+            WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, key, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
             WalkDestination = () => Walker.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,

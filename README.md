@@ -30,6 +30,9 @@
 > - A quest run gets what opens a gate on its way (a hazard's counter, a key, a pass) before the walk, and only for a gate with no way round it
 > - A quest run asks an NPC for a transport where no walk leads (Jorah's to the Floating Citadel for the Neutral quests) and brings a step's monster a room command summons
 > - A pause for a walk with no way names the item the way needs and why the run couldn't get it
+> - A quest run sends `who` itself when the client hasn't seen your alignment yet, and plans by it
+> - A quest run's walk goes into a boss room marked stop-before instead of ending one room short and waiting out its 20 minutes
+> - A monster your combat engine kills as you walk in still counts for the item its death hands over: the pack is read before the run calls it missing
 > - The journal no longer tags a quest with an alignment when only some of its lines ask for one
 <!-- current-version:end -->
 
