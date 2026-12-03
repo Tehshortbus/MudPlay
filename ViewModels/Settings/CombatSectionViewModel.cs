@@ -992,7 +992,8 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
                 Box(CombatLineCategory.CombatMarkers, "*Combat Engaged* / *Combat Off*", "The two lines that open and close your fight."),
                 Box(CombatLineCategory.Experience, "Experience gained", "\"You gain N experience.\""),
                 Box(CombatLineCategory.CoinDrops, "Coins dropped", "\"N copper drop to the ground.\""),
-                Box(CombatLineCategory.Unknown, "Unknown lines", "Anything during your fight the client doesn't recognize, such as a monster's death message. What answers a command you just typed stays visible."),
+                Box(CombatLineCategory.DeathMessages, "Monster death messages", "A monster's death line, such as \"The giant rat falls to the ground with a tortured squeak.\", including one the game data doesn't carry when your experience line follows it."),
+                Box(CombatLineCategory.Unknown, "Unknown lines", "Anything during your fight the client doesn't recognize. A monster's death message is in its own box. What answers a command you just typed stays visible."),
             }),
         };
     }

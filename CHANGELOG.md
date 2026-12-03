@@ -1,8 +1,9 @@
 # Version history
 
-## 3.212.1
+## 3.212.2
 
 - Hiding unknown fight lines no longer hides a monster's death message the game data doesn't carry
+- Monster death messages get their own Hide combat lines box
 
 ## 3.212.0
 

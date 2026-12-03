@@ -22,12 +22,14 @@ public sealed class CombatLineDisplayFilterTests
         public List<string> Party { get; } = new() { "Raine" };
         public HashSet<string> Players { get; } = new(StringComparer.OrdinalIgnoreCase) { "Bob" };
         public bool Unrecognized { get; set; }
+        // The realm's death rows, as RealmEventLines reads them from the game data.
+        public HashSet<string> DeathTexts { get; } = new() { "The giant rat falls to the ground with a tortured squeak." };
 
         public Harness(params CombatLineCategory[] hidden)
         {
             DefaultPatterns.Seed(Router);
             Feed = new ServerFeed(Router);
-            Filter = new CombatLineDisplayFilter(Router, () => Party, Players.Contains, () => Unrecognized);
+            Filter = new CombatLineDisplayFilter(Router, () => Party, Players.Contains, () => Unrecognized, DeathTexts.Contains);
             Filter.SetHidden(hidden);
             Feed.Emulator.FinishedRowFate = Filter.TakeRowFate;
             Feed.Emulator.HeldRowHidden = Filter.HeldRowHidden;
@@ -74,6 +76,8 @@ public sealed class CombatLineDisplayFilterTests
         { "Raine moves to cast fireball upon cave worm.", White, false, CombatLineCategory.AttackStarts },
         { "You gain 50 experience.", White, false, CombatLineCategory.Experience },
         { "12 copper drop to the ground.", White, false, CombatLineCategory.CoinDrops },
+        { "3 silver drop to the ground.", White, false, CombatLineCategory.CoinDrops },
+        { "The giant rat falls to the ground with a tortured squeak.", White, false, CombatLineCategory.DeathMessages },
     };
 
     [Theory]
@@ -179,6 +183,22 @@ public sealed class CombatLineDisplayFilterTests
             : new[] { "*Combat Engaged*", "The acid slime dissolves into a puddle of bluish goo.", "You gain 16 experience.", "*Combat Off*" };
         Assert.Equal(expected, h.Screen());
         Assert.DoesNotContain("Unknown 1", h.Filter.Summary());
+    }
+
+    [Fact]
+    public void AnUnknownLine_OurExpLineFollows_IsHiddenByTheDeathMessagesBox()
+    {
+        using Harness h = new(CombatLineCategory.DeathMessages);
+        h.Unrecognized = true;
+        h.Engage();
+        h.Say("The acid slime dissolves into a puddle of bluish goo.");
+        h.Say("You gain 16 experience.");
+        h.Say("The wind howls through the trees.");
+        h.Say("*Combat Off*");
+
+        Assert.Equal(new[] { "*Combat Engaged*", "You gain 16 experience.", "The wind howls through the trees.", "*Combat Off*" },
+            h.Screen());
+        Assert.Contains("DeathMessages 1", h.Filter.Summary());
     }
 
     [Fact]

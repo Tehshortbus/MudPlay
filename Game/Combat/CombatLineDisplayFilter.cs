@@ -20,6 +20,7 @@ public sealed class CombatLineDisplayFilter : IDisposable
     private readonly Func<IReadOnlyCollection<string>> _partyNames;
     private readonly Func<string, bool> _isPlayer;
     private readonly Func<bool> _lastLineUnrecognized;
+    private readonly Func<string, bool> _isDeathText;
     private readonly LogService? _log;
 
     private HashSet<CombatLineCategory> _hidden = new();
@@ -35,21 +36,29 @@ public sealed class CombatLineDisplayFilter : IDisposable
         Func<IReadOnlyCollection<string>> partyNames,
         Func<string, bool> isPlayer,
         Func<bool> lastLineUnrecognized,
+        Func<string, bool> isDeathText,
         LogService? log = null)
     {
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(partyNames);
         ArgumentNullException.ThrowIfNull(isPlayer);
         ArgumentNullException.ThrowIfNull(lastLineUnrecognized);
+        ArgumentNullException.ThrowIfNull(isDeathText);
         _router = router;
         _partyNames = partyNames;
         _isPlayer = isPlayer;
         _lastLineUnrecognized = lastLineUnrecognized;
+        _isDeathText = isDeathText;
         _log = log;
         _router.LineDispatched += OnLine;
     }
 
-    public bool HidesUnknown => _hidden.Contains(CombatLineCategory.Unknown);
+    // Either box needs an unrecognized line told apart: a death text the realm's data
+    // doesn't carry reads as unknown until our exp line follows it.
+    public bool ReadsUnknownLines => HidesUnknown || HidesDeaths;
+
+    private bool HidesUnknown => _hidden.Contains(CombatLineCategory.Unknown);
+    private bool HidesDeaths => _hidden.Contains(CombatLineCategory.DeathMessages);
 
     // The client is printing to the terminal itself: nothing it says is the game's.
     public bool ClientIsWriting { get; set; }
@@ -72,30 +81,33 @@ public sealed class CombatLineDisplayFilter : IDisposable
         _rowCategory = null;
         _rowHasPrompt = false;
         // The statline and what was typed after it are never a fight's output.
-        if (ClientIsWriting || hasPrompt || category is not { } read || !_hidden.Contains(read)) return RowFate.Show;
+        if (ClientIsWriting || hasPrompt || category is not { } read) return RowFate.Show;
         if (read == CombatLineCategory.Unknown)
             // A death text the realm's data doesn't carry reads as unknown until our exp
             // line follows it (GAME_MECHANICS "Kill detection and monster-kill message
             // order"), so the next line decides it.
-            return _lastLineUnrecognized() ? RowFate.Hold : RowFate.Show;
+            return ReadsUnknownLines && _lastLineUnrecognized() ? RowFate.Hold : RowFate.Show;
+        if (!_hidden.Contains(read)) return RowFate.Show;
         Count(read);
         return RowFate.Hide;
     }
 
     // Asked about a held unknown line as the next row finishes, before that row's own
-    // fate. Our exp line makes it a kill's death text, which stays; any other line
-    // takes it back. A blank row or the client's own notice settles nothing.
+    // fate. Our exp line makes it a kill's death text; any other line leaves it
+    // unknown. Each goes if its box is ticked. A blank row or the client's own notice
+    // settles nothing.
     public bool? HeldRowHidden()
     {
-        if (_rowHasPrompt) return Hid(true);
+        if (_rowHasPrompt) return Settle(CombatLineCategory.Unknown);
         if (ClientIsWriting || _rowCategory is not { } read) return null;
-        return Hid(read != CombatLineCategory.Experience);
+        return Settle(read == CombatLineCategory.Experience ? CombatLineCategory.DeathMessages : CombatLineCategory.Unknown);
     }
 
-    private bool Hid(bool hidden)
+    private bool Settle(CombatLineCategory read)
     {
-        if (hidden) Count(CombatLineCategory.Unknown);
-        return hidden;
+        if (!_hidden.Contains(read)) return false;
+        Count(read);
+        return true;
     }
 
     private void Count(CombatLineCategory read) => _hiddenCounts[read] = _hiddenCounts.GetValueOrDefault(read) + 1;
@@ -135,6 +147,7 @@ public sealed class CombatLineDisplayFilter : IDisposable
         if (text.Length == 0 || ClientNotice.IsNotice(text)) return null;
         if (Matches(KnownPatterns.UserGainExperience, line)) return CombatLineCategory.Experience;
         if (Matches(KnownPatterns.CashFromKill, line)) return CombatLineCategory.CoinDrops;
+        if (_isDeathText(text)) return CombatLineCategory.DeathMessages;
         if (Matches(KnownPatterns.PartyAttackAnnounce, line)
             || Matches(KnownPatterns.PlayerAttacksYou, line)
             || Matches(KnownPatterns.PartyCastAnnounce, line))
