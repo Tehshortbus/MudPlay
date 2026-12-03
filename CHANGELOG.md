@@ -1,5 +1,9 @@
 # Version history
 
+## 3.214.7
+
+- The terminal background colour can be set under the colour-blind and Custom colour choices
+
 ## 3.214.6
 
 - A class-only NPC transport names the class instead of its number

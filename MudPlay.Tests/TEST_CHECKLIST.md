@@ -70,13 +70,13 @@ How to keep it current:
 
 ### AnsiColorSchemesTests.cs
 - Covers: Terminal/AnsiColorSchemes
-- Checks: colour-blind schemes are 16 distinct opaque colours readable on black, with bold brighter. Saved scheme names parse; Custom lays user colours over the standard set; invalid custom entries are dropped; CustomDelta saves only the differences and round-trips.
-- Why: Settings → General colour-blind palettes.
+- Checks: colour-blind schemes are 16 distinct opaque colours readable on black, with bold brighter. Saved scheme names parse; Custom lays user colours over the standard set; invalid custom entries are dropped; CustomDelta saves only the differences and round-trips. The saved Background applies under every choice but Default.
+- Why: Settings → General colour-blind palettes and the background (user, 2026-12-03).
 
 ### AnsiPaletteBaseColorTests.cs
 - Covers: Terminal/AnsiPalette
-- Checks: redrawn base colours apply to foreground, background and bold-bright; the default fg/bg follow white and the backdrop stays black; 256-colour and true-colour cells are untouched; Changed fires only on a real change; a set that isn't 16 colours falls back to the standard set.
-- Why: only how an index is drawn may change, never the index itself.
+- Checks: redrawn base colours apply to foreground, background and bold-bright; the default fg/bg follow white and the backdrop stays black; 256-colour and true-colour cells are untouched; Changed fires only on a real change; a set that isn't 16 colours falls back to the standard set. A backdrop the user sets is drawn under untouched and named-black cells but not black text, and raises Changed only when it differs.
+- Why: only how an index is drawn may change, never the index itself; the user's background (user, 2026-12-03).
 
 ### AnsiPaletteCollection.cs
 - Test infrastructure.
@@ -4377,8 +4377,8 @@ How to keep it current:
 
 ### TerminalColorsEditorViewModelTests.cs
 - Covers: ViewModels/Settings/TerminalColorsEditorViewModel
-- Checks: standard colours save nothing; picking a scheme shows and saves its name; custom colours start from the shown scheme and can be edited; the user's own colours survive switching schemes; reset and restore.
-- Why: colour-blind schemes and keeping the user's custom colours.
+- Checks: standard colours save nothing; picking a scheme shows and saves its name; custom colours start from the shown scheme and can be edited; the user's own colours survive switching schemes; reset and restore. The background is black and fixed under Default, the user's own elsewhere (samples drawn on it), kept across a switch, and reset to black.
+- Why: colour-blind schemes and keeping the user's custom colours; the background (user, 2026-12-03).
 
 ### TerminalInputRoutingTests.cs
 - Covers: Controls/DialogKeyboardFallthrough.ShouldForwardKey, Services/TerminalInputRouter

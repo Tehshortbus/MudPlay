@@ -251,7 +251,7 @@ public sealed class BackscrollView : Control, ILogicalScrollable
 
     public override void Render(DrawingContext context)
     {
-        context.FillRectangle(Brushes.Black, new Rect(Bounds.Size));
+        context.FillRectangle(BrushFor(AnsiPalette.BackgroundArgb), new Rect(Bounds.Size));
         if (_rows.Count == 0 || _cellH <= 0) return;
 
         // Whole pixels: a scrollbar drag gives fractional offsets, and a glyph drawn
@@ -318,9 +318,9 @@ public sealed class BackscrollView : Control, ILogicalScrollable
 
         double left = originX + x0 * _cellW;
         double width = (x1 - x0) * _cellW;
-        // The whole control is already black; only paint a run background when
-        // it differs from the default (reverse video, explicit bg colour).
-        if (bgArgb != AnsiPalette.DefaultBackgroundArgb)
+        // The whole control is already the backdrop; only paint a run background
+        // when it differs (reverse video, explicit bg colour).
+        if (bgArgb != AnsiPalette.BackgroundArgb)
             context.FillRectangle(BrushFor(bgArgb), new Rect(left, y, width, _cellH));
 
         if ((attr.Flags & CellFlags.Concealed) != 0) return;
@@ -474,7 +474,7 @@ public sealed class BackscrollView : Control, ILogicalScrollable
     {
         int end = cells.Length;
         while (end > 0 && cells[end - 1].Char == ' '
-               && AnsiPalette.ResolveBackground(cells[end - 1].Attr.Background) == AnsiPalette.DefaultBackgroundArgb)
+               && AnsiPalette.ResolveBackground(cells[end - 1].Attr.Background) == AnsiPalette.BackgroundArgb)
             end--;
         return end;
     }

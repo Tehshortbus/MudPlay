@@ -409,7 +409,12 @@ public sealed class TerminalControl : Control
     });
 
     // The 16 base colours were changed in Settings: draw the screen in the new ones.
-    private void OnPaletteChanged() => Dispatcher.UIThread.Post(InvalidateVisual);
+    // The scaled frame's key doesn't cover the colours, so a change drops it.
+    private void OnPaletteChanged() => Dispatcher.UIThread.Post(() =>
+    {
+        _scaledFrame = null;
+        InvalidateVisual();
+    });
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -620,10 +625,10 @@ public sealed class TerminalControl : Control
         base.Render(context);
         var em = Emulator;
         var bounds = new Rect(Bounds.Size);
-        // Clear to black: the hosting window and ScrollViewer paint chrome
+        // Clear to the backdrop: the hosting window and ScrollViewer paint chrome
         // colours, and DrawRun skips default-background fills on the
-        // assumption the surface is already black.
-        context.FillRectangle(Brushes.Black, bounds);
+        // assumption the surface is already the backdrop.
+        context.FillRectangle(ToBrush(AnsiPalette.BackgroundArgb), bounds);
 
         // Startup splash: draw the standalone splash screen instead of the
         // emulator. Guarded so the normal path is untouched when inactive.
@@ -688,7 +693,7 @@ public sealed class TerminalControl : Control
         {
             using (var bctx = _scaleBitmap!.CreateDrawingContext())
             {
-                bctx.FillRectangle(Brushes.Black, new Rect(0, 0, nativeW, nativeH));
+                bctx.FillRectangle(ToBrush(AnsiPalette.BackgroundArgb), new Rect(0, 0, nativeW, nativeH));
                 DrawScreen(bctx, em);
             }
             _scaledFrame = key;
@@ -734,7 +739,7 @@ public sealed class TerminalControl : Control
         _scaledFrame = null;   // the bitmap no longer shows the terminal
         using (var bctx = _scaleBitmap!.CreateDrawingContext())
         {
-            bctx.FillRectangle(Brushes.Black, new Rect(0, 0, nativeW, nativeH));
+            bctx.FillRectangle(ToBrush(AnsiPalette.BackgroundArgb), new Rect(0, 0, nativeW, nativeH));
             DrawCells(bctx, screen);
         }
         var src = new Rect(0, 0, nativeW, nativeH);
@@ -874,10 +879,10 @@ public sealed class TerminalControl : Control
                     int count = Math.Min(screen.Cols - col, overlayText.Length - next);
                     double px = col * _cellW;
                     double py = row * _cellH;
-                    // Black BG fill first so any server-painted cells
+                    // Backdrop fill first so any server-painted cells
                     // underneath don't bleed through, then the text in the
                     // prompt foreground so the overlay reads inline.
-                    context.FillRectangle(Brushes.Black, new Rect(px, py, count * _cellW, _cellH));
+                    context.FillRectangle(ToBrush(AnsiPalette.BackgroundArgb), new Rect(px, py, count * _cellW, _cellH));
                     _text.Draw(context, overlayText.ToCharArray(next, count), count, px, py, Brushes.LightGray, OverlayFgArgb);
                     next += count;
                     col += count;
@@ -938,8 +943,8 @@ public sealed class TerminalControl : Control
         double top = y * _cellH;
         double width = (x1 - x0) * _cellW;
         // Single fill for the whole run's background. Every render path has already
-        // painted the whole surface black, so a default background needs none.
-        if (bgArgb != AnsiPalette.DefaultBackgroundArgb)
+        // painted the whole surface in the backdrop, so a cell in it needs none.
+        if (bgArgb != AnsiPalette.BackgroundArgb)
             context.FillRectangle(bg, new Rect(left, top, width, _cellH));
 
         // SGR 8 — concealed: fill bg only; skip glyphs.

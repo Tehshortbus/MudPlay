@@ -10,7 +10,7 @@
     <UserControl.Resources>
         <!-- One of the 16 terminal colours: its name, a swatch that opens a picker
              under the Custom scheme, a sample of text in it on the terminal's
-             black, and (Custom only) a Reset back to the standard colour. Kept
+             backdrop, and (Custom only) a Reset back to the standard colour. Kept
              narrow enough that two of these, Reset included, sit side by side in
              the section's 640 width. -->
         <DataTemplate x:Key="TerminalColorRow" x:DataType="vm:TerminalColorRowViewModel">
@@ -37,7 +37,7 @@
                         </Flyout>
                     </Button.Flyout>
                 </Button>
-                <Border Grid.Column="2" Background="Black" Margin="6,0,0,0" Padding="6,2"
+                <Border Grid.Column="2" Background="{Binding SampleBackground}" Margin="6,0,0,0" Padding="6,2"
                         VerticalAlignment="Center"
                         CornerRadius="{StaticResource CornerSm}">
                     <TextBlock Text="Sample" Foreground="{Binding Brush}"
@@ -592,7 +592,7 @@
                      Global tier; pushed to the terminal's palette on Apply.
                      ============================================================ -->
                 <TextBlock Classes="SectionHeader" Text="Visual impairment: terminal colours"/>
-                <TextBlock Text="How the 16 colours the game uses are drawn in the terminal and the backscroll. Pick the choice made for a kind of colour blindness, or Custom to set each colour yourself. Only how a colour looks changes; nothing the client reads from the game is affected. Applies to every character."
+                <TextBlock Text="How the 16 colours the game uses, and the background behind them, are drawn in the terminal and the backscroll. Pick the choice made for a kind of colour blindness, or Custom to set each colour yourself; under either you can set the background too. Only how a colour looks changes; nothing the client reads from the game is affected. Applies to every character."
                            Foreground="{StaticResource ChromeFgSecBrush}"
                            FontSize="{StaticResource FontSizeSm}"
                            TextWrapping="Wrap" Margin="0,0,0,6"/>
@@ -622,6 +622,37 @@
                                                  Content="Custom"
                                                  ToolTip.Tip="Your own colours. Starts from the choice you were looking at, and is kept if you pick another choice and come back."/>
                                 </WrapPanel>
+                                <!-- The terminal's backdrop: black under Default, the
+                                     user's own colour under every other choice. -->
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
+                                    <TextBlock Classes="FieldLabel" Text="Background" Width="104"
+                                               VerticalAlignment="Center"/>
+                                    <Button Padding="2" VerticalAlignment="Center"
+                                            IsEnabled="{Binding CanEditBackground}"
+                                            ToolTip.Tip="What the terminal and the backscroll are drawn on. Always black under Default; under any other choice, click to pick a colour. A background the game paints black is drawn in it too, but black text stays black.">
+                                        <Border Width="38" Height="18"
+                                                Background="{Binding BackgroundBrush}"
+                                                BorderBrush="{StaticResource ChromeBorderSoftBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="{StaticResource CornerSm}"/>
+                                        <Button.Flyout>
+                                            <Flyout>
+                                                <LayoutTransformControl>
+                                                    <LayoutTransformControl.LayoutTransform>
+                                                        <ScaleTransform ScaleX="0.7" ScaleY="0.7"/>
+                                                    </LayoutTransformControl.LayoutTransform>
+                                                    <ColorView Color="{Binding BackgroundColor, Mode=TwoWay}"
+                                                               IsAlphaEnabled="False"/>
+                                                </LayoutTransformControl>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                    <Button Content="Reset" Margin="6,0,0,0" Padding="8,1"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding CanEditBackground}"
+                                            Command="{Binding ResetBackgroundCommand}"
+                                            ToolTip.Tip="Put the background back to black."/>
+                                </StackPanel>
                                 <TextBlock Text="{Binding Hint}"
                                            Foreground="{StaticResource ChromeFgSecBrush}"
                                            FontSize="{StaticResource FontSizeSm}"
