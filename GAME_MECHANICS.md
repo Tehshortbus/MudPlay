@@ -2694,8 +2694,10 @@ How one weapon hit (normal, bash or smash) is built, by realm.
   - **The engine's own marker is the monster's group:** group 5 is named `Guard` and group 37 `Angel` in the DLL, and neither is in the MDB (*Monsters, lairs & spawns → Monster roaming and following*; [OBSERVED] 2026-10-03, `wccmmud.dll` 1.11p and `wccknms2.dat`, Stock). Group 5 holds Sheriff Lionheart, Templar and elite guardsman, but also the woodelves, storm giants and Pastor Lander; group 37 holds guardsman and bounty hunter. *[NEEDS CONFIRMATION]: whether group membership, rather than the `jail` spell, is what makes a monster attack the evil-titled.*
   - This is a **partial** list — other mobs aggro the evil-titled without casting `jail` (e.g. Templar is a guard yet has no `jail`); those get added here as they're recognised.
 - **A monster that opens on you unprovoked is an enemy, not a neutral** — e.g. storm giants. The client models those as the `Enemy` relationship (see *Neutral monsters and kill-on-sight*).
+- **Its first swings come before any `*Combat Engaged*` of ours** *([OBSERVED] 2026-12-03, capture; report `paradigm-20261203-150113`; Realm: Paradigm)*. After the room display's `Also here: large lashworm, big filthbug.`, the misses printed in dark cyan (`The large lashworm lunges at you!`, `The big filthbug swipes at you with its claws!`) with no attack of ours sent; `*Combat Engaged*` came only with our `mmis large lashworm`.
 
 **Client use:**
+- `CombatLineDisplayFilter.RoomMonsterMissedUs`: outside our combat window, a dark-cyan or dark-red miss on us counts as a monster's swing for Hide combat lines only when it leads with a monster the room's roster lists (report `paradigm-20261203-150113`).
 - **Hostile-in-room test.** For each monster in the room, read its `Align`: hostile if `Align ∈ {1,2,5}` (always), or `Align == 6` and our title is Seedy or better, or the monster is a **guard** (casts `jail` 583 — the guard proxy in this topic) **and** our title is Outlaw-or-worse. Our own title comes from the stat screen / who line (`AlignmentTracker` / `PlayerStats`).
 
 ### Neutral monsters and kill-on-sight
