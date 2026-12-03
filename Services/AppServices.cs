@@ -1145,14 +1145,6 @@ public sealed partial class AppServices
     // Any other `abil` the game answers (one the user typed), kept as a live flag read.
     public Game.Quests.QuestFlagReadout QuestFlagReadout { get; private set; } = null!;
 
-    // A third probe, for the quest-flag authority's own on-demand reads, so one never
-    // crosses the login sync's or @quest's collection.
-    public Game.Quests.QuestFlagProbe QuestAuthorityReader { get; private set; } = null!;
-
-    // What the server itself says a quest flag holds: the ability package's granted
-    // values while that package is Active, a fresh `abil <flag>` otherwise.
-    public Game.Quests.QuestFlagAuthority QuestFlags { get; private set; } = null!;
-
     // The automatic quest run: one quest the player picked and started from the Quest
     // Status tab, carried through its steps on the client's own walker, buy path and
     // combat engine. Idle until Start is pressed there.
@@ -8231,7 +8223,6 @@ public sealed partial class AppServices
         // and parses the flag values. Consumed by QuestFlagSync at login.
         QuestFlagReader = new Game.Quests.QuestFlagProbe(send: cmd => SendGameCommand(cmd), log: Log);
         QuestQueryReader = new Game.Quests.QuestFlagProbe(send: cmd => SendGameCommand(cmd), log: Log);
-        QuestAuthorityReader = new Game.Quests.QuestFlagProbe(send: cmd => SendGameCommand(cmd), log: Log);
 
         // Base auto-search — a room-wide `sea` reveals hidden items for the
         // auto-get engines. Armed by the persisted master toggle OR the transient
@@ -10425,8 +10416,7 @@ public sealed partial class AppServices
         // the quest cards and mark what they prove. The client's own reads keep theirs.
         QuestFlagReadout = new Game.Quests.QuestFlagReadout(
             selfName: () => PlayerStats.Name,
-            clientReadUnderWay: () => QuestFlagReader.IsCollecting || QuestQueryReader.IsCollecting
-                || QuestAuthorityReader.IsCollecting,
+            clientReadUnderWay: () => QuestFlagReader.IsCollecting || QuestQueryReader.IsCollecting,
             read: values => QuestFlagSync.MarkObserved(values),
             log: Log);
         // A sync that marks quests complete changes the quest bonuses in both regen percents.
@@ -11327,23 +11317,10 @@ public sealed partial class AppServices
         PartyPoller.AskServerForParty = Gmcp.RequestGroup;
         Gmcp.BindMilestone2(Inventory, AutoBuy, Spellbook, SpellList, Party, Chat, AbilBreakdown, CastDirector);
         Gmcp.BindQuests(Quests);
-        // The server's own values mark the quest log the way any live read does, one way.
-        // Held until the stat screen has named the character's class: the first package
-        // of a session comes ahead of it, and the marks are read against that class.
-        QuestFlags = new Game.Quests.QuestFlagAuthority(
-            QuestAuthorityReader,
-            onAnomaly: () => Gmcp.InAnomalySession,
-            mark: values =>
-            {
-                if (Profile.Current is null || string.IsNullOrEmpty(PlayerStats.Class)) return false;
-                QuestFlagSync.MarkObserved(values);
-                return true;
-            },
-            log: Log);
-        Stats.ScreenParsed += _ => QuestFlags.OfferHeld();
-        Profile.ProfileLoaded += _ => QuestFlags.Invalidate("another profile was loaded");
-        GameData.ActiveSetChanged += _ => QuestFlags.Invalidate("the game-data set changed");
-        Gmcp.BindQuestFlags(QuestFlags);
+        // Values read before a drop, another character or another data set say nothing
+        // of now: a quest run holding one reads again before it acts.
+        Profile.ProfileLoaded += _ => QuestFlagSync.Invalidate("another profile was loaded");
+        GameData.ActiveSetChanged += _ => QuestFlagSync.Invalidate("the game-data set changed");
 
         // The quest run hears what its own walk, purchases and the character's fate
         // come to. It starts nothing on any of these: only Start in the Quest Status

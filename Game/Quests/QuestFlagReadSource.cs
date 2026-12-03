@@ -4,8 +4,8 @@ namespace MudPlay.Game.Quests;
 public enum QuestFlagReadSource
 {
     None,
-    // The server's ability package (Anomaly.Char.Abilities), its granted value.
-    ServerPackage,
-    // The granted row of an `abil <flag>` reply.
-    TextRead,
+    // The granted row of an `abil <flag>` reply (Paradigm, Anomaly).
+    AbilRead,
+    // The `sys god <name> abil` dump (Stock, with sys-god powers).
+    SysGodRead,
 }

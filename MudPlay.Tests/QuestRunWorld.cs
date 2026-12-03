@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MudPlay.Game;
 using MudPlay.Game.Cash;
 using MudPlay.Game.Inventory;
 using MudPlay.Game.Map;
@@ -19,11 +20,11 @@ namespace MudPlay.Tests;
 
 // A quest run's world, wired as AppServices wires the runner: the quest graph and the
 // quest crawl read from a small TBInfo set, the walker on a small map, the room search's
-// quest placements, the inventory reading server text through ServerFeed, and the flag
-// authority reading each fresh value the way the client does — an `abil <flag>` whose
-// granted row the server answers through the feed, or (UsePackage) the ability
-// package's granted values. Respond scripts what the server does when the run types a
-// command.
+// quest placements, the inventory reading server text through ServerFeed, and the
+// client's quest-flag reader (QuestFlagSyncManager) reading each fresh value the way the
+// client does — an `abil <flag>` whose granted row the server answers through the feed,
+// or on Stock the `sys god <name> abil` dump. Respond scripts what the server does when
+// the run types a command.
 //
 //                     1/5 Rat Lair (rat king #7)    1/15 Hill ~go hole~ 1/16 Tunnel ─E─ 1/17 Outpost
 //                      |N                          /NE
@@ -431,7 +432,7 @@ internal sealed class QuestRunWorld : IDisposable
     public (double Lo, double Hi)? EvilPoints { get; set; }
     public InventoryManager Inventory { get; } = new();
     public QuestFlagProbe Probe { get; }
-    public QuestFlagAuthority Authority { get; }
+    public QuestFlagSyncManager Flags { get; }
     public ManualTimers Timers { get; } = new();
     public QuestRunner Runner { get; }
     public LogService Log { get; } = new();
@@ -440,10 +441,11 @@ internal sealed class QuestRunWorld : IDisposable
     public Dictionary<int, int> ServerFlags { get; } = new();
     // The server answers `abil` with no granted row: the read comes back Unknown.
     public bool ReadsUnknown { get; set; }
-    // The ability package is the client's to read: the server sends it ahead of each
-    // `abil` answer, as it does for every change.
-    public bool UsePackage { get; set; }
-    // `abil` reads the authority sent.
+    // The realm the flag is read on: `abil` on Paradigm and Anomaly (ParaMud), the god
+    // dump on Stock, which takes sys-god powers.
+    public RealmType Realm { get; set; } = RealmType.ParaMud;
+    public bool SysGodPowers { get; set; }
+    // Flag reads the client sent.
     public int Reads { get; private set; }
     // command → what the server does when the run types it.
     public Dictionary<string, Action> Respond { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -455,7 +457,7 @@ internal sealed class QuestRunWorld : IDisposable
     public bool Fighting { get; set; }
     public string? MovementBusy { get; set; }
     public bool AutoCombatOn { get; set; } = true;
-    public bool OnAnomaly { get; set; } = true;
+    public bool InGame { get; set; } = true;
     public string? Identity { get; set; } = "Test BBS/Realm/Ermias";
     public long Spendable { get; set; } = 500;
     public int InventoryRefreshes { get; private set; }
@@ -552,7 +554,10 @@ internal sealed class QuestRunWorld : IDisposable
         Probe = new QuestFlagProbe(AnswerAbil) { PerFlagPace = TimeSpan.Zero, SettleWindow = TimeSpan.Zero };
         Probe.AttachLineExtractor(_server.Lines);
         _dispose.Add(Probe);
-        Authority = new QuestFlagAuthority(Probe, onAnomaly: () => OnAnomaly, mark: _ => true, now: () => Now);
+        Flags = new QuestFlagSyncManager(Cache, Profile, new QuestStore(), Probe,
+            realm: () => Realm, hasSysopPowers: () => SysGodPowers, characterName: () => "Ermias",
+            classId: () => ClassId, enabled: () => false, isInRealm: () => InGame, reannounce: () => { },
+            availableQuests: () => Array.Empty<QuestAvailabilityInfo>(), now: () => Now);
 
         Runner = new QuestRunner(new QuestRunPorts
         {
@@ -567,8 +572,8 @@ internal sealed class QuestRunWorld : IDisposable
             EvilPoints = () => EvilPoints,
             AskAlignment = asksAlignment ? () => Send("who") : null,
             ReadFresh = ReadFresh,
-            Epoch = () => Authority.Epoch,
-            OnAnomaly = () => OnAnomaly,
+            Epoch = () => Flags.Epoch,
+            CannotRead = Flags.CannotRead,
             Identity = () => Identity,
             CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
             Distance = (a, b, terms) => QuestRunRoutes.Steps(Bfs, Walker, Filter, terms, a, b),
@@ -660,14 +665,18 @@ internal sealed class QuestRunWorld : IDisposable
     public int Carried(int itemId) =>
         Cache.FindNameByNumber("Items", itemId) is { } name ? Inventory.Snapshot.PackCount(name) : 0;
 
-    // The server's answer to `abil <flag>`: Anomaly's granted row, `0000` for a flag it
-    // grants nothing for. The package, when it is the source, comes ahead of it.
+    // The server's answer to `abil <flag>`: the granted row, `0000` for a flag it grants
+    // nothing for. On Stock, the god dump: every flag held, as `flag(value)` pairs.
     private void AnswerAbil(string command)
     {
         Reads++;
+        if (command.StartsWith("sys god ", StringComparison.Ordinal))
+        {
+            Line("User abilities: 2(1) " + string.Join(' ', ServerFlags.Where(kv => kv.Value != 0)
+                .Select(kv => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{kv.Key}({kv.Value})"))));
+            return;
+        }
         int flag = int.Parse(command["abil ".Length..], System.Globalization.CultureInfo.InvariantCulture);
-        if (UsePackage)
-            Authority.ApplyServerAbilities(ServerFlags.ToDictionary(kv => kv.Key, kv => (int?)kv.Value));
         if (ReadsUnknown)
         {
             Line("worn: QuestFlag(" + flag + ")             0002");
@@ -679,14 +688,14 @@ internal sealed class QuestRunWorld : IDisposable
 
     // HoldReads keeps each fresh read out until ReleaseRead: the read is in flight while
     // the test stops, pauses or disconnects the run. A held read cancelled meanwhile comes
-    // back Unknown, as the authority's own does.
+    // back Unknown, as the reader's own does.
     public bool HoldReads { get; set; }
     private readonly List<(int Flag, TaskCompletionSource<QuestFlagReading> Read)> _held = new();
     public int HeldReads => _held.Count;
 
     private Task<QuestFlagReading> ReadFresh(int flag, CancellationToken ct)
     {
-        if (!HoldReads) return Authority.ReadFreshAsync(flag, ct);
+        if (!HoldReads) return Flags.ReadAsync(flag, ct);
         TaskCompletionSource<QuestFlagReading> read = new();
         ct.Register(() => read.TrySetResult(QuestFlagReading.Unknown(flag, Now)));
         _held.Add((flag, read));
@@ -697,12 +706,12 @@ internal sealed class QuestRunWorld : IDisposable
     {
         (int flag, TaskCompletionSource<QuestFlagReading> read) = _held[0];
         _held.RemoveAt(0);
-        read.TrySetResult(await Authority.ReadFreshAsync(flag));
+        read.TrySetResult(await Flags.ReadAsync(flag));
     }
 
-    // The connection dropped and came back, or the session reset: what the authority held
-    // is set aside, as the client sets it aside.
-    public void Reconnect() => Authority.Invalidate("the test's reconnect");
+    // The connection dropped and came back: what was read is set aside, as the client
+    // sets it aside.
+    public void Reconnect() => Flags.Invalidate("the test's reconnect");
 
     private void Send(string command)
     {

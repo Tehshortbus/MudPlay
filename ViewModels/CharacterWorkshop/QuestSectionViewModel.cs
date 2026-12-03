@@ -43,9 +43,6 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // is shown done by what it has brought. Null in a client with no character's pack.
     private readonly Game.Inventory.InventoryManager? _inventory;
     private readonly Func<int, int>? _held;
-    // The server's own word on a flag now, when it has one that needs no asking (the
-    // ability package, where a flag it grants nothing for is at 0); null when it hasn't.
-    private readonly Func<int, int?>? _serverFlag;
     private Control? _view;
 
     // Re-entrancy guard: suppresses card/step callbacks while we hydrate or
@@ -141,8 +138,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     public QuestSectionViewModel(PlayerStats stats, GameDataCache gameData,
                                  ProfileService profile, QuestStore quests, QuestBonusState bonusState,
-                                 Game.Inventory.InventoryManager? inventory = null, Func<int, int>? held = null,
-                                 Func<int, int?>? serverFlag = null)
+                                 Game.Inventory.InventoryManager? inventory = null, Func<int, int>? held = null)
     {
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(gameData);
@@ -156,7 +152,6 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         _bonusState = bonusState;
         _inventory = inventory;
         _held = held;
-        _serverFlag = serverFlag;
 
         Rebuild();
 
@@ -521,16 +516,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         int? complete = def.CompleteValueOverride ?? q.CompleteValue;
         IReadOnlySet<int>? Proven()
         {
-            // A quest's first tier goes by the server's own word when it has one. It is
-            // the latest there is: the value on record reaches this list only when it is
-            // rebuilt, and a hand-in changes the pack first. It also says 0 for a quest
-            // not begun, which the ability package lists nowhere (it holds only what is
-            // granted): 0 proves no step, but lets the pack show what is fetched. Without
-            // that word, the value on record, or a read of 0.
+            // The value on record, or for a quest's first tier a read of 0: 0 proves no
+            // step, but lets the pack show what is fetched.
             QuestProgress now = GetOrCreateProgress(q.Flag, q.Step);
             bool first = q.BandOrdinal <= 1;
-            int? server = first ? _serverFlag?.Invoke(q.Flag) : null;
-            if ((server ?? now.FlagValue ?? (first && FlagRead(q.Flag) is { Value: 0 } ? 0 : null)) is not int stage) return null;
+            if ((now.FlagValue ?? (first && FlagRead(q.Flag) is { Value: 0 } ? 0 : null)) is not int stage) return null;
             return written && complete is > 0 && stage >= complete
                 ? Enumerable.Range(0, proofs.Count).ToHashSet()
                 : WithWaySeen((q.Flag, q.Step), stage, proofs, proofs.Proven(stage, _held));

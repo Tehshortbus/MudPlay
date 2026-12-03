@@ -9,7 +9,7 @@ public sealed class QuestRunNoticeTests
 {
     private static QuestRunStatus Status(QuestRunState state, string progress = "", string? reason = null, string action = "") =>
         new(state, 226, 0, "The Price of Iron", "kill the fire giant king (226: 1 → 2)", action, progress,
-            progress.Length == 0 ? "none" : "server ability package", reason);
+            progress.Length == 0 ? "none" : "abil read", reason);
 
     [Fact]
     public void AStart_AStepConfirmed_APause_AResume_AndTheEnd_AreEachAnnouncedOnce()
@@ -23,15 +23,15 @@ public sealed class QuestRunNoticeTests
 
         Assert.Equal("[Quest run started: The Price of Iron]", QuestRunNotice.For(QuestRunStatus.Idle, starting)!.Value.Text);
         // Each value the server confirms is said, the first reading included; a new action isn't.
-        Assert.Equal("[Quest run: The Price of Iron confirmed at 226 = 1 (server ability package)]",
+        Assert.Equal("[Quest run: The Price of Iron confirmed at 226 = 1 (abil read)]",
             QuestRunNotice.For(starting, running)!.Value.Text);
         Assert.Null(QuestRunNotice.For(running, fighting));
-        Assert.Equal("[Quest run: The Price of Iron confirmed at 226 = 2 (server ability package)]",
+        Assert.Equal("[Quest run: The Price of Iron confirmed at 226 = 2 (abil read)]",
             QuestRunNotice.For(fighting, confirmed)!.Value.Text);
         Assert.Equal("[Quest run paused: fire giant queen isn't here]", QuestRunNotice.For(confirmed, paused)!.Value.Text);
         Assert.Null(QuestRunNotice.For(paused, paused));
         Assert.Equal("[Quest run resumed: The Price of Iron]", QuestRunNotice.For(paused, confirmed)!.Value.Text);
-        Assert.Equal("[Quest run complete: The Price of Iron, 226 = 7 (server ability package)]",
+        Assert.Equal("[Quest run complete: The Price of Iron, 226 = 7 (abil read)]",
             QuestRunNotice.For(confirmed, complete)!.Value.Text);
         Assert.Null(QuestRunNotice.For(complete, complete));
     }

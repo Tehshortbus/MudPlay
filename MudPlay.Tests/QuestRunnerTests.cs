@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using MudPlay.Game;
 using MudPlay.Game.Quests.Runner;
 using MudPlay.Models.Profile;
 using Xunit;
@@ -64,26 +65,29 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
         Assert.Equal("900 = 3", _w.Status.Progress);
         Assert.EndsWith("(900: 2 → 3)", _w.Status.Objective);   // the last step's own move, not 3 → 3
-        Assert.Equal("abil text read", _w.Status.ProgressSource);
+        Assert.Equal("abil read", _w.Status.ProgressSource);
         _w.AssertNothingMoreHappens();
     }
 
+    // Stock has no `abil` for a quest flag: with sys-god powers for the BBS each read is
+    // the god dump, the way the login sync reads (user, 2026-12-03: runs on every realm).
     [Fact]
-    public async Task EachStep_IsConfirmedByTheServerPackage_WhenThePackageIsTheSource()
+    public async Task OnStock_EachStep_IsConfirmedByTheSysGodDump()
     {
         ServerPlaysTheRingQuest();
-        _w.UsePackage = true;
+        _w.Realm = RealmType.Stock;
+        _w.SysGodPowers = true;
         _w.ServerFlags[RingFlag] = 2;
         _w.Carry("silver ring");
 
         await _w.Runner.StartAsync(RingFlag, 0);
-        Assert.Equal("server ability package", _w.Status.ProgressSource);
+        Assert.Equal("sys god abil read", _w.Status.ProgressSource);
         _w.WalkThere();
         _w.Wait(Settle);
 
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
         Assert.Equal("900 = 3", _w.Status.Progress);
-        Assert.Equal("server ability package", _w.Status.ProgressSource);
+        Assert.Equal("sys god abil read", _w.Status.ProgressSource);
     }
 
     [Fact]
@@ -442,28 +446,29 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 
+    // No flag read, no run: on Stock without sys-god powers nothing reads the flag yet.
     [Fact]
-    public async Task Start_IsRefusedOffAnAnomalyServer()
+    public async Task Start_IsRefusedWhenTheFlagCantBeRead()
     {
-        _w.OnAnomaly = false;
+        _w.Realm = RealmType.Stock;
 
         await _w.Runner.StartAsync(RingFlag, 0);
 
         Assert.Equal(QuestRunState.Idle, _w.Status.State);
-        Assert.Contains("Anomaly server", _w.Status.Reason);
+        Assert.Contains("sys-god powers", _w.Status.Reason);
         Assert.Equal(0, _w.Reads);
     }
 
     [Fact]
     public async Task OfflineThePreviewSaysNotInTheGame_NotTheServersKind()
     {
-        _w.OnAnomaly = false;
+        _w.InGame = false;
         _w.Identity = null;                       // no character in a game
 
         QuestRunPreview preview = await _w.Runner.PreviewAsync(RingFlag, 0);
 
         Assert.False(preview.CanStart);
-        Assert.Equal("not in the game: connect to an Anomaly server and enter the realm first", preview.CannotStartReason);
+        Assert.Equal("not in the game: connect and enter the realm first", preview.CannotStartReason);
         Assert.Equal(0, _w.Reads);
     }
 

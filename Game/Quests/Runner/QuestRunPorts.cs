@@ -27,13 +27,14 @@ public sealed class QuestRunPorts
     // client knows it only once one has listed them. Unbound, a run goes by what is known.
     public Action? AskAlignment { get; init; }
 
-    // ----- Progress (QuestFlagAuthority) ------------------------------------
+    // ----- Progress (QuestFlagSyncManager) ----------------------------------
     // Asks the server now; Unknown when nothing current can be had.
     public required Func<int, CancellationToken, Task<QuestFlagReading>> ReadFresh { get; init; }
-    // Bumps when held flag data stops being current (disconnect, session, character change).
+    // Bumps when held flag data stops being current (disconnect, character or data-set change).
     public required Func<int> Epoch { get; init; }
-    // Only an Anomaly server reports quest flags a run may act on.
-    public required Func<bool> OnAnomaly { get; init; }
+    // Why a quest flag can't be read now (not in the game; Stock without sys-god
+    // powers), or null when it can.
+    public required Func<string?> CannotRead { get; init; }
 
     // ----- Identity and position ---------------------------------------------
     // "bbs/realm/character": a run never carries on under another.

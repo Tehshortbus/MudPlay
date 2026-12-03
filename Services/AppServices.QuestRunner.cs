@@ -6,7 +6,7 @@ namespace MudPlay.Services;
 
 // The quest runner's adapters: every port bound to the member the rest of the client
 // already uses for it, so a run walks with the walker, buys at the route cards' price,
-// reads the flag through the flag authority and engages through the @kill retarget.
+// reads the flag the way the login sync does and engages through the @kill retarget.
 public sealed partial class AppServices
 {
     // Also hooks the inputs AppServices.cs doesn't forward: a whole `i` read (the only
@@ -42,9 +42,9 @@ public sealed partial class AppServices
         EvilPoints = () => Alignment.SelfEvilPoints(GameData.ActiveRealm) is { } range ? (range.Lo, range.Hi) : null,
         AskAlignment = () => SendGameCommand("who"),
 
-        ReadFresh = QuestFlags.ReadFreshAsync,
-        Epoch = () => QuestFlags.Epoch,
-        OnAnomaly = () => QuestFlags.OnAnomaly,
+        ReadFresh = QuestFlagSync.ReadAsync,
+        Epoch = () => QuestFlagSync.Epoch,
+        CannotRead = QuestFlagSync.CannotRead,
 
         // The game-data set is part of who the run is for: its plan is that set's quest graph.
         Identity = () => Profile.CurrentProfileName is { } name

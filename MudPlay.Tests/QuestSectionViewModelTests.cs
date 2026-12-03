@@ -223,10 +223,8 @@ public sealed class QuestSectionViewModelTests : IDisposable
     }
 
     // The player's own Blood Champ and High Druid cards sat unticked through a whole run,
-    // the golden chalice in the pack. Two things were missing. With the ability package
-    // the client's to read, a quest not begun is in no read of it, so no flag value was on
-    // record and nothing was proven; the server's own word that the flag is at 0 now
-    // stands in. And the shipped guides open with what gets the character to the quest's
+    // the golden chalice in the pack. A quest not begun has no flag value on record; a
+    // read of 0 stands in for it. And the shipped guides open with what gets the character to the quest's
     // step (a ring for the arch, a key a kill drops, a key a device makes of it), none of
     // which the quest's own lines mention: such a line is ticked while the pack holds
     // what it names, and stays ticked once a door or a device has taken that again.
@@ -278,15 +276,17 @@ public sealed class QuestSectionViewModelTests : IDisposable
         character.QuestLog = null;
         character.QuestFlagReads = null;
 
-        // No value on record and no word from the server: nothing to go by.
+        // No value on record and no read: nothing to go by.
         Carry("thorn ring, ");
         using (var unread = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(), inventory, Held))
             Assert.All(unread.Quests.Single(c => c.Flag == 320).Steps.Where(r => r.IsCheckable), r => Assert.False(r.IsChecked));
 
         Carry("");
-        int serverSays = 0;
-        using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(), inventory, Held,
-            serverFlag: _ => serverSays);
+        character.QuestFlagReads = new Dictionary<int, QuestFlagRead>
+        {
+            [320] = new() { Value = 0, At = new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero) },
+        };
+        using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(), inventory, Held);
         bool[] Ticks() => vm.Quests.Single(c => c.Flag == 320).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
         Assert.Equal(new[] { false, false, false, false, false }, Ticks());
 
@@ -304,12 +304,6 @@ public sealed class QuestSectionViewModelTests : IDisposable
         Carry("thorn ring, ");
         Assert.Equal(new[] { true, true, true, false, false }, Ticks());
         Assert.Null(character.QuestLog?.SingleOrDefault(p => p.Flag == 320)?.CheckedSteps);   // none of them the player's own tick
-
-        // The last step's hand-in changes the pack before the list is rebuilt for the flag: the server's
-        // word is already 2, and nothing is unticked for the moment in between.
-        serverSays = 2;
-        Carry("");
-        Assert.Equal(new[] { true, true, true, true, true }, Ticks());
 
         character.QuestLog = new List<QuestProgress> { new(320, 0) { FlagValue = 2 } };
         vm.QuestAlignGood = true;                                            // a rebuild, as a flag read brings

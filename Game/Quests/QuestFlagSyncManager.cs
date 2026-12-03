@@ -35,6 +35,8 @@ public sealed class QuestFlagSyncManager
     private readonly LogService? _log;
     private readonly Func<DateTimeOffset> _now;
     private bool _running;
+    // One read of one flag at a time (ReadAsync): the probe collects one reply window.
+    private readonly SemaphoreSlim _reading = new(1, 1);
 
     // Raised after a sync that marked at least one quest complete, so an open Quest tab
     // reloads its cards from the freshly-saved log.
@@ -267,8 +269,8 @@ public sealed class QuestFlagSyncManager
             : new List<QuestProgress>();
         var byKey = log.ToDictionary(p => (p.Flag, p.Step));
         int changed = 0;
-        List<QuestFlagCompletion.Band> bands = QuestCrawler.Crawl(_gameData, _classId())
-            .Select(q => new QuestFlagCompletion.Band(q.Flag, q.Step, q.StepRangeStart)).ToList();
+        IEnumerable<QuestFlagCompletion.Band> bands = QuestCrawler.Crawl(_gameData, _classId())
+            .Select(q => new QuestFlagCompletion.Band(q.Flag, q.Step, q.StepRangeStart));
         foreach ((QuestFlagCompletion.QuestKey key, int value) in QuestFlagCompletion.ResolveProgress(bands, observed))
         {
             if (!byKey.TryGetValue((key.Flag, key.Step), out QuestProgress? p))
@@ -284,11 +286,8 @@ public sealed class QuestFlagSyncManager
         if (changed > 0)
         {
             prof.QuestLog = log;
-            // Only the quests' own flags: the server's ability package hands over every
-            // granted ability, a class's among them.
-            HashSet<int> questFlags = bands.Select(b => b.Flag).ToHashSet();
             _log?.Info("QuestFlags", $"recorded flag progress on {changed} quest(s): "
-                + string.Join(", ", observed.Where(kv => kv.Value > 0 && questFlags.Contains(kv.Key)).Select(kv => $"{kv.Key}={kv.Value}")));
+                + string.Join(", ", observed.Where(kv => kv.Value > 0).Select(kv => $"{kv.Key}={kv.Value}")));
         }
         return changed;
     }
@@ -326,6 +325,50 @@ public sealed class QuestFlagSyncManager
 
     private QuestFlagCompletion.Target ToTarget(CrawledQuest q) =>
         new(q.Flag, q.Step, _quests.Resolve(q.Flag, q.Step).CompleteValueOverride ?? q.CompleteValue);
+
+    // Bumps when values read so far may no longer hold: the connection dropped, another
+    // character was loaded, or the game-data set changed. A quest run holding a value
+    // read before the bump reads again before it acts on it.
+    public int Epoch { get; private set; }
+
+    public void Invalidate(string why)
+    {
+        Epoch++;
+        _log?.Info("QuestFlags", $"Flag values read so far no longer hold: {why}.");
+    }
+
+    // Why one flag can't be read now, or null when it can: in the realm, and on Paradigm
+    // (or Anomaly, the same `abil`) or on Stock with sys-god powers for this BBS.
+    public string? CannotRead() =>
+        !_isInRealm() ? "not in the game"
+        : _realm() == RealmType.ParaMud || _hasSysopPowers() ? null
+        : "on Stock a quest flag is read with `sys god <name> abil`, which needs sys-god powers for this BBS (Settings → BBS + Status Bar)";
+
+    // One flag, read now, the way the login sync reads (ReadFlagsAsync). Unknown when it
+    // can't be read, no answer named it, or what was read stopped holding while it was
+    // read. On Stock the god dump lists every flag the character holds, so a flag it
+    // leaves out is held at 0; an `abil <flag>` reply with no granted row says nothing.
+    public async Task<QuestFlagReading> ReadAsync(int flag, CancellationToken ct = default)
+    {
+        if (flag <= 0 || CannotRead() is not null) return QuestFlagReading.Unknown(flag, _now());
+        try { await _reading.WaitAsync(ct).ConfigureAwait(true); }
+        catch (OperationCanceledException) { return QuestFlagReading.Unknown(flag, _now()); }
+        try
+        {
+            int epoch = Epoch;
+            bool stock = _realm() != RealmType.ParaMud;
+            IReadOnlyDictionary<int, int>? read = await ReadFlagsAsync([flag], ct).ConfigureAwait(true);
+            DateTimeOffset at = _now();
+            if (read is null || epoch != Epoch || ct.IsCancellationRequested) return QuestFlagReading.Unknown(flag, at);
+            QuestFlagReadSource source = stock ? QuestFlagReadSource.SysGodRead : QuestFlagReadSource.AbilRead;
+            if (read.TryGetValue(flag, out int value))
+                return new QuestFlagReading(flag, QuestFlagReadKind.Granted, value, source, at);
+            return stock && read.Count > 0
+                ? new QuestFlagReading(flag, QuestFlagReadKind.NotGranted, 0, source, at)
+                : QuestFlagReading.Unknown(flag, at);
+        }
+        finally { _reading.Release(); }
+    }
 
     // Paradigm: `abil` per flag. Stock: the one `sys god <name> abil` dump, only with
     // sys-god access for this BBS — null without it.

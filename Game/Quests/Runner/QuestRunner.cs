@@ -5,8 +5,8 @@ namespace MudPlay.Game.Quests.Runner;
 
 // Carries one selected flag quest through its steps, from the Start button only.
 //
-// Every decision starts from a fresh server reading of the quest flag (QuestFlagAuthority
-// through QuestRunPorts.ReadFresh): the step to work is the first whose value is above
+// Every decision starts from a fresh server reading of the quest flag (QuestFlagSyncManager
+// through QuestRunPorts.ReadFresh: `abil` on Paradigm and Anomaly, the god dump on Stock): the step to work is the first whose value is above
 // the stage read, and a step counts as done only when a later read shows the flag moved.
 // A death seen, experience, an item arriving or leaving, the saved Complete box and the
 // journal's ticks prove nothing here — kill credit is presence in the room at the death,
@@ -241,7 +241,7 @@ public sealed class QuestRunner
     private Task LearnAlignmentAsync()
     {
         if (_p.EvilPoints() is not null || _p.AskAlignment is not { } ask) return Task.CompletedTask;
-        if (!_p.OnAnomaly() || _p.CurrentRoom() is null) return Task.CompletedTask;
+        if (_p.CannotRead() is not null || _p.CurrentRoom() is null) return Task.CompletedTask;
         _p.Log?.Info(LogCategory, "The character's alignment isn't known yet: sending `who` to read it.");
         ask();
         if (_p.EvilPoints() is not null) return Task.CompletedTask;
@@ -413,9 +413,9 @@ public sealed class QuestRunner
             StopRun("the character or realm changed");
             return;
         }
-        if (!_p.OnAnomaly())
+        if (_p.CannotRead() is { } cannot)
         {
-            Revalidating("not connected to an Anomaly server yet");
+            Revalidating($"the quest flag can't be read yet: {cannot}");
             return;
         }
         if (_p.CurrentRoom() is null)
@@ -750,7 +750,7 @@ public sealed class QuestRunner
     private void RestoreWarnings(bool gameGone = false)
     {
         if (!_warningsOff) return;
-        if (gameGone || !_p.OnAnomaly())
+        if (gameGone || _p.CurrentRoom() is null)
         {
             _p.Log?.Warn(LogCategory, "Evil warnings were switched off by this run and the game isn't there to switch them back on: "
                 + "the run does it when it next ends a fight or ends, or send `set warning on` yourself.");
@@ -794,10 +794,10 @@ public sealed class QuestRunner
     {
         if (_p.QuestFor(flag, step) is not { } target)
             return (null, null, string.Create(CultureInfo.InvariantCulture, $"no quest for flag {flag} step {step} in this game data"));
-        if (!_p.OnAnomaly())
+        if (_p.CannotRead() is { } cannot)
             return (target, null, _p.Identity() is null || _p.CurrentRoom() is null
-                ? "not in the game: connect to an Anomaly server and enter the realm first"
-                : "quest runs need an Anomaly server, whose ability package reports quest flags");
+                ? "not in the game: connect and enter the realm first"
+                : $"a run reads the quest's flag at every step, and it can't be read: {cannot}");
         if (_p.Ineligible(target.Quest) is { } why)
             return (target, null, $"this character can't take it: {why}");
         QuestRunPlan plan = QuestRunPlanner.Build(_p.GameData, target.Quest, target.Name, target.CompleteValue, _p.MonsterRooms,

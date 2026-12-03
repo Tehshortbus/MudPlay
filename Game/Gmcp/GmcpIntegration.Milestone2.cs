@@ -174,14 +174,12 @@ public sealed partial class GmcpIntegration
         if (Applies(package, "Anomaly.Char.Abilities"))
         {
             _abilities?.ApplyGmcpAbilities(State.Snapshot("Anomaly.Char.Abilities"));
-            _questFlags?.ApplyServerAbilities(GrantedValues(State.Snapshot("Anomaly.Char.Abilities")!.Value));
             _abilitiesApplied = true;
         }
         else if (_abilitiesApplied && !State.Owns("Anomaly.Char.Abilities"))
         {
             _abilitiesApplied = false;
             _abilities?.ApplyGmcpAbilities(null);
-            _questFlags?.ApplyServerAbilities(null);
         }
 
         applying = "Anomaly.Group.Members";

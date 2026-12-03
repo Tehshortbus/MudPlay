@@ -13,8 +13,8 @@ public readonly record struct QuestFlagReading(
     // For the journal and the log.
     public string SourceText => Source switch
     {
-        QuestFlagReadSource.ServerPackage => "server ability package",
-        QuestFlagReadSource.TextRead => "abil text read",
+        QuestFlagReadSource.AbilRead => "abil read",
+        QuestFlagReadSource.SysGodRead => "sys god abil read",
         _ => "none",
     };
 

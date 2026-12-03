@@ -303,7 +303,7 @@
                                 <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Action}" TextWrapping="Wrap"/>
                             </Grid>
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasProgress}"
-                                  ToolTip.Tip="The quest flag's value as the server last confirmed it, and where that came from: its ability package when that package is Active, otherwise an abil read. Saved Complete boxes and step ticks are never used.">
+                                  ToolTip.Tip="The quest flag's value as the server last confirmed it, and how it was read: abil on Paradigm and Anomaly, sys god abil on Stock. Saved Complete boxes and step ticks are never used.">
                                 <TextBlock Classes="FieldLabel" Text="Confirmed:"/>
                                 <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Progress}" TextWrapping="Wrap"/>
                             </Grid>
@@ -427,7 +427,7 @@
                             <TextBlock TextWrapping="Wrap"
                                        Foreground="{StaticResource ChromeFgMutedBrush}"
                                        FontSize="{StaticResource FontSizeMd}"
-                                       Text="Runs on Anomaly only, for quests kept in a quest flag. Daily, weekly and board tasks are kept by the server and are not run from here: use quest, quest guide and read board in the game."/>
+                                       Text="Runs quests kept in a quest flag. Anomaly's daily, weekly and board tasks are kept by the server and are not run from here: use quest, quest guide and read board in the game."/>
                         </StackPanel>
                     </Border>
                 </DataTemplate>
