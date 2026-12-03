@@ -901,6 +901,18 @@ public sealed class QuestCrawlerTests : IDisposable
         Assert.Equal(AlignmentBucket.Evil, q.RequiredAlignment);
     }
 
+    [Theory]
+    [InlineData("goodability -51 3154:giveability 200 1:minlevel 15", AlignmentBucket.Good)]
+    [InlineData("evilaligned -50 839:goodability 29 839:giveability 200 1:minlevel 15", AlignmentBucket.Neutral)]
+    public void Crawl_GoodAbilityGate_ReadsAsGoodAligned(string chain, AlignmentBucket expected)
+    {
+        // The engine reads goodability as goodaligned: its first number is an evil-points
+        // ceiling, no ability the quest touches.
+        CrawledQuest q = Assert.Single(QuestCrawler.Crawl(CacheWithTbInfo(chain), classId: null));
+        Assert.Equal(200, q.Flag);
+        Assert.Equal(expected, q.RequiredAlignment);
+    }
+
     [Fact]
     public void Crawl_BothAlignGates_BracketToNeutral()
     {

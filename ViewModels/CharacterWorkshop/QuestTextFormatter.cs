@@ -580,9 +580,11 @@ internal static partial class QuestTextFormatter
     // the gather lines and ended each tier with its reward hand-in, which moves that line
     // onto the tier before (DraftRange); today's also reads an ask straight off an NPC's
     // keyword block and an Anomaly monster's death script or kill hook, which give a line
-    // to a step none of those drafts had one for. The
-    // gather lines count in today's numbering whatever indexes were at hand, so the
-    // caller passes the ones the Quest tab drafts with.
+    // to a step none of those drafts had one for. A drop fetched on such a kill was a line
+    // of its own ahead of the step that takes the item; its tick is placed at the kill,
+    // which is the same number while no listed line stands between the two. The gather
+    // lines count in today's numbering whatever indexes were at hand, so the caller passes
+    // the ones the Quest tab drafts with.
     public static IReadOnlyDictionary<(int Step, int Index), (int Step, int Index)> CheckboxMoves(
         GameDataCache gameData, int flag, bool sinceKillSteps, int fromRevision,
         ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null)

@@ -9,8 +9,10 @@ namespace MudPlay.Tests;
 // Pins QuestFlagIndex — the TBInfo quest-flag scanner behind the Game Data Browser's Quest
 // Flags table. Verifies each relationship verb (give/add/check/test/fail/removeability) maps to
 // its relation, source attribution via Called-From (monster / room / spell roots, a
-// textblock→monster chain resolved two hops up, and an orphan block falling back to itself),
-// id→name resolution, flag labelling, and self-invalidation on a set swap.
+// textblock→monster chain resolved two hops up, a keyword leading straight to the line asked of
+// its NPC, a block naming a monster that neither greets with it nor asks it read as that
+// monster's kill, and an orphan block falling back to itself), id→name resolution, flag
+// labelling, and self-invalidation on a set swap.
 public sealed class QuestFlagIndexTests : IDisposable
 {
     private readonly string _root;
@@ -31,6 +33,7 @@ public sealed class QuestFlagIndexTests : IDisposable
         [
           { "Number": 61, "Name": "Gnome Commander" },
           { "Number": 62, "Name": "Oracle" },
+          { "Number": 63, "Name": "Kobold King" },
           { "Number": 65, "Name": "Chancellor Annora", "GreetTXT": 270 }
         ]
         """;
@@ -55,6 +58,8 @@ public sealed class QuestFlagIndexTests : IDisposable
     // 250 — orphan block (no Called-From): grants 202, attributed to itself as a textblock.
     // 270/271 — Chancellor Annora's keyword block lists `seal:271`; block 271 grants flag 203
     //           and is called straight from it.
+    // 280 — the Kobold King, who greets with nothing, is named by the block directly: the
+    //       engine runs it when he dies, and it grants flag 204.
     private const string TBInfoJson = """
         [
           { "Number": 100, "Action": "ask good:giveability 200 1\naddability 200 2\n", "Called From": "Monster #61" },
@@ -65,7 +70,8 @@ public sealed class QuestFlagIndexTests : IDisposable
           { "Number": 241, "Action": "text 240\n", "Called From": "Monster #61" },
           { "Number": 250, "Action": "giveability 202 1\n", "Called From": "" },
           { "Number": 270, "Action": "seal:271\n", "Called From": "Monster #65" },
-          { "Number": 271, "Action": "checkability 203 1:testability 203 1:giveability 203 2\n", "Called From": "Textblock #270" }
+          { "Number": 271, "Action": "checkability 203 1:testability 203 1:giveability 203 2\n", "Called From": "Textblock #270" },
+          { "Number": 280, "Action": "checkability 204 1:testability 204 1:giveability 204 2\n", "Called From": "Monster #63" }
         ]
         """;
 
@@ -153,6 +159,23 @@ public sealed class QuestFlagIndexTests : IDisposable
         Assert.Equal(65, r.SourceNumber);
         Assert.Equal("ask chancellor annora seal", r.Command);
         Assert.Equal(r.Command, QuestStepGraph.Build(cache, 203).Single().Command);
+    }
+
+    [Fact]
+    public void BlockNamingAMonsterThatNeitherGreetsWithItNorAsksIt_IsItsKill_AsTheStepDraftReadsIt()
+    {
+        GameDataCache cache = NewCache();
+
+        QuestFlagRef r = Find(new QuestFlagIndex(cache), 204, QuestFlagRelation.Grants);
+
+        Assert.Equal(QuestFlagSourceKind.Monster, r.SourceKind);
+        Assert.Equal(63, r.SourceNumber);
+        Assert.Equal("kill kobold king", r.Command);
+        QuestTrigger kill = Assert.Single(r.Line.Triggers);
+        Assert.Equal(QuestTriggerKind.Kill, kill.Kind);
+        Assert.Equal(63, kill.Monster);
+        Assert.Equal(0, kill.Spell);
+        Assert.Equal(new[] { 63 }, QuestStepGraph.Build(cache, 204).Single().KillHooks);
     }
 
     [Fact]

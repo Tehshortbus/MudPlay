@@ -3337,8 +3337,8 @@ How to keep it current:
 
 ### QuestCrawlerTests.cs
 - Covers: Game/Quests/QuestCrawler
-- Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards; rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped; start locks are the flags every opening line fails on, never one the quest grants itself or only some opening lines check; a marker a quest sets and reads back is no quest, a quest gated on another one is, and the marker names its quest (StepFlags); a quest whose flag only marks it done (NagaQuest) awards no ability, its exp is the reward.
-- Why: reports paradigm-20260925-123004, -20261011-230844, Crash-20261114-072453; user, 2026-10-17; user, 2026-12-02 (an alignment path shuts the other two; NagaQuest is no reward).
+- Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards (`goodability` read as the `goodaligned` gate, alone and inside an `evilaligned` bracket); rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped; start locks are the flags every opening line fails on, never one the quest grants itself or only some opening lines check; a marker a quest sets and reads back is no quest, a quest gated on another one is, and the marker names its quest (StepFlags); a quest whose flag only marks it done (NagaQuest) awards no ability, its exp is the reward.
+- Why: reports paradigm-20260925-123004, -20261011-230844, Crash-20261114-072453; user, 2026-10-17; user, 2026-12-02 (an alignment path shuts the other two; NagaQuest is no reward). Anomaly's block 4355 gates on `goodability -51 …`, which its engine reads as `goodaligned`, so its quests are Good-only and not tied to an ability.
 
 ### QuestEditRowViewModelTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestEditRowViewModel
@@ -3352,8 +3352,8 @@ How to keep it current:
 
 ### QuestFlagIndexTests.cs
 - Covers: Game/Quests/QuestFlagIndex
-- Checks: relation per verb; source attribution through Called-From chains; a keyword that leads straight to a line's block is asked of the NPC, the same command the step draft gives; names; sorted; set swap clears; thread-safe first build.
-- Why: report Crash-20260913-120450; Anomaly's one-level dispatch (an NPC's keyword block names the line's block outright) listed as a bare textblock while the checklist could not name the ask.
+- Checks: relation per verb; source attribution through Called-From chains; a keyword that leads straight to a line's block is asked of the NPC, the same command the step draft gives; a block off a monster that neither greets with it nor asks it is that monster's kill (`kill <monster>`, a kill trigger with no spell); names; sorted; set swap clears; thread-safe first build.
+- Why: report Crash-20260913-120450; Anomaly's one-level dispatch (an NPC's keyword block names the line's block outright) listed as a bare textblock while the checklist could not name the ask; Anomaly's engine-only kill steps (a block called from `Monster #N` that no dialogue reaches) listed as a bare monster line while the checklist could not name the kill.
 
 ### QuestFlagSyncGateTests.cs
 - Covers: Game/Quests/QuestFlagSyncManager.AlreadyCheckedToday
@@ -3372,8 +3372,8 @@ How to keep it current:
 
 ### QuestFlagWalkthroughTests.cs
 - Covers: Game/Quests/QuestScriptLine, QuestFlagIndex, QuestFlagWalkthroughBuilder
-- Checks: script-line parsing (command, roll band, level); table columns; steps in words (settled versus raw); ordering; a check after the line's own change; drawn and random tables; NPC keywords; an Anomaly monster's death script reads as its kill; a monster a line names directly is a kill hook that accounts for the root, so only a root nothing accounts for reads "Also reached from".
-- Why: Quest Flag Steps window correctness; user, 2026-12-02 (Corwick's Job's kills).
+- Checks: script-line parsing (command, roll band, level); table columns; steps in words (settled versus raw); ordering; a check after the line's own change; drawn and random tables; NPC keywords; an Anomaly monster's death script reads as its kill; a monster a line names directly is a kill hook that accounts for the root, so only a root nothing accounts for reads "Also reached from"; `goodability` is quoted as an alignment check, as `goodaligned` is, not read as an ability.
+- Why: Quest Flag Steps window correctness; user, 2026-12-02 (Corwick's Job's kills); Anomaly's engine reads `goodability -51` (block 4355) as an alignment threshold.
 
 ### QuestFlagsSectionViewModelTests.cs
 - Covers: ViewModels/GameData/Tables/QuestFlagsSectionViewModel
@@ -3382,8 +3382,13 @@ How to keep it current:
 
 ### QuestItemGatheringTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter.StepLines/StepEntries/PriorTierLine, QuestTickMigration
-- Checks: drafted checklists add kill and fetch lines for turn-ins; reissue left out; drop versus give versus roll ranking; a restocking shop's buy ahead of a chancy drop, ahead of a never-restocking or out-of-game shop (each restock field on its own); a never-restocking shop as the last resort, noted; the `message` keyword asked; tier boundaries; ticks migrate. An item made from a quantity of another (`checkitems` / `takeitems`) is fetched with the counts named.
-- Why: report paradigm-20261011-230844; user, 2026-10-17; user, 2026-11-04 (Mandos: buy the crystal, never kill Giovanni; `ask ethereal message`).; user, 2026-12-03 (a fetch from a counted hand-in names the counts)
+- Checks: drafted checklists add kill and fetch lines for turn-ins; reissue left out; drop versus give versus roll ranking; a restocking shop's buy ahead of a chancy drop, ahead of a never-restocking or out-of-game shop (each restock field on its own); a never-restocking shop as the last resort, noted; the `message` keyword asked; tier boundaries; ticks migrate. An item made from a quantity of another (`checkitems` / `takeitems`) is fetched with the counts named. A kill hook is a kill line that carries the drop the hand-in takes, and a tick saved on the fetch line before the hooks follows it onto that kill while the new hook line ahead of it pushes the later ticks down.
+- Why: report paradigm-20261011-230844; user, 2026-10-17; user, 2026-11-04 (Mandos: buy the crystal, never kill Giovanni; `ask ethereal message`).; user, 2026-12-03 (a fetch from a counted hand-in names the counts); Anomaly's engine-only kill steps (Evil 3's `kill kobold king (iron crown)`).
+
+### QuestKillHooksTests.cs
+- Covers: Game/Quests/QuestKillHooks, QuestKillTargets, QuestStepGraph (the hooks on a step), QuestFlagIndex's kill trigger
+- Checks: a block whose Called-From names a monster directly is that monster's kill hook unless the monster greets with the block or its keywords reach it; a block naming two monsters lists each once, in the order it names them; a Called-From the data cut short (`…, Monster #7+`) drops the token it stops on; a typed command off a monster is never a kill; the kill targets of a step are its death-chain monster first, then its hooks, each once; one monster's greeting and its hook with the same line are two steps.
+- Why: Anomaly's engine runs a quest block when its monster dies (the `QuestKillSteps` table, 68 rows on v1.0.4) and writes only `Monster #N` into the block's Called-From, so the checklist, the Quest Flags index and the step graph could not name the kill; Stock and Paradigm have none.
 
 ### QuestKillRoomsTests.cs
 - Covers: Services/RoomSearchService.QuestKillRooms
@@ -3445,12 +3450,12 @@ How to keep it current:
 
 ### QuestTextFormatterTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter
-- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an Anomaly monster's own script other than its dialogue drafts as its kill, and a guide naming a kill's drop has it marked as given; a kill target a room command summons, through another monster's script too, leads with that command; a step's alignment guard is marked with its evil-point range and the titles both realms agree it covers, and a guide line matching the step takes it; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's; a pledge's `goodability -51` guard carries its range off Stock and none on Stock.
-- Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign; item chips open the item's record); Anomaly's pledge-good steps showed no alignment range (2026-12-03 audit).
+- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an Anomaly monster's own script other than its dialogue drafts as its kill, and a guide naming a kill's drop has it marked as given; a kill target a room command summons, through another monster's script too, leads with that command; a step's alignment guard is marked with its evil-point range and the titles both realms agree it covers, and a guide line matching the step takes it; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's; a pledge's `goodability -51` guard carries its range off Stock and none on Stock; a command-less step off an NPC with no kill hook is no kill, one carrying a hook reads `kill <monster>` at the monster's room, and a monster stood in many rooms links only the first twelve.
+- Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign; item chips open the item's record); Anomaly's pledge-good steps showed no alignment range (2026-12-03 audit); a boss stands in a dozen rooms at most, but an Anomaly pack that roams a region stands in hundreds, which buried the line.
 
 ### QuestTickMigrationTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTickMigration, QuestTextFormatter.CheckboxMoves, QuestStepGraph's ask read straight off an NPC's keyword block
-- Checks: ticks follow their steps after kill lines were inserted, and after an NPC's keyword block naming the step's own block gave a step its ask (Anomaly's Archmage's Release) or an Anomaly monster's death script gave one a kill line; unchanged and user-written lists untouched; runs once; waits for game data.
+- Checks: ticks follow their steps after kill lines were inserted, and after an NPC's keyword block naming the step's own block gave a step its ask (Anomaly's Archmage's Release) or an Anomaly monster's death script or kill hook gave one a kill line; unchanged and user-written lists untouched; runs once; waits for game data.
 - Why: v9 tick migration; user, 2026-12-02 (Anomaly's naga tail hand-in had no NPC or room).
 
 ### RadioGroupScopeTests.cs

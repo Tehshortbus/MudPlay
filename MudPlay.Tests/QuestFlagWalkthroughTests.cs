@@ -102,6 +102,7 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
     // 760 — conditions written after a give, and after the flag change.
     // 780 / 781, 782 — a random draw or a cast between a pinned value and a check on it.
     // 783 — an exact value pinned, then added to, set lower, or cleared, then checked.
+    // 795 — a room command gated on the alignment, written `goodability`.
     // 801 — a second line drawing table 810. 820 → 821 → 822 — a table drawn from a drawn table;
     //       822 also names the town crier (a kill hook) and spell 70 (a root nothing accounts for).
     // 3323, 4703 — gives written ahead of the conditions (the two real lines, with this
@@ -122,6 +123,7 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
           { "Number": 781, "Action": "50:giveability 309 9\n100:message 1\n", "Called From": "Textblock(rndm) #780" },
           { "Number": 782, "Action": "sing:failability 311:cast 60:giveability 311 1:checkability 311 3:addexp 7\nchant:cast 60:failability 312:giveability 312 1:checkability 312 3:addexp 7\n", "Called From": "Room 1/101" },
           { "Number": 783, "Action": "x1:checkability 313 2:testability 313 2:addability 313 1:checkability 313 3:addexp 1\nx2:checkability 314 5:testability 314 5:giveability 314 2:testability 314 2:addexp 1\nx3:checkability 315 1:removeability 315:failability 315:addexp 1\nx4:checkability 316 1:removeability 316:testability 316 3:addexp 1\n", "Called From": "Room 1/101" },
+          { "Number": 795, "Action": "touch gem:checkability 395 1:goodability -51 3005:giveability 395 2\n", "Called From": "Room 1/101" },
           { "Number": 801, "Action": "pull lot:minlevel 10:random 810\n", "Called From": "Room 1/101" },
           { "Number": 820, "Action": "spin:failability 317:minlevel 5:random 821\n", "Called From": "Room 1/100" },
           { "Number": 821, "Action": "100:takeitem 900:random 822\n", "Called From": "Textblock(rndm) #820" },
@@ -409,6 +411,16 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
             "Textblock #700: touch altar:checkability 300 3:nomonsters 3004:goodaligned -51 3005:needmonster 11 3006:roomitem 902 3007:removeability 300",
             "    (and 1 more line with the other wording of the command, otherwise the same)",
         }, step.Script);
+    }
+
+    [Fact]
+    public void Step_GoodAbilityGate_IsQuotedAsAnAlignmentCheck()
+    {
+        // The engine reads goodability as goodaligned, so the -51 is an alignment threshold
+        // to quote as written, not an ability the line checks.
+        QuestFlagStepEntry step = Walk(395).Steps.Single();
+
+        Assert.Equal(new[] { "Alignment, as the script writes it: goodability -51" }, Needs(step));
     }
 
     [Fact]

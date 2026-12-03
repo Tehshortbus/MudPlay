@@ -16,7 +16,8 @@ namespace MudPlay.Tests;
 // quest guides"). Flag 208 has the shape of Paradigm's Conquest1: the four hands come off
 // monsters whose death hands one over while the flag is at 1, and the turn-in takes them.
 // Flag 126 carries a lost-item reissue and a turn-in item only a monster's drop slots hold;
-// flag 300 an item an NPC gives on a keyword, and a roll-table line.
+// flag 300 an item an NPC gives on a keyword, and a roll-table line; flag 150 a monster
+// whose death the engine runs a step for, the one that drops what its hand-in takes.
 public sealed class QuestItemGatheringTests : IDisposable
 {
     private readonly string _root;
@@ -58,7 +59,8 @@ public sealed class QuestItemGatheringTests : IDisposable
           { "Number": 697, "Name": "opaline crystal" },
           { "Number": 698, "Name": "spirit token" },
           { "Number": 720, "Name": "wyvernhide tunic" },
-          { "Number": 721, "Name": "wyvern hide" }
+          { "Number": 721, "Name": "wyvern hide" },
+          { "Number": 705, "Name": "ember crest" }
         ]
         """;
 
@@ -83,7 +85,9 @@ public sealed class QuestItemGatheringTests : IDisposable
           { "Number": 77, "Name": "lesser hellion", "DeathSpell": 601 },
           { "Number": 78, "Name": "cave bat", "DeathSpell": 0, "DropItem-0": 697, "DropItem%-0": 25 },
           { "Number": 79, "Name": "ethereal figure", "DeathSpell": 0 },
-          { "Number": 80, "Name": "trina", "DeathSpell": 0 }
+          { "Number": 80, "Name": "trina", "DeathSpell": 0 },
+          { "Number": 82, "Name": "Cinder Marshal", "DeathSpell": 0, "DropItem-0": 705, "DropItem%-0": 100 },
+          { "Number": 83, "Name": "Pit Warden", "DeathSpell": 0 }
         ]
         """;
 
@@ -171,7 +175,13 @@ public sealed class QuestItemGatheringTests : IDisposable
           { "Number": 1950, "Action": "minlevel 18:failability 145:failitem 695:giveitem 695\n", "Called From": "Spell #600" },
           { "Number": 1951, "Action": "failability 145:checkability 999 1:giveitem 696\n", "Called From": "Spell #601" },
           { "Number": 1952, "Action": "return:takeitem 695:giveability 145 1\n", "Called From": "Room 2/2561" },
-          { "Number": 1953, "Action": "bonus:checkability 145 1:takeitem 696:giveability 145 2\n", "Called From": "Room 2/2562" }
+          { "Number": 1953, "Action": "bonus:checkability 145 1:takeitem 696:giveability 145 2\n", "Called From": "Room 2/2562" },
+
+          { "Number": 3090, "Action": "kneel:failability 150:giveability 150 1\n", "Called From": "Room 9/70" },
+          { "Number": 3095, "Action": "checkability 150 1:testability 150 1:giveability 150 2\n", "Called From": "Monster #83" },
+          { "Number": 3100, "Action": "polish:checkability 150 2:giveability 150 3\n", "Called From": "Room 9/71" },
+          { "Number": 3105, "Action": "checkability 150 3:testability 150 3:giveability 150 4\n", "Called From": "Monster #82" },
+          { "Number": 3110, "Action": "crest:checkability 150 4:takeitem 705:giveability 150 5\n", "Called From": "Room 1/1500" }
         ]
         """;
 
@@ -234,6 +244,8 @@ public sealed class QuestItemGatheringTests : IDisposable
         [75] = new[] { new RoomKey(1, 334) },
         [76] = new[] { new RoomKey(2, 2600) },
         [79] = new[] { new RoomKey(3, 812) },
+        [82] = new[] { new RoomKey(9, 80) },
+        [83] = new[] { new RoomKey(9, 81) },
     };
 
     private static CrawledQuest Quest(GameDataCache cache, int flag) =>
@@ -583,6 +595,49 @@ public sealed class QuestItemGatheringTests : IDisposable
         string[] lines = QuestTextFormatter.StepLines(cache, Quest(cache, 310), Placement, givers, drops).ToArray();
         Assert.Contains(lines, l => l.Contains("`ask trina wyvernhide tunic`", StringComparison.Ordinal)
                                     && l.Contains("wyvern hide ×35", StringComparison.Ordinal));
+    }
+
+    // Anomaly's engine runs a block when its monster dies, though nothing in the data but the
+    // block's Called-From says so: the Pit Warden's (3095) hands over nothing, and the Cinder
+    // Marshal's (3105) kill is where the crest the hand-in takes is fetched.
+    [Fact]
+    public void KillHook_IsAKillLine_AndNamesTheDropTheHandInTakes()
+    {
+        GameDataCache cache = NewCache();
+        (ItemSourceIndex givers, MonsterDropIndex drops) = Indexes(cache);
+
+        Assert.Equal(new[]
+        {
+            "[] (9/70) `kneel`",
+            "[] (9/81) kill Pit Warden",
+            "[] (9/71) `polish`",
+            "[] (9/80) kill Cinder Marshal (get ember crest)",
+            "[] (1/1500) (ember crest required) `crest`",
+        }, QuestTextFormatter.StepLines(cache, Quest(cache, 150), Placement, givers, drops));
+    }
+
+    // Before the kill hooks the crest's fetch was a line of its own, ahead of the hand-in
+    // that takes it, and the kills the hooks stand for had none. The Warden's line is new and
+    // pushes the ones after it down; the fetch is part of the Marshal's kill, which stands
+    // right ahead of the hand-in.
+    [Fact]
+    public void TicksOnTheFetchLineOfAKillThatIsNowAHook_StayOnThatKill()
+    {
+        GameDataCache cache = NewCache();
+        (ItemSourceIndex givers, MonsterDropIndex drops) = Indexes(cache);
+        // Ticked against the draft with the gather lines: `kneel`, `polish`, the fetch of
+        // the crest, `crest`.
+        CharacterProfile profile = new()
+        {
+            QuestDraftRevision = 1,
+            QuestLog = new List<QuestProgress> { new(150, 0) { CheckedSteps = new List<int> { 2, 3 } } },
+        };
+
+        Assert.True(QuestTickMigration.Apply(profile, cache, (f, s) => new QuestDefinition(f, s), out int moved, givers, drops));
+
+        Assert.Equal(1, moved);
+        Assert.Equal(new[] { 3, 4 }, profile.QuestLog[0].CheckedSteps);
+        Assert.Equal(QuestTickMigration.CurrentDraftRevision, profile.QuestDraftRevision);
     }
 }
 
