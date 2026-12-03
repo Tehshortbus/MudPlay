@@ -56,6 +56,10 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     public override string Id => "queststatus";
     public override string Title => "Quest Status";
+
+    // The list beside the detail pane needs more room than the window's usual size
+    // (user, 2026-12-02).
+    public override Avalonia.Size? PreferredSize => new(890, 680);
     public override Control View => _view ??= new QuestSectionView { DataContext = this };
 
     // Visible, class-resolved quest cards after the name filter: incomplete first,
@@ -220,7 +224,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
                 var steps = new ObservableCollection<QuestStepRowViewModel>();
                 string? why = ineligible ? IneligibleWhy(q, def, classId, raceId) : null;
-                IReadOnlyList<string> startItems = QuestTextFormatter.StartItems(_gameData, q, itemSources, itemDrops);
+                IReadOnlyList<string> startItems = QuestTextFormatter.StartItems(_gameData, q, itemSources, itemDrops, classId);
                 var card = new QuestCardViewModel(
                     q.Flag, q.Step,
                     QuestTextFormatter.Title(_quests, q),
@@ -242,7 +246,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
                 // Every quest carries a followable checklist (multi-part bands too,
                 // filtered to the band's give-step range by the crawl + StepLines).
-                PopulateSteps(card, q, def, prog, monsterRooms, itemSources, itemDrops);
+                PopulateSteps(card, q, def, prog, monsterRooms, itemSources, itemDrops, classId);
 
                 // A flag the guide can say nothing about (no step drafted, no level, no
                 // reward, no name) is no quest to follow: Anomaly's travel passes an NPC
@@ -357,7 +361,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     public double DoneSweep => TotalCount == 0 ? 0 : 360.0 * DoneCount / TotalCount;
 
     // The header's bar, one stretch per shelf, sized out of BarWidth pixels.
-    public const double BarWidth = 360;
+    public const double BarWidth = 300;
     public double AvailableBar => Bar(AvailableCount);
     public double NotYetBar => Bar(NotYetCount);
     public double LockedOutBar => Bar(LockedOutCount);
@@ -385,12 +389,15 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     private static void FillMoves(QuestCardViewModel card)
     {
         if (AppServices.CurrentOrNull is not { } svc || svc.RoomTracker.State.CurrentRoom is not { } here) return;
+        // Counted as a walk there plans it, through the gates it can open on the way;
+        // a room even that can't reach shows no count rather than a guess.
         Func<RoomKey, RoomKey, int?> distance = svc.Bfs.DistanceMemo(svc.Movement);
+        using IDisposable gates = svc.Movement.SuspendAcquirableGatesButUncounteredHazards();
         foreach (QuestStepRowViewModel row in card.Steps)
             foreach (QuestStepSegmentViewModel seg in row.Segments)
                 if (seg.Room is { } room)
                     seg.MovesText = room.Equals(here.Key) ? "here"
-                        : distance(here.Key, room) is int moves ? $"{moves} moves" : "no route";
+                        : distance(here.Key, room) is int moves ? $"{moves} moves" : null;
     }
 
     // Why a quest the eligibility check rules out is ruled out, for its Locked out card.
@@ -425,15 +432,16 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // whose give-step order it has reached — the game says those are done. A user-edited
     // checklist has no step orders to match, so it keeps only its own ticks.
     private void PopulateSteps(QuestCardViewModel card, CrawledQuest q, QuestDefinition def, QuestProgress prog,
-        IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms, ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops)
+        IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms, ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops,
+        int? classId)
     {
         if (!string.IsNullOrWhiteSpace(def.Steps))
         {
-            AddStepRows(card, def.Steps!, prog);
+            AddStepRows(card, QuestTextFormatter.WithRewards(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog);
             return;
         }
         IReadOnlyList<(int Order, string Line)> entries =
-            QuestTextFormatter.StepEntries(_gameData, q, monsterRooms, itemSources, itemDrops);
+            QuestTextFormatter.StepEntries(_gameData, q, monsterRooms, itemSources, itemDrops, classId);
         // Each auto-draft line is one checkbox, so its index is the CheckedSteps key.
         HashSet<int>? provenDone = prog.FlagValue is int value
             ? entries.Select((e, i) => (e.Order, i)).Where(x => x.Order <= value).Select(x => x.i).ToHashSet()

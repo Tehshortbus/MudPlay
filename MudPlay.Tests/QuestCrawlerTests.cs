@@ -1027,5 +1027,7 @@ public sealed class QuestCrawlerTests : IDisposable
         Assert.Contains(3000, flags);
         Assert.DoesNotContain(3004, flags);
         Assert.Contains(3100, flags);
+        Assert.Equal(3000, QuestCrawler.StepFlags(cache)[3004]);
+        Assert.False(QuestCrawler.StepFlags(cache).ContainsKey(3100));
     }
 }

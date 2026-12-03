@@ -1,14 +1,14 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.210.0**
+> **Version 3.210.7**
 >
-> - Quest Status tab redesigned: a quest list with step progress and the next step, a detail pane, and a summary header
-> - Quests sort onto Available, Not yet, Locked out and Done shelves, each saying why
-> - Once your quest flags show an alignment path started, the other two paths read Locked out
-> - Quest step rooms show by name with how far away they are; needed and gained items show as chips
-> - Kill steps link a room for monsters that only appear when something summons them
-> - Flags a quest sets mid-way, and passes an NPC hands out, no longer show as quests
+> - Quest Status opens at a size that fits it; Available quest exp sits beside the shelf bar
+> - Quest steps show what they hand over, in shipped and edited guides too
+> - A quest reward that differs by class shows your class's item (Good 4's cloak)
+> - Items and stats you receive share one chip colour, apart from commands
+> - A step's room no longer reads "no route" where a walk would find a way
+> - Game Data → Quest Flags says what each flag is to the quests and places NPC lines
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

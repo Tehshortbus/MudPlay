@@ -1,5 +1,14 @@
 # Version history
 
+## 3.210.7
+
+- Quest Status opens at a size that fits it; Available quest exp sits beside the shelf bar
+- Quest steps show what they hand over, in shipped and edited guides too
+- A quest reward that differs by class shows your class's item (Good 4's cloak)
+- Items and stats you receive share one chip colour, apart from commands
+- A step's room no longer reads "no route" where a walk would find a way
+- Game Data → Quest Flags says what each flag is to the quests and places NPC lines
+
 ## 3.210.0
 
 - Quest Status tab redesigned: a quest list with step progress and the next step, a detail pane, and a summary header

@@ -120,6 +120,7 @@ public static class QuestStepGraph
 
         int? terminalFlag = null;
         int terminalStep = 0;
+        int? classId = null;
         var requiredItems = new List<int>();
         var turnInItems = new List<int>();
         var grantedItems = new List<int>();
@@ -137,6 +138,9 @@ public static class QuestStepGraph
                     // advances, matching the crawler's identity rule.
                     terminalFlag = gf; terminalStep = gs;
                     break;
+                case "class" when p.Length >= 2 && int.TryParse(p[1], out int cls):
+                    classId = cls;
+                    break;
                 case "checkitem" when p.Length >= 2 && int.TryParse(p[1], out int ci):
                     if (!requiredItems.Contains(ci)) requiredItems.Add(ci);
                     break;
@@ -151,7 +155,8 @@ public static class QuestStepGraph
 
         if (terminalFlag != flag) return null;
 
-        return new QuestStep(terminalStep, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems);
+        return new QuestStep(terminalStep, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems,
+            ClassId: classId);
     }
 
     // Value-axis variant: a chain is a step when it touches `flag` via any give/add/
@@ -164,6 +169,7 @@ public static class QuestStepGraph
         if (segments.Length == 0) return null;
 
         bool touches = false;
+        int? classId = null;
         var requiredItems = new List<int>();
         var turnInItems = new List<int>();
         var grantedItems = new List<int>();
@@ -178,6 +184,9 @@ public static class QuestStepGraph
                 case "giveability" or "addability" or "checkability" or "testability"
                     when p.Length >= 3 && int.TryParse(p[1], out int af) && af == flag:
                     touches = true;
+                    break;
+                case "class" when p.Length >= 2 && int.TryParse(p[1], out int cls):
+                    classId = cls;
                     break;
                 case "checkitem" when p.Length >= 2 && int.TryParse(p[1], out int ci):
                     if (!requiredItems.Contains(ci)) requiredItems.Add(ci);
@@ -194,7 +203,8 @@ public static class QuestStepGraph
         if (!touches) return null;
 
         int value = QuestCrawler.AbilityValueOf(raw, flag);
-        return new QuestStep(value <= 0 ? 1 : value, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems);
+        return new QuestStep(value <= 0 ? 1 : value, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems,
+            ClassId: classId);
     }
 
     // A line that hands over an item for the quest, leaving the flag alone: it checks

@@ -24,13 +24,18 @@ public sealed class QuestFlagsSectionViewModel : GameDataTableSectionViewModel, 
     private readonly DialogService? _dialogs;
     private readonly Action<string?> _activeSetHandler;
     private QuestFlagStepsViewModel? _openSteps;
+    // Where each NPC a line hangs off stands, placed as the quest guides place it
+    // (RoomSearchService.QuestKillRooms), summoned monsters included; null when unwired.
+    private readonly Func<IReadOnlyDictionary<int, IReadOnlyList<MudPlay.Game.Map.RoomKey>>?>? _placement;
 
     // The flag numbers the loaded rows carry, so a number typed into the filter box can be
     // told from any other digits. Swapped whole by PopulateRows, which runs off the UI thread.
     private HashSet<string> _flagNumbers = new(StringComparer.Ordinal);
 
-    public QuestFlagsSectionViewModel(QuestFlagIndex index, GameDataCache cache, DialogService? dialogs = null)
+    public QuestFlagsSectionViewModel(QuestFlagIndex index, GameDataCache cache, DialogService? dialogs = null,
+        Func<IReadOnlyDictionary<int, IReadOnlyList<MudPlay.Game.Map.RoomKey>>?>? placement = null)
     {
+        _placement = placement;
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(cache);
         _index = index;
@@ -54,7 +59,7 @@ public sealed class QuestFlagsSectionViewModel : GameDataTableSectionViewModel, 
     // Command / Level / Class / Race / Items describe the script line the directive sits on.
     public override IReadOnlyList<string> Columns { get; } = new[]
     {
-        "Flag", "Name", "Step", "Relationship",
+        "Flag", "Name", "Quest", "Step", "Relationship",
         "Command", "Level", "Class", "Race", "Items",
         "Kind", "Source", "Location",
     };
@@ -87,14 +92,23 @@ public sealed class QuestFlagsSectionViewModel : GameDataTableSectionViewModel, 
     protected override void PopulateRows(IList<GameDataRow> rows)
     {
         HashSet<string> flagNumbers = new(StringComparer.Ordinal);
+        Dictionary<int, string> roles = QuestRoles();
+        IReadOnlyDictionary<int, IReadOnlyList<MudPlay.Game.Map.RoomKey>>? placed = _placement?.Invoke();
         foreach (QuestFlagRef r in _index.Entries)
         {
             string flag = r.Flag.ToString(CultureInfo.InvariantCulture);
             flagNumbers.Add(flag);
+            string location = r.Map > 0 ? $"{r.Map}/{r.Room}"
+                : r.SourceKind == QuestFlagSourceKind.Monster && placed is not null
+                  && placed.TryGetValue(r.SourceNumber, out IReadOnlyList<MudPlay.Game.Map.RoomKey>? rooms)
+                    ? string.Join(" ", rooms.Take(MaxPlacedRooms).Select(k => $"{k.Map}/{k.Room}"))
+                      + (rooms.Count > MaxPlacedRooms ? $" (+{rooms.Count - MaxPlacedRooms})" : string.Empty)
+                    : string.Empty;
             Dictionary<string, string?> cells = new(StringComparer.OrdinalIgnoreCase)
             {
                 ["Flag"]         = flag,
                 ["Name"]         = r.FlagName,
+                ["Quest"]        = roles.GetValueOrDefault(r.Flag, string.Empty),
                 ["Step"]         = r.Value != 0 ? r.Value.ToString(CultureInfo.InvariantCulture) : string.Empty,
                 ["Relationship"] = RelationLabel(r.Relation),
                 ["Command"]      = r.Command,
@@ -104,11 +118,31 @@ public sealed class QuestFlagsSectionViewModel : GameDataTableSectionViewModel, 
                 ["Items"]        = r.Line.Items,
                 ["Kind"]         = r.SourceKind.ToString(),
                 ["Source"]       = r.SourceName,
-                ["Location"]     = r.Map > 0 ? $"{r.Map}/{r.Room}" : string.Empty,
+                ["Location"]     = location,
             };
             rows.Add(GameDataRow.FromDictionary(cells, Columns));
         }
         _flagNumbers = flagNumbers;
+    }
+
+    private const int MaxPlacedRooms = 3;
+
+    // What each flag is to the quests, as the Quest Status tab reads it: a quest, with
+    // the flags that keep it from being started (QuestCrawler.DiscoverStartLocks), or a
+    // step of another quest (QuestCrawler.StepFlags). Any other flag is blank.
+    private Dictionary<int, string> QuestRoles()
+    {
+        var roles = new Dictionary<int, string>();
+        foreach (CrawledQuest q in QuestCrawler.Crawl(_cache, null))
+        {
+            if (roles.ContainsKey(q.Flag)) continue;
+            roles[q.Flag] = q.LockedBy is { Count: > 0 } locks
+                ? "quest · can't start holding " + string.Join(", ", locks.Select(MudPlay.Game.GameData.AbilityNames.FormatId))
+                : "quest";
+        }
+        foreach ((int flag, int parent) in QuestCrawler.StepFlags(_cache))
+            roles[flag] = "step of " + MudPlay.Game.GameData.AbilityNames.FormatId(parent);
+        return roles;
     }
 
     // A bare number that is one of the table's flags lists that flag's rows only: as a

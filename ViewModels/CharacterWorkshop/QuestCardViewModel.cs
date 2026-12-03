@@ -102,7 +102,12 @@ public sealed partial class QuestCardViewModel : ObservableObject
     // The first step not yet ticked, as plain text for the list card.
     public string NextStepText =>
         Steps.FirstOrDefault(s => s.IsCheckable && !s.IsChecked) is { } next
-            ? string.Concat(next.Segments.Select(seg => seg.Text)).Trim()
+            ? string.Join(" ", next.Segments.Select(seg => seg.Kind switch
+            {
+                QuestStepLinkKind.Needs => $"(needs {seg.Text})",
+                QuestStepLinkKind.Gets => $"(gets {seg.Text})",
+                _ => seg.Text,
+            })).Trim()
             : string.Empty;
     public bool HasNextStep => !IsComplete && NextStepText.Length > 0;
 

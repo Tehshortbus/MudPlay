@@ -257,8 +257,8 @@ internal static partial class QuestTextFormatter
     // only named on the step.
     public static IReadOnlyList<string> StepLines(GameDataCache gameData, CrawledQuest q,
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms = null,
-        ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null)
-        => StepEntries(gameData, q, monsterRooms, itemSources, itemDrops).Select(e => e.Line).ToList();
+        ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null, int? classId = null)
+        => StepEntries(gameData, q, monsterRooms, itemSources, itemDrops, classId).Select(e => e.Line).ToList();
 
     // The note a later tier of a multi-part quest opens with, as the guides head one
     // ("-MUST COMPLETE MAGEBANE PORTION FIRST-"): its steps check the flag at the values
@@ -279,10 +279,10 @@ internal static partial class QuestTextFormatter
     // line carries the Order of the step it fetches for: that step done, it was too.
     public static IReadOnlyList<(int Order, string Line)> StepEntries(GameDataCache gameData, CrawledQuest q,
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms = null,
-        ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null)
+        ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null, int? classId = null)
     {
         var lines = new List<(int Order, string Line)>();
-        foreach ((_, int order, string? body, _, _) in DraftSteps(gameData, q, monsterRooms, itemSources, itemDrops))
+        foreach ((_, int order, string? body, _, _) in DraftSteps(gameData, q, monsterRooms, itemSources, itemDrops, classId))
         {
             // A pure flag-advance (no room, command, kill or item) carries nothing the
             // player can act on, so it's dropped from the draft rather than listed as an
@@ -293,14 +293,69 @@ internal static partial class QuestTextFormatter
         return lines;
     }
 
+    // A guide's step lines with what each hands over added, "(get …)", where the guide
+    // leaves it out: the shipped guides list `ask annora foe` and `hurl egg` but not the
+    // cloak or the phoenix feather they give. A guide line takes the items of the drafted
+    // step of the same tier it matches, by its command (an ask matches by its keyword
+    // and the NPC words the guide uses), or by the monster a "kill <monster>" line names.
+    // The drafted step is the character's class's, so a per-class reward reads as the
+    // class's own. A line that already says "(get …)" is left as it is.
+    public static string WithRewards(GameDataCache gameData, CrawledQuest q, string guide,
+        ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null, int? classId = null)
+    {
+        var rewards = new List<(string? Command, IReadOnlyList<string> Kills, string Items)>();
+        IReadOnlyList<QuestStep> steps = ClassFirst(QuestStepGraph.Build(gameData, q.Flag, q.ProgressByValue), q.ProgressByValue, classId);
+        (int Start, int End)? range = DraftRange(q);
+        foreach (QuestStep st in QuestItemGathering.Draft(gameData, steps, q.ProgressByValue, itemSources, itemDrops,
+                     TierOf(gameData, q.Flag)))
+        {
+            if (st.GrantedItems.Count == 0 || (range is { } r && (st.Order < r.Start || st.Order > r.End))) continue;
+            string items = string.Join(", ", st.GrantedItems.Select(id => ItemName(gameData, id)));
+            bool hasCommand = !string.IsNullOrWhiteSpace(st.Command);
+            IEnumerable<int> killed = st.Droppers ?? (hasCommand ? Array.Empty<int>() : QuestDeathSpells.KilledAt(gameData, st.Location));
+            rewards.Add((hasCommand ? st.Command!.Trim() : null,
+                killed.Select(m => MonsterName(gameData, m)).ToList(), items));
+        }
+        if (rewards.Count == 0) return guide;
+
+        var lines = guide.Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            if (line.Contains("(get ", StringComparison.OrdinalIgnoreCase)) continue;
+            string? command = SplitStepLinks(line).Select(seg => seg.Command).FirstOrDefault(c => c is not null);
+            Match kill = command is null ? KillName().Match(line) : Match.Empty;
+            string? items = rewards.FirstOrDefault(rw =>
+                command is not null ? rw.Command is { } drafted && SameCommand(command, drafted)
+                : kill.Success && rw.Kills.Any(k => string.Equals(k, kill.Groups[1].Value.Trim(), StringComparison.OrdinalIgnoreCase))).Items;
+            if (items is not null) lines[i] = line.TrimEnd() + $" (get {items})";
+        }
+        return string.Join("\n", lines);
+    }
+
+    // A guide's command and a drafted one name the same step: the same words, or for an
+    // ask the same keyword with every NPC word the guide uses in the drafted NPC's name
+    // (`ask annora foe` and `ask chancellor annora foe`).
+    private static bool SameCommand(string guide, string drafted)
+    {
+        string[] g = guide.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string[] d = drafted.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (g.SequenceEqual(d)) return true;
+        return g.Length >= 3 && d.Length >= 3 && g[0] == "ask" && d[0] == "ask" && g[^1] == d[^1]
+            && g[1..^1].All(w => d[1..^1].Contains(w));
+    }
+
+    [GeneratedRegex(@"\bkill\s+([^()]+?)(?:\s*\(|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex KillName();
+
     // What a quest's first drafted step needs on hand, by name. The draft puts a fetch
     // ahead of any item it finds a source for (QuestItemGathering), so what the first
     // step still needs is what the character must carry to start the quest at all
     // (Smash's quest token). Empty when the first step needs nothing.
     public static IReadOnlyList<string> StartItems(GameDataCache gameData, CrawledQuest q,
-        ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null)
+        ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null, int? classId = null)
     {
-        IReadOnlyList<QuestStep> steps = QuestStepGraph.Build(gameData, q.Flag, q.ProgressByValue);
+        IReadOnlyList<QuestStep> steps = ClassFirst(QuestStepGraph.Build(gameData, q.Flag, q.ProgressByValue), q.ProgressByValue, classId);
         IReadOnlyList<QuestStep> drafted = QuestItemGathering.Draft(gameData, steps, q.ProgressByValue, itemSources, itemDrops,
             TierOf(gameData, q.Flag));
         (int Start, int End)? range = DraftRange(q);
@@ -354,9 +409,9 @@ internal static partial class QuestTextFormatter
     private static IEnumerable<(int Position, int Order, string? Body, bool HadLineBefore, bool Gathers)> DraftSteps(
         GameDataCache gameData, int flag, bool byAbilityValue, (int Start, int End)? range,
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms,
-        ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops)
+        ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops, int? classId = null)
     {
-        IReadOnlyList<QuestStep> steps = QuestStepGraph.Build(gameData, flag, byAbilityValue);
+        IReadOnlyList<QuestStep> steps = ClassFirst(QuestStepGraph.Build(gameData, flag, byAbilityValue), byAbilityValue, classId);
         IReadOnlyList<QuestStep> drafted = QuestItemGathering.Draft(gameData, steps, byAbilityValue, itemSources, itemDrops,
             TierOf(gameData, flag));
         for (int position = 0; position < drafted.Count; position++)
@@ -372,8 +427,22 @@ internal static partial class QuestTextFormatter
 
     private static IEnumerable<(int Position, int Order, string? Body, bool HadLineBefore, bool Gathers)> DraftSteps(
         GameDataCache gameData, CrawledQuest q, IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms,
-        ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops)
-        => DraftSteps(gameData, q.Flag, q.ProgressByValue, DraftRange(q), monsterRooms, itemSources, itemDrops);
+        ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops, int? classId = null)
+        => DraftSteps(gameData, q.Flag, q.ProgressByValue, DraftRange(q), monsterRooms, itemSources, itemDrops, classId);
+
+    // The steps with the character's class's line first at each give-step, so the one the
+    // draft keeps there (QuestItemGathering.Draft) is the class's own: Good 4's hand-in
+    // gives each class its own cloak, and listed in the data's order a Paladin read the
+    // Warrior's. Only the order within a give-step changes, so the draft has as many
+    // lines as before and saved ticks stay on their steps. The value axis keeps every
+    // line, and an unknown class keeps the data's order.
+    private static IReadOnlyList<QuestStep> ClassFirst(IReadOnlyList<QuestStep> steps, bool byAbilityValue, int? classId) =>
+        byAbilityValue || classId is not int cls
+            ? steps
+            : steps.OrderBy(s => s.Order)
+                .ThenBy(s => s.Gathers ? 0 : 1)
+                .ThenBy(s => s.ClassId is int c && c != cls ? 1 : 0)
+                .ToList();
 
     // Whether the draft listed this step when a kill was only told from a "Monster #N"
     // location: anything with a command, a room or monster to link, or an item changing

@@ -29,6 +29,8 @@ namespace MudPlay.Game.Quests;
 //     null otherwise.
 //   Note — a gather step's source as the data names it ("from silverwood chest",
 //     "turn in orc-head"); null otherwise.
+//   ClassId — the class the line's `class N` guard admits; null when it has none. A
+//     per-class hand-in (Good 4's cloak, one line per class) is one step per class.
 public sealed record QuestStep(
     int Order,
     string? Command,
@@ -38,4 +40,5 @@ public sealed record QuestStep(
     IReadOnlyList<int> GrantedItems,
     bool Gathers = false,
     IReadOnlyList<int>? Droppers = null,
-    string? Note = null);
+    string? Note = null,
+    int? ClassId = null);

@@ -100,4 +100,54 @@ public sealed class QuestFlagsSectionViewModelTests : IDisposable
 
         Assert.Equal(new[] { "130" }, vm.FilteredRows.Select(r => r.Get("Flag")));
     }
+    // The Quest column reads a flag as the Quest Status tab does: a quest, with the flags
+    // that keep it from being started, or a step of another quest (user, 2026-12-02:
+    // what the quest crawl learns reaches this table too).
+    [Fact]
+    public async Task TheQuestColumn_NamesQuestsTheirStartLocks_AndStepsOfAnotherQuest()
+    {
+        string dir = Path.Combine(_root, "beta");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [
+              { "Number": 1, "Action": "failability 127:giveability 126 1\n", "Called From": "Room 1/1" },
+              { "Number": 2, "Action": "failability 126:giveability 127 1\n", "Called From": "Room 1/2" },
+              { "Number": 3, "Action": "checkability 3000 15:testability 3000 16:giveability 3004 1\n", "Called From": "Room 1/3" },
+              { "Number": 4, "Action": "checkability 3000 16:checkability 3004 1:giveability 3000 17\n", "Called From": "Room 1/4" },
+              { "Number": 5, "Action": "giveability 3000 15\n", "Called From": "Room 1/5" }
+            ]
+            """);
+        GameDataCache cache = new(_root);
+        cache.SwitchSet("beta");
+        QuestFlagsSectionViewModel vm = new(new QuestFlagIndex(cache), cache);
+        await vm.LoadAsync();
+
+        string Role(string flag) => vm.AllRows.First(r => r.Get("Flag") == flag).Get("Quest") ?? string.Empty;
+        Assert.StartsWith("quest · can't start holding ", Role("126"));
+        Assert.Equal("quest", Role("3000"));
+        Assert.StartsWith("step of ", Role("3004"));
+        Assert.Contains("3000", Role("3004"));
+    }
+    // A line an NPC's dialogue reaches has no room of its own; the table places it where
+    // the quest guides place that NPC (RoomSearchService.QuestKillRooms).
+    [Fact]
+    public async Task ALineAnNpcReaches_IsPlacedWhereTheNpcStands()
+    {
+        string dir = Path.Combine(_root, "gamma");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 1, "Action": "giveability 5 1\n", "Called From": "Monster #77" } ]
+            """);
+        File.WriteAllText(Path.Combine(dir, "Monsters.json"), """[ { "Number": 77, "Name": "old hermit" } ]""");
+        GameDataCache cache = new(_root);
+        cache.SwitchSet("gamma");
+        var placed = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.IReadOnlyList<MudPlay.Game.Map.RoomKey>>
+        {
+            [77] = [new MudPlay.Game.Map.RoomKey(2, 9)],
+        };
+        QuestFlagsSectionViewModel vm = new(new QuestFlagIndex(cache), cache, placement: () => placed);
+        await vm.LoadAsync();
+
+        Assert.Equal("2/9", vm.AllRows.Single(r => r.Get("Flag") == "5").Get("Location"));
+    }
 }

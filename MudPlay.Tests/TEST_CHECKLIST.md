@@ -3312,7 +3312,7 @@ How to keep it current:
 
 ### QuestCrawlerTests.cs
 - Covers: Game/Quests/QuestCrawler
-- Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards; rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped; start locks are the flags every opening line fails on, never one the quest grants itself or only some opening lines check; a marker a quest sets and reads back is no quest, a quest gated on another one is.
+- Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards; rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped; start locks are the flags every opening line fails on, never one the quest grants itself or only some opening lines check; a marker a quest sets and reads back is no quest, a quest gated on another one is, and the marker names its quest (StepFlags).
 - Why: reports paradigm-20260925-123004, -20261011-230844, Crash-20261114-072453; user, 2026-10-17; user, 2026-12-02 (an alignment path shuts the other two).
 
 ### QuestEditRowViewModelTests.cs
@@ -3352,8 +3352,8 @@ How to keep it current:
 
 ### QuestFlagsSectionViewModelTests.cs
 - Covers: ViewModels/GameData/Tables/QuestFlagsSectionViewModel
-- Checks: row requirement columns; filter by exact flag number or name, otherwise any column.
-- Why: the Quest Flags table search.
+- Checks: row requirement columns; filter by exact flag number or name, otherwise any column; the Quest column names a quest and its start locks, and a step of another quest; a line an NPC reaches is placed where the quest guides place that NPC.
+- Why: the Quest Flags table search; user, 2026-12-02: what the quest crawl learns reaches this table too.
 
 ### QuestItemGatheringTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter.StepLines/StepEntries/PriorTierLine, QuestTickMigration
@@ -3387,7 +3387,7 @@ How to keep it current:
 
 ### QuestTextFormatterTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter
-- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items split out as chips.
+- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items split out as chips; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's.
 - Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign).
 
 ### QuestTickMigrationTests.cs
