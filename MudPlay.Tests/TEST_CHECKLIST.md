@@ -3529,6 +3529,11 @@ How to keep it current:
 - Checks: the `@help <command>` wording that goes out on the wire ("Syntax - Description") for the commands whose behaviour it describes, `@auto-get`'s item forms among them; every line fits one telepath.
 - Why: @help accuracy is user-visible; the game truncates long telepaths.
 
+### RoomInfoFollowTests.cs
+- Covers: ViewModels/Navigation/RoomInfoFollow
+- Checks: with nothing picked the panel follows the player; a picked room holds through moves for the map's recentre hold, then the panel shows the player's room and follows again; a second pick restarts the hold; a hold of 0 keeps a pick until the next move; a collapsed panel builds nothing and opening it shows the latest room, or a pick made while collapsed; Stop cancels a hold in flight. Time runs on ManualTimers.
+- Why: ROOM INFO follows the current room, and a clicked room holds as the map holds a browsed view (user, 2026-12-03).
+
 ### SelfRemoteCommandTests.cs
 - Covers: Game/Remote/SelfRemoteCommand
 - Checks: a typed `!@<command>` runs the handler with its args and the `(typed !@)` sender, with no permission check, and prints each reply in brackets; a line that isn't `!@` at the start is left for the game; an unknown command, remote commands switched off and a bare `!@` are each said so, with nothing run.

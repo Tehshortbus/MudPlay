@@ -9,9 +9,10 @@ using MudPlay.ViewModels.GameData.Edit;
 
 namespace MudPlay.ViewModels.Navigation;
 
-// Backs the Navigation window's ROOM INFO rail section. Left-clicking a room on
-// the map (or a Game Data room chip, via SelectAndInspect) populates the panel
-// with everything attached to it — the room name + light, the monsters that
+// Backs the Navigation window's ROOM INFO rail section. It follows the room the
+// player is in, and left-clicking a room on the map (or a Game Data room chip, via
+// SelectAndInspect) shows that room for the map's recentre hold (RoomInfoFollow
+// decides which). The panel lists everything attached to the room — the room name + light, the monsters that
 // lair / spawn / are placed there, the obvious exits, the items on its floor
 // (roomitem), the shop, and the cast-on-enter room spell. Monster / item / spell
 // links open the matching Game Data record; exits re-root the map on the
@@ -31,7 +32,7 @@ public sealed partial class RoomInfoViewModel : ObservableObject
         _services = services;
     }
 
-    // True once a room has been clicked — drives the "click a room" empty hint.
+    // True once a room has been shown — drives the empty hint.
     [ObservableProperty] private bool _hasRoom;
 
     [ObservableProperty] private string _roomName = string.Empty;
@@ -113,8 +114,7 @@ public sealed partial class RoomInfoViewModel : ObservableObject
     public ObservableCollection<RoomDetailLink> NpcTransports { get; } = new();
     public bool HasNpcTransports => NpcTransports.Count > 0;
 
-    // Populate every section for the clicked room. Called from
-    // NavigationViewModel.OnRoomLeftClicked on any left-click.
+    // Populate every section for a room: the player's, or one picked by hand.
     public void Show(RoomKey key)
     {
         _key = key;

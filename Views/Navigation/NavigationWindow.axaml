@@ -1313,7 +1313,7 @@
                                 <StackPanel Spacing="4" HorizontalAlignment="Stretch">
 
                                     <TextBlock IsVisible="{Binding !RoomInfo.HasRoom}"
-                                               Text="Click a room on the map to inspect it."
+                                               Text="Shows the room you're in once your location is known. Click a room on the map to look at it for a while."
                                                TextWrapping="Wrap" FontSize="11"
                                                Foreground="{StaticResource ChromeFgMutedBrush}"/>
 

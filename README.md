@@ -1,12 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.215.0**
+> **Version 3.215.1**
 >
-> - Application theme: Dark, Light or your own colours
-> - New Display settings tab gathers the theme, terminal colours, navigation lines and Conversation channel colours
-> - BBS + Display tab renamed BBS + Status Bar
-> - Dialog warnings, the Wire Inspector and chart labels follow the theme
+> - Navigation Room Info follows the room you're in; a clicked room holds for the map's recentre time
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
