@@ -5050,8 +5050,8 @@ public sealed partial class AppServices
             deathStall: DeathStallOf,
             autoCollectWanted: item =>
             {
-                // A key a quest run is hunting is looked for after every kill that can
-                // drop it, whatever Auto-Get is set to: the run picks it up itself.
+                // An item a quest run is hunting with Auto-Lair is looked for after every
+                // kill that can drop it, whatever Auto-Get is set to.
                 if (QuestRun?.Hunts(item) == true) return true;
                 if (!ReadAutoModeFlag(d => d.AutoGetItems)) return false;
                 Models.GameData.ItemOverlay overlay = ResolveItemOverlay(item);
@@ -5071,10 +5071,6 @@ public sealed partial class AppServices
         FloorCheck.SetAcquisitionGate(Acquisition);
         FloorCheck.SetRoomRedisplay(RoomRedisplay);
         MonsterDeath.MonsterDied += FloorCheck.OnMonsterDied;
-        // A quest run's key hunt counts the droppers this character kills, wherever they
-        // fall. Here for the reason the floor check is: the roster resync below drops the
-        // dead monster the attribution reads its number from.
-        MonsterDeath.MonsterDied += evt => QuestRun?.OnMonsterKilled(FloorCheckAttribution(evt).Monsters);
         // Ahead of the roster resync, which drops the dead monster this reads its
         // number from. PartyAilment is built further down; a death can't come first.
         MonsterDeath.MonsterDied += ClearAilmentsEndedByDeathSpell;
@@ -10678,7 +10674,7 @@ public sealed partial class AppServices
         Router.LineDispatched += line => PathItemGiveRouter.OnLine(line.Text);
         Router.LineDispatched += _ => Activity.LineReceived();
         LoopRunner.SetPathItemDetourRoomProbe(() => PathItemGiveRouter.LastGiverRoom);
-        LoopRunner.SetGatedApproachFetch(LoopApproachFetch);
+        LoopRunner.SetGatedApproachFetch((from, entry) => LoopApproachFetch(from, entry));
 
         // Shop-source routing. On a one-shot walk-to that needs an
         // uncarried Item/Ticket-gate item a shop sells, detour to the
@@ -11331,16 +11327,12 @@ public sealed partial class AppServices
         Profile.ProfileLoaded += _ => QuestFlagSync.Invalidate("another profile was loaded");
         GameData.ActiveSetChanged += _ => QuestFlagSync.Invalidate("the game-data set changed");
 
-        // The quest run hears what its own walk, purchases and the character's fate
+        // The quest run hears what its own walk, the pack and the character's fate
         // come to. It starts nothing on any of these: only Start in the Quest Status
         // tab begins a run.
         QuestRun = BuildQuestRunner();
         Walker.Event += e => QuestRun.OnWalkEvent(e);
         Inventory.Changed += PerformanceMonitor.Named("quest run", () => QuestRun.OnInventoryChanged());
-        Router.Subscribe(Services.Patterns.KnownPatterns.UserBuyFailed, m =>
-        {
-            if (m.Groups.Count > 0) QuestRun.OnBuyRefused(m.Groups[0]);
-        });
         DeathWatcher.PlayerDied += () => QuestRun.OnPlayerDied();
         Profile.ProfileLoaded += _ => QuestRun.OnIdentityChanged();
         GameData.ActiveSetChanged += _ => QuestRun.OnIdentityChanged();
@@ -15261,10 +15253,19 @@ public sealed partial class AppServices
     // (the game charges whole copper). Null when the room hosts no shop, the shop
     // doesn't stock the item, or the set can't be read — the router then heads
     // straight to the shop and buys with cash on hand.
-    private long? PathItemBuyCost(int itemId, Game.Map.RoomKey shopRoom) =>
-        RoomGraph.GetRoom(shopRoom) is { Shop: > 0 } room
-            ? Game.GameData.ShopBuyCost.Of(GameData, room.Shop, itemId, PlayerStats.Charm)
-            : null;
+    private long? PathItemBuyCost(int itemId, Game.Map.RoomKey shopRoom)
+    {
+        if (RoomGraph.GetRoom(shopRoom) is not { Shop: > 0 } room) return null;
+        if (Game.GameData.ShopInventoryReader.Read(GameData, room.Shop) is not { } def) return null;
+        foreach (Game.GameData.ShopStockEntry entry in def.Stock)
+        {
+            if (entry.ItemId != itemId) continue;
+            double copper = Game.Calculators.ShopPriceCalculator.BuyCopper(
+                entry.BaseCopper, def.MarkupPercent, PlayerStats.Charm);
+            return (long)Math.Ceiling(copper);
+        }
+        return null;
+    }
 
     // Route-picker buy clause for a path / hazard counter the run would purchase:
     // "buy at <shop>" when cash on hand covers it; "buy at <shop> (withdraw ~<N>
@@ -16574,18 +16575,19 @@ public sealed partial class AppServices
         => DoorKeyHasUntradedSource(itemId) || GiveRouterHasSource(itemId);
 
     // A loop is about to approach through gates because nothing on it can be
-    // reached as things stand. What the way in needs fetched, exactly as a go-to
+    // reached as things stand, or a quest run walks (walk names which, for the
+    // log). What the way in needs fetched, exactly as a go-to
     // over a sole gated route fetches it: only items flagged Auto-obtain for path
     // with a reliable source, and no trade, since no card is shown. Asked just
     // before the approach walk, which carries the answer and posts its needs as it
     // starts.
-    private Game.Map.JourneyFetch? LoopApproachFetch(Game.Map.RoomKey from, Game.Map.RoomKey entry)
+    private Game.Map.JourneyFetch? LoopApproachFetch(Game.Map.RoomKey from, Game.Map.RoomKey entry, string walk = "loop approach")
     {
         if (RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, entry) is not { } route) return null;
         if (!ShouldAutoObtainSoleRoute(route.Requirements)) return null;
         if (SourceableGateItems(route.Requirements) is not { Count: > 0 } items) return null;
         Log.Info(Game.Map.AutoSearchManager.LogCategory,
-            $"loop approach {from} -> {entry} needs item(s) {string.Join(", ", items)} — fetching on the way in");
+            $"{walk} {from} -> {entry} needs item(s) {string.Join(", ", items)} — fetching on the way in");
         return NewJourneyFetch(items);
     }
 

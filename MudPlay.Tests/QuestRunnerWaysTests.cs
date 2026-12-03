@@ -21,7 +21,6 @@ public sealed class QuestRunnerWaysTests : IDisposable
     public void Dispose() => _w.Dispose();
 
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
-    private static readonly IReadOnlyCollection<(RoomKey, RoomKey)> NoTeleports = Array.Empty<(RoomKey, RoomKey)>();
 
     private const string ToTheBishop = "hand over 1 golden chalice: ask bishop return (1/20)";
     private const string ToTheThief = "hand over 1 golden chalice: ask greasy thief return (1/21)";
@@ -55,7 +54,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
         _w.Runner.Stop();
 
         string thief = choice.Options.Single(o => o.Label.StartsWith(ToTheThief, StringComparison.Ordinal)).Key;
-        QuestRunPreview picked = _w.Runner.PreviewAt(ChaliceFlag, 0, 0, NoTeleports, new Dictionary<int, string> { [2] = thief });
+        QuestRunPreview picked = _w.Runner.PreviewAt(ChaliceFlag, 0, 0, new Dictionary<int, string> { [2] = thief });
         Assert.Empty(picked.Unsupported);
         Assert.Equal(new[] { ToTheThief }, picked.NextActions);
 
@@ -121,7 +120,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Empty(fromNothing.Unsupported);
         Assert.Equal(new[] { "touch ruby (1/1)" }, fromNothing.NextActions);
 
-        Assert.Equal(new[] { "touch ruby (1/1)" }, _w.Runner.PreviewAt(RubyFlag, 0, 1, NoTeleports).NextActions);
+        Assert.Equal(new[] { "touch ruby (1/1)" }, _w.Runner.PreviewAt(RubyFlag, 0, 1).NextActions);
 
         _w.Respond["touch ruby"] = () => _w.ServerFlags[RubyFlag] = 3;
         await _w.Runner.StartAsync(RubyFlag, 0);
@@ -132,168 +131,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
 
     // ----- Where an item comes from ------------------------------------------------------
 
-    // A hand-in writes its `takeitem` once for each copy it takes.
-    [Fact]
-    public async Task AHandInOfSeveralCopies_HuntsThatManyBeforeTheWalk()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(TailsFlag, 0);
-
-        Assert.Empty(preview.Unsupported);
-        Assert.Equal(new[]
-        {
-            "hunt sewer rat for 3 rat tail round the lair at 1/29 (a round meets about 2, 50% a kill; at most 15 kills or 20 minutes for each)",
-            "hand over 3 rat tail: offer tails (1/1)",
-        }, preview.NextActions);
-        Assert.Equal(new[] { "3 rat tail (hand over 3 rat tail: offer tails (1/1))" }, preview.HandIns);
-    }
-
-    // The great gear comes only from a room command that takes two different things: one
-    // a shop sells, the other a monster that stands in a room of its own always drops.
-    [Fact]
-    public async Task ATradeThatTakesTwoThings_FetchesBoth_ThenMakesTheTrade()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(GearFlag, 0);
-
-        Assert.True(preview.CanStart, preview.CannotStartReason);
-        Assert.Empty(preview.Unsupported);
-        Assert.Equal(new[]
-        {
-            "buy bronze cog at Ring Shop (1/4)",
-            "kill cog golem for iron cog (1/25; it drops it every time)",
-            "get great gear: fit cogs (1/3)",
-            "hand over 1 great gear: mount gear (1/1)",
-        }, preview.NextActions);
-        Assert.Equal(new[] { "1 bronze cog at Ring Shop (1/4) for 10 copper" }, preview.Purchases);
-        Assert.Equal(new[]
-        {
-            "1 bronze cog (fit cogs)", "1 iron cog (fit cogs)", "1 great gear (hand over 1 great gear: mount gear (1/1))",
-        }, preview.HandIns);
-
-        // The run takes the same order: the shop's cog first.
-        await _w.Runner.StartAsync(GearFlag, 0);
-        Assert.Equal(QuestRunState.Running, _w.Status.State);
-        Assert.Equal(RingShop, _w.Walker.Destination);
-    }
-
     // ----- A walk with no way as things stand ------------------------------------------
-
-    // The Cellar's exit wants the cellar pass, which a room command hands over for the
-    // asking: the run gets it the way it gets what a step needs, then walks.
-    [Fact]
-    public async Task AGateWhoseItemARoomHandsOver_IsFetchedBeforeTheWalk()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(CellarFlag, 0);
-
-        Assert.True(preview.CanStart, preview.CannotStartReason);
-        Assert.Empty(preview.Unsupported);
-        Assert.Equal(new[] { "get cellar pass: search nest (1/5)", "on to 1/24 with the cellar pass", "taste wine (1/24)" },
-            preview.NextActions);
-
-        _w.Respond["search nest"] = () => _w.Carry("cellar pass");
-        _w.Respond["taste wine"] = () => _w.ServerFlags[CellarFlag] = 1;
-        await _w.Runner.StartAsync(CellarFlag, 0);
-
-        Assert.Equal(Lair, _w.Walker.Destination);
-        _w.WalkThere();
-        Assert.Equal(new[] { "search nest" }, _w.Sent);
-
-        Assert.Equal(Cellar, _w.Walker.Destination);
-        Assert.Equal(1, _w.Runner.KeepCountFor(CellarPass));   // not sold or discarded on the way to its gate
-        _w.WalkThere();
-        Assert.Equal(new[] { "search nest", "taste wine" }, _w.Sent);
-        _w.Wait(Settle);
-        Assert.Equal(QuestRunState.Completed, _w.Status.State);
-    }
-
-    // The Loft's exit wants the great gear, which takes two trips to make: the shop's
-    // cog, then the golem's. The run comes back to the walk after each, and goes on
-    // with the fetch rather than take it for one going round in circles.
-    [Fact]
-    public async Task AGateItemThatTakesSeveralTrips_IsFetchedTripByTrip()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(LoftFlag, 0);
-        Assert.Empty(preview.Unsupported);
-        Assert.Equal(new[]
-        {
-            "buy bronze cog at Ring Shop (1/4)",
-            "kill cog golem for iron cog (1/25; it drops it every time)",
-            "get great gear: fit cogs (1/3)",
-            "on to 1/30 with the great gear",
-            "sweep loft (1/30)",
-        }, preview.NextActions);
-
-        _w.Respond["buy bronze cog"] = () =>
-        {
-            _w.Line("You just bought bronze cog for 10 copper farthings.");
-            _w.Carry("bronze cog");
-        };
-        await _w.Runner.StartAsync(LoftFlag, 0);
-        Assert.Equal(RingShop, _w.Walker.Destination);
-        _w.WalkThere();
-        Assert.Equal(new[] { "buy bronze cog" }, _w.Sent);
-
-        Assert.Equal(QuestRunState.Running, _w.Status.State);
-        Assert.Equal(GolemPen, _w.Walker.Destination);
-    }
-
-    // The shortest way to the Cellar with every gate open takes the Square's short cut,
-    // which wants an old token nothing supplies. The way through the Hall needs only the
-    // cellar pass: a gate there is a way round is no gate of the walk.
-    [Fact]
-    public void AGateThereIsAWayRound_IsNoGateOfTheWalk()
-    {
-        QuestRunWalkTerms asThingsStand = new(NoTeleports, Array.Empty<int>());
-
-        IReadOnlyList<IReadOnlyList<int>> gates =
-            QuestRunRoutes.GateItems(_w.Bfs, _w.Graph, _w.Walker, _w.Filter, asThingsStand, Square, Cellar);
-
-        Assert.Equal(new[] { CellarPass }, Assert.Single(gates));
-    }
-
-    // No exit leads to the Sky Hall. The ferryman's `passage` carries a neutral character
-    // whose flag stands at 1 to the Sky Dock: the run walks to him, asks, and walks on
-    // from where it lands. The orb's own line then sends the character to the Square.
-    [Fact]
-    public async Task AnNpcsTransport_CarriesTheRun_WhereNoWalkLeads()
-    {
-        _w.EvilPoints = (0, 0);
-        _w.ServerFlags[SkyFlag] = 1;
-
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(SkyFlag, 0);
-        Assert.Empty(preview.Unsupported);
-        Assert.Equal(new[]
-        {
-            "ask ferryman passage (1/28), which carries the character to 1/26",
-            "touch orb (1/27), which carries the character to 1/1",
-        }, preview.NextActions);
-
-        _w.Respond["ask ferryman passage"] = () => _w.Land(SkyDock);
-        _w.Respond["touch orb"] = () => _w.ServerFlags[SkyFlag] = 2;
-        await _w.Runner.StartAsync(SkyFlag, 0);
-
-        Assert.Equal(Dock, _w.Walker.Destination);
-        _w.WalkThere();
-        Assert.Equal(new[] { "ask ferryman passage" }, _w.Sent);
-        _w.Wait(Settle);
-
-        Assert.Equal(SkyHall, _w.Walker.Destination);
-        _w.WalkThere();
-        Assert.Equal(new[] { "ask ferryman passage", "touch orb" }, _w.Sent);
-        _w.Wait(Settle);
-        Assert.Equal(QuestRunState.Completed, _w.Status.State);
-    }
-
-    // The ferryman's line checks alignment: with the character's not known the run can't
-    // answer for it, and counts on no transport.
-    [Fact]
-    public async Task ATransportWhoseChecksTheRunCantAnswerFor_IsNotCountedOn()
-    {
-        _w.ServerFlags[SkyFlag] = 1;
-
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(SkyFlag, 0);
-
-        Assert.Equal("no route as things stand from 1/1 to 1/27 (touch orb (1/27))", Assert.Single(preview.Unsupported));
-    }
 
     // The client knows the character's alignment only once a `who` has listed them. A run
     // that needs it asks, and plans by the answer; with no answer it goes on without,
@@ -302,42 +140,23 @@ public sealed class QuestRunnerWaysTests : IDisposable
     public async Task WithTheAlignmentNotKnown_TheRunAsksWhoIsOn_AndPlansByTheAnswer()
     {
         using QuestRunWorld answered = new(asksAlignment: true);
-        answered.ServerFlags[SkyFlag] = 1;
-        answered.Respond["who"] = () => answered.EvilPoints = (0, 0);
+        answered.Carry("golden chalice");
+        answered.Respond["who"] = () => answered.EvilPoints = (-100, -100);
 
-        QuestRunPreview preview = await answered.Runner.PreviewAsync(SkyFlag, 0);
+        QuestRunPreview preview = await answered.Runner.PreviewAsync(ChaliceFlag, 0);
 
         Assert.Equal(new[] { "who" }, answered.Sent);
-        Assert.Empty(preview.Unsupported);
-        Assert.Equal("ask ferryman passage (1/28), which carries the character to 1/26", preview.NextActions[0]);
+        Assert.Empty(preview.Choices);              // the thief's `evilaligned 40` shuts his lines
+        Assert.Equal(new[] { ToTheBishop }, preview.NextActions);
 
         using QuestRunWorld silent = new(asksAlignment: true);
-        silent.ServerFlags[SkyFlag] = 1;
-        Task<QuestRunPreview> waiting = silent.Runner.PreviewAsync(SkyFlag, 0);
+        silent.Carry("golden chalice");
+        Task<QuestRunPreview> waiting = silent.Runner.PreviewAsync(ChaliceFlag, 0);
         Assert.False(waiting.IsCompleted);
         silent.Wait(TimeSpan.FromSeconds(3));
         QuestRunPreview without = await waiting;
         Assert.Equal(new[] { "who" }, silent.Sent);
-        Assert.Equal("no route as things stand from 1/1 to 1/27 (touch orb (1/27))", Assert.Single(without.Unsupported));
-    }
-
-    // Refused, the game leaves the character where it stood: the run pauses rather than
-    // ask again.
-    [Fact]
-    public async Task ATransportThatDoesntCarryTheCharacter_PausesTheRun()
-    {
-        _w.EvilPoints = (0, 0);
-        _w.ServerFlags[SkyFlag] = 1;
-
-        await _w.Runner.StartAsync(SkyFlag, 0);
-        _w.WalkThere();
-        Assert.Equal(new[] { "ask ferryman passage" }, _w.Sent);
-        _w.Wait(_w.Runner.ItemWindow + Settle);
-
-        Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.StartsWith("`ask ferryman passage` didn't carry the character to 1/26 (the room read is 1/28)", _w.Status.Reason);
-        Assert.Equal(new[] { "ask ferryman passage" }, _w.Sent);
-        _w.AssertNothingMoreHappens();
+        Assert.Equal(2, Assert.Single(without.Choices).Options.Count);
     }
 
     // The walker ends a walk to a boss room marked "stop before entering" one room short,
@@ -357,93 +176,6 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.EndsWith("go in yourself, then Resume", _w.Status.Reason);
         Assert.NotEqual(Lair, _w.Tracker.State.CurrentRoom?.Key);
         Assert.Empty(_w.Engaged);
-    }
-
-    // The badge's only dropper stands in the Outpost, past the Hill's hole: the walk to
-    // it is laid out like any other, the teleport named for the player to allow.
-    [Fact]
-    public async Task AnItemsDropperNoWalkLeadsTo_IsWalkedToWithWhatThatWalkNeeds()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(BadgeFlag, 0);
-
-        QuestRunTeleport teleport = Assert.Single(preview.Teleports);
-        Assert.Equal(HoleTeleport, teleport.Title);
-        Assert.Equal("1/17 (sentry)", teleport.For);
-
-        QuestRunPreview allowed = _w.Runner.PreviewAt(BadgeFlag, 0, 0, teleport.Exits);
-        Assert.Empty(allowed.Unsupported);
-        Assert.Equal(new[]
-        {
-            "kill sentry for sentry badge (1/17; it drops it every time)",
-            "hand over 1 sentry badge: pin badge (1/1)",
-        }, allowed.NextActions);
-    }
-
-    // The Watch Room's exit wants the sentry's badge, and the sentry stands past the
-    // Hill's hole. The teleport the fetch needs is offered with the rest before Start,
-    // not dropped with a fetch taken for one that came to nothing.
-    [Fact]
-    public async Task AGateWhoseItemsDropperIsPastATeleport_OffersTheTeleport_AndPlansTheKill()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(WatchFlag, 0);
-
-        QuestRunTeleport teleport = Assert.Single(preview.Teleports);
-        Assert.Equal(HoleTeleport, teleport.Title);
-        Assert.Equal("1/17 (sentry)", teleport.For);
-        Assert.All(preview.Unsupported, line => Assert.Contains("allow it for this run before Start", line));
-
-        QuestRunPreview allowed = _w.Runner.PreviewAt(WatchFlag, 0, 0, teleport.Exits);
-        Assert.Empty(allowed.Unsupported);
-        Assert.Equal(new[]
-        {
-            "kill sentry for sentry badge (1/17; it drops it every time)",
-            "on to 1/31 with the sentry badge",
-            "salute (1/31)",
-        }, allowed.NextActions);
-
-        // The run takes the same order: the sentry first, by the hole it was allowed.
-        await _w.Runner.StartAsync(WatchFlag, 0, teleport.Exits);
-        Assert.Equal(QuestRunState.Running, _w.Status.State);
-        Assert.Equal(Outpost, _w.Walker.Destination);
-    }
-
-    // Wraith dust falls only from the wraith, which stands nowhere until the husk's death
-    // brings it: the hunt is where the husk stands, and fights the husk, then what comes.
-    [Fact]
-    public async Task ADropperAnotherMonstersDeathBrings_IsHuntedWhereThatOneStands()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(DustFlag, 0);
-        Assert.Empty(preview.Unsupported);
-        Assert.Equal(new[]
-        {
-            "kill wraith (brought by the death of husk) for wraith dust (1/32; it drops it every time)",
-            "hand over 1 wraith dust: scatter dust (1/1)",
-        }, preview.NextActions);
-
-        _w.Present.Add(Husk);
-        _w.Respond["get wraith dust"] = () => _w.Carry("wraith dust");
-        _w.Respond["scatter dust"] = () => _w.ServerFlags[DustFlag] = 1;
-        await _w.Runner.StartAsync(DustFlag, 0);
-        Assert.Equal(Barrow, _w.Walker.Destination);
-        _w.WalkThere();
-        Assert.Equal(new[] { "husk" }, _w.Engaged);
-
-        // The husk dies and the wraith is there with nothing fighting it: the hunt points
-        // the combat engine at it rather than leave.
-        _w.Present.Add(Wraith);
-        _w.Kill(Husk);
-        for (int i = 0; i < 20 && _w.Engaged.Count < 2; i++) _w.Wait(Settle);
-        Assert.Equal(new[] { "husk", "wraith" }, _w.Engaged);
-
-        // The wraith dies: the run looks at the floor, picks the dust up and hands it in.
-        _w.Kill(Wraith);
-        for (int i = 0; i < 5 && !_w.Sent.Contains("look"); i++) _w.Wait(Settle);
-        _w.Line("You notice wraith dust here.");
-        Assert.Equal(new[] { "look", "get wraith dust" }, _w.Sent);
-        Assert.Equal(Square, _w.Walker.Destination);
-        _w.WalkThere();
-        _w.Wait(Settle);
-        Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 
     // The mist pearl comes from the bog mist's death at flag value 1, and the bog mist
@@ -508,21 +240,160 @@ public sealed class QuestRunnerWaysTests : IDisposable
         }, preview.NextActions);
     }
 
-    // The sealed letter comes only as the Silver Ring's first step: a run for another
-    // quest never asks for it, and says whose step it is rather than "nothing supplies it".
+
+    // ----- Auto-Lair hunts -------------------------------------------------------------
+
+    // An item only monsters drop, whose droppers lair in two rooms or more, is hunted with
+    // Auto-Lair over the lairs a walk reaches (user, 2026-12-03); its arrival ends the
+    // hunt, and the run walks on to the step.
     [Fact]
-    public async Task AnItemOnlyAnotherQuestsStepHandsOver_IsNamedWithThatStep()
+    public async Task AnItemMonstersDropInSeveralLairs_IsHuntedWithAutoLair_UntilItIsCarried()
     {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(PostFlag, 0);
+        _w.Respond["show key"] = () => _w.ServerFlags[KeyFlag] = 1;
 
-        Assert.Equal("no trusted source for sealed letter, which hand over 1 sealed letter: post letter (1/1) needs "
-            + "(only `ask annora quest` (1/2), a step of The Silver Ring (flag 900 to 1), hands it over: do that first)",
-            Assert.Single(preview.Unsupported));
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(KeyFlag, 0);
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+        Assert.Equal(new[]
+        {
+            "farm black serpent key with Auto-Lair over 3 lair(s)",
+            "hand over 1 black serpent key: show key (1/1)",
+        }, preview.NextActions);
 
-        await _w.Runner.StartAsync(PostFlag, 0);
+        await _w.Runner.StartAsync(KeyFlag, 0);
+        // The Inner Cloister lies behind the door the key opens: no walk reaches it.
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Null(hunt.Loop);
+        Assert.Equal(new[] { MonkCells, MonkYard, BellTower }, hunt.Lairs);
+        Assert.Equal(QuestRunPhase.Gathering, _w.Status.Phase);
+        Assert.True(_w.Runner.Hunts(SerpentKey));
+        Assert.Equal(1, _w.Runner.KeepCountFor(SerpentKey));
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Land(BellTower);
+        _w.Carry("black serpent key");            // dropped, and picked up after the kill
+
+        Assert.Single(_w.HuntsStopped);
+        Assert.False(_w.Runner.Hunts(SerpentKey));
+        Assert.Equal(Square, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "show key" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // Auto-Lair stopping by itself (the player's Stop, a walk it can't make) is no drop:
+    // the run pauses, and the hunt is over, so the player's own marks go back.
+    [Fact]
+    public async Task AutoLairStoppingBeforeTheDrop_PausesTheRun()
+    {
+        await _w.Runner.StartAsync(KeyFlag, 0);
+        Assert.Single(_w.Hunts);
+
+        _w.Runner.OnHuntEnded("Auto-Lair stopped");
+
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("no trusted source for sealed letter (only `ask annora quest` (1/2), a step of The Silver Ring (flag 900 to 1), "
-            + "hands it over: do that first)", _w.Status.Reason);
-        Assert.Empty(_w.Sent);
+        Assert.Equal("the farm with Auto-Lair over 3 lair(s) stopped before black serpent key dropped (Auto-Lair stopped)", _w.Status.Reason);
+        Assert.Single(_w.HuntsStopped);
+        _w.AssertNothingMoreHappens();
+    }
+
+    // Stopping the run ends its hunt; a refused hunt pauses with Auto-Lair's reason.
+    [Fact]
+    public async Task StoppingTheRun_EndsItsHunt_AndARefusedHuntPauses()
+    {
+        await _w.Runner.StartAsync(KeyFlag, 0);
+        _w.Runner.Stop();
+        Assert.Equal(new[] { "stopped by the player" }, _w.HuntsStopped);
+
+        _w.HuntRefusal = "Auto-Lair is already running";
+        await _w.Runner.StartAsync(KeyFlag, 0);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("couldn't start farming black serpent key with Auto-Lair over 3 lair(s): Auto-Lair is already running", _w.Status.Reason);
+    }
+
+    // A door on the way wants a key only monsters drop: the run farms it before it walks,
+    // a copy for each member of the party it leads (user, 2026-12-03), then walks through.
+    [Fact]
+    public async Task AGateKeyOnlyMonstersDrop_IsFarmedBeforeTheWalk_ACopyForEachMember()
+    {
+        _w.Party = 2;
+        _w.Respond["read ledger"] = () => _w.ServerFlags[LedgerFlag] = 1;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(LedgerFlag, 0);
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(new[]
+        {
+            "farm 2 black serpent key with Auto-Lair over 3 lair(s) for the way to 1/10 (read ledger (1/10))",
+            "read ledger (1/10)",
+        }, preview.NextActions);
+
+        await _w.Runner.StartAsync(LedgerFlag, 0);
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Equal((SerpentKey, 2), (hunt.Item, hunt.Count));
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Land(BellTower);
+        _w.Carry("black serpent key");                  // one of two
+        Assert.Empty(_w.HuntsStopped);
+        _w.Carry("2 black serpent key");
+
+        Assert.Single(_w.HuntsStopped);
+        Assert.Equal(Study, _w.Walker.Destination);
+        // On the walk's fetch order, which has the party counted and the spare handed over.
+        Assert.Equal(new[] { (SerpentKey, 2) }, _w.WalkFetches);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        Assert.Equal(new[] { "read ledger" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // The library has a loop named for the item that passes where its droppers turn up:
+    // the run farms on it (user, 2026-12-03: "it should of looped the elder grove killing
+    // dark druids until a ring dropped"), the copies the hand-in takes.
+    [Fact]
+    public async Task AnItemWithALoopNamedForIt_IsFarmedOnThatLoop()
+    {
+        _w.Loops["Sewer Rat Tail Loop"] = new[] { Dock, Sewer };
+        _w.Loops["Rat Loop"] = new[] { Dock, Sewer };          // not named for the item
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(TailsFlag, 0);
+        Assert.Equal("farm 3 rat tail on the loop 'Sewer Rat Tail Loop'", preview.NextActions[0]);
+
+        await _w.Runner.StartAsync(TailsFlag, 0);
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Equal(("Sewer Rat Tail Loop", RatTail, 3), (hunt.Loop, hunt.Item, hunt.Count));
+        Assert.Equal(3, _w.Runner.KeepCountFor(RatTail));
+    }
+
+    // Auto-Lair wants two lairs or more: an item whose droppers lair in one room, with no
+    // loop for it, is left to the walk's own path-item engines (the drop router asks the
+    // player before it hunts).
+    [Fact]
+    public async Task AnItemWhoseDroppersLairInOneRoom_IsLeftToTheWalksFetch()
+    {
+        _w.Land(Hall);
+
+        await _w.Runner.StartAsync(TailsFlag, 0);
+
+        Assert.Empty(_w.Hunts);
+        Assert.Equal(new[] { (RatTail, 3) }, _w.WalkFetches);
+        Assert.Equal(Square, _w.Walker.Destination);
+    }
+
+    // An item something gives for certain (a shop slot that always restocks, a free
+    // hand-over, a summon) is the walk's to get on its way, never farmed.
+    [Fact]
+    public async Task AnItemWithACertainSource_IsFetchedOnTheWalk_NotFarmed()
+    {
+        _w.Shops[SerpentKey] = new() { (RingShop, "Ring Shop", 50) };
+        _w.Land(Hall);
+
+        await _w.Runner.StartAsync(KeyFlag, 0);
+
+        Assert.Empty(_w.Hunts);
+        Assert.Equal(new[] { (SerpentKey, 1) }, _w.WalkFetches);
+        Assert.Equal(Square, _w.Walker.Destination);
     }
 }

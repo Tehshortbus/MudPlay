@@ -1077,8 +1077,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
             pickedRoute: journey.PickedRoute,
             keepGatesClosedFor: journey.ClosedGates,
             agreedHazardRooms: journey.AgreedHazardRooms,
-            fetch: journey.Fetch,
-            alsoAllowTeleports: journey.AllowedTeleports);
+            fetch: journey.Fetch);
     }
 
     // The teleports a walk the client starts on its own may use, as (room, landing)
@@ -1101,25 +1100,8 @@ public sealed class AutoWalkManager : IRecoverableEngine
     // and the automatic-walk teleport list on top. For an engine that has to know
     // the route such a walk will take before it issues one: Auto-Lair waits in the
     // last room before the lair on it.
-    public IRoomFilter? AutomaticWalkFilter() => AutomaticWalkFilter(alsoAllowed: null);
-
-    // The same, for a walk allowed some teleports of its own on top of the list
-    // (WalkTo's alsoAllowTeleports): a quest run asks what such a walk can reach
-    // before it starts one.
-    public IRoomFilter? AutomaticWalkFilter(IReadOnlyCollection<(RoomKey From, RoomKey To)>? alsoAllowed) =>
-        WithAlsoAllowed(_automaticWalkTeleports?.Invoke(), alsoAllowed) is { } allowed
-            ? new AutomaticWalkTeleportFilter(_filter, allowed) : _filter;
-
-    // The automatic-walk list with a walk's own allowed teleports added. Null stays
-    // null: with the list unwired nothing is refused, so there is nothing to add to.
-    private static IReadOnlySet<(RoomKey From, RoomKey To)>? WithAlsoAllowed(
-        IReadOnlySet<(RoomKey From, RoomKey To)>? list, IReadOnlyCollection<(RoomKey From, RoomKey To)>? alsoAllowed)
-    {
-        if (list is null || alsoAllowed is not { Count: > 0 }) return list;
-        HashSet<(RoomKey From, RoomKey To)> all = new(list);
-        all.UnionWith(alsoAllowed);
-        return all;
-    }
+    public IRoomFilter? AutomaticWalkFilter() =>
+        _automaticWalkTeleports?.Invoke() is { } allowed ? new AutomaticWalkTeleportFilter(_filter, allowed) : _filter;
 
     // Whether a walk the client starts on its own, planned through the gates it can
     // open on the way, finds a way from one room to another: on foot, by a sailing or
@@ -1213,20 +1195,13 @@ public sealed class AutoWalkManager : IRecoverableEngine
         // shown (WalkJourney.SysGotoShortcuts). sysGotoVia: the sys goto card's jump,
         // taken as the walk's first step.
         bool sysGotoShortcuts = true,
-        SysopGotoLocation? sysGotoVia = null,
-        // alsoAllowTeleports: teleports this walk may use on top of the automatic-walk
-        // list (WalkJourney.AllowedTeleports). Read only by a walk that states no
-        // teleport preference; held on the journey for its legs and restarts.
-        IReadOnlyCollection<(RoomKey From, RoomKey To)>? alsoAllowTeleports = null)
+        SysopGotoLocation? sysGotoVia = null)
     {
         // A silent walk while a journey stands is one of its legs, and is planned by
         // the journey's rules where it states none of its own.
         if (supersedeSilently && !_replanningInPlace && _journey is { } standing)
         {
             bool toGoal = IsJourneyGoal(destination);
-            // A side trip is the journey's own errand, so what the journey was
-            // allowed holds for it as for the leg on to the destination.
-            alsoAllowTeleports ??= standing.AllowedTeleports;
             if (toGoal)
             {
                 // The leg on to where the journey was going is the journey's route.
@@ -1263,7 +1238,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
         // walk reads the setting, and a walk that states a preference has none.
         IReadOnlySet<(RoomKey From, RoomKey To)>? automaticTeleports =
             _replanningInPlace ? _activeAutomaticTeleports
-            : preferTeleportFree is null ? WithAlsoAllowed(_automaticWalkTeleports?.Invoke(), alsoAllowTeleports)
+            : preferTeleportFree is null ? _automaticWalkTeleports?.Invoke()
             : null;
         bool preferFree = preferTeleportFree ?? false;
         // The boss-room choice belongs to the walk it was made for. A walk's own
@@ -1278,8 +1253,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
         }
         if (preferTeleportFree is null && !_replanningInPlace && automaticTeleports is not null)
             _log?.Info("Walker",
-                $"automatic walk to {destination}: may use {automaticTeleports.Count} allowed teleport(s) (Settings → Teleports"
-                + (alsoAllowTeleports is { Count: > 0 } ? $", {alsoAllowTeleports.Count} of them allowed this walk alone)" : ")"));
+                $"automatic walk to {destination}: may use {automaticTeleports.Count} allowed teleport(s) (Settings → Teleports)");
 
         if (State is WalkState.Walking or WalkState.Paused)
         {
@@ -1306,8 +1280,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
                     pickedRoute ? agreedHazardRooms : null,
                     fetch,
                     ownedLeg,
-                    sysGotoShortcuts,
-                    alsoAllowTeleports is { Count: > 0 } ? alsoAllowTeleports : null);
+                    sysGotoShortcuts);
                 _journeyStopsAt = null;
                 _abandonedDoors.Clear();
             }
@@ -2156,7 +2129,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
     // and the exits that line's box allows (a two-way spot is one line, listed from
     // either end). Unwired, or for a teleport the list doesn't hold, the title is
     // built the way the list builds a one-way line's.
-    public (string Title, IReadOnlyList<(RoomKey From, RoomKey To)> Exits) TeleportLine((RoomKey From, RoomKey To) exit)
+    private (string Title, IReadOnlyList<(RoomKey From, RoomKey To)> Exits) TeleportLine((RoomKey From, RoomKey To) exit)
     {
         if (_teleportChoices?.Invoke().FirstOrDefault(c => c.Exits.Contains(exit)) is { } line)
             return (line.Title, line.Exits);

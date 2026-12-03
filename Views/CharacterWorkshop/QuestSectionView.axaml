@@ -337,26 +337,6 @@
                                 <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel Spacing="3">
-                                        <!-- The one choice a run asks for before it starts: a teleport its
-                                             walks need that automatic walks may not use. -->
-                                        <StackPanel IsVisible="{Binding HasTeleports}">
-                                            <TextBlock Classes="FieldLabel" TextWrapping="Wrap"
-                                                       Text="Teleports this run needs (your Settings → Teleports list doesn't let automatic walks use them; ticking one here allows it for this run only and changes nothing there):"/>
-                                            <ItemsControl ItemsSource="{Binding Teleports}" Margin="12,0,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate DataType="vm:QuestRunTeleportViewModel">
-                                                        <StackPanel>
-                                                            <CheckBox IsChecked="{Binding IsAllowed, Mode=TwoWay}"
-                                                                      ToolTip.Tip="Ticked: this run's walks may take this teleport. Unticked: the run pauses before the walk that needs it and asks again.">
-                                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
-                                                            </CheckBox>
-                                                            <TextBlock Classes="FieldLabel" Text="{Binding For}" TextWrapping="Wrap"
-                                                                       Margin="28,0,0,0"/>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
                                         <!-- A step the game lets a character do in ways that hand over different
                                              things: the player's to pick, never the run's. -->
                                         <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding HasChoices}">
@@ -378,16 +358,6 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <StackPanel IsVisible="{Binding HasPurchases}">
-                                            <TextBlock Classes="FieldLabel" Text="Buys (within your spending limits):"/>
-                                            <ItemsControl ItemsSource="{Binding Purchases}" Margin="12,0,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate DataType="x:String">
-                                                        <TextBlock Classes="FieldLabel" Text="{Binding}" TextWrapping="Wrap"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
                                         <StackPanel IsVisible="{Binding HasHandIns}">
                                             <TextBlock Classes="FieldLabel" Text="Hands in (taken by the quest):"/>
                                             <ItemsControl ItemsSource="{Binding HandIns}" Margin="12,0,0,0">

@@ -117,6 +117,9 @@ namespace MudPlay.Tests;
 // the salt over and casts a spell whose script sends the character to the Pantry.
 // Flag 928, "Post" (complete at 1): `post letter` in the Square takes the sealed letter,
 // which only the Silver Ring's first step hands over.
+// Flag 930, "Serpent Key" (complete at 1): `show key` in the Square takes the black
+// serpent key, which only dark monks drop (20%), in the lairs of the Monk Cells, the Monk
+// Yard and the Bell Tower (and the Inner Cloister, behind the door that key opens).
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -156,6 +159,7 @@ internal sealed class QuestRunWorld : IDisposable
     public const int PantryFlag = 927;
     public const int PostFlag = 928;
     public const int FangFlag = 929;
+    public const int KeyFlag = 930;
     public const int Husk = 19;
     public const int Wraith = 20;
     public const int BogMist = 21;
@@ -405,6 +409,7 @@ internal sealed class QuestRunWorld : IDisposable
         (7414, "salt stew:checkability 927 1:checkitem 323:takeitem 323:giveability 927 2", "Room 1/34"),
         (7420, "post letter:checkitem 301:takeitem 301:failability 928:giveability 928 1", "Room 1/1"),
         (7430, "mount fang:checkitem 324:takeitem 324:failability 929:giveability 929 1", "Room 1/1"),
+        (7440, "show key:checkitem 306:takeitem 306:failability 930:giveability 930 1", "Room 1/1"),
         // The Hill's hole and the Tunnel's way back up: room commands that teleport.
         (7200, "go hole:teleport 16 1", "Room 1/15"),
         (7201, "go hole:teleport 15 1", "Room 1/16"),
@@ -468,7 +473,6 @@ internal sealed class QuestRunWorld : IDisposable
     public bool AutoCombatOn { get; set; } = true;
     public bool InGame { get; set; } = true;
     public string? Identity { get; set; } = "Test BBS/Realm/Ermias";
-    public long Spendable { get; set; } = 500;
     public int InventoryRefreshes { get; private set; }
     // shop room → (shop name, price per copy) for each item a shop sells.
     public Dictionary<int, List<(RoomKey Room, string Shop, long Price)>> Shops { get; } = new()
@@ -477,29 +481,25 @@ internal sealed class QuestRunWorld : IDisposable
         [VaultCoin] = new() { (Vault, "Vault Shop", 5) },
         [313] = new() { (RingShop, "Ring Shop", 10) },
     };
-    // (from, to) → gate items that walk fetches on its way.
-    public Dictionary<(RoomKey From, RoomKey To), int[]> RouteFetches { get; } = new();
+    // What the run's walks asked the path-item engines for on their way: (item, copies).
+    public List<(int Item, int Copies)> WalkFetches { get; } = new();
+    // The farms the run started (a loop's, or Auto-Lair's over lairs), why each ended, and
+    // a refusal to start one. The engines themselves are stood in for, as the combat
+    // engine is.
+    public List<QuestRunHunt> Hunts { get; } = new();
+    public List<string> HuntsStopped { get; } = new();
+    public string? HuntRefusal { get; set; }
     // Settings → Teleports' list: the teleports an automatic walk may use. Empty, as a
     // profile starts.
     public HashSet<(RoomKey From, RoomKey To)> AutomaticTeleports { get; } = new();
     // The boss rooms marked "stop before entering": the walker ends a walk to one a room short.
     public HashSet<RoomKey> StopBeforeRooms { get; } = new();
-    // lair → when the server says a slot of it is back.
-    public Dictionary<RoomKey, DateTimeOffset> LairReady { get; } = new();
-    // The walker's coin reserve, which the training walk and the spell-shop trip write too.
-    public long? Reserved { get; set; }
     // The board's goto table, for a character with the sys goto power; the jumps fired.
     public List<SysopGotoLocation> SysGotos { get; } = new();
     public List<string> SysGotosFired { get; } = new();
     public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
-    // The loop library: a loop's name → the rooms of its circuit. The loop engine itself
-    // is stood in for, as the combat engine is: what the run starts and stops, the loop
-    // it would find running, and a refusal to start.
+    // The loop library: a loop's name → the rooms of its circuit.
     public Dictionary<string, RoomKey[]> Loops { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public string? LoopRunning { get; set; }
-    public string? LoopRefusal { get; set; }
-    public List<string> LoopsStarted { get; } = new();
-    public List<string> LoopsStopped { get; } = new();
     // This character and the members following it; 1 alone.
     public int Party { get; set; } = 1;
 
@@ -591,27 +591,41 @@ internal sealed class QuestRunWorld : IDisposable
             RecordGuide = (flag, value) => Flags.MarkObserved(new Dictionary<int, int> { [flag] = value }),
             Identity = () => Identity,
             CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
-            Distance = (a, b, terms) => QuestRunRoutes.Steps(Bfs, Walker, Filter, terms, a, b),
-            StepsToEach = (from, rooms, terms) => QuestRunRoutes.StepsToEach(Bfs, Walker, Filter, terms, from, rooms),
+            Distance = (a, b) => Bfs.DistanceBetween(a, b, Walker.AutomaticWalkFilter()),
             SysGotoWay = (a, b) => Walker.SysGotoCardPlan(a, b, stepsToBeat: null) is { } jump
                 ? (jump.Location.Name, jump.LandHops) : null,
-            // The walk AppServices makes when the way needs nothing fetched.
-            WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
+            // The walk AppServices makes; what it asks the path-item engines for on its way
+            // is recorded, and a test hands it over (or not) itself.
+            WalkTo = (key, fetch) =>
+            {
+                foreach ((int item, int copies) in fetch) WalkFetches.Add((item, copies));
+                return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key));
+            },
             WalkDestination = () => Walker.Destination,
             WalkJourney = () => Walker.Journey?.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,
-            RouteFetches = (from, to) => RouteFetches.TryGetValue((from, to), out int[]? ids) ? ids : Array.Empty<int>(),
-            // As AppServices binds it, with a key some shop here sells as its certain source.
-            KeyHunt = (from, to, terms) => QuestKeyHuntPlanner.Plan(
-                QuestRunRoutes.Gates(Bfs, Graph, Walker, Filter, terms, from, to), Drops, Graph.GetRoom, from,
-                room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms)), id => Shops.ContainsKey(id)),
-            TeleportsNeeded = (from, to, terms) => QuestRunRoutes.TeleportsNeeded(Bfs, Graph, Walker, Filter, terms, from, to),
-            RouteGates = (from, to, terms) => QuestRunRoutes.GateItems(Bfs, Graph, Walker, Filter, terms, from, to),
-            Transports = () => QuestTransport.Find(Cache, MonsterRooms),
-            LairReadyAt = room => LairReady.TryGetValue(room, out DateTimeOffset at) ? at : null,
-            OnFloor = id => Cache.FindNameByNumber("Items", id) is { } name
-                && Ground.Items.Any(i => i.Contains(name, StringComparison.OrdinalIgnoreCase)),
+            // A shop is a certain source here; the loops, lairs and gates as AppServices finds them.
+            HasCertainSource = id => Shops.ContainsKey(id),
+            FarmLoop = item => Cache.FindNameByNumber("Items", item) is { } name
+                ? QuestFarmLoop.Find(name, Loops.Select(l => (l.Key, (IReadOnlyList<RoomKey>)l.Value)),
+                    Drops.DroppersOf(item).Where(d => d.DropPercent > 0)
+                        .Select(d => (d.MonsterName, d.DropPercent, (IReadOnlyCollection<RoomKey>)Drops.SpawnRoomsOf(d.MonsterId))).ToList())
+                    .FirstOrDefault()?.Name
+                : null,
+            DropperLairs = DropperLairs,
+            GateItemsToFarm = (from, to) => RouteChoicePlanner.Evaluate(Bfs, Filter, Graph, from, to) is { HasFreeRoute: false } route
+                ? route.Requirements.Where(r => r.Kind != RouteRequirementKind.HazardProtection && !r.Carried)
+                    .SelectMany(r => r.ItemIds).Where(id => !Shops.ContainsKey(id)).Distinct().ToList()
+                : Array.Empty<int>(),
+            PartyCopies = () => Party,
+            StartHunt = hunt =>
+            {
+                if (HuntRefusal is { } why) return why;
+                Hunts.Add(hunt);
+                return null;
+            },
+            StopHunt = reason => HuntsStopped.Add(reason),
             SurvivalBusy = () => SurvivalBusy,
             Fighting = () => Fighting,
             AutoCombatOn = () => AutoCombatOn,
@@ -621,40 +635,7 @@ internal sealed class QuestRunWorld : IDisposable
             CarriedCount = Carried,
             InventoryLoaded = () => Inventory.IsLoaded,
             RefreshInventory = () => InventoryRefreshes++,
-            SpendableCopper = () => Spendable,
-            ReserveCopper = c => Reserved = c,
-            ShopOffers = id => Shops.TryGetValue(id, out var offers)
-                ? offers.Select(o => new QuestItemSource(QuestItemSourceKind.Buy, id, o.Room,
-                    "buy " + Cache.FindNameByNumber("Items", id), o.Shop, o.Price)).ToList()
-                : Array.Empty<QuestItemSource>(),
             ItemName = id => Cache.FindNameByNumber("Items", id),
-            // As AppServices binds them.
-            ItemGives = id => QuestItemSources.Gives(id, Givers, MonsterRooms),
-            QuestStepGiving = (item, flag) => QuestItemSources.QuestStepGiving(item, flag, Givers, MonsterRooms, (f, _) => QuestName(f)),
-            ItemHunt = (item, count, from, terms) => QuestKeyHuntPlanner.PlanItem(item, count, Drops, Givers, Graph.GetRoom, MonsterRooms, from,
-                room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms)),
-                monster => QuestRunPlanner.BringersOf(Cache, monster)),
-            // As AppServices binds it, over the library a test fills.
-            FarmLoops = item => Cache.FindNameByNumber("Items", item) is { } name
-                ? QuestFarmLoop.Find(name, Loops.Select(l => (l.Key, (IReadOnlyList<RoomKey>)l.Value)),
-                    Drops.DroppersOf(item).Where(d => d.DropPercent > 0)
-                        .Select(d => (d.MonsterName, d.DropPercent, (IReadOnlyCollection<RoomKey>)Drops.SpawnRoomsOf(d.MonsterId))).ToList())
-                : Array.Empty<QuestFarmLoop>(),
-            StartLoop = name =>
-            {
-                if (LoopRefusal is { } why) return why;
-                LoopsStarted.Add(name);
-                LoopRunning = name;
-                return null;
-            },
-            StopLoop = reason =>
-            {
-                LoopsStopped.Add(reason);
-                LoopRunning = null;
-            },
-            LoopRunning = () => LoopRunning,
-            PartySize = () => Party,
-            EachCarries = (from, to, terms) => QuestRunRoutes.EachCarries(Bfs, Graph, Walker, Filter, terms, from, to),
             ArmTimer = Timers.Schedule,
             Now = () => Now,
             Log = Log,
@@ -662,9 +643,6 @@ internal sealed class QuestRunWorld : IDisposable
         Walker.Event += Runner.OnWalkEvent;
         Inventory.Changed += Runner.OnInventoryChanged;
         Inventory.FullInventoryParsed += Runner.OnFullInventoryParsed;
-        Ground.SurveyUpdated += Runner.OnFloorSurveyed;
-        Router.Subscribe(KnownPatterns.UserBuyFailed, m => Runner.OnBuyRefused(m.Groups[0]));
-        Router.Subscribe(KnownPatterns.UserBuyRefused, m => Runner.OnBuyNotMade(m.Text));
         Router.Subscribe(KnownPatterns.EvilWarningsRefusal, m => Runner.OnAttackRefused(m.Text));
         Router.Subscribe(KnownPatterns.PlayerAttackRefused, m => Runner.OnAttackRefused(m.Text));
 
@@ -743,19 +721,23 @@ internal sealed class QuestRunWorld : IDisposable
         ChaliceFlag => "Chalice", CellarFlag => "Cellar", GearFlag => "Great Gear", SkyFlag => "Sky Hall",
         TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge", LoftFlag => "Loft",
         WatchFlag => "Watch", DustFlag => "Dust", MistFlag => "Mist", PantryFlag => "Pantry",
-        PostFlag => "Post", FangFlag => "Fang",
+        PostFlag => "Post", FangFlag => "Fang", KeyFlag => "Serpent Key",
         _ => "Lost Note",
     };
 
     public QuestRunStatus Status => Runner.Status;
 
-    // The key hunt the walk from one room to another would need, as the run's own port
-    // plans it: the walk's rules as things stand, nothing allowed and nothing on paper.
-    public QuestKeyHunt? KeyHunt(RoomKey from, RoomKey to)
+    // The lairs an item's droppers spawn in that an automatic walk reaches, nearest
+    // first, as AppServices finds them.
+    public IReadOnlyList<RoomKey> DropperLairs(int itemId)
     {
-        QuestRunWalkTerms terms = new(Array.Empty<(RoomKey, RoomKey)>(), Array.Empty<int>());
-        return QuestKeyHuntPlanner.Plan(QuestRunRoutes.Gates(Bfs, Graph, Walker, Filter, terms, from, to), Drops, Graph.GetRoom, from,
-            room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms)), id => Shops.ContainsKey(id));
+        HashSet<RoomKey> lairs = Drops.DroppersOf(itemId).Where(d => d.DropPercent > 0)
+            .SelectMany(d => Drops.SpawnRoomsOf(d.MonsterId))
+            .Where(r => Graph.GetRoom(r) is { HasLair: true })
+            .ToHashSet();
+        if (lairs.Count == 0 || Tracker.State.CurrentRoom?.Key is not { } here) return Array.Empty<RoomKey>();
+        IReadOnlyDictionary<RoomKey, int> steps = Bfs.ComputeDistancesTo(here, lairs, Walker.AutomaticWalkFilter());
+        return lairs.Where(steps.ContainsKey).OrderBy(r => steps[r]).ToList();
     }
 
     // The game shows the room: the step into it lands. A teleport is no exit the room
@@ -770,13 +752,8 @@ internal sealed class QuestRunWorld : IDisposable
     // A sys goto landed: the client re-anchors the position there (SysopGotoManager's resync).
     public void Land(RoomKey key) => Tracker.SetLocated(key);
 
-    // This character killed a monster: it is gone from the room, and the run hears of the
-    // death as the client's death watcher tells it (the numbers the dead one's name stands for).
-    public void Kill(int monster)
-    {
-        Present.Remove(monster);
-        Runner.OnMonsterKilled(new[] { monster });
-    }
+    // This character killed a monster: it is gone from the room.
+    public void Kill(int monster) => Present.Remove(monster);
 
     // Walk the walker's route to its destination, one room at a time.
     public void WalkThere()

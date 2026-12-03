@@ -50,19 +50,15 @@ public enum ItemGiverKind { Monster, Room }
 //
 // TakenItemId is the first item the award line takes, whatever else it asks (the item
 // its "turn in" Requirement names), so a quest draft can say what to fetch first; zero
-// when the line takes nothing. TakenCount is how many of it: the line writes its
-// `takeitem` once for each copy (fifty orc-heads for Aldreth's quest token), or Anomaly
-// says the count in one `takeitems <item> <count>`. AlsoTaken
-// are the other items the same line takes, each with how many (the Dark Temple's device
-// takes a cross key, a runed key and a skull key for its one key). Rolled is true when
+// when the line takes nothing. AlsoTaken are the other items the same line takes, each
+// with how many (the Dark Temple's device takes a cross key, a runed key and a skull key
+// for its one key). Rolled is true when
 // the give is one outcome of a roll — a line of a `random` table, or a line that draws
 // one — so typing the keyword may well hand nothing over. NeededItems are the items the
 // give checks the character holds
 // (`checkitem`) besides the one it takes, on the award line or, for a table's line, on
 // the line that draws the table (`pry coffin:checkitem 570:…:random 9379`); null when
-// none. Abilities are the abilities the row's award lines set as they give the item, each
-// with its value (`giveability 133 8`: the hand-over is that quest's step; the Phoenix
-// Cloak has a line for each alignment's flag); null when none sets one.
+// none.
 //
 // CountedTakes is true when the line takes more than one of an item: Stock and Paradigm
 // write a quantity as the same `takeitem` repeated (35 of them for Trina's wyvernhide
@@ -74,8 +70,7 @@ public readonly record struct ItemGiver(
     ItemGiverKind Kind, int Number, int Map, int Room, string Name, string Requirement,
     string Keyword, bool Deterministic, IReadOnlyList<int>? RefusalMessages = null,
     int TradeItemId = 0, int TakenItemId = 0, bool Rolled = false, IReadOnlyList<int>? NeededItems = null,
-    bool CountedTakes = false, int TakenCount = 0, IReadOnlyList<(int Item, int Count)>? AlsoTaken = null,
-    IReadOnlyList<(int Flag, int Value)>? Abilities = null);
+    bool CountedTakes = false, IReadOnlyList<(int Item, int Count)>? AlsoTaken = null);
 
 // One monster a room command summons on demand, which drops an item at a
 // guaranteed rate. This is the deterministic corner of monster drops, and the
@@ -346,7 +341,6 @@ public sealed class ItemSourceIndex
                 var taken = new List<(int Item, int Count)>();
                 int takeId = 0, takes = 0;
                 bool hasPrice = false, hasAbility = false, hasRandom = false;
-                (int Flag, int Value)? ability = null;
                 bool plainExchange = true;
 
                 // A single-block give carries its trigger as the leading token of
@@ -380,12 +374,7 @@ public sealed class ItemSourceIndex
                     else if (TryArg(tok, "checkitem", out int ci)) (checkedItems ??= new List<int>()).Add(ci);
                     else if (TryArg(tok, "checkitems", out int csi) && csi > 0) (countedChecks ??= new List<int>()).Add(csi);
                     else if (tok.StartsWith("price", StringComparison.OrdinalIgnoreCase)) hasPrice = true;
-                    else if (tok.StartsWith("giveability", StringComparison.OrdinalIgnoreCase))
-                    {
-                        hasAbility = true;
-                        string[] args = tok.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                        if (args.Length >= 3 && LeadingInt(args[1]) is int flag and > 0) ability = (flag, LeadingInt(args[2]));
-                    }
+                    else if (tok.StartsWith("giveability", StringComparison.OrdinalIgnoreCase)) hasAbility = true;
                     else if (tok.StartsWith("random", StringComparison.OrdinalIgnoreCase)) hasRandom = true;
                     if (RefusalMessageOf(tok) is { } refusal) (refusals ??= new List<int>()).Add(refusal);
                     bool isLineKeyword = t == 0 && lineKeyword.Length > 0;
@@ -451,9 +440,7 @@ public sealed class ItemSourceIndex
                                 Rolled: rollBand || hasRandom || drawn,
                                 NeededItems: needs.Count > 0 ? needs : null,
                                 CountedTakes: countedTakes,
-                                TakenCount: taken.Find(t => t.Item == takeId).Count,
-                                AlsoTaken: alsoTaken,
-                                Abilities: ability is { } sets ? new[] { sets } : null));
+                                AlsoTaken: alsoTaken));
                     }
                 }
             }
@@ -723,7 +710,7 @@ public sealed class ItemSourceIndex
                     e = e with
                     {
                         Requirement = giver.Requirement, TakenItemId = giver.TakenItemId,
-                        TakenCount = giver.TakenCount, AlsoTaken = giver.AlsoTaken,
+                        AlsoTaken = giver.AlsoTaken,
                     };
                 if (e.Keyword.Length == 0 && giver.Keyword.Length > 0)
                     e = e with { Keyword = giver.Keyword };
@@ -741,8 +728,6 @@ public sealed class ItemSourceIndex
                     e = e with { NeededItems = giver.NeededItems };
                 if (giver.RefusalMessages is { Count: > 0 } more)
                     e = e with { RefusalMessages = (e.RefusalMessages ?? Array.Empty<int>()).Union(more).ToList() };
-                if (giver.Abilities is { Count: > 0 } sets)
-                    e = e with { Abilities = (e.Abilities ?? Array.Empty<(int Flag, int Value)>()).Union(sets).ToList() };
                 list[i] = e;
                 return;
             }

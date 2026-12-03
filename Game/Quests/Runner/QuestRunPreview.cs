@@ -1,15 +1,10 @@
 namespace MudPlay.Game.Quests.Runner;
 
 // What a run of one quest would do from the flag's fresh value, shown before Start: the
-// steps in order, every item a step takes, every purchase (item, shop, price) and each
-// step it would pause at with the reason. A run hands over and buys only what this
-// disclosed.
-//
-// Teleports are the ones its walks need that an automatic walk may not use (Settings →
-// Teleports), each with the walk that wants it: the player's to allow for this run before
-// Start, or leave, in which case that walk is listed under Unsupported. Stage is the flag
-// value the preview was laid out from, so it can be laid out again as a teleport is
-// ticked without another read (QuestRunner.PreviewAt); null when there was no reading.
+// steps in order, every item a step takes, and each step it would pause at with the
+// reason. A run hands over only what this disclosed. Stage is the flag value the preview
+// was laid out from, so it can be laid out again as a way is picked without another read
+// (QuestRunner.PreviewAt); null when there was no reading.
 public sealed record QuestRunPreview(
     int Flag,
     int Step,
@@ -18,11 +13,8 @@ public sealed record QuestRunPreview(
     string? CannotStartReason,
     IReadOnlyList<string> NextActions,
     IReadOnlyList<string> HandIns,
-    IReadOnlyList<string> Purchases,
     IReadOnlyList<string> Unsupported)
 {
-    public IReadOnlyList<QuestRunTeleport> Teleports { get; init; } = Array.Empty<QuestRunTeleport>();
-
     // The steps that can be done in ways that hand over different things, each the
     // player's to pick before Start (QuestRunChoice); one left unpicked is listed under
     // Unsupported, and the run pauses there.

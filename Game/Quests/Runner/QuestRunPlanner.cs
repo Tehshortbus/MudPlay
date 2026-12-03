@@ -389,14 +389,6 @@ public static partial class QuestRunPlanner
         return all;
     }
 
-    // The monsters whose death brings one, each with its name; none for a monster no
-    // other's death brings.
-    public static IReadOnlyList<(int Monster, string Name)> BringersOf(GameDataCache cache, int monster)
-    {
-        ArgumentNullException.ThrowIfNull(cache);
-        return WithBringers(cache, new List<int> { monster }).Skip(1).Select(b => (b, MonsterName(cache, b))).ToList();
-    }
-
     // The monsters whose death runs a command-less step.
     private static List<int> KillTargets(GameDataCache cache, QuestStep s) => QuestDeathSpells.KilledAt(cache, s);
 

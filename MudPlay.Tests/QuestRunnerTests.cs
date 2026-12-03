@@ -27,11 +27,6 @@ public sealed class QuestRunnerTests : IDisposable
         _w.Present.Add(Annora);
         _w.Respond["ask annora quest"] = () => { _w.ServerFlags[RingFlag] = 1; _w.Carry("sealed letter"); };
         _w.Respond["pull lever"] = () => _w.ServerFlags[RingFlag] = 2;
-        _w.Respond["buy silver ring"] = () =>
-        {
-            _w.Line("You just bought silver ring for 25 copper farthings.");
-            _w.Carry("sealed letter", "silver ring");
-        };
         _w.Respond["ask annora return"] = () => { _w.ServerFlags[RingFlag] = 3; _w.Carry("sealed letter"); };
     }
 
@@ -53,15 +48,16 @@ public sealed class QuestRunnerTests : IDisposable
         _w.WalkThere();
         _w.Wait(Settle);                      // 1 → 2
 
-        Assert.Equal(RingShop, _w.Walker.Destination);   // the hand-in needs the ring
-        Assert.Equal(QuestRunPhase.Gathering, _w.Status.Phase);
-        _w.WalkThere();                       // bought on arrival
-
+        // The hand-in needs the ring, which a shop sells: the walk back to Annora gets it
+        // on its way, through the client's path-item engines (the shop router buys it).
         Assert.Equal(Hall, _w.Walker.Destination);
+        Assert.Equal(QuestRunPhase.Gathering, _w.Status.Phase);
+        Assert.Equal(new[] { (Ring, 1) }, _w.WalkFetches);
+        _w.Carry("sealed letter", "silver ring");
         _w.WalkThere();
         _w.Wait(Settle);                      // 2 → 3, complete
 
-        Assert.Equal(new[] { "ask annora quest", "pull lever", "buy silver ring", "ask annora return" }, _w.Sent);
+        Assert.Equal(new[] { "ask annora quest", "pull lever", "ask annora return" }, _w.Sent);
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
         Assert.Equal("900 = 3", _w.Status.Progress);
         Assert.EndsWith("(900: 2 → 3)", _w.Status.Objective);   // the last step's own move, not 3 → 3
@@ -88,22 +84,6 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
         Assert.Equal("900 = 3", _w.Status.Progress);
         Assert.Equal("sys god abil read", _w.Status.ProgressSource);
-    }
-
-    // The walker's coin reserve is shared with the training walk and the spell-shop trip.
-    // A run that holds none leaves theirs alone when it starts, pauses and stops.
-    [Fact]
-    public async Task ARunHoldingNoReserve_LeavesAnotherEnginesReserveAlone()
-    {
-        ServerPlaysTheRingQuest();
-        _w.Reserved = 300;
-
-        await _w.Runner.StartAsync(RingFlag, 0);
-        Assert.Equal(Hall, _w.Walker.Destination);   // to Annora: nothing to buy yet
-        _w.Runner.Pause();
-        _w.Runner.Stop();
-
-        Assert.Equal(300, _w.Reserved);
     }
 
     [Fact]
@@ -262,98 +242,6 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task APurchase_StaysWithinWhatStartDisclosed()
-    {
-        ServerPlaysTheRingQuest();
-        _w.ServerFlags[RingFlag] = 2;
-
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(RingFlag, 0);
-        Assert.True(preview.CanStart);
-        Assert.Equal(new[] { "1 silver ring at Ring Shop (1/4) for 25 copper" }, preview.Purchases);
-        Assert.Equal(new[] { "1 silver ring (hand over 1 silver ring: ask annora return (1/2))" }, preview.HandIns);
-
-        await _w.Runner.StartAsync(RingFlag, 0);
-        Assert.Equal(RingShop, _w.Walker.Destination);
-        Assert.Equal(25, _w.Reserved);            // held back from the walk's tolls
-        _w.Shops[Ring][0] = (RingShop, "Ring Shop", 40);   // the price went up on the way
-        _w.WalkThere();
-
-        Assert.Empty(_w.Sent);
-        Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Contains("wasn't in the plan shown at Start", _w.Status.Reason);
-        Assert.Equal(0, _w.Reserved);
-    }
-
-    [Fact]
-    public async Task ABuyWhoseReplyIsLost_IsCheckedInAFreshPack_AndNotBoughtTwice()
-    {
-        ServerPlaysTheRingQuest();
-        _w.ServerFlags[RingFlag] = 2;
-        _w.Respond.Remove("buy silver ring");     // the sale's lines never arrive
-
-        await _w.Runner.StartAsync(RingFlag, 0);
-        _w.WalkThere();
-        _w.Wait(_w.Runner.ItemWindow);
-        Assert.Equal(1, _w.InventoryRefreshes);
-        _w.Carry("silver ring");                  // the fresh `i`: it was bought after all
-
-        Assert.Single(_w.Sent, "buy silver ring");
-        Assert.Equal(Hall, _w.Walker.Destination);
-        Assert.Contains("spent 25/25 copper", _w.Runner.Describe());
-    }
-
-    [Theory]
-    [InlineData("You cannot carry that much!")]
-    [InlineData("You cannot afford silver ring.")]
-    [InlineData("You cannot buy silver ring here!")]
-    public async Task ABuyTheGameRefuses_PausesNamingTheGamesReason_AndNothingIsSoldOrDropped(string refusal)
-    {
-        ServerPlaysTheRingQuest();
-        _w.ServerFlags[RingFlag] = 2;
-        _w.Respond["buy silver ring"] = () => _w.Line(refusal);
-
-        await _w.Runner.StartAsync(RingFlag, 0);
-        _w.WalkThere();
-
-        Assert.Equal(new[] { "buy silver ring" }, _w.Sent);
-        Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Contains(refusal.StartsWith("You cannot afford", StringComparison.Ordinal) ? "can't be afforded" : refusal,
-            _w.Status.Reason);
-        _w.AssertNothingMoreHappens();
-    }
-
-    [Fact]
-    public async Task APurchase_PausesWhenTheMoneyIsShort()
-    {
-        _w.ServerFlags[RingFlag] = 2;
-        _w.Spendable = 10;
-
-        await _w.Runner.StartAsync(RingFlag, 0);
-
-        Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Contains("not enough money for silver ring", _w.Status.Reason);
-        Assert.Null(_w.Walker.Destination);
-    }
-
-    [Fact]
-    public async Task ARouteItemTheStartDidntDisclose_PausesNamingIt_AndResumeAgrees()
-    {
-        ServerPlaysTheRingQuest();
-        _w.ServerFlags[RingFlag] = 1;
-        await _w.Runner.StartAsync(RingFlag, 0);
-        _w.WalkThere();                                    // at the lever
-        _w.RouteFetches[(LeverRoom, RingShop)] = new[] { Letter };   // the shop door now wants a key
-        _w.Wait(Settle);                                   // 1 → 2, next the ring
-
-        Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Contains("needs sealed letter", _w.Status.Reason);
-        Assert.Null(_w.Walker.Destination);
-
-        _w.Runner.Resume();
-        Assert.Equal(RingShop, _w.Walker.Destination);
-    }
-
-    [Fact]
     public async Task AMissingFreshReading_PausesWithoutActing()
     {
         _w.ReadsUnknown = true;
@@ -396,14 +284,13 @@ public sealed class QuestRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task LinesBehindOneCommand_ThatWantDifferentItems_AreOneStep_AndBuyNothingNeedless()
+    public async Task LinesBehindOneCommand_ThatWantDifferentItems_AreOneStep_AndTakeNothingNeedless()
     {
         _w.Present.Add(Annora);
         _w.Respond["ask annora gift"] = () => _w.ServerFlags[GiftFlag] = 1;
 
         QuestRunPreview preview = await _w.Runner.PreviewAsync(GiftFlag, 0);
         Assert.True(preview.CanStart);
-        Assert.Empty(preview.Purchases);          // the line that takes nothing is enough
         Assert.Contains("1 silver ring", Assert.Single(preview.HandIns));   // disclosed: it may be taken
 
         await _w.Runner.StartAsync(GiftFlag, 0);
@@ -472,11 +359,6 @@ public sealed class QuestRunnerTests : IDisposable
         _w.Present.Add(Annora);
         _w.Respond["ask annora quest"] = () => { _w.Line(Responses[0].Line); _w.Carry("sealed letter"); };
         _w.Respond["pull lever"] = () => _w.Line(Responses[1].Line);
-        _w.Respond["buy silver ring"] = () =>
-        {
-            _w.Line("You just bought silver ring for 25 copper farthings.");
-            _w.Carry("sealed letter", "silver ring");
-        };
         _w.Respond["ask annora return"] = () => { _w.Line(Responses[2].Line); _w.Carry("sealed letter"); };
 
         await _w.Runner.StartAsync(RingFlag, 0);
@@ -484,11 +366,11 @@ public sealed class QuestRunnerTests : IDisposable
         _w.Wait(Settle);
         _w.WalkThere();                       // to the lever
         _w.Wait(Settle);
-        _w.WalkThere();                       // to the ring shop
+        _w.Carry("sealed letter", "silver ring");   // bought on the walk back
         _w.WalkThere();                       // back to Annora
         _w.Wait(Settle);
 
-        Assert.Equal(new[] { "ask annora quest", "pull lever", "buy silver ring", "ask annora return" }, _w.Sent);
+        Assert.Equal(new[] { "ask annora quest", "pull lever", "ask annora return" }, _w.Sent);
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
         Assert.Equal("the quest guide", _w.Status.ProgressSource);
         Assert.Equal(0, _w.Reads);
@@ -505,11 +387,6 @@ public sealed class QuestRunnerTests : IDisposable
         _w.Present.Add(Annora);
         _w.Respond["ask annora quest"] = () => { _w.Line(Responses[0].Line); _w.Carry("sealed letter"); };
         _w.Respond["pull lever"] = () => { };                                   // prints nothing the client knows
-        _w.Respond["buy silver ring"] = () =>
-        {
-            _w.Line("You just bought silver ring for 25 copper farthings.");
-            _w.Carry("sealed letter", "silver ring");
-        };
         _w.Respond["ask annora return"] = () => _w.Carry("sealed letter");      // takes the ring, says nothing known
 
         await _w.Runner.StartAsync(RingFlag, 0);
@@ -522,13 +399,13 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal(new[] { "ask annora quest", "pull lever" }, _w.Sent);
 
         _w.Runner.Resume(guideStage: 2);      // the player ticked the lever's line
-        _w.WalkThere();                       // to the ring shop
+        _w.Carry("sealed letter", "silver ring");   // bought on the walk back
         _w.WalkThere();                       // back to Annora
         _w.Wait(Settle);
         _w.Carry("sealed letter");            // the fresh `i` the run asks for: the ring is gone
         _w.Wait(Settle);
 
-        Assert.Equal(new[] { "ask annora quest", "pull lever", "buy silver ring", "ask annora return" }, _w.Sent);
+        Assert.Equal(new[] { "ask annora quest", "pull lever", "ask annora return" }, _w.Sent);
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 
@@ -639,87 +516,4 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal(new[] { "sys goto tomb, then walk on to 1/7", "touch sarcophagus (1/7)" }, jumping.NextActions);
     }
 
-    private const string HuntLine =
-        "hunt dark monk for black serpent key round the 3 lairs nearest the door at 1/9 "
-        + "(the nearest 1/11; a round meets about 3.5, 20% a kill; at most 15 kills or 20 minutes), then through the door to 1/10";
-
-    [Fact]
-    public async Task ADoorKeyOnlyMonstersDrop_IsAHuntInThePreview_RoundTheLairsNearestTheDoor()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(LedgerFlag, 0);
-
-        Assert.True(preview.CanStart, preview.CannotStartReason);
-        Assert.Empty(preview.Unsupported);
-        Assert.Equal(new[] { HuntLine, "read ledger (1/10)" }, preview.NextActions);
-    }
-
-    // A monster's Summoned By lists the rooms it wanders into beside its lairs. Only a lair
-    // is known to hold anything: the Gatehouse, one step from the start and no lair, is no
-    // part of the ground, and neither is the Inner Cloister's lair behind the door. The
-    // rest are ranked from the door, each counted by its slots and its own monster list.
-    [Fact]
-    public void AKeyHuntsGround_IsTheDroppersLairsOnThisSideOfTheDoor_NearestTheDoorFirst()
-    {
-        QuestKeyHunt hunt = _w.KeyHunt(Square, Study)!;
-
-        Assert.Equal(SerpentKey, hunt.KeyItemId);
-        Assert.Equal(Gatehouse, hunt.Door);
-        Assert.Equal(new[] { MonkCells, MonkYard, BellTower }, hunt.Lairs.Select(l => l.Room));
-        Assert.Equal(new[] { 1.0, 0.5, 2.0 }, hunt.Lairs.Select(l => l.Droppers));
-        Assert.Equal(new[] { 1, 2, 3 }, hunt.Lairs.Select(l => l.Steps));
-    }
-
-    // The shape of the walk from Balthazar to Commander Markus: the step after the hunted
-    // door is reached only by a teleport automatic walks may not use, and the way to it
-    // leads back out through that door. Laid out before Start, the teleport is the
-    // player's to allow; allowed, nothing is left to pause for; and one already on
-    // Settings → Teleports is never asked about.
-    [Fact]
-    public async Task ATeleportALaterWalkNeeds_IsNamedInThePreviewBeforeStart_AndNoPauseOnceAllowed()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(OrdersFlag, 0);
-
-        QuestRunTeleport teleport = Assert.Single(preview.Teleports);
-        Assert.Equal(HoleTeleport, teleport.Title);
-        Assert.Equal("1/17 (ring gong (1/17))", teleport.For);
-        Assert.Equal(new[] { (Hill, Tunnel), (Tunnel, Hill) }, teleport.Exits);
-        Assert.Equal($"the way to 1/17 (ring gong (1/17)) uses the teleport \"{HoleTeleport}\", which automatic walks may not use "
-            + "(Settings → Teleports): allow it for this run before Start, or the run pauses before that walk and asks",
-            Assert.Single(preview.Unsupported));
-        string[] plan =
-        {
-            HuntLine, "read orders (1/10)", "through the door to 1/17 with the black serpent key", "ring gong (1/17)",
-        };
-        Assert.Equal(plan, preview.NextActions);
-        Assert.True(preview.CanStart, preview.CannotStartReason);
-
-        QuestRunPreview allowed = _w.Runner.PreviewAt(OrdersFlag, 0, preview.Stage!.Value, teleport.Exits);
-        Assert.Empty(allowed.Teleports);
-        Assert.Empty(allowed.Unsupported);
-        Assert.Equal(plan, allowed.NextActions);
-
-        _w.AutomaticTeleports.UnionWith(teleport.Exits);
-        QuestRunPreview listed = await _w.Runner.PreviewAsync(OrdersFlag, 0);
-        Assert.Empty(listed.Teleports);
-        Assert.Empty(listed.Unsupported);
-    }
-
-    [Fact]
-    public async Task ADoorKeyWhoseDroppersAllLairBehindIt_IsNamedInThePreview_AndPausesTheRunAtTheDoor()
-    {
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(CryptFlag, 0);
-
-        Assert.Equal("1/13 (light candle (1/13)) is past a door that wants crypt key, which only crypt ghoul can drop (20% a kill), "
-            + "and none of their lairs can be reached from 1/1 without that door: bring the key, or go in yourself, then Resume",
-            Assert.Single(preview.Unsupported));
-
-        await _w.Runner.StartAsync(CryptFlag, 0);
-
-        Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("1/13 for \"light candle\" is past a door that wants crypt key, which only crypt ghoul can drop (20% a kill), "
-            + "and none of their lairs can be reached from 1/1 without that door: bring the key, or go in yourself, then Resume",
-            _w.Status.Reason);
-        Assert.Null(_w.Walker.Destination);
-        Assert.Empty(_w.Engaged);
-    }
 }
