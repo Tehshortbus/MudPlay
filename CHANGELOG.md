@@ -7,6 +7,11 @@
 - Items come from the quest itself, the walk's own fetches, or a farm on the item's loop or with Auto-Lair
 - Start asks before a run attacks a good monster, and puts evil warnings back when it ends
 
+## 3.215.2
+
+- Hidden monster misses on you also hide the swings a monster takes as you walk in, before the fight starts
+- bug reports addressed: paradigm-20261203-150113
+
 ## 3.215.1
 
 - Navigation Room Info follows the room you're in; a clicked room holds for the map's recentre time

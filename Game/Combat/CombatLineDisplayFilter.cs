@@ -21,6 +21,7 @@ public sealed class CombatLineDisplayFilter : IDisposable
     private readonly Func<string, bool> _isPlayer;
     private readonly Func<bool> _lastLineUnrecognized;
     private readonly Func<string, bool> _isDeathText;
+    private readonly Func<IReadOnlyCollection<string>> _roomMonsterNames;
     private readonly LogService? _log;
 
     private HashSet<CombatLineCategory> _hidden = new();
@@ -37,6 +38,7 @@ public sealed class CombatLineDisplayFilter : IDisposable
         Func<string, bool> isPlayer,
         Func<bool> lastLineUnrecognized,
         Func<string, bool> isDeathText,
+        Func<IReadOnlyCollection<string>> roomMonsterNames,
         LogService? log = null)
     {
         ArgumentNullException.ThrowIfNull(router);
@@ -44,11 +46,13 @@ public sealed class CombatLineDisplayFilter : IDisposable
         ArgumentNullException.ThrowIfNull(isPlayer);
         ArgumentNullException.ThrowIfNull(lastLineUnrecognized);
         ArgumentNullException.ThrowIfNull(isDeathText);
+        ArgumentNullException.ThrowIfNull(roomMonsterNames);
         _router = router;
         _partyNames = partyNames;
         _isPlayer = isPlayer;
         _lastLineUnrecognized = lastLineUnrecognized;
         _isDeathText = isDeathText;
+        _roomMonsterNames = roomMonsterNames;
         _log = log;
         _router.LineDispatched += OnLine;
     }
@@ -156,10 +160,19 @@ public sealed class CombatLineDisplayFilter : IDisposable
         CombatLineKind kind = CombatLineClassifier.ClassifyAsCombat(line);
         // A monster can hit someone who isn't fighting back, so damage counts with no
         // window open. A colour alone doesn't: dark cyan text outside a fight is no miss.
-        if (kind != CombatLineKind.None && (_inCombatWindow || LandedOutsideAFight(kind)))
+        if (kind != CombatLineKind.None
+            && (_inCombatWindow || LandedOutsideAFight(kind) || RoomMonsterMissedUs(text, kind)))
             return ByWhoActed(text, kind);
         return _inCombatWindow ? CombatLineCategory.Unknown : null;
     }
+
+    // A monster that attacks on sight swings as we walk in, before our *Combat Engaged*
+    // (GAME_MECHANICS "Monster aggression — who opens on you unprovoked"). Its miss has
+    // only the colour to go on, so the room's roster has to list the monster it leads with.
+    private bool RoomMonsterMissedUs(string text, CombatLineKind kind) =>
+        kind is CombatLineKind.MonsterMissYou or CombatLineKind.DodgeYou or CombatLineKind.ArmorBlockYou
+        && text.StartsWith("The ", StringComparison.Ordinal)
+        && DamageLineAttributor.LeadingActor(text, _roomMonsterNames()) is not null;
 
     private static bool LandedOutsideAFight(CombatLineKind kind) => kind is
         CombatLineKind.PlayerHit or CombatLineKind.DamageYou or CombatLineKind.MonsterHitYou
