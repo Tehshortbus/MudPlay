@@ -1,5 +1,14 @@
 # Version history
 
+## 3.210.0
+
+- Quest Status tab redesigned: a quest list with step progress and the next step, a detail pane, and a summary header
+- Quests sort onto Available, Not yet, Locked out and Done shelves, each saying why
+- Once your quest flags show an alignment path started, the other two paths read Locked out
+- Quest step rooms show by name with how far away they are; needed and gained items show as chips
+- Kill steps link a room for monsters that only appear when something summons them
+- Flags a quest sets mid-way, and passes an NPC hands out, no longer show as quests
+
 ## 3.209.18
 
 - Loop lap count, last and average lap carry on through a bank, sell or training trip

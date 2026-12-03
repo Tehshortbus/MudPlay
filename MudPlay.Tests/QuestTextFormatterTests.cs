@@ -441,4 +441,15 @@ public sealed class QuestTextFormatterTests
         Assert.Equal("(9/1259) `ask old man phoenix`",
             QuestTextFormatter.StepOrNull(NoSet, MakeStep(1, "ask old man phoenix", "Room 9/1259")));
     }
+    // A drafted step's item notes become chips on the step card: what it needs on hand
+    // and what it hands over; any other note stays prose.
+    [Fact]
+    public void SplitItemNotes_PicksOutWhatAStepNeedsAndGives()
+    {
+        Assert.Equal(
+            [("gleaming shard", QuestStepLinkKind.Needs), ("(sold at Dwarven Tavern)", QuestStepLinkKind.None),
+             ("gleaming dagger", QuestStepLinkKind.Gets)],
+            QuestTextFormatter.SplitItemNotes("(gleaming shard required) (sold at Dwarven Tavern) (get gleaming dagger)"));
+        Assert.Equal([("kill orc captain", QuestStepLinkKind.None)], QuestTextFormatter.SplitItemNotes("kill orc captain"));
+    }
 }

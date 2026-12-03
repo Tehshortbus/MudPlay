@@ -3312,8 +3312,8 @@ How to keep it current:
 
 ### QuestCrawlerTests.cs
 - Covers: Game/Quests/QuestCrawler
-- Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards; rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped.
-- Why: reports paradigm-20260925-123004, -20261011-230844, Crash-20261114-072453; user, 2026-10-17.
+- Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards; rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped; start locks are the flags every opening line fails on, never one the quest grants itself or only some opening lines check; a marker a quest sets and reads back is no quest, a quest gated on another one is.
+- Why: reports paradigm-20260925-123004, -20261011-230844, Crash-20261114-072453; user, 2026-10-17; user, 2026-12-02 (an alignment path shuts the other two).
 
 ### QuestEditRowViewModelTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestEditRowViewModel
@@ -3360,10 +3360,20 @@ How to keep it current:
 - Checks: drafted checklists add kill and fetch lines for turn-ins; reissue left out; drop versus give versus roll ranking; a restocking shop's buy ahead of a chancy drop, ahead of a never-restocking or out-of-game shop (each restock field on its own); a never-restocking shop as the last resort, noted; the `message` keyword asked; tier boundaries; ticks migrate.
 - Why: report paradigm-20261011-230844; user, 2026-10-17; user, 2026-11-04 (Mandos: buy the crystal, never kill Giovanni; `ask ethereal message`).
 
+### QuestKillRoomsTests.cs
+- Covers: Services/RoomSearchService.QuestKillRooms
+- Checks: a monster no room places is placed through what summons it: a random textblock called from a spell cast by a placed monster takes that monster's room, a textblock called from a room takes that room, and a chain that leads nowhere places nothing.
+- Why: user, 2026-12-02: quest guides should link a room for every kill; 15 Paradigm kill steps had none.
+
 ### QuestQueryTests.cs
 - Covers: Game/Quests/QuestNameResolver, QuestQueryReport
 - Checks: name, alias and number resolution; labels; marked ordinals; @quest reply wording.
 - Why: @quest replies.
+
+### QuestShelvingTests.cs
+- Covers: Game/Quests/QuestShelving
+- Checks: done wins; a held locking flag locks a quest out only on a read showing it held and only while the quest's own flag isn't started; an ineligible quest is locked out with why; a level above the character's is Not yet, an unknown level gates nothing; a start item not carried is Not yet until carried or started.
+- Why: user, 2026-12-02: the Quest Status shelves (Available, Not yet, Locked out, Done).
 
 ### QuestStepGraphTests.cs
 - Covers: Game/Quests/QuestStepGraph
@@ -3377,8 +3387,8 @@ How to keep it current:
 
 ### QuestTextFormatterTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter
-- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms).
-- Why: report paradigm-20261011-230844.
+- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items split out as chips.
+- Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign).
 
 ### QuestTickMigrationTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTickMigration, QuestTextFormatter.CheckboxMoves

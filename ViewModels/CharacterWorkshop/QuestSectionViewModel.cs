@@ -8,6 +8,8 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game;
+using MudPlay.Game.GameData;
+using MudPlay.Game.Inventory;
 using MudPlay.Game.Map;
 using MudPlay.Game.Quests;
 using MudPlay.Models.Profile;
@@ -217,6 +219,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                 int requiredLevel = def.RequiredLevel ?? q.RequiredLevel;
 
                 var steps = new ObservableCollection<QuestStepRowViewModel>();
+                string? why = ineligible ? IneligibleWhy(q, def, classId, raceId) : null;
+                IReadOnlyList<string> startItems = QuestTextFormatter.StartItems(_gameData, q, itemSources, itemDrops);
                 var card = new QuestCardViewModel(
                     q.Flag, q.Step,
                     QuestTextFormatter.Title(_quests, q),
@@ -226,17 +230,27 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                     awardText,
                     // Crawl-derived exp reward, shown straight (no user override): a reward
                     // override edits the item/ability award line, not the raw give-chain exp.
-                    QuestTextFormatter.Experience(q),
+                    q.ExpAward,
                     QuestTextFormatter.Requirements(_gameData, q),
-                    ineligible,
+                    q.RequiredAlignment?.ToString() ?? string.Empty,
                     prog.Complete,
                     steps,
                     OnCardCompletionChanged,
+                    complete => QuestShelving.Classify(q.Flag, complete, ineligible, why, q.LockedBy,
+                        FlagValue, AbilityNames.FormatId, requiredLevel, _stats.Level, startItems, Carried),
                     FlagRead(q.Flag));
 
                 // Every quest carries a followable checklist (multi-part bands too,
                 // filtered to the band's give-step range by the crawl + StepLines).
                 PopulateSteps(card, q, def, prog, monsterRooms, itemSources, itemDrops);
+
+                // A flag the guide can say nothing about (no step drafted, no level, no
+                // reward, no name) is no quest to follow: Anomaly's travel passes an NPC
+                // hands out on greeting (3401-3410) are such flags. The editor still
+                // lists them, where naming one or writing its steps brings it back.
+                if (card.Steps.Count == 0 && requiredLevel <= 0 && q.ExpAward == 0 && q.AwardItems.Count == 0
+                    && q.Bonuses.Count == 0 && string.IsNullOrWhiteSpace(_quests.DisplayName(q.Flag, q.Step, q.StepRangeStart)))
+                    continue;
 
                 _allCards.Add(card);
             }
@@ -254,15 +268,15 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         PublishBonuses();
     }
 
-    // Order the Quest Status list: incomplete quests first, completed sink to the
-    // bottom; within each group, required level low→high, ties broken alphabetically
+    // Order the Quest Status list by shelf (Available, Not yet, Locked out, Done);
+    // within each shelf, required level low→high, ties broken alphabetically
     // by the user-facing quest name (case-insensitive). Re-runs live on a completion
     // toggle so a card slides to its group as it's checked, not only on rebuild.
     private void SortQuests()
     {
         _allCards.Sort(static (a, b) =>
         {
-            int c = a.IsComplete.CompareTo(b.IsComplete);   // incomplete (false) first
+            int c = a.Shelf.CompareTo(b.Shelf);   // Available, Not yet, Locked out, Done
             if (c != 0) return c;
             c = a.RequiredLevel.CompareTo(b.RequiredLevel);
             if (c != 0) return c;
@@ -273,16 +287,133 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     // Rebuild the visible Quests collection from the sorted _allCards, keeping only
     // cards whose name contains the QuestSearchText (case-insensitive; empty = all).
+    // and, with a shelf picked, to that shelf. The picked quest stays picked while it
+    // is listed; otherwise the first listed quest is.
     private void ApplyQuestFilter()
     {
         string filter = (QuestSearchText ?? string.Empty).Trim();
+        (int Flag, int Step)? picked = SelectedQuest is { } sel ? (sel.Flag, sel.Step) : null;
         Quests.Clear();
         foreach (QuestCardViewModel card in _allCards)
-            if (filter.Length == 0
-                || card.Title.Contains(filter, StringComparison.CurrentCultureIgnoreCase))
+            if ((ShelfFilter is not { } shelf || card.Shelf == shelf)
+                && (filter.Length == 0
+                    || card.Title.Contains(filter, StringComparison.CurrentCultureIgnoreCase)))
                 Quests.Add(card);
+        SelectedQuest = Quests.FirstOrDefault(c => picked == (c.Flag, c.Step)) ?? Quests.FirstOrDefault();
         OnPropertyChanged(nameof(HasNoQuestMatches));
+        RefreshSummary();
     }
+
+    // ----- shelves, summary and selection -----------------------------------
+
+    // The shelf the list is narrowed to; null lists every shelf.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAllShelves), nameof(IsAvailableShelf), nameof(IsNotYetShelf),
+        nameof(IsLockedOutShelf), nameof(IsDoneShelf))]
+    private QuestShelf? _shelfFilter;
+
+    partial void OnShelfFilterChanged(QuestShelf? value) => ApplyQuestFilter();
+
+    public bool IsAllShelves => ShelfFilter is null;
+    public bool IsAvailableShelf => ShelfFilter == QuestShelf.Available;
+    public bool IsNotYetShelf => ShelfFilter == QuestShelf.NotYet;
+    public bool IsLockedOutShelf => ShelfFilter == QuestShelf.LockedOut;
+    public bool IsDoneShelf => ShelfFilter == QuestShelf.Done;
+
+    // A shelf chip: "All" lists every shelf, a shelf's name lists that shelf alone.
+    [RelayCommand]
+    private void ShowShelf(string? shelf) =>
+        ShelfFilter = Enum.TryParse(shelf, out QuestShelf picked) ? picked : null;
+
+    // The quest the detail pane shows.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    private QuestCardViewModel? _selectedQuest;
+
+    public bool HasSelection => SelectedQuest is not null;
+
+    partial void OnSelectedQuestChanged(QuestCardViewModel? oldValue, QuestCardViewModel? newValue)
+    {
+        if (oldValue is not null) oldValue.IsSelected = false;
+        if (newValue is null) return;
+        newValue.IsSelected = true;
+        FillMoves(newValue);
+    }
+
+    [RelayCommand]
+    private void SelectQuest(QuestCardViewModel? card)
+    {
+        if (card is not null) SelectedQuest = card;
+    }
+
+    public int TotalCount => _allCards.Count;
+    public int AvailableCount => _allCards.Count(c => c.Shelf == QuestShelf.Available);
+    public int NotYetCount => _allCards.Count(c => c.Shelf == QuestShelf.NotYet);
+    public int LockedOutCount => _allCards.Count(c => c.Shelf == QuestShelf.LockedOut);
+    public int DoneCount => _allCards.Count(c => c.Shelf == QuestShelf.Done);
+
+    // The header's ring: the share of listed quests done, as the arc's sweep.
+    public string DoneOfTotalText => $"{DoneCount}/{TotalCount}";
+    public double DoneSweep => TotalCount == 0 ? 0 : 360.0 * DoneCount / TotalCount;
+
+    // The header's bar, one stretch per shelf, sized out of BarWidth pixels.
+    public const double BarWidth = 360;
+    public double AvailableBar => Bar(AvailableCount);
+    public double NotYetBar => Bar(NotYetCount);
+    public double LockedOutBar => Bar(LockedOutCount);
+    public double DoneBar => Bar(DoneCount);
+    private double Bar(int count) => TotalCount == 0 ? 0 : BarWidth * count / TotalCount;
+
+    // The experience the Available shelf's quests hand out between them.
+    public string ExpToEarnText =>
+        QuestTextFormatter.ExperienceShort(_allCards.Where(c => c.Shelf == QuestShelf.Available).Sum(c => c.Exp)) is { Length: > 0 } exp
+            ? exp : "none";
+
+    private void RefreshSummary()
+    {
+        foreach (string name in new[]
+                 {
+                     nameof(TotalCount), nameof(AvailableCount), nameof(NotYetCount), nameof(LockedOutCount),
+                     nameof(DoneCount), nameof(DoneOfTotalText), nameof(DoneSweep), nameof(AvailableBar),
+                     nameof(NotYetBar), nameof(LockedOutBar), nameof(DoneBar), nameof(ExpToEarnText),
+                 })
+            OnPropertyChanged(name);
+    }
+
+    // How far each room the picked quest's steps name is from where the character
+    // stands, worked out when the quest is picked rather than for every quest.
+    private static void FillMoves(QuestCardViewModel card)
+    {
+        if (AppServices.CurrentOrNull is not { } svc || svc.RoomTracker.State.CurrentRoom is not { } here) return;
+        Func<RoomKey, RoomKey, int?> distance = svc.Bfs.DistanceMemo(svc.Movement);
+        foreach (QuestStepRowViewModel row in card.Steps)
+            foreach (QuestStepSegmentViewModel seg in row.Segments)
+                if (seg.Room is { } room)
+                    seg.MovesText = room.Equals(here.Key) ? "here"
+                        : distance(here.Key, room) is int moves ? $"{moves} moves" : "no route";
+    }
+
+    // Why a quest the eligibility check rules out is ruled out, for its Locked out card.
+    private string IneligibleWhy(CrawledQuest q, QuestDefinition def, int? classId, int? raceId)
+    {
+        if (classId is int c && ((q.ClassIds is { Count: > 0 } cls && !cls.Contains(c))
+                                 || (def.ClassRestrict is { Count: > 0 } ov && !ov.Contains(c))))
+            return "not for your class";
+        if (raceId is int r && q.RaceIds is { Count: > 0 } races && !races.Contains(r))
+            return "not for your race";
+        return q.RequiredAlignment is { } path ? $"{path} path not ticked" : "not for this character";
+    }
+
+    // The character's last read of a quest flag off the game; null when never read.
+    private int? FlagValue(int flag) =>
+        _profile.Current?.QuestFlagReads is { } reads && reads.TryGetValue(flag, out QuestFlagRead? read)
+            ? read.Value : null;
+
+    // Whether the character carries an item, by name, as the last inventory read shows.
+    private static bool Carried(string item) =>
+        AppServices.CurrentOrNull?.Inventory.Snapshot.CarriedItems.Any(entry =>
+            string.Equals(CountedCommand.SplitLeadingCount(entry.Trim()).Name, item, StringComparison.OrdinalIgnoreCase))
+        == true;
 
     // Build the followable checklist from the quest's step markdown: the user-edited
     // override when present, else the crawler's auto-draft (band-filtered). Each
@@ -347,19 +478,22 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         _bonusesByCard[(def.Flag, def.Step)] = Array.Empty<QuestBonus>();
 
         var steps = new ObservableCollection<QuestStepRowViewModel>();
+        int requiredLevel = def.RequiredLevel ?? 0;
         var card = new QuestCardViewModel(
             def.Flag, def.Step,
             string.IsNullOrWhiteSpace(def.Name) ? "(unnamed quest)" : def.Name,
-            def.RequiredLevel ?? 0,
-            QuestTextFormatter.Level(def.RequiredLevel ?? 0),
+            requiredLevel,
+            QuestTextFormatter.Level(requiredLevel),
             string.Empty,
             def.Rewards ?? string.Empty,
-            string.Empty,   // manual quests carry no crawled exp reward
+            0,   // manual quests carry no crawled exp reward
             string.Empty,
-            ineligible: false,
+            string.Empty,
             prog.Complete,
             steps,
             OnCardCompletionChanged,
+            complete => QuestShelving.Classify(def.Flag, complete, false, null, null,
+                FlagValue, AbilityNames.FormatId, requiredLevel, _stats.Level, Array.Empty<string>(), Carried),
             FlagRead(def.Flag));
 
         AddStepRows(card, def.Steps ?? string.Empty, prog);
@@ -372,16 +506,24 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     private static IReadOnlyList<QuestStepSegmentViewModel> BuildSegments(string display)
     {
         var segments = new List<QuestStepSegmentViewModel>();
+        RoomGraphManager? graph = AppServices.CurrentOrNull?.RoomGraph;
         foreach ((string segText, RoomKey? room, string? command) in QuestTextFormatter.SplitStepLinks(display))
         {
             if (room is { } key)
+            {
+                // The room by name, so the step reads as a place; the coordinate is in the tip.
+                string name = graph?.GetRoom(key)?.DisplayName ?? $"{key.Map}/{key.Room}";
                 segments.Add(new QuestStepSegmentViewModel(
-                    segText, new AsyncRelayCommand(() => WalkToAsync(key)), QuestStepLinkKind.Walk));
+                    name, new AsyncRelayCommand(() => WalkToAsync(key)), QuestStepLinkKind.Walk,
+                    key, $"{key.Map}/{key.Room} — click to walk there"));
+            }
             else if (command is { } cmd)
                 segments.Add(new QuestStepSegmentViewModel(
-                    segText, new RelayCommand(() => SendStepCommand(cmd)), QuestStepLinkKind.Send));
+                    cmd, new RelayCommand(() => SendStepCommand(cmd)), QuestStepLinkKind.Send,
+                    tip: "Click to type this at the game"));
             else
-                segments.Add(new QuestStepSegmentViewModel(segText));
+                foreach ((string part, QuestStepLinkKind kind) in QuestTextFormatter.SplitItemNotes(segText))
+                    segments.Add(new QuestStepSegmentViewModel(part, kind));
         }
         return segments;
     }
@@ -464,6 +606,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         if (_suppress) return;
         QuestProgress prog = GetOrCreateProgress(card.Flag, card.Step);
 
+        card.RefreshProgress();
         List<QuestStepRowViewModel> checkable = card.Steps.Where(s => s.IsCheckable).ToList();
         List<int> checkedOrders = checkable.Where(s => s.IsChecked).Select(s => s.Order).ToList();
         prog.CheckedSteps = checkedOrders.Count == 0 ? null : checkedOrders;
@@ -577,7 +720,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // (or character swap) — rebuild on those, not on every HP/level tick.
     private void OnStatsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(PlayerStats.Class) or nameof(PlayerStats.Race)) Rebuild();
+        if (e.PropertyName is nameof(PlayerStats.Class) or nameof(PlayerStats.Race) or nameof(PlayerStats.Level)) Rebuild();
     }
 
     private void OnProfileLoaded(CharacterProfile _) => Rebuild();

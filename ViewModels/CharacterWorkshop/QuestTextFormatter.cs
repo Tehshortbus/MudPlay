@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using MudPlay.Game.Combat;
 using MudPlay.Game.GameData;
 using MudPlay.Game.Map;
 using MudPlay.Game.Quests;
@@ -59,10 +60,12 @@ internal static partial class QuestTextFormatter
     // The quest's completion experience, thousands-separated with an "exp" suffix
     // ("1,500,000 exp"); empty when the quest (or band) hands none. A distinct reward
     // line from the keeper-item award — this is the raw exp the give-chain grants.
-    public static string Experience(CrawledQuest q) =>
-        q.ExpAward > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{q.ExpAward:N0} exp")
-            : string.Empty;
+    public static string Experience(long exp) =>
+        exp > 0 ? string.Create(CultureInfo.InvariantCulture, $"{exp:N0} exp") : string.Empty;
+
+    // The short form a list card and the tab's header use ("422.7M exp").
+    public static string ExperienceShort(long exp) =>
+        exp > 0 ? $"{RateText.Compact(exp)} exp" : string.Empty;
 
     // The class / race the crawl found this quest restricted to, as
     // "Classes: Warrior, Cleric  ·  Races: Gaunt One"; empty when the quest is open to
@@ -290,6 +293,26 @@ internal static partial class QuestTextFormatter
         return lines;
     }
 
+    // What a quest's first drafted step needs on hand, by name. The draft puts a fetch
+    // ahead of any item it finds a source for (QuestItemGathering), so what the first
+    // step still needs is what the character must carry to start the quest at all
+    // (Smash's quest token). Empty when the first step needs nothing.
+    public static IReadOnlyList<string> StartItems(GameDataCache gameData, CrawledQuest q,
+        ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null)
+    {
+        IReadOnlyList<QuestStep> steps = QuestStepGraph.Build(gameData, q.Flag, q.ProgressByValue);
+        IReadOnlyList<QuestStep> drafted = QuestItemGathering.Draft(gameData, steps, q.ProgressByValue, itemSources, itemDrops,
+            TierOf(gameData, q.Flag));
+        (int Start, int End)? range = DraftRange(q);
+        foreach (QuestStep s in drafted)
+        {
+            if (range is { } r && (s.Order < r.Start || s.Order > r.End)) continue;
+            if (StepOrNull(gameData, s) is null) continue;
+            return s.TurnInItems.Concat(s.RequiredItems).Distinct().Select(id => ItemName(gameData, id)).ToList();
+        }
+        return Array.Empty<string>();
+    }
+
     // The give-steps a tier's draft lists, inclusive; null for a single-part quest. A
     // give-step ladder's tier gate (StepRangeStart of the next tier) is the reward
     // hand-in of the tier before it — the Good ladder's `ask annora return` at 6 — so the
@@ -468,6 +491,33 @@ internal static partial class QuestTextFormatter
         if (pos < text.Length) segments.Add((text[pos..], null, null));
         return segments;
     }
+
+    // Split a prose run of a step into the items it needs, "(… required)", the items it
+    // hands over, "(get …)", and the prose between, so the step card shows each as a
+    // chip. The parentheses are dropped from an item run; everything else is kept.
+    public static IReadOnlyList<(string Text, QuestStepLinkKind Kind)> SplitItemNotes(string text)
+    {
+        var parts = new List<(string, QuestStepLinkKind)>();
+        int pos = 0;
+        foreach (Match m in ItemNote().Matches(text))
+        {
+            if (m.Index > pos) AddProse(text[pos..m.Index]);
+            parts.Add(m.Groups["needs"].Success
+                ? (m.Groups["needs"].Value.Trim(), QuestStepLinkKind.Needs)
+                : (m.Groups["gets"].Value.Trim(), QuestStepLinkKind.Gets));
+            pos = m.Index + m.Length;
+        }
+        if (pos < text.Length) AddProse(text[pos..]);
+        return parts;
+
+        void AddProse(string prose)
+        {
+            if (!string.IsNullOrWhiteSpace(prose)) parts.Add((prose.Trim(), QuestStepLinkKind.None));
+        }
+    }
+
+    [GeneratedRegex(@"\((?<needs>[^()]+?) required\)|\(get (?<gets>[^()]+)\)")]
+    private static partial Regex ItemNote();
 
     // A clickable quest-step token: a (map/room) coordinate (walk link) or a quoted
     // command (send-to-game link). A backtick run is taken whole, apostrophes and all.

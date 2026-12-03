@@ -1,249 +1,428 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
-             xmlns:views="using:MudPlay.Views.CharacterWorkshop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="620"
+             mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
              x:Class="MudPlay.Views.CharacterWorkshop.QuestSectionView"
              x:DataType="vm:QuestSectionViewModel">
 
     <UserControl.Styles>
-        <Style Selector="TextBlock.FieldLabel">
-            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
-            <Setter Property="FontSize" Value="{StaticResource FontSizeMd}"/>
-        </Style>
-        <Style Selector="TextBlock.FieldValue">
-            <Setter Property="Foreground" Value="{StaticResource ChromeFgBrush}"/>
-            <Setter Property="FontSize" Value="{StaticResource FontSizeMd}"/>
+        <Style Selector="TextBlock.Caps">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
+            <Setter Property="LetterSpacing" Value="1"/>
         </Style>
-        <Style Selector="Border.Box">
+        <Style Selector="TextBlock.Muted">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSizeMd}"/>
+        </Style>
+        <Style Selector="Border.Panel">
             <Setter Property="Background" Value="{StaticResource ChromeBgElevBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="Padding" Value="12"/>
         </Style>
-        <!-- Flat, transparent header so the title row reads as a clickable disclosure. -->
-        <Style Selector="Button.QuestHeader">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+
+        <!-- A small rounded label: a shelf, a reward, an item a step needs. -->
+        <Style Selector="Border.Chip">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderBrush}"/>
+            <Setter Property="Background" Value="{StaticResource ChromeBgSunkenBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.QuestHeader /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
+        <Style Selector="Border.Chip > TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
         </Style>
-        <!-- Inline map/room walk-to link inside a step line: accent hot-text
-             the user clicks to start a walk to that coordinate. -->
-        <Style Selector="Run.MapLinkText">
-            <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
-            <Setter Property="FontSize" Value="{StaticResource FontSizeMd}"/>
-            <Setter Property="TextDecorations" Value="Underline"/>
+        <Style Selector="Border.Chip.available">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
         </Style>
-        <!-- Inline command link inside a step line: green hot-text the user clicks
-             to type that command at the game (distinct from the cyan walk links). -->
-        <Style Selector="Run.CmdLinkText">
+        <Style Selector="Border.Chip.available > TextBlock">
             <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.notyet, Border.Chip.needs">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentAmberBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.notyet > TextBlock, Border.Chip.needs > TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.lockedout">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.lockedout > TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource AccentRedBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.done">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentVioletBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.done > TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource AccentVioletBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.gets">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.gets > TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.bonus > TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}"/>
+            <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
+        </Style>
+
+        <!-- Shelf chips over the list: the one in use is filled. -->
+        <Style Selector="ToggleButton.ShelfChip">
+            <Setter Property="Padding" Value="10,3"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+
+        <!-- A quest card in the list: the whole card picks the quest. -->
+        <Style Selector="Button.QuestCard">
+            <Setter Property="Background" Value="{StaticResource ChromeBgElevBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.QuestCard.selected">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+        </Style>
+
+        <!-- Step parts that do something: a room to walk to, a command to type. -->
+        <Style Selector="Button.WalkChip, Button.SendChip">
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="Margin" Value="0,1,4,1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{StaticResource ChromeBgSunkenBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="{StaticResource FontSizeMd}"/>
-            <Setter Property="TextDecorations" Value="Underline"/>
+        </Style>
+        <Style Selector="Button.WalkChip">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentCyanBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+        </Style>
+        <Style Selector="Button.SendChip">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}"/>
+            <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
+        </Style>
+        <Style Selector="Border.StepCard">
+            <Setter Property="Background" Value="{StaticResource ChromeBgElevBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderSoftBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style Selector="Border.StepCard.done">
+            <Setter Property="Opacity" Value="0.55"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid Margin="22" RowDefinitions="Auto,*">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="12">
 
-        <!-- Header strip: quest name filter on the far left, the modeless name /
-             show-hide / step editor launcher on the right; alignment-quest opt-in
-             checkboxes on the second row. -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto"
-              ColumnSpacing="8" RowSpacing="6" Margin="0,0,0,10">
-            <TextBox Grid.Row="0" Grid.Column="0" Classes="clearable"
-                     Text="{Binding QuestSearchText, Mode=TwoWay}"
-                     PlaceholderText="Search quests by name…"
-                     MaxWidth="300" HorizontalAlignment="Left"
-                     VerticalAlignment="Center"/>
-            <CheckBox Grid.Row="0" Grid.Column="1" Content="Announce available quests"
-                      IsChecked="{Binding AnnounceAvailableQuests, Mode=TwoWay}"
-                      VerticalAlignment="Center"
-                      ToolTip.Tip="Print [&lt;quest&gt; Quest is Now Available] to the terminal when you train past a quest's minimum level, and list everything available once at login."/>
-            <Button Grid.Row="0" Grid.Column="2" Content="Edit Quests…"
-                    Command="{Binding EditQuestsCommand}"/>
-
-            <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
-                        Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
-                        ToolTip.Tip="Alignment quest chains lock you in once started, regardless of your live alignment — so check the path(s) this character is on. Alignment quests only show as doable when their box is ticked. Off by default.">
-                <TextBlock Text="Alignment quests:" VerticalAlignment="Center" Opacity="0.75"/>
-                <CheckBox Content="Good"    IsChecked="{Binding QuestAlignGood, Mode=TwoWay}"/>
-                <CheckBox Content="Neutral" IsChecked="{Binding QuestAlignNeutral, Mode=TwoWay}"/>
-                <CheckBox Content="Evil"    IsChecked="{Binding QuestAlignEvil, Mode=TwoWay}"/>
+        <!-- Summary: how many are done, the shelves as one bar, and the experience the
+             Available shelf holds. -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18" IsVisible="{Binding HasQuests}">
+            <Panel Width="68" Height="68" VerticalAlignment="Center"
+                   ToolTip.Tip="Quests done, of all the quests listed for this character.">
+                <Ellipse Stroke="{StaticResource ChromeBorderBrush}" StrokeThickness="6"/>
+                <Arc StartAngle="-90" SweepAngle="{Binding DoneSweep}"
+                     Stroke="{StaticResource AccentVioletBrush}" StrokeThickness="6"/>
+                <TextBlock Text="{Binding DoneOfTotalText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           FontSize="{StaticResource FontSizeLg}" FontWeight="SemiBold"
+                           Foreground="{StaticResource ChromeFgBrush}"/>
+            </Panel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                <StackPanel Orientation="Horizontal" Height="8">
+                    <Rectangle Width="{Binding AvailableBar}" Fill="{StaticResource AccentGreenBrush}"/>
+                    <Rectangle Width="{Binding NotYetBar}" Fill="{StaticResource AccentAmberBrush}"/>
+                    <Rectangle Width="{Binding LockedOutBar}" Fill="{StaticResource AccentRedBrush}"/>
+                    <Rectangle Width="{Binding DoneBar}" Fill="{StaticResource AccentVioletBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="14">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Rectangle Width="8" Height="8" Fill="{StaticResource AccentGreenBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="Muted" Text="Available"/>
+                        <TextBlock Text="{Binding AvailableCount}" Foreground="{StaticResource ChromeFgBrush}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Rectangle Width="8" Height="8" Fill="{StaticResource AccentAmberBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="Muted" Text="Not yet"/>
+                        <TextBlock Text="{Binding NotYetCount}" Foreground="{StaticResource ChromeFgBrush}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Rectangle Width="8" Height="8" Fill="{StaticResource AccentRedBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="Muted" Text="Locked out"/>
+                        <TextBlock Text="{Binding LockedOutCount}" Foreground="{StaticResource ChromeFgBrush}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Rectangle Width="8" Height="8" Fill="{StaticResource AccentVioletBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="Muted" Text="Done"/>
+                        <TextBlock Text="{Binding DoneCount}" Foreground="{StaticResource ChromeFgBrush}"/>
+                    </StackPanel>
+                </StackPanel>
             </StackPanel>
+            <Border Grid.Column="2" Classes="Panel" Padding="14,8" MinWidth="200">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="Caps" Text="EXP TO EARN"/>
+                    <TextBlock Text="{Binding ExpToEarnText}" FontSize="{StaticResource FontSizeXL}"
+                               FontFamily="{StaticResource FontMono}" FontWeight="SemiBold"
+                               Foreground="{StaticResource AccentGreenBrush}"/>
+                    <TextBlock Classes="Muted" Text="on the Available shelf"/>
+                </StackPanel>
+            </Border>
         </Grid>
 
+        <!-- Search, shelves, the alignment paths this character is on, and the tab's tools. -->
+        <StackPanel Grid.Row="1" Spacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBox Classes="clearable" Text="{Binding QuestSearchText, Mode=TwoWay}"
+                         PlaceholderText="Search quests by name…" VerticalAlignment="Center"/>
+                <CheckBox Grid.Column="1" Content="Announce available quests"
+                          IsChecked="{Binding AnnounceAvailableQuests, Mode=TwoWay}"
+                          VerticalAlignment="Center"
+                          ToolTip.Tip="Print [&lt;quest&gt; Quest is Now Available] to the terminal when you train past a quest's minimum level, and list everything available once at login."/>
+                <Button Grid.Column="2" Content="Edit Quests…" Command="{Binding EditQuestsCommand}"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsAllShelves, Mode=OneWay}"
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="All">
+                        <TextBlock Text="{Binding TotalCount, StringFormat='All {0}'}"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsAvailableShelf, Mode=OneWay}"
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="Available"
+                                  ToolTip.Tip="Quests you can take on now.">
+                        <TextBlock Text="{Binding AvailableCount, StringFormat='Available {0}'}"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsNotYetShelf, Mode=OneWay}"
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="NotYet"
+                                  ToolTip.Tip="Quests something you can still change keeps you from: a level, an item you need to start them.">
+                        <TextBlock Text="{Binding NotYetCount, StringFormat='Not yet {0}'}"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsLockedOutShelf, Mode=OneWay}"
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="LockedOut"
+                                  ToolTip.Tip="Quests you can never do: you started one that shuts them (another alignment path), or a quest not for your class, race or path that you chose to list.">
+                        <TextBlock Text="{Binding LockedOutCount, StringFormat='Locked out {0}'}"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsDoneShelf, Mode=OneWay}"
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="Done">
+                        <TextBlock Text="{Binding DoneCount, StringFormat='Done {0}'}"/>
+                    </ToggleButton>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                            ToolTip.Tip="Alignment quest chains lock you in once started, so tick the path(s) this character is on. Alignment quests are listed only for a ticked path. Off by default.">
+                    <TextBlock Text="Alignment paths:" VerticalAlignment="Center" Classes="Muted"/>
+                    <CheckBox Content="Good" IsChecked="{Binding QuestAlignGood, Mode=TwoWay}"/>
+                    <CheckBox Content="Neutral" IsChecked="{Binding QuestAlignNeutral, Mode=TwoWay}"/>
+                    <CheckBox Content="Evil" IsChecked="{Binding QuestAlignEvil, Mode=TwoWay}"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
         <!-- Empty-state: no visible quest resolved from the active set / character. -->
-        <TextBlock Grid.Row="1"
+        <TextBlock Grid.Row="2"
                    IsVisible="{Binding !HasQuests}"
                    HorizontalAlignment="Center" VerticalAlignment="Center"
                    TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center"
                    Foreground="{StaticResource ChromeFgMutedBrush}"
                    Text="Load a character and game-data set to list its quests. Mark a quest complete (or tick every step of a followable quest) to fold its permanent bonus into Character Info. Use “Edit Quests…” to name, hide, or annotate them."/>
 
-        <!-- Filter matched no quests (distinct from the no-character empty state). -->
-        <TextBlock Grid.Row="1"
-                   IsVisible="{Binding HasNoQuestMatches}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Foreground="{StaticResource ChromeFgMutedBrush}"
-                   Text="No quests match the filter."/>
+        <Grid Grid.Row="2" ColumnDefinitions="360,*" ColumnSpacing="14" IsVisible="{Binding HasQuests}">
 
-        <ScrollViewer Grid.Row="1"
-                      IsVisible="{Binding HasQuests}"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Quests}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Spacing="10"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="vm:QuestCardViewModel">
-                        <Border Classes="Box">
-                            <StackPanel Spacing="4">
-
-                                <!-- Compact header: the name and the flag as last read, the Quest
-                                     Flags button, then the rest of the row; clicking the name or
-                                     the rest expands the detail, and the manual Complete toggle
-                                     stays separate on the right. -->
-                                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-                                    <Button Grid.Column="0" Classes="QuestHeader"
-                                            Command="{Binding ToggleExpandCommand}">
-                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding ExpandGlyph}"
-                                                       IsVisible="{Binding CanExpand}"
-                                                       Foreground="{StaticResource ChromeFgSecBrush}"
-                                                       FontSize="{StaticResource FontSizeMd}"
-                                                       VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding Title}"
-                                                       Foreground="{StaticResource ChromeFgBrush}"
-                                                       FontSize="{StaticResource FontSizeMd}"
-                                                       FontWeight="SemiBold"
-                                                       VerticalAlignment="Center"/>
-                                            <TextBlock Classes="FieldLabel"
-                                                       VerticalAlignment="Center"
-                                                       IsVisible="{Binding HasFlagRead}"
-                                                       Text="{Binding FlagReadText}"
-                                                       ToolTip.Tip="{Binding FlagReadTip}"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <!-- This quest's flag in the Quest Flag Steps window, as a
-                                         double-click in Game Data → Quest Flags opens it. -->
-                                    <Button Grid.Column="1" Content="Quest Flags"
-                                            Margin="8,0,0,0" Padding="8,2" VerticalAlignment="Center"
-                                            Command="{Binding $parent[ItemsControl].((vm:QuestSectionViewModel)DataContext).OpenQuestFlagsCommand}"
-                                            CommandParameter="{Binding}"
-                                            ToolTip.Tip="Everything the game data's scripts do with this quest's flag, step by step: the Quest Flag Steps window from Game Data → Quest Flags."/>
-                                    <!-- The rest of the row still opens and closes the card. -->
-                                    <Button Grid.Column="2" Classes="QuestHeader" Margin="8,0,0,0"
-                                            Command="{Binding ToggleExpandCommand}"
-                                            HorizontalAlignment="Stretch">
-                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <TextBlock Classes="FieldLabel"
-                                                       VerticalAlignment="Center"
-                                                       Text="{Binding RequiredLevelText}"/>
-                                            <!-- Hard eligibility flag: the character's class/race
-                                                 is excluded from this quest (hover shows what it
-                                                 requires). Open quests / unknown class/race omit it. -->
-                                            <TextBlock Text="Cannot complete"
-                                                       IsVisible="{Binding Ineligible}"
-                                                       Foreground="{StaticResource AccentRedBrush}"
-                                                       FontSize="{StaticResource FontSizeMd}"
-                                                       FontWeight="SemiBold"
-                                                       VerticalAlignment="Center"
-                                                       ToolTip.Tip="{Binding RequirementsText}"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <CheckBox Grid.Column="3" Content="Complete"
-                                              IsChecked="{Binding IsComplete, Mode=TwoWay}"
-                                              Foreground="{StaticResource ChromeFgBrush}"/>
-                                </Grid>
-
-                                <!-- Detail pane: revealed only when the card is expanded. -->
-                                <StackPanel Spacing="4" IsVisible="{Binding IsExpanded}">
-
-                                    <!-- Class / race restriction the crawl found: the detail behind
-                                         the header's "Cannot complete" flag. A quest this character
-                                         can't complete only shows when its Show in quest journal
-                                         opt-in is ticked in the editor. -->
-                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasRequirements}">
-                                        <TextBlock Classes="FieldLabel" Text="Requires:"/>
-                                        <TextBlock Text="{Binding RequirementsText}" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource ChromeFgMutedBrush}"
-                                                   FontSize="{StaticResource FontSizeMd}"/>
-                                    </StackPanel>
-
-                                    <!-- Class-resolved permanent stat bonus. -->
-                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasBonus}">
-                                        <TextBlock Classes="FieldLabel" Text="Bonus:"/>
-                                        <TextBlock Text="{Binding BonusText}" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource AccentAmberBrush}"
-                                                   FontFamily="{StaticResource FontMono}"
-                                                   FontWeight="SemiBold"
-                                                   FontSize="{StaticResource FontSizeMd}"/>
-                                    </StackPanel>
-
-                                    <!-- Keeper-item award(s). -->
-                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasAward}">
-                                        <TextBlock Classes="FieldLabel" Text="Award:"/>
-                                        <TextBlock Classes="FieldValue" Text="{Binding AwardText}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-
-                                    <!-- Completion experience (guide-only reward; never reaches Character Info). -->
-                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasExp}">
-                                        <TextBlock Classes="FieldLabel" Text="Experience:"/>
-                                        <TextBlock Text="{Binding ExpText}" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource AccentGreenBrush}"
-                                                   FontFamily="{StaticResource FontMono}"
-                                                   FontWeight="SemiBold"
-                                                   FontSize="{StaticResource FontSizeMd}"/>
-                                    </StackPanel>
-
-                                    <!-- Followable checklist parsed from the quest's step markdown:
-                                         `[]`-marked lines render as tickable checkboxes, plain lines
-                                         as context labels. Ticking every checkbox flips the quest
-                                         complete. The step text's transparent background lets a
-                                         press anywhere in a link's line reach the link, not the
-                                         checkbox. -->
-                                    <ItemsControl ItemsSource="{Binding Steps}" IsVisible="{Binding HasSteps}"
-                                                  Margin="0,4,0,0">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="vm:QuestStepRowViewModel">
-                                                <Panel>
-                                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                                                              IsVisible="{Binding IsCheckable}"
-                                                              Margin="0,1,0,1" VerticalAlignment="Top">
-                                                        <TextBlock Classes="FieldLabel"
-                                                                   views:QuestStepInlines.Segments="{Binding Segments}"
-                                                                   TextWrapping="Wrap"
-                                                                   Background="Transparent"/>
-                                                    </CheckBox>
-                                                    <TextBlock Classes="FieldLabel"
-                                                               IsVisible="{Binding !IsCheckable}"
-                                                               views:QuestStepInlines.Segments="{Binding Segments}"
-                                                               TextWrapping="Wrap"
-                                                               Background="Transparent"
-                                                               Margin="0,1,0,1"/>
-                                                </Panel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+            <!-- The list: one compact card per quest. -->
+            <TextBlock IsVisible="{Binding HasNoQuestMatches}"
+                       HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0"
+                       Classes="Muted" Text="No quests match."/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Quests}" Margin="0,0,10,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:QuestCardViewModel">
+                            <Button Classes="QuestCard" Classes.selected="{Binding IsSelected}"
+                                    Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).SelectQuestCommand}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                            <Run Text="{Binding Title}" FontWeight="SemiBold"
+                                                 Foreground="{StaticResource ChromeFgBrush}"/>
+                                            <Run Text="{Binding Flag, StringFormat=' ({0})'}"
+                                                 Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                                        </TextBlock>
+                                        <Border Grid.Column="1" Classes="Chip"
+                                                Classes.available="{Binding IsAvailable}" Classes.notyet="{Binding IsNotYet}"
+                                                Classes.lockedout="{Binding IsLockedOut}" Classes.done="{Binding IsDone}">
+                                            <TextBlock Text="{Binding ShelfText}"/>
+                                        </Border>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasStepProgress}">
+                                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding StepsFraction}"
+                                                     Height="6" MinHeight="6" VerticalAlignment="Center"
+                                                     Foreground="{StaticResource AccentGreenBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding StepsText}" Classes="Muted"
+                                                   FontFamily="{StaticResource FontMono}"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding NextStepText}" IsVisible="{Binding HasNextStep}"
+                                               Foreground="{StaticResource ChromeFgSecBrush}"
+                                               FontSize="{StaticResource FontSizeMd}"
+                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding ReasonText}" IsVisible="{Binding HasReasons}"
+                                               FontSize="{StaticResource FontSizeSm}" TextWrapping="Wrap"
+                                               Foreground="{StaticResource AccentAmberBrush}"/>
+                                    <WrapPanel>
+                                        <TextBlock Text="{Binding ExpShortText}" IsVisible="{Binding HasExp}"
+                                                   Margin="0,0,8,0" VerticalAlignment="Center"
+                                                   FontFamily="{StaticResource FontMono}" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource AccentGreenBrush}"/>
+                                        <TextBlock Text="{Binding RequiredLevelText}" Classes="Muted"
+                                                   Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <Border Classes="Chip bonus" IsVisible="{Binding HasBonus}" Margin="0,0,4,0">
+                                            <TextBlock Text="{Binding BonusText}"/>
+                                        </Border>
+                                        <Border Classes="Chip" IsVisible="{Binding HasAward}">
+                                            <TextBlock Text="{Binding AwardText}" TextTrimming="CharacterEllipsis" MaxWidth="220"/>
+                                        </Border>
+                                    </WrapPanel>
                                 </StackPanel>
-                            </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- The picked quest in full: its shelf and why, rewards, and the steps. -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding HasSelection}">
+                <StackPanel DataContext="{Binding SelectedQuest}" x:DataType="vm:QuestCardViewModel"
+                            Spacing="10" Margin="0,0,10,0">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
+                            <Run Text="{Binding Title}" FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
+                                 Foreground="{StaticResource ChromeFgBrush}"/>
+                            <Run Text="{Binding Flag, StringFormat=' ({0})'}" FontSize="{StaticResource FontSizeLg}"
+                                 Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                        </TextBlock>
+                        <Button Grid.Column="1" Content="Quest Flags" Padding="8,2" VerticalAlignment="Center"
+                                Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).OpenQuestFlagsCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="Everything the game data's scripts do with this quest's flag, step by step: the Quest Flag Steps window from Game Data → Quest Flags."/>
+                        <CheckBox Grid.Column="2" Content="Complete" IsChecked="{Binding IsComplete, Mode=TwoWay}"
+                                  VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <WrapPanel>
+                        <Border Classes="Chip" Margin="0,0,6,4"
+                                Classes.available="{Binding IsAvailable}" Classes.notyet="{Binding IsNotYet}"
+                                Classes.lockedout="{Binding IsLockedOut}" Classes.done="{Binding IsDone}">
+                            <TextBlock Text="{Binding ShelfText}"/>
                         </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+                        <TextBlock Text="{Binding ReasonText}" IsVisible="{Binding HasReasons}" Margin="0,0,10,4"
+                                   VerticalAlignment="Center" Foreground="{StaticResource AccentAmberBrush}"/>
+                        <TextBlock Text="{Binding RequiredLevelText}" Classes="Muted" Margin="0,0,10,4" VerticalAlignment="Center"/>
+                        <Border Classes="Chip" IsVisible="{Binding HasAlignment}" Margin="0,0,10,4">
+                            <TextBlock Text="{Binding AlignmentText, StringFormat='{}{0} path'}"/>
+                        </Border>
+                        <TextBlock Text="{Binding FlagReadText}" ToolTip.Tip="{Binding FlagReadTip}"
+                                   IsVisible="{Binding HasFlagRead}" Classes="Muted" Margin="0,0,10,4"
+                                   VerticalAlignment="Center" FontFamily="{StaticResource FontMono}"/>
+                    </WrapPanel>
+
+                    <TextBlock Text="{Binding RequirementsText, StringFormat='Requires: {0}'}" IsVisible="{Binding HasRequirements}"
+                               Classes="Muted" TextWrapping="Wrap"/>
+
+                    <!-- Rewards. -->
+                    <WrapPanel IsVisible="{Binding HasExp}">
+                        <TextBlock Text="{Binding ExpText}" Margin="0,0,10,4" VerticalAlignment="Center"
+                                   FontFamily="{StaticResource FontMono}" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AccentGreenBrush}"/>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <Border Classes="Chip bonus" IsVisible="{Binding HasBonus}" Margin="0,0,6,4">
+                            <TextBlock Text="{Binding BonusText}" TextWrapping="Wrap"/>
+                        </Border>
+                        <Border Classes="Chip gets" IsVisible="{Binding HasAward}" Margin="0,0,6,4">
+                            <TextBlock Text="{Binding AwardText}" TextWrapping="Wrap"/>
+                        </Border>
+                    </WrapPanel>
+
+                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasSteps}" Margin="0,4,0,0">
+                        <TextBlock Classes="Caps" Text="STEPS" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StepsText}" Classes="Muted" Margin="8,0,0,0"
+                                   FontFamily="{StaticResource FontMono}" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <!-- One card per step: tick it, walk to its room, type its command. -->
+                    <ItemsControl ItemsSource="{Binding Steps}" IsVisible="{Binding HasSteps}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="6"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:QuestStepRowViewModel">
+                                <Border Classes="StepCard" Classes.done="{Binding IsChecked}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsVisible="{Binding IsCheckable}"
+                                                  VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Segments}"
+                                                      VerticalAlignment="Center">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:QuestStepSegmentViewModel">
+                                                    <Panel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Text}" IsVisible="{Binding IsProse}"
+                                                                   TextWrapping="Wrap" Margin="0,2,6,2" VerticalAlignment="Center"
+                                                                   Foreground="{StaticResource ChromeFgBrush}"
+                                                                   FontSize="{StaticResource FontSizeMd}"/>
+                                                        <Button Classes="WalkChip" IsVisible="{Binding IsWalk}"
+                                                                Command="{Binding Command}" ToolTip.Tip="{Binding Tip}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <TextBlock Text="{Binding Text, StringFormat='⌖ {0}'}"/>
+                                                                <TextBlock Text="{Binding MovesText}"
+                                                                           IsVisible="{Binding MovesText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                                           Foreground="{StaticResource ChromeFgMutedBrush}"
+                                                                           FontSize="{StaticResource FontSizeSm}" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Classes="SendChip" IsVisible="{Binding IsSend}"
+                                                                Command="{Binding Command}" ToolTip.Tip="{Binding Tip}"
+                                                                Content="{Binding Text}"/>
+                                                        <Border Classes="Chip needs" IsVisible="{Binding IsNeeds}" Margin="0,1,4,1">
+                                                            <TextBlock Text="{Binding Text, StringFormat='needs {0}'}" TextWrapping="Wrap"/>
+                                                        </Border>
+                                                        <Border Classes="Chip gets" IsVisible="{Binding IsGets}" Margin="0,1,4,1">
+                                                            <TextBlock Text="{Binding Text, StringFormat='gets {0}'}" TextWrapping="Wrap"/>
+                                                        </Border>
+                                                    </Panel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>

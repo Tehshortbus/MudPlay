@@ -789,10 +789,10 @@ public sealed class QuestCrawlerTests : IDisposable
     public void Experience_FormatsThousandsSeparatedWithSuffix()
     {
         var q = new CrawledQuest(133, 0, 0, Array.Empty<QuestBonus>(), Array.Empty<int>(), ExpAward: 1_500_000);
-        Assert.Equal("1,500,000 exp", QuestTextFormatter.Experience(q));
+        Assert.Equal("1,500,000 exp", QuestTextFormatter.Experience(q.ExpAward));
 
         var none = new CrawledQuest(133, 0, 0, Array.Empty<QuestBonus>(), Array.Empty<int>());
-        Assert.Equal(string.Empty, QuestTextFormatter.Experience(none));
+        Assert.Equal(string.Empty, QuestTextFormatter.Experience(none.ExpAward));
     }
 
     [Fact]
@@ -987,5 +987,45 @@ public sealed class QuestCrawlerTests : IDisposable
 
         Assert.DoesNotContain(quests, q => q.Flag == 216);   // helper flag dropped
         Assert.Contains(quests, q => q.Flag == 126);         // the alignment quest itself stays
+    }
+    // GAME_MECHANICS "Quest start locks": a path's opening line fails on the other
+    // paths' flags, so holding one of those shuts the quest. A flag the quest's own
+    // lines grant is no lock on it, nor is one only some of its opening lines check.
+    [Fact]
+    public void StartLocks_AreTheFlagsEveryOpeningLineFailsOn()
+    {
+        GameDataCache cache = CacheWithTbInfo(
+            "failability 127:failability 128:giveability 126 1",
+            "checkability 126 1:giveability 126 2",
+            "failability 126:failability 128:giveability 127 1",
+            "failability 300:giveability 400 1",
+            "checkability 400 1:giveability 300 1:giveability 400 2",
+            "failability 500:giveability 600 1",
+            "giveability 600 1");
+
+        IReadOnlyList<CrawledQuest> quests = QuestCrawler.Crawl(cache, null);
+
+        Assert.Equal([127, 128], quests.First(q => q.Flag == 126).LockedBy);
+        Assert.Equal([126, 128], quests.First(q => q.Flag == 127).LockedBy);
+        Assert.Null(quests.First(q => q.Flag == 400).LockedBy);
+        Assert.Null(quests.First(q => q.Flag == 600).LockedBy);
+    }
+    // A flag a quest sets at one of its steps and reads back to move on is a step of
+    // that quest, not a quest (Anomaly's 3000 and its marker 3004, TBInfo #11754 /
+    // #11728). A quest gated on another being done is still a quest of its own.
+    [Fact]
+    public void AMarkerAQuestSetsAndReadsBack_IsNoQuestOfItsOwn()
+    {
+        GameDataCache cache = CacheWithTbInfo(
+            "giveability 3000 15",
+            "checkability 3000 15:testability 3000 16:giveability 3004 1",
+            "checkability 3000 16:checkability 3004 1:giveability 3000 17",
+            "checkability 3000 17:giveability 3100 1");
+
+        IReadOnlyList<int> flags = QuestCrawler.Crawl(cache, null).Select(q => q.Flag).Distinct().ToList();
+
+        Assert.Contains(3000, flags);
+        Assert.DoesNotContain(3004, flags);
+        Assert.Contains(3100, flags);
     }
 }
