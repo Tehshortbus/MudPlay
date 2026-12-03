@@ -7,6 +7,11 @@
 - The monster greet popup shows the pledge's alignment check instead of dropping it
 - A room command that takes a quantity names the item it takes on Anomaly too
 
+## 3.214.1
+
+- Anomaly's and Paradigm's own boards always log in with their own steps, whatever game data the realm uses
+- bug reports addressed: paradigm-20261203-085942
+
 ## 3.214.0
 
 - Hovering an item link shows the item's stats (shop lists, floor items, drops, chests, Workshop items, quest chips)

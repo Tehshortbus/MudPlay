@@ -3555,8 +3555,14 @@ public static class BugReportBuilder
     private static string LogonStepsLabel(Models.Settings.BbsProfile bbs, Models.Profile.CharacterProfile? character) =>
         character?.BbsCredentials?.GetValueOrDefault(bbs.Name)?.LogonSteps is { } own
             ? $"{own.Count}, the character's own, not the board's"
-        : bbs.LogonSteps is not { } steps ? "the board's: none saved, so connect walks the setup the realm's game data calls for"
-        : BuiltInBbses.AutoFilled(bbs) is { } setup ? $"the board's: {steps.Count}, the {setup.Name} setup the client filled in (the realm's data can replace it)"
+        : bbs.LogonSteps is not { } steps
+            ? (BuiltInBbses.BoardAt(bbs.Host, bbs.Port) is { } board
+                ? $"the board's: none saved, so connect walks the {board.Name} board's own"
+                : "the board's: none saved, so connect walks the setup the realm's game data calls for")
+        : BuiltInBbses.AutoFilled(bbs) is { } setup
+            ? $"the board's: {steps.Count}, the {setup.Name} setup the client filled in" + (BuiltInBbses.BoardAt(bbs.Host, bbs.Port) is not null
+                ? " (this board's own; the realm's data can't replace it)"
+                : " (the realm's data can replace it)")
         : $"the board's: {steps.Count}, set by the player";
 
     internal static string RealmLabel(RealmType realm) => realm switch
