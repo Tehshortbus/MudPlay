@@ -96,7 +96,7 @@
                            IsVisible="{Binding !HasError}"/>
                 <TextBlock Margin="108,0,0,0"
                            Text="{Binding StatusMessage}"
-                           Foreground="#FFE06D6D" FontSize="11" TextWrapping="Wrap"
+                           Foreground="{StaticResource AccentRedBrush}" FontSize="11" TextWrapping="Wrap"
                            IsVisible="{Binding HasError}"/>
                 <!-- Capture-hints panel — collapses when pattern has none. -->
                 <Grid ColumnDefinitions="100,*" ColumnSpacing="8"

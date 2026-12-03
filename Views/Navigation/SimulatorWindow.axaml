@@ -127,7 +127,7 @@
                         <TextBlock Classes="Status" IsVisible="{Binding !HasSimResult}"
                                    Text="Pick a route and press Simulate my character. The result shows here."/>
                         <Border Classes="Group" IsVisible="{Binding HasSimResult}"
-                                BorderBrush="#B98BE0">
+                                BorderBrush="{StaticResource AccentVioletBrush}">
                             <StackPanel Spacing="8">
                                 <TextBlock Classes="Headline" Text="{Binding SimHeadline}"/>
                                 <ItemsControl ItemsSource="{Binding SimStats}">
@@ -217,7 +217,7 @@
                             <DataGridTextColumn Header="You made" Width="230" Binding="{ReflectionBinding YouMade}"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <Border Grid.Row="3" Classes="Group" IsVisible="{Binding HasRankDetail}" BorderBrush="#B98BE0">
+                    <Border Grid.Row="3" Classes="Group" IsVisible="{Binding HasRankDetail}" BorderBrush="{StaticResource AccentVioletBrush}">
                         <StackPanel Spacing="6">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <TextBlock Grid.Column="0" Classes="Group" TextWrapping="Wrap"

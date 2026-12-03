@@ -7,7 +7,7 @@ using MudPlay.Terminal;
 
 namespace MudPlay.ViewModels.Settings;
 
-// The terminal-colour picker in Settings → General: one of five schemes for the 16
+// The terminal-colour picker in Settings → Display: one of five schemes for the 16
 // base ANSI colours (the standard colours, one made for each of three kinds of
 // colour blindness, or the user's own), and the 16 colours of the scheme picked.
 // The user's own colours are kept while another scheme is picked, so going back to

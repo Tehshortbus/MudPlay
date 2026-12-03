@@ -5,7 +5,7 @@ using MudPlay.Models.Settings;
 
 namespace MudPlay.ViewModels.Settings;
 
-// One editable row in the Settings → General navigation-line appearance list — a
+// One editable row in the Settings → Display navigation-line appearance list — a
 // live Colour the ColorPicker edits directly plus a thickness stepper, for one map
 // polyline (go-to, loop, preview, loop-builder, auto-lair). Modelled on the Talk
 // tab's ChannelColorRowViewModel: a field still equal to its NavLineDefaults value

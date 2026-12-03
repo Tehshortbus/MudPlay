@@ -95,7 +95,7 @@ public sealed class MapControl : Control
     public static readonly StyledProperty<IReadOnlyList<RoomKey>?> LeaderRoutePathProperty =
         AvaloniaProperty.Register<MapControl, IReadOnlyList<RoomKey>?>(nameof(LeaderRoutePath));
 
-    // User-configured colour + thickness for each nav polyline (Settings → General,
+    // User-configured colour + thickness for each nav polyline (Settings → Display,
     // Global tier). Null = every line draws its factory pen (NavLineDefaults). Bound
     // from NavigationViewModel, which keeps it live off the Global settings. Building
     // the pens from this is cached (see EnsureNavPens) so Render stays allocation-free.

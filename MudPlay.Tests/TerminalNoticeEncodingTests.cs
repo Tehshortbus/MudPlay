@@ -25,8 +25,8 @@ public sealed class TerminalNoticeEncodingTests
     {
         Assert.Equal("[AUTO-RECONNECT ARMED - DIALING AT 07:30:22 (IN 0m03s). PRESS CONNECT TO CANCEL.]",
             Shown("[AUTO-RECONNECT ARMED — DIALING AT 07:30:22 (IN 0m03s). PRESS CONNECT TO CANCEL.]"));
-        Assert.Equal("[NO BBS SELECTED - OPEN SETTINGS > BBS + DISPLAY, PICK ONE, AND SAVE.]",
-            Shown("[NO BBS SELECTED — OPEN SETTINGS → BBS + DISPLAY, PICK ONE, AND SAVE.]"));
+        Assert.Equal("[NO BBS SELECTED - OPEN SETTINGS > BBS + STATUS BAR, PICK ONE, AND SAVE.]",
+            Shown("[NO BBS SELECTED — OPEN SETTINGS → BBS + STATUS BAR, PICK ONE, AND SAVE.]"));
         Assert.Equal("[Walk to Hidden Camp... not started: 'x' 3 x 2]",
             Shown("[Walk to Hidden Camp… not started: ‘x’ 3 × 2]"));
     }

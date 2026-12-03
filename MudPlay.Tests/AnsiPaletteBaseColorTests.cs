@@ -5,7 +5,7 @@ using Xunit;
 
 namespace MudPlay.Tests;
 
-// The 16 base colours can be redrawn (Settings → General, for colour blindness).
+// The 16 base colours can be redrawn (Settings → Display, for colour blindness).
 // Only how an index is drawn moves: the index itself, the 240 colours above the
 // base 16 and true-colour cells stay as they were.
 [Collection(AnsiPaletteCollection.Name)]
@@ -64,7 +64,7 @@ public sealed class AnsiPaletteBaseColorTests : IDisposable
         Assert.Equal(0xFF202040u, AnsiPalette.ResolveBackground(TerminalColor.Indexed(0)));
     }
 
-    // The backdrop can be set (Settings → General, under any choice but Default; user,
+    // The backdrop can be set (Settings → Display, under any choice but Default; user,
     // 2026-12-03). Untouched cells and a background the game names as black both take
     // it, so a board's black blocks don't stand out on it; black text keeps colour 0.
     [Fact]

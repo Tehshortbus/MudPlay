@@ -25,8 +25,13 @@ public sealed class ManaRegenChart : Control
         set => SetValue(DataProperty, value);
     }
 
-    // Semi-transparent greys so the chart reads on either theme's panel fill.
-    private static readonly IBrush TextBrush = new SolidColorBrush(Color.FromArgb(0xD0, 0xC8, 0xC8, 0xC8));
+    // The labels take the palette's secondary-text brush, which the app theme
+    // recolours in place, so they read on a light panel as well as a dark one. The
+    // lines are semi-transparent greys, which read on either.
+    private static readonly IBrush TextBrush =
+        Avalonia.Application.Current?.TryGetResource("ChromeFgSecBrush", null, out object? fg) == true && fg is IBrush b
+            ? b
+            : new SolidColorBrush(Color.FromArgb(0xD0, 0xC8, 0xC8, 0xC8));
     private static readonly IPen AxisPen = new Pen(new SolidColorBrush(Color.FromArgb(0xB0, 0x90, 0x90, 0x90)), 1.0);
     private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.FromArgb(0x40, 0x80, 0x80, 0x80)), 1.0);
     private static readonly IPen CurrentMarkerPen = new Pen(new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0xD2, 0x4D)), 2.0);

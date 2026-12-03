@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace MudPlay.Terminal;
 
-// The colour schemes offered for the 16 base ANSI colours (Settings → General), and
+// The colour schemes offered for the 16 base ANSI colours (Settings → Display), and
 // the reading and writing of the user's own.
 //
 // The three schemes for colour blindness were worked out, not picked by eye. Each

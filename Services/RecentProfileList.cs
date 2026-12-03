@@ -3,7 +3,7 @@ using MudPlay.Models.Settings;
 namespace MudPlay.Services;
 
 // Global-tier recent-profiles bookkeeping shared by every surface that renames a
-// BBS — Settings → BBS + Display and the Profile Management window both need the
+// BBS — Settings → BBS + Status Bar and the Profile Management window both need the
 // same cascade, so it lives here rather than duplicated on each caller.
 internal static class RecentProfileList
 {

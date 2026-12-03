@@ -188,7 +188,7 @@
                    Foreground="{StaticResource ChromeFgMutedBrush}"
                    FontSize="{StaticResource FontSizeSm}"
                    TextWrapping="Wrap"
-                   Text="Configure a BBS (Settings → BBS + Display) to attach its website to the Help menu."/>
+                   Text="Configure a BBS (Settings → BBS + Status Bar) to attach its website to the Help menu."/>
 
         <TextBlock Classes="SettingsSectionBanner" Text="Character profile settings"/>
         <TextBlock Classes="SettingsSectionSub"

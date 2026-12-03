@@ -32,12 +32,12 @@ public static class AnsiPalette
     private static readonly uint[] s_xterm256 = BuildXterm256();
 
     // The 16 base colours as drawn: Default16, a scheme made for a kind of colour
-    // blindness, or the user's own (Settings → General). Replaced whole, never
+    // blindness, or the user's own (Settings → Display). Replaced whole, never
     // edited in place, so a repaint under way reads one consistent set.
     private static volatile uint[] s_base16 = (uint[])Default16.Clone();
 
     // The backdrop as drawn: StandardBackgroundArgb, or the user's Background colour
-    // (Settings → General) under any scheme but the standard one.
+    // (Settings → Display) under any scheme but the standard one.
     private static volatile uint s_background = StandardBackgroundArgb;
 
     // What a cell whose background is "default" is drawn in. The renderers fill the

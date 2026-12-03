@@ -319,6 +319,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
             AppServices.Current.Settings,
             AppServices.Current.GameData);
         Sections.Add(bbsSection);
+        Sections.Add(new DisplaySectionViewModel(_profile));
 
         // One shared combat-profile staging session, edited by the Combat, Health,
         // Spells and Party tabs (a profile spans them all). Created before those

@@ -8,7 +8,7 @@ using Xunit;
 
 namespace MudPlay.Tests;
 
-// The terminal-colour picker in Settings → General: five choices, the 16 colours of
+// The terminal-colour picker in Settings → Display: five choices, the 16 colours of
 // the one picked, and the user's own colours kept across a switch away and back.
 public sealed class TerminalColorsEditorViewModelTests
 {
