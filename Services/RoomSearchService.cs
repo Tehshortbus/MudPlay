@@ -46,6 +46,11 @@ public sealed class RoomSearchService
     private static readonly Regex SummonedSpellRegex
         = new(@"Spell\s+#(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    // A record a summon chain names: "Textblock #5873", "Textblock(rndm) #5839",
+    // "Spell #5703", "Monster #755".
+    private static readonly Regex ChainRefRegex
+        = new(@"(Textblock|Spell|Monster)(?:\([^)]*\))?\s+#(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     private readonly RoomGraphManager _graph;
     private readonly GameDataCache _gameData;
     private readonly BfsMapper _bfs;
@@ -627,9 +632,82 @@ public sealed class RoomSearchService
             }
         }
 
+        PlaceThroughSummonChains(doc, placed, seen);
+
         _questKillRoomsCache = placed.ToDictionary(
             kv => kv.Key, kv => (IReadOnlyList<RoomKey>)kv.Value);
         return _questKillRoomsCache;
+    }
+
+    // A monster still unplaced is summoned by a textblock (a room command's, often
+    // through a random table) or by a spell a monster casts. The textblock's Called
+    // From and the spell's Casted By lead on to the room the command is typed in, or
+    // to the monster that casts it, whose own room stands in. Repeated while it places
+    // more, so a caster placed by this pass places what it summons on the next.
+    private void PlaceThroughSummonChains(GameTable? monsters,
+        Dictionary<int, List<RoomKey>> placed, Dictionary<int, HashSet<RoomKey>> seen)
+    {
+        if (monsters is null) return;
+        Dictionary<int, string> calledFrom = RefsByNumber("TBInfo", "Called From");
+        Dictionary<int, string> castBy = RefsByNumber("Spells", "Casted By");
+
+        var unplaced = new List<(int Id, string Text)>();
+        foreach (GameRow row in monsters.Rows)
+            if (TryInt(row, "Number", out int id) && !placed.ContainsKey(id)
+                && row.TryGetProperty("Summoned By", out GameValue sb) && sb.ValueKind == JsonValueKind.String
+                && sb.GetString() is { Length: > 0 } text)
+                unplaced.Add((id, text));
+
+        for (bool more = true; more && unplaced.Count > 0;)
+        {
+            more = false;
+            for (int i = unplaced.Count - 1; i >= 0; i--)
+            {
+                List<RoomKey> rooms = ChainRooms(unplaced[i].Text, calledFrom, castBy, placed, new HashSet<string>(), 0);
+                if (rooms.Count == 0) continue;
+                foreach (RoomKey k in rooms) AddMonsterRoom(placed, seen, unplaced[i].Id, k);
+                unplaced.RemoveAt(i);
+                more = true;
+            }
+        }
+    }
+
+    private const int MaxSummonChainDepth = 6;
+
+    private static List<RoomKey> ChainRooms(string text, Dictionary<int, string> calledFrom,
+        Dictionary<int, string> castBy, Dictionary<int, List<RoomKey>> placed, HashSet<string> visited, int depth)
+    {
+        var rooms = new List<RoomKey>();
+        int at = 0;
+        while (RoomTokens.TryNext(text, ref at, out int mn, out int rn))
+            if (mn > 0 && rn > 0) rooms.Add(new RoomKey(mn, rn));
+        if (depth >= MaxSummonChainDepth) return rooms;
+        foreach (Match m in ChainRefRegex.Matches(text))
+        {
+            if (!int.TryParse(m.Groups[2].Value, out int n)) continue;
+            string kind = m.Groups[1].Value.ToLowerInvariant();
+            if (!visited.Add(kind + n)) continue;
+            if (kind == "monster")
+            {
+                if (placed.TryGetValue(n, out List<RoomKey>? casterRooms)) rooms.AddRange(casterRooms);
+            }
+            else if ((kind == "textblock" ? calledFrom : castBy).TryGetValue(n, out string? next))
+            {
+                rooms.AddRange(ChainRooms(next, calledFrom, castBy, placed, visited, depth + 1));
+            }
+        }
+        return rooms;
+    }
+
+    private Dictionary<int, string> RefsByNumber(string table, string column)
+    {
+        var refs = new Dictionary<int, string>();
+        if (_gameData.GetTable(table) is not { } doc) return refs;
+        foreach (GameRow row in doc.Rows)
+            if (TryInt(row, "Number", out int n) && row.TryGetProperty(column, out GameValue v)
+                && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } text)
+                refs[n] = text;
+        return refs;
     }
 
     private static bool TryInt(GameRow row, string property, out int value)

@@ -118,6 +118,7 @@ public static class QuestCrawler
         // in their own right. Dropped so they don't surface as standalone quests. See
         // DiscoverAlignmentHelperFlags.
         HashSet<int> helperFlags = DiscoverAlignmentHelperFlags(rawChains);
+        helperFlags.UnionWith(DiscoverQuestMarkerFlags(rawChains));
 
         var quests = new List<CrawledQuest>();
         foreach (IGrouping<int, ParsedChain> flagGroup in chains.GroupBy(c => c.Flag).OrderBy(g => g.Key))
@@ -135,7 +136,66 @@ public static class QuestCrawler
             else
                 quests.Add(CrawlSinglePart(flag, flagChains, classId, classRestrict, raceRestrict, classLevels, align));
         }
+
+        // Pass 7: the flags that keep each quest from being started (DiscoverStartLocks).
+        IReadOnlyDictionary<int, IReadOnlyList<int>> startLocks = DiscoverStartLocks(rawChains);
+        for (int i = 0; i < quests.Count; i++)
+            if (startLocks.TryGetValue(quests[i].Flag, out IReadOnlyList<int>? locks))
+                quests[i] = quests[i] with { LockedBy = locks };
         return quests;
+    }
+
+    // The flags whose holder can never start a quest. A quest starts at the lowest value
+    // any line gives its flag; when every such line carries `failability X` (it fails for
+    // a character who has X, GAME_MECHANICS "Textblock directives — the Stock
+    // interpreter's list"), a character holding
+    // X can't start it. The alignment ladders are written this way: each path's opening
+    // line fails on the other two paths' flags (Good 126 on 127 and 128, TBInfo #325).
+    // A flag the quest's own lines grant is left out, so a step of the quest can never
+    // lock the quest it belongs to.
+    private static Dictionary<int, IReadOnlyList<int>> DiscoverStartLocks(IReadOnlyList<string> rawChains)
+    {
+        var grants = new List<(Dictionary<int, int> Gives, HashSet<int> Fails, HashSet<int> Granted)>();
+        foreach (string raw in rawChains)
+        {
+            var gives = new Dictionary<int, int>();
+            var fails = new HashSet<int>();
+            var granted = new HashSet<int>();
+            foreach (string segment in raw.Split(':'))
+            {
+                string[] p = segment.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length < 2 || !int.TryParse(p[1], out int ability)) continue;
+                switch (p[0].ToLowerInvariant())
+                {
+                    case "giveability":
+                        granted.Add(ability);
+                        if (p.Length >= 3 && int.TryParse(p[2], out int value) && value > 0) gives[ability] = value;
+                        break;
+                    case "addability": granted.Add(ability); break;
+                    case "failability": fails.Add(ability); break;
+                }
+            }
+            if (gives.Count > 0) grants.Add((gives, fails, granted));
+        }
+
+        var result = new Dictionary<int, IReadOnlyList<int>>();
+        foreach (int flag in grants.SelectMany(g => g.Gives.Keys).Distinct())
+        {
+            var own = grants.Where(g => g.Gives.ContainsKey(flag)).ToList();
+            int start = own.Min(g => g.Gives[flag]);
+            HashSet<int>? common = null;
+            foreach ((Dictionary<int, int> gives, HashSet<int> fails, _) in own)
+            {
+                if (gives[flag] != start) continue;
+                if (common is null) common = new HashSet<int>(fails);
+                else common.IntersectWith(fails);
+            }
+            if (common is null) continue;
+            HashSet<int> ownGrants = own.SelectMany(g => g.Granted).ToHashSet();
+            List<int> locks = common.Where(x => x != flag && !ownGrants.Contains(x)).OrderBy(x => x).ToList();
+            if (locks.Count > 0) result[flag] = locks;
+        }
+        return result;
     }
 
     // A flag is class-restricted only when *every real* giveability chain that grants it
@@ -303,6 +363,61 @@ public static class QuestCrawler
             if (Array.IndexOf(AlignmentFlags, flag) < 0 && grantGatedOnAlignment.GetValueOrDefault(flag) == total)
                 helpers.Add(flag);
         return helpers;
+    }
+
+    // A flag another quest sets and reads back as one of its own steps, never a quest of
+    // its own (GAME_MECHANICS "Quest-flag values"): every line that grants it checks or
+    // tests that quest's flag, and another line checks both. Anomaly's quest 3000 grants
+    // 3004 / 3005 / 3007 at its step 16 (`checkability 3000 15:testability 3000 16:
+    // giveability 3004 1`, TBInfo #11754) and asks for all three to move on to 17 (#11728).
+    // Read off the 2026-12-02 sets, this catches the eight markers of Anomaly's quest
+    // 3000 and nothing on Paradigm or Stock.
+    private static HashSet<int> DiscoverQuestMarkerFlags(IEnumerable<string> rawChains)
+    {
+        var lines = new List<(HashSet<int> Gives, HashSet<int> Checks)>();
+        foreach (string raw in rawChains)
+        {
+            var gives = new HashSet<int>();
+            var checks = new HashSet<int>();
+            foreach (string segment in raw.Split(':'))
+            {
+                string[] p = segment.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length < 2 || !int.TryParse(p[1], out int ability)) continue;
+                switch (p[0].ToLowerInvariant())
+                {
+                    case "giveability" when p.Length >= 3 && int.TryParse(p[2], out int value) && value > 0:
+                        gives.Add(ability);
+                        break;
+                    case "checkability" or "testability":
+                        checks.Add(ability);
+                        break;
+                }
+            }
+            lines.Add((gives, checks));
+        }
+
+        HashSet<int> granted = lines.SelectMany(l => l.Gives).ToHashSet();
+        var markers = new HashSet<int>();
+        foreach (int flag in granted)
+        {
+            HashSet<int>? parents = null;
+            foreach ((HashSet<int> gives, HashSet<int> checks) in lines)
+            {
+                if (!gives.Contains(flag)) continue;
+                if (parents is null) parents = new HashSet<int>(checks);
+                else parents.IntersectWith(checks);
+            }
+            if (parents is null) continue;
+            parents.Remove(flag);
+            foreach (int parent in parents)
+                if (granted.Contains(parent)
+                    && lines.Any(l => !l.Gives.Contains(flag) && l.Checks.Contains(parent) && l.Checks.Contains(flag)))
+                {
+                    markers.Add(flag);
+                    break;
+                }
+        }
+        return markers;
     }
 
     // The tier ladder of every multi-part flag, read from its progress gates. A flag's

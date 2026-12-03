@@ -19,7 +19,7 @@ namespace MudPlay.Views;
 // wraps) and http/https URLs become
 // underlined LinkRuns that open in the OS default browser via ShellLaunch.OpenUrl.
 // Bind MessageProperty in XAML instead of Text; the handler rebuilds the inlines
-// whenever the text changes. Mirrors the CharacterWorkshop QuestStepInlines pattern.
+// whenever the text changes.
 public static class ConversationMessageInlines
 {
     public static readonly AttachedProperty<string?> MessageProperty =

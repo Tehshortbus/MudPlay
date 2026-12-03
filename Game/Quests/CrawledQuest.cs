@@ -113,4 +113,8 @@ public sealed record CrawledQuest(
     // be told from "not started": the flag tops out at value 0 (Perfect Stealth 186(0)),
     // or nothing sets it absolutely. A null CompleteValue is never auto-marked; the Quest
     // editor's per-quest override is where the user supplies one (or corrects a miss).
-    int? CompleteValue = null);
+    int? CompleteValue = null,
+    // The flags whose holder can never start this quest (QuestCrawler.DiscoverStartLocks):
+    // each of the other alignment paths' flags for an alignment ladder. Null when nothing
+    // locks it.
+    IReadOnlyList<int>? LockedBy = null);

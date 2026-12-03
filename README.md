@@ -1,14 +1,14 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.209.18**
+> **Version 3.210.0**
 >
-> - Loop lap count, last and average lap carry on through a bank, sell or training trip
-> - Auto-train keeps the loop running until the money and the way to the trainer check out
-> - A lap wait holds on every lap, a first lap joined partway round included
-> - Session Stats resets start the current lap over, and lap waits read the same clock
-> - Delay and the lap wait sit side by side in the waypoint and loop editors, each explained
-> - Settings Auto-Trainer tab scrolls again
+> - Quest Status tab redesigned: a quest list with step progress and the next step, a detail pane, and a summary header
+> - Quests sort onto Available, Not yet, Locked out and Done shelves, each saying why
+> - Once your quest flags show an alignment path started, the other two paths read Locked out
+> - Quest step rooms show by name with how far away they are; needed and gained items show as chips
+> - Kill steps link a room for monsters that only appear when something summons them
+> - Flags a quest sets mid-way, and passes an NPC hands out, no longer show as quests
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
