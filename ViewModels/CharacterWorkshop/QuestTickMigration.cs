@@ -9,7 +9,8 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // Moves a character's saved quest-step ticks onto the steps they were made on, once each
 // time the drafted checklists changed shape: first their kill lines, then their gather
 // lines (fetching an item a later step needs) and each tier ending with its reward
-// hand-in, which moves that line onto the tier before. A tick is kept as the number of
+// hand-in, which moves that line onto the tier before, then the asks an NPC's keyword
+// block names straight, which give a line to a step that had none. A tick is kept as the number of
 // its checkbox on its tier's card, and a line drafted ahead of a ticked step pushes that
 // step down; left alone, every later tick would sit too early and the last would fall
 // off, and a moved hand-in's tick would land on another step.
@@ -21,8 +22,8 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 internal static class QuestTickMigration
 {
     // The drafted checklists' current shape: 1 = with gather lines, tiers ending on
-    // their reward hand-in.
-    public const int CurrentDraftRevision = 1;
+    // their reward hand-in; 2 = with the asks an NPC's keyword block names straight.
+    public const int CurrentDraftRevision = 2;
 
     // resolve gives a quest's definition by flag and step; itemSources / itemDrops are
     // the indexes the Quest tab drafts with, so the gather lines are numbered as it shows
@@ -60,7 +61,7 @@ internal static class QuestTickMigration
 
             // Ticks from before the kill lines map straight onto today's draft.
             IReadOnlyDictionary<(int Step, int Index), (int Step, int Index)> moves =
-                QuestTextFormatter.CheckboxMoves(gameData, flag, beforeKillSteps, itemSources, itemDrops);
+                QuestTextFormatter.CheckboxMoves(gameData, flag, beforeKillSteps, profile.QuestDraftRevision, itemSources, itemDrops);
             var placed = new Dictionary<int, List<int>>();
             var touched = new HashSet<int>();
             foreach (QuestProgress progress in log.Where(p => p.Flag == flag && p.CheckedSteps is { Count: > 0 }).ToList())

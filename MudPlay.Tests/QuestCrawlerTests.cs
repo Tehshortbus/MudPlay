@@ -640,6 +640,21 @@ public sealed class QuestCrawlerTests : IDisposable
         Assert.True(q.AwardsAbility);
     }
 
+    // Anomaly's NagaQuest (220): no keeper, no stat, only exp. The flag marks the quest
+    // done and is no skill, so the exp is the reward, not "NagaQuest".
+    [Fact]
+    public void Crawl_SinglePartWhoseFlagIsOnlyAMarker_AwardsNoAbility()
+    {
+        IReadOnlyList<CrawledQuest> quests = QuestCrawler.Crawl(
+            CacheWithTbInfo("checkitem 4439 12838:takeitem 4439:addexp 10000000:giveability 220 1"), classId: null);
+
+        CrawledQuest q = Assert.Single(quests);
+        Assert.Empty(q.AwardItems);
+        Assert.Empty(q.Bonuses);
+        Assert.False(q.AwardsAbility);
+        Assert.Equal(10_000_000, q.ExpAward);
+    }
+
     [Fact]
     public void Crawl_SinglePartWithKeeper_DoesNotAwardAbility()
     {

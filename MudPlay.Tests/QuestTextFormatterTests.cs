@@ -441,8 +441,8 @@ public sealed class QuestTextFormatterTests
         Assert.Equal("(9/1259) `ask old man phoenix`",
             QuestTextFormatter.StepOrNull(NoSet, MakeStep(1, "ask old man phoenix", "Room 9/1259")));
     }
-    // A drafted step's item notes become chips on the step card: what it needs on hand
-    // and what it hands over; any other note stays prose.
+    // A drafted step's item notes become chips on the step card: what it needs on hand,
+    // what it hands over and the chest an item comes out of; any other note stays prose.
     [Fact]
     public void SplitItemNotes_PicksOutWhatAStepNeedsAndGives()
     {
@@ -450,6 +450,8 @@ public sealed class QuestTextFormatterTests
             [("gleaming shard", QuestStepLinkKind.Needs), ("(sold at Dwarven Tavern)", QuestStepLinkKind.None),
              ("gleaming dagger", QuestStepLinkKind.Gets)],
             QuestTextFormatter.SplitItemNotes("(gleaming shard required) (sold at Dwarven Tavern) (get gleaming dagger)"));
+        Assert.Equal([("obtain milkstone crystal", QuestStepLinkKind.None), ("iron-banded chest", QuestStepLinkKind.From)],
+            QuestTextFormatter.SplitItemNotes("obtain milkstone crystal (from iron-banded chest)"));
         Assert.Equal([("kill orc captain", QuestStepLinkKind.None)], QuestTextFormatter.SplitItemNotes("kill orc captain"));
     }
     // A quest whose hand-in gives each class its own item, as Good 4's cloak does
@@ -507,5 +509,61 @@ public sealed class QuestTextFormatterTests
 
         Assert.Equal("[] `ask annora foe` (get cape)", QuestTextFormatter.WithRewards(cache, q, "[] `ask annora foe`"));
         Assert.Equal("[] `ask markus foe`", QuestTextFormatter.WithRewards(cache, q, "[] `ask markus foe`"));
+    }
+
+    // An item chip opens the record of the item the step means. Two items can share a
+    // name (Anomaly's two naga tails): the quest's own is the one its steps take, and a
+    // name the quest doesn't use goes to the one in the game.
+    [Fact]
+    public void AnItemName_IsTheQuestsOwnItem_ElseTheOneInTheGame()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-questtext-tests-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "alpha");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 1, "Called From": "Room 1/1", "Action": "proof:checkitem 21 9:takeitem 21:giveability 70 1" } ]
+            """);
+        File.WriteAllText(Path.Combine(dir, "Items.json"), """
+            [ { "Number": 20, "Name": "naga tail", "In Game": 1 }, { "Number": 21, "Name": "naga tail", "In Game": 1 },
+              { "Number": 30, "Name": "iron-banded chest", "In Game": 0 }, { "Number": 31, "Name": "iron-banded chest", "In Game": 1 } ]
+            """);
+        GameDataCache cache = new(root);
+        cache.SwitchSet("alpha");
+        CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 70);
+
+        Assert.Equal(21, QuestTextFormatter.ItemNumbers(cache, q)["Naga Tail"]);
+        Assert.Equal(20, QuestTextFormatter.ItemNumber(cache, "naga tail"));
+        Assert.Equal(31, QuestTextFormatter.ItemNumber(cache, " iron-banded chest"));
+        Assert.Null(QuestTextFormatter.ItemNumber(cache, "milkstone crystal"));
+    }
+
+    // A gather line's "(from …)" chest opens the chest the item comes out of, not
+    // another item of the same name.
+    [Fact]
+    public void TheChestAnItemComesFrom_IsTheChestThatHoldsIt()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-questtext-tests-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "alpha");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 1, "Called From": "Room 1/1", "Action": "crystal:checkitem 40 9:giveability 71 1" },
+              { "Number": 500, "Called From": "Spell #200", "Action": "giveitem 40\n" } ]
+            """);
+        File.WriteAllText(Path.Combine(dir, "Spells.json"), """[ { "Number": 200, "Name": "open chest", "Abil-0": 148, "AbilVal-0": 500 } ]""");
+        File.WriteAllText(Path.Combine(dir, "Items.json"), """
+            [ { "Number": 30, "Name": "iron-banded chest", "In Game": 1 },
+              { "Number": 33, "Name": "iron-banded chest", "In Game": 1, "ItemType": 8, "Abil-0": 43, "AbilVal-0": 200 },
+              { "Number": 40, "Name": "milkstone crystal", "In Game": 1 } ]
+            """);
+        GameDataCache cache = new(root);
+        cache.SwitchSet("alpha");
+        TBInfoStore tb = new(cache);
+        tb.OnActiveSetChanged(cache.ActiveSet);
+        var sources = new ItemSourceIndex(cache, tb);
+        CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 71);
+
+        Assert.Contains("[] obtain milkstone crystal (from iron-banded chest)", QuestTextFormatter.StepLines(cache, q, itemSources: sources));
+        Assert.Equal(33, QuestTextFormatter.ItemNumbers(cache, q, sources)["iron-banded chest"]);
+        Assert.Equal(30, QuestTextFormatter.ItemNumber(cache, "iron-banded chest"));
     }
 }

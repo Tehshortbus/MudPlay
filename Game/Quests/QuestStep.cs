@@ -31,6 +31,10 @@ namespace MudPlay.Game.Quests;
 //     "turn in orc-head"); null otherwise.
 //   ClassId — the class the line's `class N` guard admits; null when it has none. A
 //     per-class hand-in (Good 4's cloak, one line per class) is one step per class.
+//   StraightAskFrom — for an ask Command read off an NPC keyword block that names the
+//     step's own textblock with no block between, the step's Called-From before the
+//     ask re-anchored it; null otherwise. Drafts before that ask was read had no
+//     command there, so the step-tick migration rebuilds their lines from it.
 public sealed record QuestStep(
     int Order,
     string? Command,
@@ -41,4 +45,5 @@ public sealed record QuestStep(
     bool Gathers = false,
     IReadOnlyList<int>? Droppers = null,
     string? Note = null,
-    int? ClassId = null);
+    int? ClassId = null,
+    string? StraightAskFrom = null);
