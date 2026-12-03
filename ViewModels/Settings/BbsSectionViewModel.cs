@@ -1227,8 +1227,8 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         : _stagedCredentials.TryGetValue(bbsName, out StagedCredentials? staged) ? staged.OwnLogonSteps
         : _profile.Current?.BbsCredentials?.GetValueOrDefault(bbsName)?.LogonSteps;
 
-    // The board's logon steps. A board with none saved shows the setup its realm's
-    // game data calls for, so typing a username and password and pressing OK is all
+    // The board's logon steps. A board with none saved shows its own setup when it
+    // is a built-in board, else the setup its realm's game data calls for, so typing a username and password and pressing OK is all
     // the login needs; steps the client filled in itself show as connect will walk
     // them for the loaded character's realm. Callers suppress dirtying.
     private void ShowBoardLogonSteps(BbsProfile board)
@@ -1240,11 +1240,11 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
                 LogonSteps.Add(MenuStepEditorViewModel.FromModel(step, LogonStepsChanged));
             _autoFilledSetup = BuiltInBbses.AutoFilled(board);
             if (_autoFilledSetup is not null)
-                FillSetupWhereBlank(BuiltInBbses.ForInstalledSet(RealmSetFor(board, board.Name)), stepsOnly: true);
+                FillSetupWhereBlank(BuiltInBbses.ForInstalledBoard(board.Host, board.Port, RealmSetFor(board, board.Name)), stepsOnly: true);
         }
         else
         {
-            _autoFilledSetup = BuiltInBbses.ForGameDataSet(RealmSetFor(board, board.Name));
+            _autoFilledSetup = BuiltInBbses.ForBoard(board.Host, board.Port, RealmSetFor(board, board.Name));
             AddLogonSteps(_autoFilledSetup);
         }
     }
@@ -1601,7 +1601,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         PushToCache();
         Dirty();
         if (!_suppressDirty)
-            FillSetupWhereBlank(BuiltInBbses.ForInstalledSet(StoredRealmSet() ?? _globalSettings.Current.DefaultGameDataSet));
+            FillSetupWhereBlank(BuiltInBbses.ForInstalledBoard(Host, Port, StoredRealmSet() ?? _globalSettings.Current.DefaultGameDataSet));
     }
 
     // ----- Logon setups ---------------------------------------------------
@@ -1631,8 +1631,9 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     }
 
     // A game data set chosen for the realm fills in only what's blank: a host
-    // already typed, or logon steps the player set, stay as they are. Null (no
-    // data installed to go by) fills nothing.
+    // already typed, or logon steps the player set, stay as they are, and a board at a
+    // built-in board's host keeps that board's setup. Null (no data installed to go
+    // by) fills nothing.
     private void FillSetupWhereBlank(BuiltInBbses.Preset? setup, bool stepsOnly = false)
     {
         if (setup is null) return;
