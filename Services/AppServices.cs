@@ -16862,6 +16862,7 @@ public sealed class AppServices
     {
         Models.Settings.TerminalColorSettings? saved = Settings.Current.TerminalColors;
         Terminal.AnsiPalette.SetBaseColors(Terminal.AnsiColorSchemes.Resolve(saved?.Scheme, saved?.Colors));
+        Terminal.AnsiPalette.SetBackground(Terminal.AnsiColorSchemes.Background(saved?.Scheme, saved?.Background));
         string now = DescribeTerminalColors();
         if (now == _terminalColorsApplied) return;
         _terminalColorsApplied = now;
@@ -16869,10 +16870,19 @@ public sealed class AppServices
     }
 
     // The colour scheme in use, for the program log and the bug report: the scheme's
-    // name, and for Custom each colour the user changed.
+    // name, for Custom each colour the user changed, and the backdrop when it isn't
+    // black.
     public string DescribeTerminalColors()
     {
         Models.Settings.TerminalColorSettings? saved = Settings.Current.TerminalColors;
+        string background = Terminal.AnsiColorSchemes.Background(saved?.Scheme, saved?.Background) is { } bg and not 0
+            ? $", background {Terminal.AnsiColorSchemes.ToHex(bg)}"
+            : string.Empty;
+        return DescribeTerminalColorScheme(saved) + background;
+    }
+
+    private static string DescribeTerminalColorScheme(Models.Settings.TerminalColorSettings? saved)
+    {
         Terminal.AnsiColorScheme scheme = Terminal.AnsiColorSchemes.Parse(saved?.Scheme);
         if (scheme != Terminal.AnsiColorScheme.Custom) return scheme.ToString();
         Dictionary<int, string>? changed =

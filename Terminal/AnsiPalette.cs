@@ -21,10 +21,9 @@ public static class AnsiPalette
         0xFF0000FF, 0xFFFF00FF, 0xFF00FFFF, 0xFFFFFFFF,
     };
 
-    // Color used when a cell's background is "default". The terminal's own
-    // backdrop: it stays black whatever the 16 colours are set to, so a cell that
-    // names black as its background can still be told from an untouched one.
-    public const uint DefaultBackgroundArgb = 0xFF000000;
+    // The terminal's backdrop under the standard colours: black, whatever the 16
+    // colours are set to.
+    public const uint StandardBackgroundArgb = 0xFF000000;
 
     // How many colours the user can set: the 16 base ANSI colours.
     public const int BaseColorCount = 16;
@@ -37,7 +36,16 @@ public static class AnsiPalette
     // edited in place, so a repaint under way reads one consistent set.
     private static volatile uint[] s_base16 = (uint[])Default16.Clone();
 
-    // Raised after SetBaseColors changed what is drawn. The views repaint on it.
+    // The backdrop as drawn: StandardBackgroundArgb, or the user's Background colour
+    // (Settings → General) under any scheme but the standard one.
+    private static volatile uint s_background = StandardBackgroundArgb;
+
+    // What a cell whose background is "default" is drawn in. The renderers fill the
+    // whole surface with it first, so a cell in it needs no fill of its own.
+    public static uint BackgroundArgb => s_background;
+
+    // Raised after SetBaseColors or SetBackground changed what is drawn. The views
+    // repaint on it.
     public static event Action? Changed;
 
     // Set the 16 base colours as drawn (null for the standard set): a colour scheme
@@ -53,6 +61,15 @@ public static class AnsiPalette
 
         if (next.AsSpan().SequenceEqual(s_base16)) return;
         s_base16 = next;
+        Changed?.Invoke();
+    }
+
+    // Set the backdrop (null for the standard black).
+    public static void SetBackground(uint? rgb)
+    {
+        uint next = rgb is { } c ? 0xFF000000u | c : StandardBackgroundArgb;
+        if (next == s_background) return;
+        s_background = next;
         Changed?.Invoke();
     }
 
@@ -78,15 +95,23 @@ public static class AnsiPalette
             _ => s_base16[7],
         };
 
-    // Map a logical background color to its ARGB value.
-    public static uint ResolveBackground(TerminalColor color) =>
-        color.Kind switch
+    // Map a logical background color to its ARGB value. Once the backdrop is set to
+    // a colour of the user's own, a background the game names as black (SGR 40) is
+    // drawn in it too: boards paint black on purpose as often as they leave the
+    // default, and those blocks would stand out on any other backdrop. Black text
+    // (SGR 30) still takes colour 0.
+    public static uint ResolveBackground(TerminalColor color)
+    {
+        uint backdrop = s_background;
+        return color.Kind switch
         {
-            ColorKind.Default => DefaultBackgroundArgb,
+            ColorKind.Default => backdrop,
+            ColorKind.Indexed when (color.Value & 0xFF) == 0 && backdrop != StandardBackgroundArgb => backdrop,
             ColorKind.Indexed => Indexed256((int)color.Value),
             ColorKind.Rgb     => 0xFF000000u | color.Value,
-            _ => DefaultBackgroundArgb,
+            _ => backdrop,
         };
+    }
 
     private static uint ResolveIndexedForeground(int idx, bool bold)
     {

@@ -5060,7 +5060,9 @@ With a real font selected (JetBrains Mono or a system font, not MX437), the zoom
 
 **Default:** Default (the standard colours).
 **Available options:** **Default**, **Deuteranopia**, **Protanopia**, **Tritanopia**, **Custom**.
-**What it does:** Chooses how the 16 colours the game uses are drawn in the terminal and in the Backscroll window. The list under the choices shows all 16 as the choice draws them, each with a sample of text on the terminal's black.
+**What it does:** Chooses how the 16 colours the game uses are drawn in the terminal and in the Backscroll window. It also sets the **Background** the terminal is drawn on. The list under the choices shows all 16 as the choice draws them, each with a sample of text on that background.
+
+- **Background** is always black under **Default**. Under any other choice, click its swatch to pick a colour; **Reset** puts it back to black. A background the game paints black on purpose is drawn in your colour too, so a board's black blocks don't stand out on it; black text stays black.
 
 - **Default** draws them as the terminal always has.
 - **Deuteranopia** and **Protanopia** are for the two kinds of red-green colour blindness (green-weak and red-weak). Under the standard colours green and yellow are close to the same for both, and for protanopia red is very dim.
@@ -5070,7 +5072,7 @@ With a real font selected (JetBrains Mono or a system font, not MX437), the zoom
 Each of the three made choices keeps every colour near its usual hue, so red is still a red to anyone looking over your shoulder, and moves its shade and brightness until the 16 are as far apart as they will go for that kind of colour blindness. Every colour is also kept bright enough to read on black, which the standard dark blue is not.
 
 **When you might change it:** You can't tell two of the game's colours apart, or one of them is too dim for you to read.
-**Important notes:** This is a **Global-tier** setting: it changes the colours for every character on the install. It takes effect when you press **Apply** or **OK**, and the terminal repaints at once. Your own colours are kept while another choice is picked, so going back to Custom finds them as you left them. Only how a colour **looks** changes. Everything the client reads from the game's colours (room names, a modified stat on `stat`, emotes) goes by which colour the game sent, not by how it is drawn, so nothing else behaves differently. The colours above the base 16 and the terminal's black background are not changed.
+**Important notes:** This is a **Global-tier** setting: it changes the colours for every character on the install. It takes effect when you press **Apply** or **OK**, and the terminal repaints at once. Your own colours, and your background, are kept while another choice is picked, so going back finds them as you left them. Only how a colour **looks** changes. Everything the client reads from the game's colours (room names, a modified stat on `stat`, emotes) goes by which colour the game sent, not by how it is drawn, so nothing else behaves differently. The colours above the base 16 are not changed, and under Default neither is the black background.
 
 ### Default task
 

@@ -126,4 +126,34 @@ public sealed class TerminalColorsEditorViewModelTests
         Assert.Equal(new Dictionary<int, string> { [1] = "#D55E00" }, vm.ToSettings()!.Colors);
         Assert.Null(vm.ToSettings()!.Scheme);
     }
+
+    // The backdrop is black and fixed under Default; under any other choice the user
+    // sets it (user, 2026-12-03), and it is kept across a switch back to Default.
+    [Fact]
+    public void TheBackground_IsFixedUnderDefault_AndTheUsersOwnElsewhere_KeptAcrossASwitch()
+    {
+        TerminalColorsEditorViewModel vm = New();
+        Assert.False(vm.CanEditBackground);
+        Assert.Equal(Colors.Black, vm.BackgroundColor);
+
+        vm.IsStandard = false;
+        vm.IsTritanopia = true;
+        Assert.True(vm.CanEditBackground);
+        vm.BackgroundColor = Color.FromRgb(0x10, 0x20, 0x30);
+        Assert.Equal("#102030", vm.ToSettings()!.Background);
+        Assert.All(vm.NormalRows.Concat(vm.BrightRows),
+            r => Assert.Equal(Color.FromRgb(0x10, 0x20, 0x30), ((ISolidColorBrush)r.SampleBackground).Color));
+
+        vm.IsTritanopia = false;
+        vm.IsStandard = true;
+        Assert.Equal(Colors.Black, vm.BackgroundColor);       // Default draws black
+        Assert.Equal("#102030", vm.ToSettings()!.Background); // but the user's colour is kept
+
+        TerminalColorsEditorViewModel reopened = New(vm.ToSettings());
+        reopened.IsStandard = false;
+        reopened.IsCustom = true;
+        Assert.Equal(Color.FromRgb(0x10, 0x20, 0x30), reopened.BackgroundColor);
+        reopened.ResetBackgroundCommand.Execute(null);
+        Assert.Null(reopened.ToSettings()!.Background);
+    }
 }
