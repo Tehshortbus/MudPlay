@@ -248,20 +248,6 @@ public sealed class QuestFlagSyncTests
     public void TryParseParadigmLine_RejectsNonReplies(string line)
         => Assert.False(QuestFlagProbe.TryParseParadigmLine(line, out _, out _));
 
-    // ----- QuestFlagProbe.IsAbilityRow -----
-
-    // Every row of an abil reply is the probe's own, the ones that give no quest value
-    // included, so none is staged as a line the client has never seen.
-    [Theory]
-    [InlineData("granted: DaoLordQuest(134)          0007", true)]
-    [InlineData("worn:    ManaRegen(145)             0350", true)]
-    [InlineData("spells:  ManaRegen(145)             -063", true)]
-    [InlineData("GoodQuest(126)             8", true)]
-    [InlineData("The seeress gazes into your eyes.", false)]
-    [InlineData("[HP=324/MA=57]:abil 126", false)]
-    public void IsAbilityRow_TakesEveryRowOfAnAbilReply(string line, bool expected)
-        => Assert.Equal(expected, QuestFlagProbe.IsAbilityRow(line));
-
     // ----- QuestFlagCompletion.ResolveNewlyComplete -----
 
     private static QuestFlagCompletion.Target T(int flag, int step, int? complete)

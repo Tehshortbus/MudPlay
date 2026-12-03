@@ -107,7 +107,7 @@ public sealed class QuestKillHooksTests : IDisposable
         Assert.Equal(new[]
         {
             "[] (1/100) `begin`",
-            "[] (9/69) kill Troll Chief (troll tusk)",
+            "[] (9/69) kill Troll Chief (get troll tusk)",
             "[] (1/101) (troll tusk required) `return`",
         }, QuestTextFormatter.StepLines(cache, QuestCrawler.Crawl(cache, null).Single(q => q.Flag == 177), rooms));
     }

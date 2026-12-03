@@ -398,7 +398,7 @@ How to keep it current:
 
 ### BenignChatterMatcherTests.cs
 - Covers: Game/BenignChatterMatcher
-- Checks: known chatter shapes (departures, disconnects, also-here, the suicide-password block, the 2026-10-08 export families) are benign; player look headers; look-alike and genuine spell lines are left alone; gear swaps only for known players.
+- Checks: known chatter shapes (departures, disconnects, also-here, the suicide-password block, the 2026-10-08 export families, an `abil` reply's rows bare and under `granted:` / `worn:` / `spells:`) are benign; player look headers; look-alike and genuine spell lines are left alone; gear swaps only for known players.
 - Why: the unrecognized-line review queue (MessageCandidateWatcher) must drop noise without swallowing real spell lines.
 
 ### BfsMapperTests.cs
@@ -3367,7 +3367,7 @@ How to keep it current:
 
 ### QuestFlagSyncTests.cs
 - Covers: Game/Quests/QuestFlagProbe, QuestFlagCompletion, QuestFlagSyncManager.UpdateNowAsync
-- Checks: Stock bulk and Paradigm line parsers; feed-based automatic probes preserve Anomaly `granted` values over `worn` / `spells` for flags 32, 57, 186 and 187 (including granted zero), read nothing when no grant row arrives, and keep Stock bulk reads intact; a bare listing during a probe uses only character-owned sections; newly-complete resolution (thresholds, tiers, one-way); flags to query; progress values; the sync's own read off the feed marks a quest whose granted row has reached its complete value and not one only gear and a spell carry past it; every row of an `abil` reply, whatever its source, is known as the probe's own (so a quest run's reads are not staged as unrecognized lines).
+- Checks: Stock bulk and Paradigm line parsers; feed-based automatic probes preserve Anomaly `granted` values over `worn` / `spells` for flags 32, 57, 186 and 187 (including granted zero), read nothing when no grant row arrives, and keep Stock bulk reads intact; a bare listing during a probe uses only character-owned sections; newly-complete resolution (thresholds, tiers, one-way); flags to query; progress values; the sync's own read off the feed marks a quest whose granted row has reached its complete value and not one only gear and a spell carry past it.
 - Why: report paradigm-20260925-122911.
 
 ### QuestFlagWalkthroughTests.cs

@@ -5589,9 +5589,6 @@ public sealed partial class AppServices
                 || Game.PartyManager.IsRosterRow(text)
                 || Game.StatParser.IsStatScreenLine(text)
                 || Game.Spells.SpellListParser.IsSpellListLine(text)
-                // An `abil` reply's rows, which the quest-flag probe and readout read
-                // themselves; a quest run asks at every step.
-                || Game.Quests.QuestFlagProbe.IsAbilityRow(text)
                 // The full-'i' inventory dump: its "You are carrying …" anchor plus every
                 // word-wrapped continuation row (items / keys / wealth), which InventoryManager
                 // consumes as a gated block with no per-row router pattern. Anchor by prefix

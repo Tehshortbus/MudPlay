@@ -160,13 +160,6 @@ public sealed partial class QuestFlagProbe : IDisposable
             && int.TryParse(m.Groups["value"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
     }
 
-    // A row of an `abil` reply, whatever source it names (granted, worn, spells) or none.
-    // The probe and the readout take these off the wire themselves and register no router
-    // pattern, so this is how the rest of the client knows such a row is not a line it
-    // has never seen: a quest run reads a flag at every step, and each value is a new row.
-    public static bool IsAbilityRow(string line) =>
-        !string.IsNullOrWhiteSpace(line) && ParadigmLine().IsMatch(line);
-
     public void Dispose()
     {
         if (_disposed) return;
