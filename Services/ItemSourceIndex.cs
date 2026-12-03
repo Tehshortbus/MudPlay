@@ -57,10 +57,12 @@ public enum ItemGiverKind { Monster, Room }
 // the line that draws the table (`pry coffin:checkitem 570:…:random 9379`); null when
 // none.
 //
-// CountedTakes is true when the line takes a quantity of an item (Anomaly's
-// `takeitems <item> <count>`, GAME_MECHANICS "Textblock directives — the Stock
-// interpreter's list"): the Requirement then lists every item it takes with its count
-// ("turn in wyvern hide ×35"), since the count is what the player has to gather.
+// CountedTakes is true when the line takes more than one of an item: Stock and Paradigm
+// write a quantity as the same `takeitem` repeated (35 of them for Trina's wyvernhide
+// tunic), Anomaly as one `takeitems <item> <count>` (GAME_MECHANICS "Textblock
+// directives — the Stock interpreter's list"). The Requirement then lists every item
+// it takes with its count ("turn in wyvern hide ×35"), since the count is what the
+// player has to gather.
 public readonly record struct ItemGiver(
     ItemGiverKind Kind, int Number, int Map, int Room, string Name, string Requirement,
     string Keyword, bool Deterministic, IReadOnlyList<int>? RefusalMessages = null,
@@ -334,7 +336,6 @@ public sealed class ItemSourceIndex
                 List<int>? countedChecks = null;
                 // Every item the line takes, in order, with how many; a plain takeitem is one.
                 var taken = new List<(int Item, int Count)>();
-                bool countedTakes = false;
                 int takeId = 0, takes = 0;
                 bool hasPrice = false, hasAbility = false, hasRandom = false;
                 bool plainExchange = true;
@@ -358,15 +359,14 @@ public sealed class ItemSourceIndex
                     {
                         takes++;
                         if (takeId == 0) takeId = ti;
-                        taken.Add((ti, 1));
+                        AddTaken(taken, ti, 1);
                     }
                     else if (TryArg(tok, "takeitems", out int tsi) && tsi > 0)
                     {
                         // Not counted in takes: a quantity is never the one-item swap a
                         // trade is, and takeitems isn't an exchange token anyway.
                         if (takeId == 0) takeId = tsi;
-                        taken.Add((tsi, Math.Max(1, SecondInt(tok))));
-                        countedTakes = true;
+                        AddTaken(taken, tsi, Math.Max(1, SecondInt(tok)));
                     }
                     else if (TryArg(tok, "checkitem", out int ci)) (checkedItems ??= new List<int>()).Add(ci);
                     else if (TryArg(tok, "checkitems", out int csi) && csi > 0) (countedChecks ??= new List<int>()).Add(csi);
@@ -378,6 +378,7 @@ public sealed class ItemSourceIndex
                     if (tok.Length > 0 && !isLineKeyword && !IsExchangeToken(tok)) plainExchange = false;
                 }
                 if (giveItems.Count == 0) continue;
+                bool countedTakes = taken.Exists(t => t.Count > 1);
                 // A counted check for an item the line doesn't take is a needed item like a
                 // plain check; one for an item it takes is the take's own check.
                 if (countedChecks is not null)
@@ -908,6 +909,14 @@ public sealed class ItemSourceIndex
         return message is not null
             && int.TryParse(message, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0
             ? n : null;
+    }
+
+    // One more of an item the line takes, folded into its running count.
+    private static void AddTaken(List<(int Item, int Count)> taken, int item, int count)
+    {
+        int at = taken.FindIndex(t => t.Item == item);
+        if (at < 0) taken.Add((item, count));
+        else taken[at] = (item, taken[at].Count + count);
     }
 
     // The second number of a directive ("takeitems 3222 35" → 35); 0 when there is none.

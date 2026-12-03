@@ -348,7 +348,7 @@ public sealed class ItemSourceIndexTests : IDisposable
         Assert.Equal(40, elder.TradeItemId);
     }
 
-    // How the game counts an item taken twice isn't known, and a class, a level or
+    // An item taken twice is a quantity, not a one-item swap, and a class, a level or
     // a price is something else asked of the character.
     [Theory]
     [InlineData(43)]   // the same item taken twice
@@ -639,5 +639,17 @@ public sealed class ItemSourceIndexTests : IDisposable
         Assert.Equal("turn in dull gem", polish.Requirement);
         Assert.False(polish.CountedTakes);
         Assert.Contains(99, polish.RefusalMessages!);
+    }
+
+    // Stock and Paradigm write a quantity as the same `takeitem` repeated, the way
+    // Paradigm's Trina takes 35 wyvern hide; it reads like Anomaly's `takeitems`
+    // (user, 2026-12-03: those crafts work).
+    [Fact]
+    public void GiversOf_RepeatedTake_CountsLikeTakeitems()
+    {
+        ItemGiver spikes = Assert.Single(NewIndex(NewCache()).GiversOf(43));
+        Assert.True(spikes.CountedTakes);
+        Assert.StartsWith("turn in ", spikes.Requirement, StringComparison.Ordinal);
+        Assert.EndsWith(" ×2", spikes.Requirement, StringComparison.Ordinal);
     }
 }

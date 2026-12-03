@@ -1977,7 +1977,7 @@ How to keep it current:
 
 ### ItemSourceIndexTests.cs
 - Covers: Services/ItemSourceIndex
-- Checks: chests as containers; givers (turn-in, purchase, quest reward, chains, menus, plain trades); Anomaly's counted hand-ins (`checkitems` / `takeitems`: the requirement lists each item with its count, the give is no free sure one, a line led by `checkitems` takes its keyword from the menu, the refusal message is kept, a counted check of an item not taken is a needed item and one of an item taken is not); room commands; drops from summoned monsters; warm-ups running concurrently.
+- Checks: chests as containers; givers (turn-in, purchase, quest reward, chains, menus, plain trades); Anomaly's counted hand-ins (`checkitems` / `takeitems`: the requirement lists each item with its count, the give is no free sure one, a line led by `checkitems` takes its keyword from the menu, the refusal message is kept, a counted check of an item not taken is a needed item and one of an item taken is not; a `takeitem` repeated is counted the same way); room commands; drops from summoned monsters; warm-ups running concurrently.
 - Why: paradigm-20261006-095806, -20261008-175938, -20260911-010954; user, 2026-12-03 (Anomaly's crafting hand-ins read as free gives)
 
 ### ItemUseCastEffectTests.cs
