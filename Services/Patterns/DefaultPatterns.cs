@@ -773,8 +773,13 @@ public static class DefaultPatterns
         // can act on; some BBSes disable it but when it's on we use it.
         yield return new RegexPattern(KnownPatterns.PlayerHungUp,
             @"^(?<player>\w+) just hung up!!!\.?");
+        // Anomaly prints "<name> has rerolled and left the Realm." when a player deletes
+        // the character; it is a departure like any other, and PlayerRerolled reads it
+        // as the character being gone too.
         yield return new RegexPattern(KnownPatterns.PlayerExits,
-            @"^(?<player>\w+) just left the Realm\.");
+            @"^(?<player>\w+) (?:just|has rerolled and) left the Realm\.");
+        yield return new RegexPattern(KnownPatterns.PlayerRerolled,
+            @"^(?<player>\w+) has rerolled and left the Realm\.");
         yield return new RegexPattern(KnownPatterns.PlayerEnters,
             @"^(?<player>\w+) just entered the Realm\.");
         // Another player materialising in our room by teleport — a recall

@@ -3180,6 +3180,11 @@ How to keep it current:
 - Checks: look-back and look-on-arrival toggles; skips self (and party members on arrival); once per local day across both paths; looks by given name.
 - Why: a look-back loop between two clients.
 
+### PlayerRerollWatcherTests.cs
+- Covers: Game/PlayerRerollWatcher, PlayerDatabase.ForgetCharacter, LeaderboardSnapshotStore.RemoveHero, the `PlayerExits` / `PlayerRerolled` patterns, ChatRouter's realm event
+- Checks: Anomaly's `<Name> has rerolled and left the Realm.`, fed through ServerFeed, clears the character's class, race, alignment, title, gang and level and restarts its first-seen, while the relationship, account name, client version and the per-player settings (remote controls, invite, notes) stay and another player is untouched; the character leaves the toplist capture, which still reads as a cut-off window; the conversation says *rerolled and left the Realm* once; a plain departure clears nothing; the reroll is a departure for `PlayerExits` readers.
+- Why: a rerolled name comes back as a new character, so stored facts about the old one are wrong (user, 2026-12-03).
+
 ### PlayerSightingTrackerTests.cs
 - Covers: Game/PlayerSightingTracker, PartyState.HasMember
 - Checks: sightings keyed by given name; counted once per visit; an arrival suppresses the redisplay count; self, party members, non-players and synthetic re-fires skipped.

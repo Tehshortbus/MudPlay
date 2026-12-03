@@ -666,6 +666,30 @@ public sealed class PlayerDatabase
         return string.IsNullOrEmpty(given) ? null : given;
     }
 
+    // The character was deleted (Anomaly's reroll line), and the name may come back as
+    // another race and class: everything learned about the character goes, while how
+    // we stand with the person (relationship, PvP response), their account name, their
+    // client's version and the greet stamp stay. The customization layer (remote
+    // permissions, invite / join, notes, the @dupe lock) is untouched. Returns false
+    // when there is no record.
+    public bool ForgetCharacter(string nameOrGiven, DateTime nowUtc)
+    {
+        TakeInOutsideChanges();
+        if (string.IsNullOrWhiteSpace(nameOrGiven)) return false;
+        (string given, _) = PlayerObservation.SplitName(nameOrGiven);
+        if (string.IsNullOrEmpty(given)) return false;
+        if (!_observations.TryGetValue(given, out PlayerObservation? existing)) return false;
+        _observations[given] = new PlayerObservation(
+            existing.GivenName, string.Empty, Class: null, Race: null, Alignment: null, Title: null,
+            Gang: null, Role: null, FirstSeenUtc: nowUtc, LastSeenUtc: nowUtc,
+            LastGreetedUtc: existing.LastGreetedUtc, AccountName: existing.AccountName,
+            Version: existing.Version, VersionAt: existing.VersionAt,
+            Relationship: existing.Relationship, PvpResponse: existing.PvpResponse);
+        Rebuild();
+        SaveObservations();
+        return true;
+    }
+
     // Manually add a player record from the Game Data Browser → Players tab's
     // Add button. Differs from RecordObservation only in intent — same merge
     // semantics if the given-name already exists (overwrites Family, bumps

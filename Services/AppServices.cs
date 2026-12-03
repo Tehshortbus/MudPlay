@@ -1933,6 +1933,8 @@ public sealed class AppServices
     public Game.Combat.MonsterEntranceWatcher MonsterEntrances { get; private set; } = null!;
     // A monster's death read from its own death text, for a kill that paid us nothing.
     public Game.Combat.MonsterDeathLineWatcher MonsterDeathLines { get; private set; } = null!;
+    // Built with the leaderboard store; clears a rerolled character's records.
+    public Game.PlayerRerollWatcher PlayerRerolls { get; private set; } = null!;
 
     // Holds the movement stack for a short beat after each dead-reckoned dark-room
     // advance, so the game engine has time to reveal a hostile (its "strides in"
@@ -9215,6 +9217,7 @@ public sealed class AppServices
         Profile.BbsPinApplied += _ => Leaderboards.OnRealmChanged(ActiveRealmFolder());
         Tick.HeartbeatElapsed += () => Leaderboards.TakeInOutsideChanges();
         LeaderboardCapture = new Game.Leaderboard.LeaderboardCaptureTracker(Leaderboards, PromptScanner, Log);
+        PlayerRerolls = new Game.PlayerRerollWatcher(Router, Players, Leaderboards, log: Log);
         // The top list states each listed player's class outright; put it on the
         // records of the players we know. Off the capture, not the store's load: a
         // realm switch loads the list before the players, and the old realm's

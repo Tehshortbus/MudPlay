@@ -441,6 +441,8 @@ public static class KnownPatterns
     public const string PlayerDisconnects = "presence.player-disconnects";
     public const string PlayerHungUp      = "presence.player-hung-up";    // "X just hung up!!!" — clean logoff via in-game hangup command; some BBSes disable this line entirely
     public const string PlayerExits       = "presence.player-exits";
+    // Anomaly: "<name> has rerolled and left the Realm." The character is deleted; the name may come back as another.
+    public const string PlayerRerolled = "player.rerolled";
     public const string PlayerEnters      = "presence.player-enters";
     public const string RoomAlsoHere      = "presence.room-also-here";    // "Also here: A, B, and C." — per-room occupant list
     public const string PlayerTeleportsIn = "presence.player-teleports-in"; // "X appears in a blinding flash of light!" — another player materialising in our room (recall / party-splitting chime teleport)

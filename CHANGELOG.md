@@ -7,6 +7,7 @@
 - The game's `The gods tell you:` sysop messages show under SERVER
 - Anomaly's REALM FIRST boss-kill announcements show in the Conversation window (SERVER)
 - Anomaly's daily maintenance start and end show there too
+- Anomaly rerolls clear what was stored on that character and drop them from the toplist; relationship and settings stay
 - Those announcements are no longer read as the boss arriving and attacked
 
 ## 3.212.2

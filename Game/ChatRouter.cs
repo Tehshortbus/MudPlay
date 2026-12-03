@@ -201,6 +201,7 @@ public sealed partial class ChatRouter : IDisposable
         // window can render.
         SubscribeRealmEvent(router, KnownPatterns.PlayerEnters,       "entered the Realm");
         SubscribeRealmEvent(router, KnownPatterns.PlayerExits,        "left the Realm");
+        SubscribeRealmEvent(router, KnownPatterns.PlayerRerolled,     "rerolled and left the Realm");
         SubscribeRealmEvent(router, KnownPatterns.PlayerDisconnects,  "disconnected");
 
         // Paradigm server PvP announcements (kills and other "Server PvP
@@ -824,6 +825,11 @@ public sealed partial class ChatRouter : IDisposable
     {
         _subs.Add(router.Subscribe(patternId, result =>
         {
+            // A reroll is also a departure; its own event says so, once.
+            if (patternId == KnownPatterns.PlayerExits
+                && router.TryGetPattern(KnownPatterns.PlayerRerolled, out IMessagePattern reroll)
+                && reroll.TryMatch(result.Line, out _))
+                return;
             string? player = SafeGroup(result, 0);
             Raise(new ChatLogEntry(
                 result.Line.Timestamp,
