@@ -1977,8 +1977,8 @@ How to keep it current:
 
 ### ItemSourceIndexTests.cs
 - Covers: Services/ItemSourceIndex
-- Checks: chests as containers; givers (turn-in, purchase, quest reward, chains, menus, plain trades); room commands; drops from summoned monsters; warm-ups running concurrently.
-- Why: paradigm-20261006-095806, -20261008-175938, -20260911-010954
+- Checks: chests as containers; givers (turn-in, purchase, quest reward, chains, menus, plain trades); Anomaly's counted hand-ins (`checkitems` / `takeitems`: the requirement lists each item with its count, the give is no free sure one, a line led by `checkitems` takes its keyword from the menu, the refusal message is kept, a counted check of an item not taken is a needed item and one of an item taken is not); room commands; drops from summoned monsters; warm-ups running concurrently.
+- Why: paradigm-20261006-095806, -20261008-175938, -20260911-010954; user, 2026-12-03 (Anomaly's crafting hand-ins read as free gives)
 
 ### ItemUseCastEffectTests.cs
 - Covers: ItemMdbViewBuilder casts, ItemsSectionViewModel row builders
@@ -3372,8 +3372,8 @@ How to keep it current:
 
 ### QuestItemGatheringTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter.StepLines/StepEntries/PriorTierLine, QuestTickMigration
-- Checks: drafted checklists add kill and fetch lines for turn-ins; reissue left out; drop versus give versus roll ranking; a restocking shop's buy ahead of a chancy drop, ahead of a never-restocking or out-of-game shop (each restock field on its own); a never-restocking shop as the last resort, noted; the `message` keyword asked; tier boundaries; ticks migrate.
-- Why: report paradigm-20261011-230844; user, 2026-10-17; user, 2026-11-04 (Mandos: buy the crystal, never kill Giovanni; `ask ethereal message`).
+- Checks: drafted checklists add kill and fetch lines for turn-ins; reissue left out; drop versus give versus roll ranking; a restocking shop's buy ahead of a chancy drop, ahead of a never-restocking or out-of-game shop (each restock field on its own); a never-restocking shop as the last resort, noted; the `message` keyword asked; tier boundaries; ticks migrate. An item made from a quantity of another (`checkitems` / `takeitems`) is fetched with the counts named.
+- Why: report paradigm-20261011-230844; user, 2026-10-17; user, 2026-11-04 (Mandos: buy the crystal, never kill Giovanni; `ask ethereal message`).; user, 2026-12-03 (a fetch from a counted hand-in names the counts)
 
 ### QuestKillRoomsTests.cs
 - Covers: Services/RoomSearchService.QuestKillRooms

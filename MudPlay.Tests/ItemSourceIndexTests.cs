@@ -58,7 +58,15 @@ public sealed class ItemSourceIndexTests : IDisposable
           { "Number": 36, "Name": "adamantite key", "ItemType": 7 },
           { "Number": 37, "Name": "moldy key", "ItemType": 7 },
           { "Number": 38, "Name": "dark temple key", "ItemType": 7 },
-          { "Number": 39, "Name": "Signet Copy", "ItemType": 2 }
+          { "Number": 39, "Name": "Signet Copy", "ItemType": 2 },
+          { "Number": 60, "Name": "wyvern hide", "ItemType": 2 },
+          { "Number": 61, "Name": "wyvernhide tunic", "ItemType": 0 },
+          { "Number": 62, "Name": "white wolf pelt", "ItemType": 2 },
+          { "Number": 63, "Name": "polar bear pelt", "ItemType": 2 },
+          { "Number": 64, "Name": "winterhide tunic", "ItemType": 0 },
+          { "Number": 65, "Name": "polishing cloth", "ItemType": 2 },
+          { "Number": 66, "Name": "dull gem", "ItemType": 2 },
+          { "Number": 67, "Name": "polished gem", "ItemType": 2 }
         ]
         """;
 
@@ -77,6 +85,7 @@ public sealed class ItemSourceIndexTests : IDisposable
           { "Number": 304, "Name": "old hermit", "Summoned By": "Room 17/1790" },
           { "Number": 305, "Name": "sleazy shopkeeper", "Summoned By": "Room 8/486" },
           { "Number": 306, "Name": "pedlar", "Summoned By": "Room 7/1290" },
+          { "Number": 307, "Name": "Trina", "Summoned By": "Room 7/1291" },
           { "Number": 347, "Name": "obsidian statue", "Summoned By": "Textblock #863",
             "DropItem-0": 26, "DropItem%-0": 100 },
           { "Number": 348, "Name": "sandstone sphinx", "Summoned By": "Textblock #864",
@@ -114,6 +123,10 @@ public sealed class ItemSourceIndexTests : IDisposable
     //        behemoth hellhound hide for a magma amulet).
     // 213 — the same item taken twice.
     // 214 — trades that ask something else of the character: a class, a level, coin.
+    // 950/951 — Anomaly's counted hand-in, its actions on the keyword's own block:
+    //        Trina takes 35 wyvern hide for a wyvernhide tunic.
+    // 952 — a room craft that takes two items in counts, with a price between.
+    // 953 — a counted check for an item the line doesn't take.
     // 900–909 — a pedlar whose keywords each reach more than one award line:
     //        `swap` and `barter` through two blocks apiece, one line conditioned and
     //        one plain, in either order; `pick` through one block of two alternatives.
@@ -129,6 +142,10 @@ public sealed class ItemSourceIndexTests : IDisposable
           { "Number": 2833, "LinkTo": 0, "Action": "give hide to elder:checkitem 40 2507:takeitem 40 2507:giveitem 41 2508:text 2909\n", "Called From": "Room 16/1839" },
           { "Number": 213, "LinkTo": 0, "Action": "put spikes:takeitem 42:takeitem 42:giveitem 43\n", "Called From": "Room 7/1283" },
           { "Number": 214, "LinkTo": 0, "Action": "swap a:class 2:takeitem 44:giveitem 46\nswap b:minlevel 20 123:takeitem 44:giveitem 47\nswap c:price 500 9:takeitem 44:giveitem 48\n", "Called From": "Room 7/1284" },
+          { "Number": 950, "LinkTo": 0, "Action": "wyvernhide tunic:951\n", "Called From": "Monster #307" },
+          { "Number": 951, "LinkTo": 0, "Action": "checkitems 60 35 8636:takeitems 60 35 8636:message 8638:giveitem 61\n", "Called From": "Textblock #950" },
+          { "Number": 952, "LinkTo": 0, "Action": "craft winterhide:checkitems 62 29 13186:checkitems 63 8 13186:price 40000000 13187:takeitems 62 29:takeitems 63 8:giveitem 64\n", "Called From": "Room 7/1292" },
+          { "Number": 953, "LinkTo": 0, "Action": "polish gem:checkitems 65 3 99:takeitem 66:giveitem 67\n", "Called From": "Room 7/1293" },
           { "Number": 900, "LinkTo": 0, "Action": "swap:901\nbarter:905\npick:909\n", "Called From": "Monster #306" },
           { "Number": 901, "LinkTo": 902, "Action": "", "Called From": "Textblock #900" },
           { "Number": 902, "LinkTo": 0, "Action": "class 2:takeitem 44:giveitem 49\n", "Called From": "Textblock #901" },
@@ -578,5 +595,49 @@ public sealed class ItemSourceIndexTests : IDisposable
 
         Assert.Empty(index.GiversOf(22));
         Assert.Empty(index.SummonDropsOf(26));
+    }
+
+    // Anomaly's `checkitems` / `takeitems <item> <count>` (GAME_MECHANICS "Textblock
+    // directives"): the hand-in names what it takes and how many, costs those items,
+    // and carries its refusal message; it is never a free, sure give.
+    [Fact]
+    public void GiversOf_CountedHandIn_NamesTheCount_AndIsNoFreeGive()
+    {
+        ItemSourceIndex index = NewIndex(NewCache());
+
+        ItemGiver trina = Assert.Single(index.GiversOf(61));
+        Assert.Equal("Trina", trina.Name);
+        Assert.Equal("wyvernhide tunic", trina.Keyword);
+        Assert.Equal("turn in wyvern hide ×35", trina.Requirement);
+        Assert.True(trina.CountedTakes);
+        Assert.False(trina.Deterministic);
+        Assert.Equal(60, trina.TakenItemId);
+        Assert.Equal(0, trina.TradeItemId);
+        Assert.Null(trina.NeededItems);
+        Assert.Contains(8636, trina.RefusalMessages!);
+    }
+
+    [Fact]
+    public void GiversOf_CountedCraft_ListsEveryItemItTakes()
+    {
+        ItemSourceIndex index = NewIndex(NewCache());
+
+        ItemGiver craft = Assert.Single(index.GiversOf(64));
+        Assert.Equal("turn in white wolf pelt ×29, polar bear pelt ×8", craft.Requirement);
+        // Both pelts are checked and then taken: neither is a separate needed item.
+        Assert.Null(craft.NeededItems);
+        Assert.Contains(13186, craft.RefusalMessages!);
+    }
+
+    [Fact]
+    public void GiversOf_CountedCheckOfAnItemNotTaken_IsANeededItem()
+    {
+        ItemSourceIndex index = NewIndex(NewCache());
+
+        ItemGiver polish = Assert.Single(index.GiversOf(67));
+        Assert.Equal(new[] { 65 }, polish.NeededItems);
+        Assert.Equal("turn in dull gem", polish.Requirement);
+        Assert.False(polish.CountedTakes);
+        Assert.Contains(99, polish.RefusalMessages!);
     }
 }

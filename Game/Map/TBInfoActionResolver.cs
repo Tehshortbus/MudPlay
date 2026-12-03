@@ -432,5 +432,8 @@ public static class TBInfoActionResolver
             "minlevel", "maxlevel", "class", "race", "levelcheck", "goodaligned",
             "evilaligned", "addevil", "addgood", "check", "testskill", "givecoins",
             "takecoins", "adddelay", "delay", "addexp",
+            // Anomaly's own (GAME_MECHANICS "Textblock directives — the Stock
+            // interpreter's list"): Gurdal's hand-in leads with `checkitems 902 3 8625`.
+            "checkitems", "takeitems", "monsteralive", "monsterdead", "failknownspell",
         };
 }

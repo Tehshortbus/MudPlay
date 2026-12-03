@@ -7014,6 +7014,7 @@ Among protectable hazards, a further split governs whether the navigator may off
   - **The message** is shown when the check fails. `takeitems` carries one on some lines (TB 3230, TB 22269) and none on others (TB 10024). One line takes with no `checkitems` ahead of it: Horner the Hide's trophy trade, `takeitems 4604 6 13104:giveitem 913` (TB 22269). **Either one fails the line when you hold fewer than the count, and you keep what you had** *([CONFIRMED] 2026-12-03, user)*; so `takeitems` alone (TB 22269) is its own check. (Was `[NEEDS CONFIRMATION]`; settled 2026-12-03.)
   - **Where they're used:** only crafting and trade hand-ins (41 `checkitems` lines and 42 `takeitems` lines in v1.0.4), never a line that gives a quest flag.
   - **The count is how many of the item you hold, and only that many are taken** *([CONFIRMED] 2026-12-03, user)*: with 35 wyvern hide and a line that takes 6, you're left with 29. (Was `[NEEDS CONFIRMATION]`; settled 2026-12-03.)
+  - **Client use:** `ItemSourceIndex` reads both. The give's requirement lists every item taken with its count (`ItemGiver.CountedTakes`); such a give is never a free sure one; a counted check of an item the line doesn't take is a needed item; and the message is kept as the refusal. `TBInfoActionResolver.IsDirectiveHead` knows them (and `monsteralive`, `monsterdead`, `failknownspell`), so a line they lead isn't read as a typed keyword. `QuestItemGathering.GiverStep` notes the counts on a fetch.
 
 ### Cast-on-walk exits and random teleports
 *Status: CONFIRMED (game data v1.11p map 9)*
