@@ -118,4 +118,10 @@ public sealed record CrawledQuest(
     // The flags whose holder can never start this quest (QuestCrawler.DiscoverStartLocks):
     // each of the other alignment paths' flags for an alignment ladder. Null when nothing
     // locks it.
-    IReadOnlyList<int>? LockedBy = null);
+    IReadOnlyList<int>? LockedBy = null,
+    // True when the flag is a progress mark rather than a quest of its own: a boolean the
+    // scripts set to 1 that hands out nothing and asks for no level — a kill proof another
+    // quest's turn-in reads, a travel unlock, a reward voucher (QuestCrawler.IsProgressMark).
+    // It stays in the crawl so flag reads and the quest log keep its value; the Quest Status
+    // list leaves it out.
+    bool IsProgressMark = false);

@@ -27,10 +27,10 @@ public sealed partial class QuestCardViewModel : ObservableObject
     // Display name resolved from the quest store (or a flag-derived fallback).
     public string Title { get; }
 
-    // "Level 15" style gate, or empty when the quest imposes no level gate.
+    // "Level 15" style gate, or "Level unknown" when neither the crawl nor the editor gives one.
     public string RequiredLevelText { get; }
 
-    // Numeric required level used to order the card in the list; 0 when ungated.
+    // Numeric required level used to order the card in the list; 0 when unknown.
     public int RequiredLevel { get; }
 
     // The alignment path an alignment quest belongs to ("Good"); empty otherwise.

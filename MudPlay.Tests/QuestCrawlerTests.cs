@@ -1057,4 +1057,72 @@ public sealed class QuestCrawlerTests : IDisposable
         Assert.Equal(3000, QuestCrawler.StepFlags(cache)[3004]);
         Assert.False(QuestCrawler.StepFlags(cache).ContainsKey(3100));
     }
+
+    // Anomaly v1.0.4's Last March (209, TBInfo 12084 / 12086 / 12087 / 22308): each boss's
+    // kill hook sets its own flag to 1 and hands its hand over, and Brannoc's hand-in reads
+    // both flags, takes both hands and moves 209 from 1 to 2. The two kill proofs are
+    // markers 209 sets and reads back (StepFlags), so the crawl leaves them out before the
+    // progress-mark read; the parent stays a quest.
+    private static readonly string[] LastMarch =
+    {
+        "minlevel 60:checkability 208 2:giveability 209 1:text 12080",
+        "checkability 209 1:testability 209 1:failitem 4457:giveability 238 1:giveitem 4457:message 12866",
+        "checkability 209 1:testability 209 1:failitem 4458:giveability 239 1:giveitem 4458:message 12866",
+        "checkability 209 1:testability 209 1:checkability 238 1:checkability 239 1:checkitem 4457:checkitem 4458"
+            + ":takeitem 4457:takeitem 4458:giveability 209 2:giveitem 4456:text 12082",
+    };
+
+    [Fact]
+    public void Crawl_KillProofsTheParentsHandInReads_AreItsStepFlags_TheParentAQuest()
+    {
+        GameDataCache cache = CacheWithTbInfo(LastMarch);
+        IReadOnlyList<CrawledQuest> quests = QuestCrawler.Crawl(cache, classId: null);
+
+        Assert.DoesNotContain(quests, q => q.Flag is 238 or 239);
+        Assert.Equal(209, QuestCrawler.StepFlags(cache)[238]);
+        Assert.Equal(209, QuestCrawler.StepFlags(cache)[239]);
+        CrawledQuest march = Find(quests, 209, 0);
+        Assert.False(march.IsProgressMark);
+        Assert.Equal(60, march.RequiredLevel);
+        Assert.Equal(2, march.CompleteValue);
+        Assert.Equal(new[] { 4456 }, march.AwardItems);
+    }
+
+    [Fact]
+    public void Crawl_TravelUnlockAndRewardVoucher_AreProgressMarks()
+    {
+        IReadOnlyList<CrawledQuest> quests = QuestCrawler.Crawl(
+            CacheWithTbInfo(
+                // A roost mark (240): the keeper's greeting and the roost-mark spell set it,
+                // and only another keeper's paid flight reads it (TBInfo 12202 / 12248 / 12247).
+                "giveability 240 1:text 12193",
+                "failability 240:giveability 240 1",
+                "checkability 240 1 22004:price 200000 22003:text 12244:teleport 1 135",
+                // The 5th-quest weapon voucher (250): granted with the alignment flag's final
+                // value or for an old weapon traded back, read by the weapon choice (TBInfo
+                // 9460 / 12862 / 12866).
+                "goodaligned -51 801:checkability 126 26:testability 126 29:giveability 126 31:giveability 250 1:text 9461",
+                "goodaligned -51 801:failability 250:takeitem 1498:giveability 250 1:text 12859",
+                "class 1:checkability 250 1:text 12824"), classId: null);
+
+        Assert.True(Find(quests, 240, 0).IsProgressMark);
+        Assert.True(Find(quests, 250, 0).IsProgressMark);
+    }
+
+    [Fact]
+    public void Crawl_BooleanFlagThatRewardsGatesOrStages_IsAQuest()
+    {
+        IReadOnlyList<CrawledQuest> quests = QuestCrawler.Crawl(
+            CacheWithTbInfo(
+                "giveability 300 1:giveitem 900",              // a keeper no line takes back
+                "giveability 301 1:addexp 5000",               // experience
+                "minlevel 20:giveability 302 1",               // a level gate
+                "giveability 303 1:addability 46 1",           // a stat bonus
+                "giveability 304 1",                           // set above 1 elsewhere: Paradigm's rune 152
+                "minlevel 75:checkability 304 1:setability 304 2",
+                "giveability 305 0"), classId: null);          // held at 0: Perfect Stealth's shape
+
+        foreach (int flag in new[] { 300, 301, 302, 303, 304, 305 })
+            Assert.False(Find(quests, flag, 0).IsProgressMark, $"flag {flag}");
+    }
 }

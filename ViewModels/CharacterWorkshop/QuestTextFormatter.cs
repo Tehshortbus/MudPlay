@@ -42,9 +42,11 @@ internal static partial class QuestTextFormatter
             ? name[..^5]
             : name;
 
-    // Level-gate label ("Level N"), or empty when ungated.
+    // Level-gate label ("Level N"). A quest with no level the crawl or the editor gives reads
+    // "Level unknown": no level gate in the scripts may only mean the gate sits where the crawl
+    // can't see, so it is never shown as a level.
     public static string Level(int level) =>
-        level > 0 ? string.Create(CultureInfo.InvariantCulture, $"Level {level}") : string.Empty;
+        level > 0 ? string.Create(CultureInfo.InvariantCulture, $"Level {level}") : "Level unknown";
 
     // Class-resolved permanent stat-bonus summary, or empty when the quest grants none.
     public static string Bonuses(IReadOnlyList<QuestBonus> bonuses) =>

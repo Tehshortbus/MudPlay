@@ -141,6 +141,9 @@ public static class QuestCrawler
         // DiscoverAlignmentHelperFlags.
         IReadOnlyDictionary<int, int> helperFlags = StepFlags(cache);
 
+        // What a progress mark is read from (see IsProgressMark).
+        (HashSet<int> booleanFlags, HashSet<int> takenItems) = DiscoverMarkShapes(rawChains);
+
         var quests = new List<CrawledQuest>();
         foreach (IGrouping<int, ParsedChain> flagGroup in chains.GroupBy(c => c.Flag).OrderBy(g => g.Key))
         {
@@ -155,7 +158,8 @@ public static class QuestCrawler
             else if (ladders.TryGetValue(flag, out IReadOnlyList<(int Step, int Level)>? ladder))
                 quests.AddRange(CrawlMultiPart(flag, flagChains, ladder, classId, classRestrict, raceRestrict, classLevels, align));
             else
-                quests.Add(CrawlSinglePart(flag, flagChains, classId, classRestrict, raceRestrict, classLevels, align));
+                quests.Add(CrawlSinglePart(flag, flagChains, classId, classRestrict, raceRestrict, classLevels, align)
+                    with { IsProgressMark = IsProgressMark(flag, flagChains, booleanFlags, takenItems) });
         }
 
         // Pass 7: the flags that keep each quest from being started (DiscoverStartLocks).
@@ -217,6 +221,52 @@ public static class QuestCrawler
             if (locks.Count > 0) result[flag] = locks;
         }
         return result;
+    }
+
+    // A progress mark, not a quest: a flag the scripts only ever set to 1 whose own lines
+    // hand out nothing (no experience, stat bonus, or item that no line takes back) and ask
+    // for no level. That is the shape of Anomaly's kill proofs a parent quest's turn-in reads
+    // (Last March's 238 / 239, read by 209's hand-in, their hands taken there), its gryphon
+    // roost marks the flight scripts read (240–249) and its 5th-quest weapon voucher (250);
+    // Stock 1.11p and Paradigm 1.9.1 have none (GAME_MECHANICS "Quest-flag values (`abil` /
+    // `sys god abil`)"). A quest worth a card gives something or is gated on a level; a flag
+    // a line also sets above 1 (Paradigm's rune 152, `setability 152 2`) is a stage counter,
+    // not a mark.
+    private static bool IsProgressMark(int flag, List<ParsedChain> chains,
+        HashSet<int> booleanFlags, HashSet<int> takenItems) =>
+        booleanFlags.Contains(flag)
+        && chains.All(c => c.MinLevel is not > 0 && c.Bonuses.Count == 0 && c.Exp == 0
+                           && c.GiveItems.All(takenItems.Contains));
+
+    // The flags no line sets to anything but 1 (`giveability` / `setability`), advances by
+    // `addability`, or checks or tests above 1; and every item some line takes back.
+    private static (HashSet<int> BooleanFlags, HashSet<int> TakenItems) DiscoverMarkShapes(
+        IEnumerable<string> rawChains)
+    {
+        var setToOne = new HashSet<int>();
+        var notBoolean = new HashSet<int>();
+        var taken = new HashSet<int>();
+        foreach (string raw in rawChains)
+            foreach (string segment in raw.Split(':'))
+            {
+                string[] p = segment.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length < 2 || !int.TryParse(p[1], out int n)) continue;
+                int? value = p.Length >= 3 && int.TryParse(p[2], out int v) ? v : null;
+                switch (p[0].ToLowerInvariant())
+                {
+                    case "takeitem": taken.Add(n); break;
+                    case "addability": notBoolean.Add(n); break;
+                    case "giveability" or "setability" when value is int set:
+                        if (set == 1) setToOne.Add(n);
+                        else if (set > 1 || p[0].Equals("giveability", StringComparison.OrdinalIgnoreCase)) notBoolean.Add(n);
+                        break;
+                    case "checkability" or "testability" when value > 1:
+                        notBoolean.Add(n);
+                        break;
+                }
+            }
+        setToOne.ExceptWith(notBoolean);
+        return (setToOne, taken);
     }
 
     // A flag is class-restricted only when *every real* giveability chain that grants it

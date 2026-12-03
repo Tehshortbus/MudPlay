@@ -22,8 +22,10 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // QUEST STATUS section — the per-character quest checklist. Crawls every quest in
 // the active set (QuestCrawler), resolves each to the character's class for
 // class-branched bonuses, and lists the visible ones (QuestStore owns names +
-// show/hide). Each card carries the quest's level gate, class-resolved bonus + award
-// labels, a manual Complete checkbox, and a followable step checklist parsed from the
+// show/hide), leaving out the flags the crawl reads as progress marks (another quest's
+// kill proof, a travel unlock, a voucher). Each card carries the quest's level gate,
+// class-resolved bonus + award labels, a manual Complete checkbox, and a followable
+// step checklist parsed from the
 // quest's step markdown — the user's edited override (QuestStore) when present, else
 // the crawler's auto-draft (QuestStepGraph, band-filtered per the crawl). Completion
 // is one-way: ticking the checkbox, or ticking every step, marks the quest done; both
@@ -70,6 +72,10 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // Full sorted card set behind the QuestSearchText filter. Quests is this list
     // narrowed to the search; kept so filtering doesn't re-crawl.
     private readonly List<QuestCardViewModel> _allCards = new();
+
+    // The progress marks the last build left off the list, as logged; the log line is
+    // written again only when the set changes.
+    private string _loggedMarks = string.Empty;
 
     // Live name filter for the quest list (the search box left of "Edit Quests…").
     [ObservableProperty] private string _questSearchText = string.Empty;
@@ -193,13 +199,14 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             // drafts a step checklist per quest, each kill / ask step consulting the map)
             // so a step can link to the room the quest places its target / NPC in.
             IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms =
-                AppServices.Current?.RoomSearch?.QuestKillRooms();
+                AppServices.CurrentOrNull?.RoomSearch?.QuestKillRooms();
 
             int? classId = ResolveClassId();
             int? raceId = ResolveRaceId();
             bool alGood = _profile.Current?.QuestAlignGood ?? false;
             bool alNeutral = _profile.Current?.QuestAlignNeutral ?? false;
             bool alEvil = _profile.Current?.QuestAlignEvil ?? false;
+            var marks = new SortedSet<int>();
             foreach (CrawledQuest q in QuestCrawler.Crawl(_gameData, classId))
             {
                 QuestDefinition def = _quests.Resolve(q.Flag, q.Step);
@@ -220,6 +227,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                 if (q.AwardsAbility)
                     _abilityAwardByCard[(q.Flag, q.Step)] =
                         new QuestAbilityAward(q.Flag, def.RequiredLevel ?? q.RequiredLevel);
+
+                // A progress mark is a step of another quest, a travel unlock or a voucher,
+                // never a quest to pick or run. Its saved progress stays in _progress, so
+                // Persist keeps it, and the flag sync still reads it.
+                if (q.IsProgressMark) { marks.Add(q.Flag); continue; }
 
                 if (ineligible) { if (!ShowsWhenIneligible(q.Flag, q.Step)) continue; }
                 else if (!def.Visible) continue;
@@ -281,25 +293,44 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
             HasQuests = _allCards.Count > 0;
             SortQuests();   // sorts _allCards, then rebuilds the filtered Quests view
+            LogMarks(marks);
         }
         finally { _suppress = false; }
 
         PublishBonuses();
     }
 
+    private void LogMarks(SortedSet<int> marks)
+    {
+        string flags = string.Join(", ", marks);
+        if (flags == _loggedMarks) return;
+        _loggedMarks = flags;
+        if (marks.Count > 0)
+            AppServices.CurrentOrNull?.Log.Info("Quests",
+                $"Quest Status leaves {marks.Count} progress mark(s) off the list, flags {flags}: their values are still read and kept.");
+    }
+
     // Order the Quest Status list by shelf (Available, Not yet, Locked out, Done);
-    // within each shelf, required level low→high, ties broken alphabetically
-    // by the user-facing quest name (case-insensitive). Re-runs live on a completion
-    // toggle so a card slides to its group as it's checked, not only on rebuild.
+    // within each shelf, required level low→high, a quest with no level the data or the
+    // editor gives (0, "Level unknown") after every levelled one, ties broken
+    // alphabetically by the user-facing quest name (case-insensitive), then flag and step
+    // so cards of one name (the alignment flags' tiers) keep one order: List.Sort isn't
+    // stable. Re-runs live on a completion toggle so a card slides to its group as it's
+    // checked, not only on rebuild.
     private void SortQuests()
     {
         _allCards.Sort(static (a, b) =>
         {
             int c = a.Shelf.CompareTo(b.Shelf);   // Available, Not yet, Locked out, Done
             if (c != 0) return c;
+            c = (a.RequiredLevel <= 0).CompareTo(b.RequiredLevel <= 0);   // known levels first
+            if (c != 0) return c;
             c = a.RequiredLevel.CompareTo(b.RequiredLevel);
             if (c != 0) return c;
-            return string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
+            c = string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
+            if (c != 0) return c;
+            c = a.Flag.CompareTo(b.Flag);
+            return c != 0 ? c : a.Step.CompareTo(b.Step);
         });
         ApplyQuestFilter();
     }
