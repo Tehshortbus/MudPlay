@@ -310,7 +310,7 @@ Three areas:
 
 - A **top status bar** — an engine badge (**IDLE / WALKING / LOOPING / AUTO-LAIR**, **PAUSED** while you've paused a run, and **FOLLOWING** while a leader's route is drawn — see **`@path` on the map**), a plain-English status line, the **Go to…** button, and a **search box**. Detailed just below.
 - The **map** on the left.
-- A **right rail** of collapsible panels: **ROOM INFO** (records for the last-clicked room — see below), **CURRENT NAV** (the live step list), **GOTO** (your favourites), **LOOPS + AUTO-LAIRS** (your saved circuits), and **EXP/HR ESTIMATOR** — with a **Navigation Management** button at the bottom for full editing.
+- A **right rail** of collapsible panels: **ROOM INFO** (records for the room you're in, or one you click — see below), **CURRENT NAV** (the live step list), **GOTO** (your favourites), **LOOPS + AUTO-LAIRS** (your saved circuits), and **EXP/HR ESTIMATOR** — with a **Navigation Management** button at the bottom for full editing.
 
 ### The status line
 
@@ -708,7 +708,7 @@ animates, and attacks!`), re-displays the room first.
 
 **Shift+right-click** skips the menu when a room's only jump is unambiguous — a room with just an up exit, just a down exit, or a single teleport destination immediately follows it (recentres the map there) instead of opening the menu. **Shift+Ctrl+right-click** always follows the room's **down** exit and **Shift+Alt+right-click** always its **up** exit, even when the room has both or a teleport too; a room without that exit opens the menu as usual.
 
-**Left-click any room** to load it into the **ROOM INFO** rail panel. A room also lands here when you click a monster's **lair / placed / summoned** room chip in its Game Data record, or double-click a row on the **Rooms** browser tab — in those cases the map opens (if it was closed), centres on the room, selects it, and expands ROOM INFO. A plain map left-click never forces the panel open; it just refreshes its contents to the room you clicked, so expand ROOM INFO whenever you like and it shows the last room clicked.
+The **ROOM INFO** rail panel shows **the room you're in**, and moves with you as you walk. **Left-click any room** to look at it there instead: the clicked room stays in the panel for the same time the map holds a browsed view (*Navigation map: hold a browsed view for N seconds* under Settings → Other, 15 seconds unless you change it), even if you move meanwhile, and then the panel goes back to the room you're in and follows you again. Each click starts that time again; set to `0`, a clicked room stays until your next move. A room also lands here when you click a monster's **lair / placed / summoned** room chip in its Game Data record, or double-click a row on the **Rooms** browser tab — in those cases the map opens (if it was closed), centres on the room, selects it, and expands ROOM INFO. A plain map left-click never forces the panel open. While the panel is collapsed nothing is built for it (so a loop's steps cost it nothing); expand it and it shows the room it should: the one you clicked while its time lasts, otherwise the room you're in.
 
 The panel lists clickable links to everything attached to the room:
 
@@ -7280,7 +7280,7 @@ On the door-maze floor, a door shown open is simply walked through. A plain door
 ### Navigation map: hold a browsed view for N seconds
 
 **Default:** `15`
-**What it does:** After you pan or zoom the Navigation map, step between floors, or use **Center on…** / **Center on Destination**, the map stays where you're looking for this many seconds before it re-centres on you again. `0` makes it follow you again straight away.
+**What it does:** After you pan or zoom the Navigation map, step between floors, or use **Center on…** / **Center on Destination**, the map stays where you're looking for this many seconds before it re-centres on you again. `0` makes it follow you again straight away. The map's **ROOM INFO** panel uses the same time: a room you click stays in it this long before it goes back to the room you're in (with `0`, until your next move).
 **Important notes:** Global-tier (one setting for the whole install). Takes effect as soon as you Apply — no need to reopen the map.
 
 ### Cleanup Player Database after N days

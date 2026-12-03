@@ -1,5 +1,9 @@
 # Version history
 
+## 3.215.1
+
+- Navigation Room Info follows the room you're in; a clicked room holds for the map's recentre time
+
 ## 3.215.0
 
 - Application theme: Dark, Light or your own colours
