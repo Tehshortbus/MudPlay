@@ -1,12 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.214.5**
+> **Version 3.214.6**
 >
-> - Anomaly's griffon flights aren't routed as sure trips while a dragon alive can divert them
-> - Anomaly's pledge-good steps show their Good-or-better range
-> - The monster greet popup shows the pledge's alignment check instead of dropping it
-> - A room command that takes a quantity names the item it takes on Anomaly too
+> - A class-only NPC transport names the class instead of its number
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

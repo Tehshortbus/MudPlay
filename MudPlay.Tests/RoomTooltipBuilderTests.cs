@@ -755,6 +755,51 @@ public sealed class RoomTooltipBuilderTests : IDisposable
         Assert.Equal("Race #13 only", RoomTooltipBuilder.FormatExitHint(gated, null, null, 0));
     }
 
+    // The Wailing Hound barmaid's ride upstairs is for Bards only; the transport line
+    // printed "(class 9 only)" instead of naming the class (user, 2026-12-03).
+    [Fact]
+    public void ClassOnlyNpcTransport_NamesTheClass()
+    {
+        const string rooms = """
+            [
+              { "Map Number": 1, "Room Number": 391, "Name": "Wailing Hound Tavern", "NPC": 248, "CMD": 0,
+                "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+                "N": "0", "S": "0", "E": "0", "W": "0",
+                "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+              { "Map Number": 1, "Room Number": 847, "Name": "Inn Second Floor, Stairwell", "NPC": 0, "CMD": 0,
+                "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+                "N": "0", "S": "0", "E": "0", "W": "0",
+                "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            ]
+            """;
+        const string tbInfoRows = """
+            [
+              { "Number": 344, "LinkTo": 0, "Action": "adventure:4364\n", "Called From": "Monster #248" },
+              { "Number": 4364, "LinkTo": 0,
+                "Action": "class 1:text 4361\nclass 9:testskill charm 40 4385:message 3376:teleport 847 1:text 4386\nclass 15:text 4361\n",
+                "Called From": "Textblock #344" }
+            ]
+            """;
+        string setRoot = Path.Combine(_root, _setName);
+        Directory.CreateDirectory(setRoot);
+        File.WriteAllText(Path.Combine(setRoot, "Rooms.json"), rooms);
+        File.WriteAllText(Path.Combine(setRoot, "Monsters.json"), """[ { "Number": 248, "Name": "barmaid", "GreetTXT": 344 } ]""");
+        File.WriteAllText(Path.Combine(setRoot, "TBInfo.json"), tbInfoRows);
+        File.WriteAllText(Path.Combine(setRoot, "Classes.json"), """[ { "Number": 9, "Name": "Bard" } ]""");
+        GameDataCache cache = new(_root);
+        cache.SwitchSet(_setName);
+        RoomGraphManager graph = new(cache);
+        graph.OnActiveSetChanged(_setName);
+        TBInfoStore tbinfo = new(cache);
+        tbinfo.OnActiveSetChanged(_setName);
+        Room room = graph.GetRoom(new RoomKey(1, 391))!;
+
+        string tip = RoomTooltipBuilder.Build(room, graph, cache, tbinfo: tbinfo);
+
+        Assert.Contains("ask barmaid adventure → Inn Second Floor, Stairwell (1/847) (Bard only)", tip);
+        Assert.DoesNotContain("class 9", tip);
+    }
+
     // The Room Info panel is narrow: a short requirement stays beside its exit, a
     // long one goes on its own line instead of wrapping wherever it runs out.
     [Fact]

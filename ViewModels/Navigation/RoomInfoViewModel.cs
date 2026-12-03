@@ -225,7 +225,7 @@ public sealed partial class RoomInfoViewModel : ObservableObject
         {
             RoomKey dest = t.Destination;
             NpcTransports.Add(new RoomDetailLink(
-                RoomTooltipBuilder.FormatNpcTransport(t, _services.RoomGraph), null,
+                RoomTooltipBuilder.FormatNpcTransport(t, _services.RoomGraph, _services.GameData), null,
                 new RelayCommand(() => _services.NavigateToRoom(dest))));
         }
 
