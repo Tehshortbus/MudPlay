@@ -90,6 +90,21 @@ public sealed class BbsSectionLogonSetupTests : IDisposable
         Assert.Equal(["{username}", "{password}", "1"], Sends());
     }
 
+    // A board on Anomaly's host keeps Anomaly's steps when its realm is pointed at
+    // Paradigm's data: the login screens are the board's (report
+    // paradigm-20261203-085942).
+    [Fact]
+    public void ABoardOnAnomalysHost_KeepsAnomalysSteps_WhenParadigmDataIsPicked()
+    {
+        _vm.RealmGameDataSet = _anomalySet;
+        Assert.Equal(["{username}", "{password}", "1"], Sends());
+
+        _vm.RealmGameDataSet = _paradigmSet;
+
+        Assert.Equal("playanomalymud.com", _vm.Host);
+        Assert.Equal(["{username}", "{password}", "1"], Sends());
+    }
+
     [Fact]
     public void AHostTypedAndStepsEdited_StayWhenASetIsPicked()
     {

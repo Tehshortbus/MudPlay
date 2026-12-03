@@ -7,8 +7,9 @@ using Xunit;
 namespace MudPlay.Tests;
 
 // The boards MudPlay comes with: added to the BBS list once per install, never on
-// top of the same board under another name. The logon setup goes by the realm's
-// game data, and no setup carries anyone's account or password.
+// top of the same board under another name. A board at a built-in board's host and
+// port gets that board's logon setup; any other goes by the realm's game data. No
+// setup carries anyone's account or password.
 public sealed class BuiltInBbsesTests : IDisposable
 {
     private readonly string _tag = Path.GetRandomFileName().Replace(".", "");
@@ -93,8 +94,8 @@ public sealed class BuiltInBbsesTests : IDisposable
         Assert.Equal([preset.Name], BuiltInBbses.AddMissing(_store, [], [preset]));
     }
 
-    // The setup goes by the realm's game data, the board its Info names, never the
-    // host and port, which a board can change. Anything else is Stock.
+    // For a board that isn't a built-in one, the setup goes by the realm's game data,
+    // the board its Info names. Anything else is Stock.
     [Fact]
     public void ASetsBoardName_PicksTheSetup_AndAnythingElseIsStock()
     {
@@ -107,9 +108,9 @@ public sealed class BuiltInBbsesTests : IDisposable
         Assert.Same(BuiltInBbses.Stock, BuiltInBbses.ForGameDataSet(stock));
         Assert.Same(BuiltInBbses.Stock, BuiltInBbses.ForGameDataSet($"not-installed-{_tag}"));
         Assert.Same(BuiltInBbses.Stock, BuiltInBbses.ForGameDataSet(null));
-        // A realm on the global default goes by the global set.
-        Assert.Equal("Paradigm", BuiltInBbses.ForRealm(new RealmProfile(), paradigm).Name);
-        Assert.Equal("Anomaly", BuiltInBbses.ForRealm(new RealmProfile { ActiveGameDataSet = anomaly }, paradigm).Name);
+        // A board at another host goes by its data.
+        Assert.Equal("Paradigm", BuiltInBbses.ForBoard("my.board.example", 23, paradigm).Name);
+        Assert.Equal("Anomaly", BuiltInBbses.ForBoard("my.board.example", 23, anomaly).Name);
 
         List<MenuStep> steps = BuiltInBbses.Stock.CopyLogonSteps();
         Assert.Equal(["Otherwise type \"new\":", "Enter your password:", "Main System Menu (TOP)"],
@@ -152,6 +153,29 @@ public sealed class BuiltInBbsesTests : IDisposable
         BbsProfile edited = new() { LogonSteps = BuiltInBbses.Stock.CopyLogonSteps(), AutoLogonSetup = "Stock" };
         edited.LogonSteps[2].Send = "g";
         Assert.Equal("g", BuiltInBbses.LogonFor(edited, null, onAnomaly, null).Steps[2].Send);
+    }
+
+    // The login screens are the board's: Anomaly's board with its realm on Paradigm's
+    // data still walks Anomaly's steps, saved or not (report paradigm-20261203-085942:
+    // it waited for Paradigm's username prompt and never sent the username). A board
+    // that moved off the built-in host goes by its data, as before.
+    [Fact]
+    public void ABuiltInBoard_KeepsItsOwnSetup_WhateverDataItsRealmUses()
+    {
+        string paradigm = WriteSet("paradigm-on-anomaly", "Paradigm");
+        RealmProfile onParadigmData = new() { ActiveGameDataSet = paradigm };
+        BuiltInBbses.Preset anomaly = BuiltInBbses.All[0];
+
+        BbsProfile filled = new() { Host = "playanomalymud.com", Port = 2324,
+            LogonSteps = anomaly.CopyLogonSteps(), AutoLogonSetup = "Anomaly" };
+        Assert.True(anomaly.HasSteps(BuiltInBbses.LogonFor(filled, null, onParadigmData, null).Steps));
+
+        BbsProfile none = new() { Host = "PlayAnomalyMud.com ", Port = 2324 };
+        Assert.True(anomaly.HasSteps(BuiltInBbses.LogonFor(none, null, onParadigmData, null).Steps));
+
+        BbsProfile moved = new() { Host = "anomaly.example.org", Port = 4000,
+            LogonSteps = anomaly.CopyLogonSteps(), AutoLogonSetup = "Anomaly" };
+        Assert.True(BuiltInBbses.All[1].HasSteps(BuiltInBbses.LogonFor(moved, null, onParadigmData, null).Steps));
     }
 
     // A character with its own steps on the board logs on with them, over the

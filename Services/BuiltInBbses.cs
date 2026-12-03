@@ -6,8 +6,12 @@ namespace MudPlay.Services;
 
 // The boards MudPlay comes with, Anomaly Mud and Paradigm, and the logon setups:
 // theirs and the Stock one. Each board is added to the BBS list once per install.
-// A board's characters get the setup its realm's game data names, Anomaly or
-// Paradigm, else Stock, so a new player only types a username and password.
+// A board at Anomaly's or Paradigm's host and port gets that board's setup, whatever
+// game data its realm uses: the login screens are the board's (report
+// paradigm-20261203-085942, Anomaly's board on Paradigm's data waited for Paradigm's
+// prompt). Any other board gets the setup its realm's game data names, Anomaly or
+// Paradigm, else Stock, so a board that moved host or port still logs in. A new
+// player only types a username and password.
 // No account, character or password ships: the steps send {username} / {password},
 // which resolve from the character's own saved credentials at connect time.
 public static class BuiltInBbses
@@ -15,11 +19,11 @@ public static class BuiltInBbses
     // Host is null for a setup that is only logon steps (Stock).
     public sealed record Preset(string Name, string? Host, int Port, string? WebsiteUrl, IReadOnlyList<MenuStep> LogonSteps)
     {
-        // Same host and port, whatever the user named the board. Only keeps a board
-        // from being added on top of one already listed: which setup a board gets
-        // goes by its game data, since a board can move host or port.
-        public bool IsBoardOf(BbsProfile bbs) =>
-            Host is not null && bbs.Port == Port && string.Equals(bbs.Host.Trim(), Host, StringComparison.OrdinalIgnoreCase);
+        // Same host and port, whatever the user named the board.
+        public bool IsBoardOf(BbsProfile bbs) => IsAt(bbs.Host, bbs.Port);
+
+        public bool IsAt(string? host, int port) =>
+            Host is not null && port == Port && string.Equals(host?.Trim(), Host, StringComparison.OrdinalIgnoreCase);
 
         // A fresh copy of the logon steps, for a character to own and edit.
         public List<MenuStep> CopyLogonSteps() =>
@@ -72,15 +76,17 @@ public static class BuiltInBbses
         && All.FirstOrDefault(p => string.Equals(p.Name, board, StringComparison.OrdinalIgnoreCase)) is { } preset
             ? preset : Stock;
 
-    // The setup for a realm: its own game data set, or the global default set when
-    // the realm uses that.
-    public static Preset ForRealm(RealmProfile? realm, string? globalDefaultSet) =>
-        ForGameDataSet(realm?.ActiveGameDataSet ?? globalDefaultSet);
+    // The built-in board at host and port, or null for any other.
+    public static Preset? BoardAt(string? host, int port) => All.FirstOrDefault(p => p.IsAt(host, port));
 
-    // As ForGameDataSet, or null when no such set is installed: with no data to go
-    // by, steps already in place are left as they are.
-    public static Preset? ForInstalledSet(string? set) =>
-        set is not null && Directory.Exists(AppPaths.GameDataSetDir(set)) ? ForGameDataSet(set) : null;
+    // The setup for a board: its own when it sits at a built-in board's host and port,
+    // else what the game data set calls for.
+    public static Preset ForBoard(string? host, int port, string? set) => BoardAt(host, port) ?? ForGameDataSet(set);
+
+    // As ForBoard, but with no data installed to go by, null for a board that isn't
+    // a built-in one: steps already in place are then left as they are.
+    public static Preset? ForInstalledBoard(string? host, int port, string? set) =>
+        BoardAt(host, port) ?? (set is not null && Directory.Exists(AppPaths.GameDataSetDir(set)) ? ForGameDataSet(set) : null);
 
     // The setup a board's logon steps were filled in from by the client, while
     // they're still exactly that setup's; null when the player set them.
@@ -100,14 +106,19 @@ public static class BuiltInBbses
         ArgumentNullException.ThrowIfNull(board);
         if (login?.LogonSteps is { } own)
             return (own, "the character's own logon steps, not the board's");
+        string? set = realm?.ActiveGameDataSet ?? globalDefaultSet;
         if (board.LogonSteps is not { } saved)
         {
-            Preset setup = ForRealm(realm, globalDefaultSet);
-            return (setup.LogonSteps, $"no logon steps saved for the board, so the {setup.Name} ones its realm's game data calls for");
+            Preset setup = ForBoard(board.Host, board.Port, set);
+            return (setup.LogonSteps, BoardAt(board.Host, board.Port) is not null
+                ? $"no logon steps saved for the board, so the {setup.Name} board's own"
+                : $"no logon steps saved for the board, so the {setup.Name} ones its realm's game data calls for");
         }
         if (AutoFilled(board) is { } filled
-            && ForInstalledSet(realm?.ActiveGameDataSet ?? globalDefaultSet) is { } wanted && wanted != filled)
-            return (wanted.LogonSteps, $"the {filled.Name} logon steps filled in for the board, unedited, give way to the {wanted.Name} ones this realm's game data calls for");
+            && ForInstalledBoard(board.Host, board.Port, set) is { } wanted && wanted != filled)
+            return (wanted.LogonSteps, BoardAt(board.Host, board.Port) is not null
+                ? $"the {filled.Name} logon steps filled in for the board, unedited, give way to the {wanted.Name} board's own"
+                : $"the {filled.Name} logon steps filled in for the board, unedited, give way to the {wanted.Name} ones this realm's game data calls for");
         return (saved, null);
     }
 
