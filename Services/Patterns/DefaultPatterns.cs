@@ -656,6 +656,10 @@ public static class DefaultPatterns
         // redundant prefix and keep only the body.
         yield return new RegexPattern(KnownPatterns.ConversationServerPvp,
             @"^Server PvP Message: (?<message>.+)$");
+        // Anomaly's announcement of a boss's first kill in the realm. It comes as game
+        // text, not on the server's chat feed, and no player line starts with it.
+        yield return new RegexPattern(KnownPatterns.ConversationRealmFirst,
+            @"^(?<message>REALM FIRST! .+ has been slain!)$");
         // user-emote is distinguished purely by ANSI colour bytes the
         // LineExtractor strips, so it's omitted until attribute-aware matching
         // ships — see the class summary above.

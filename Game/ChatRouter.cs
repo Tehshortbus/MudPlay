@@ -217,6 +217,15 @@ public sealed partial class ChatRouter : IDisposable
                 result.Line.Text));
         }));
 
+        // Anomaly's realm-first boss kills, kept whole: the prefix is the news.
+        _subs.Add(router.Subscribe(KnownPatterns.ConversationRealmFirst, result =>
+            Raise(new ChatLogEntry(
+                result.Line.Timestamp,
+                ChatChannel.Server,
+                null,
+                SafeGroup(result, 0) ?? result.Line.Text,
+                result.Line.Text))));
+
         // Sniff every dispatched line for the /recipient message pattern, so a
         // telepath whose send was not seen going out still has its text when the
         // server's confirmation arrives.

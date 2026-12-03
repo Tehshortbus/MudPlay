@@ -1,10 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.212.2**
+> **Version 3.212.3**
 >
-> - Hiding unknown fight lines no longer hides a monster's death message the game data doesn't carry
-> - Monster death messages get their own Hide combat lines box
+> - Anomaly's REALM FIRST boss-kill announcements show in the Conversation window (SERVER)
+> - Those announcements are no longer read as the boss arriving and attacked
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

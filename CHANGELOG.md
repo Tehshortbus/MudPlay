@@ -1,5 +1,10 @@
 # Version history
 
+## 3.212.3
+
+- Anomaly's REALM FIRST boss-kill announcements show in the Conversation window (SERVER)
+- Those announcements are no longer read as the boss arriving and attacked
+
 ## 3.212.2
 
 - Hiding unknown fight lines no longer hides a monster's death message the game data doesn't carry

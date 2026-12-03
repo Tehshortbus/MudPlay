@@ -28,10 +28,10 @@ public enum ChatChannel
     // Player entrance / exit / disconnect notices.
     RealmEvent,
 
-    // Server-authored announcements — paradigm's PvP notices, every one
+    // Server-authored announcements: Paradigm's PvP notices, every one
     // prefixed "Server PvP Message: …" (a kill, "X just killed Y!", is one
-    // form). Realm-gated at the router, so only paradigm realms ever produce
-    // this channel.
+    // form; realm-gated at the router), and Anomaly's "REALM FIRST! <boss> has
+    // been slain!".
     Server,
 
     // BBS actions / emotes (MUD socials from the customizable `action list`) —

@@ -673,8 +673,8 @@ How to keep it current:
 
 ### ChatRouterTests.cs
 - Covers: Game/ChatRouter (+ TelepathPacer)
-- Checks: channel classification; telepath send/confirmation pairing and whose send; stale discards; not-sent/ambiguous telepaths; yells/says/realm/server events.
-- Why: misattributed telepath replies (paradigm-20260915-055754); timer-sync standing.
+- Checks: channel classification; telepath send/confirmation pairing and whose send; stale discards; not-sent/ambiguous telepaths; yells/says/realm/server events; Anomaly's `REALM FIRST! <boss> has been slain!` is a Server entry kept whole on any realm, while a player gossiping the same text stays gossip.
+- Why: misattributed telepath replies (paradigm-20260915-055754); timer-sync standing; Anomaly's realm-first kills never reached the conversation (user, 2026-12-03).
 
 ### ChestContentsReaderTests.cs
 - Covers: Game/GameData/ChestContentsReader
@@ -3583,8 +3583,8 @@ How to keep it current:
 
 ### RoomEntryWatcherTests.cs
 - Covers: Game/Combat/RoomEntryWatcher
-- Checks: arrival forms (articles, in/into, greet text, directions); sneak notice is a player; colour hints; flavor resolution; colour-scan custom spawns; client notices ignored; a known player's yellow gear-swap line naming a monster's item (`shadow bracelet`) is no arrival, fed as wire bytes through ServerFeed, while the same shape from a non-player is still scanned; a monster's own appear line puts the one monster that prints it on the roster (`A mist of gold appears in front of you!`), while one several monsters share, or one worded as a monster already here coming to life (the idol, statue, frost giant lines), leaves the roster short, all fed through ServerFeed; a condition's own yellow line naming a monster (`Your vision returns to normal.`, black curse's wear-off read by a real ConditionTracker) is no arrival, while a spawn line still is.
-- Why: reports paradigm-20260928-230226, paradigm-20261020-203400 (`elfu removes shadow`), paradigm-20261025-011825 (the golden mist) and stock-20261127-175832 (a phantom 'Your vision' kept the room from ever reading empty).
+- Checks: arrival forms (articles, in/into, greet text, directions); sneak notice is a player; colour hints; flavor resolution; colour-scan custom spawns; client notices ignored; a known player's yellow gear-swap line naming a monster's item (`shadow bracelet`) is no arrival, fed as wire bytes through ServerFeed, while the same shape from a non-player is still scanned; a monster's own appear line puts the one monster that prints it on the roster (`A mist of gold appears in front of you!`), while one several monsters share, or one worded as a monster already here coming to life (the idol, statue, frost giant lines), leaves the roster short, all fed through ServerFeed; a condition's own yellow line naming a monster (`Your vision returns to normal.`, black curse's wear-off read by a real ConditionTracker) is no arrival, while a spawn line still is; Anomaly's bold-yellow `REALM FIRST! Ironcoil has been slain!`, fed as wire bytes, is no arrival.
+- Why: reports paradigm-20260928-230226, paradigm-20261020-203400 (`elfu removes shadow`), paradigm-20261025-011825 (the golden mist) and stock-20261127-175832 (a phantom 'Your vision' kept the room from ever reading empty); user 2026-12-03 (`mmis FIRST! Ironcoil` sent at a realm-first announcement).
 
 ### RoomExitParseTests.cs
 - Covers: Game/Map/RoomExit.TryParseWire, FormatLevelGate, CastsOnWalk
