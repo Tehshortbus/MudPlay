@@ -82,10 +82,10 @@ public static class QuestStepGraph
                 {
                     // The value axis already takes every line that gates on the flag.
                     if (!byAbilityValue && BuildGatherStep(raw, flag, location) is { } gather)
-                        gathers.Add(ResolveAsk(gather with { Block = number }, number, cache, tbinfo));
+                        gathers.Add(ResolveAsk(WithAlignment(gather with { Block = number }, raw), number, cache, tbinfo));
                     continue;
                 }
-                step = ResolveAsk(step with { Block = number }, number, cache, tbinfo);
+                step = ResolveAsk(WithAlignment(step with { Block = number }, raw), number, cache, tbinfo);
                 if (seen.Add(CanonicalKey(step))) steps.Add(step);
             }
         }
@@ -264,6 +264,22 @@ public static class QuestStepGraph
 
         if (grantedItems.Count == 0 || (floor ?? ceiling ?? (without ? 0 : null)) is not int gate) return null;
         return new QuestStep(gate, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems, Gathers: true);
+    }
+
+    // The evil points the line's alignment guards admit: `evilaligned N` passes at N or
+    // more, `goodaligned N` at N or fewer (GAME_MECHANICS "Textblock directives — the
+    // Stock interpreter's list"). A guard's optional message number is no part of it.
+    private static QuestStep WithAlignment(QuestStep step, string raw)
+    {
+        int? atLeast = null, atMost = null;
+        foreach (string segment in raw.Split(':'))
+        {
+            string[] p = segment.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length < 2 || !int.TryParse(p[1], out int n)) continue;
+            if (p[0].Equals("evilaligned", StringComparison.OrdinalIgnoreCase)) atLeast = Math.Max(atLeast ?? n, n);
+            else if (p[0].Equals("goodaligned", StringComparison.OrdinalIgnoreCase)) atMost = Math.Min(atMost ?? n, n);
+        }
+        return atLeast is null && atMost is null ? step : step with { EvilAtLeast = atLeast, EvilAtMost = atMost };
     }
 
     // The first segment is a player command only when it doesn't lead with a known

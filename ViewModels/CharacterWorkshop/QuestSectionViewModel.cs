@@ -439,7 +439,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         int? ItemOf(string name) => questItems.TryGetValue(name, out int id) ? id : QuestTextFormatter.ItemNumber(_gameData, name);
         if (!string.IsNullOrWhiteSpace(def.Steps))
         {
-            AddStepRows(card, QuestTextFormatter.WithRewards(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog, ItemOf);
+            AddStepRows(card, QuestTextFormatter.WithDraftNotes(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog, ItemOf);
             return;
         }
         IReadOnlyList<(int Order, string Line)> entries =

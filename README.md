@@ -1,14 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.210.16**
+> **Version 3.211.0**
 >
-> - Quest steps reached by asking an NPC now name the ask and the NPC's room (naga tail hand-in)
-> - Drafted quests no longer drop steps an NPC's keyword leads straight to (Archmage's Release)
-> - Anomaly quest kills that hand over an item read as kills, with where the monster is (Corwick's Job)
-> - A kill line says the room command that summons its monster (`lift latch`, `enter portal`)
-> - Item chips on quest steps open the item's record; kill drops and source chests are chips too
-> - A quest whose only reward is exp no longer lists its quest flag as the reward
+> - Quest steps that need an alignment show the range they take, with its titles (alignment quests)
+> - Written quest guides pick up a step's alignment from the step they match
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

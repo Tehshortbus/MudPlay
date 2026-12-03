@@ -14,6 +14,7 @@ public enum QuestStepLinkKind
     Needs,  // "(… required)": what the step needs on hand
     Gets,   // "(get …)": what the step hands over
     From,   // "(from …)": the chest an item comes out of
+    Alignment, // "(alignment …)": the evil points the step admits
 }
 
 // One part of a quest step row: prose, a room to walk to, a command to type, or an
@@ -44,6 +45,7 @@ public sealed partial class QuestStepSegmentViewModel : ObservableObject
     public bool IsSend => Kind == QuestStepLinkKind.Send;
     public bool IsNeeds => Kind == QuestStepLinkKind.Needs;
     public bool IsGets => Kind == QuestStepLinkKind.Gets;
+    public bool IsAlignment => Kind == QuestStepLinkKind.Alignment;
     public bool IsItem => Kind is QuestStepLinkKind.Needs or QuestStepLinkKind.Gets or QuestStepLinkKind.From;
     public bool IsItemLink => IsItem && Command is not null;
     public bool IsItemPlain => IsItem && Command is null;

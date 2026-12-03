@@ -6977,7 +6977,7 @@ Among protectable hazards, a further split governs whether the navigator may off
   - `giveitem <item>`: when the item can't be added to the inventory it is put on the room's floor, and the rest of the line is skipped while the line still counts as having succeeded (@0x470a1c–0x470a81).
   - `hideitem <item>`: puts the item in the room as a hidden item and ends the line (@0x470ac2–0x470b08; unused in the Stock data).
   - `class <N>` / `race <N>`: pass only for that class or race (@0x470bda, @0x470c47).
-  - `goodaligned <N> [msg]` passes at N evil points or fewer; `evilaligned <N> [msg]` at N or more.
+  - `goodaligned <N> [msg]` passes at N evil points or fewer; `evilaligned <N> [msg]` at N or more. **Client use:** `QuestStepGraph` reads them onto a quest step (`QuestStep.EvilAtLeast` / `EvilAtMost`), and the Quest Status tab marks the step with that range, `(alignment -51 or less: Good or better)` (`QuestTextFormatter.AlignmentNote`). The titles come from *Combat → Monster `Align` values and your alignment-title ladder* bands, and only where Paradigm's and Stock's agree: `evilaligned 210` is Fiend's start on Stock and inside Villain on Paradigm, so it gets the number alone. The quest lines of 2026-12-02 use `goodaligned -51`, `evilaligned -50` with `goodaligned 29`, and `evilaligned` 30, 40, 60, 100, 120, 150, 200 and 210 *([OBSERVED] game data of `data-Anomaly-v1.0.4-checked`, `data-Paradigm-1.9.1`, `data-v1.11p`)*.
   - `roomitem <item> [msg]` passes when the item is in the room, on its visible or its hidden list; `failroomitem <item> [msg]` is the reverse; `clearitem <item> [msg]` removes the item from the room, and fails with the message when it isn't there.
   - `failability <A> [msg]`: fails, printing the message if one is given, when you have the ability.
   - `givecoins <N> [R|P|G|S|C]`: adds N coins of that denomination, copper when none is named (@0x471808–0x47193b).
@@ -9777,7 +9777,7 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
 
 - **A hand-in can give each class its own item through one line per class** that differs only in its `class N` guard and its `giveitem`. Good 4's hand-in (TBInfo `#2854`, `ask chancellor annora foe`) is `class N:goodaligned -51 801:failability 127:failability 128:testability 126 18:checkability 126 18:giveability 126 19:giveitem <item>:text 2855` for classes 1–15: hero's tabard (class 1), inquisitor's cloak (2), firebrand cape (3), cloak of faith (4), and so on to peasant cloak (15).
 - **Client use:**
-  - `QuestStep.ClassId` keeps a line's class guard (`QuestStepGraph`), and `QuestTextFormatter.ClassFirst` puts the character's class's line first at each give-step, so the draft and a guide's borrowed reward (`QuestTextFormatter.WithRewards`) name the class's own item. Before 2026-12-02 the draft showed class 1's for everyone.
+  - `QuestStep.ClassId` keeps a line's class guard (`QuestStepGraph`), and `QuestTextFormatter.ClassFirst` puts the character's class's line first at each give-step, so the draft and a guide's borrowed reward (`QuestTextFormatter.WithDraftNotes`) name the class's own item. Before 2026-12-02 the draft showed class 1's for everyone.
 
 ### Quest start locks — `failability` on the opening line
 *Status: CONFIRMED 2026-12-02 (user: starting one alignment path, you can no longer do the other two; "look at the evil neutral and good alignquests" in the data) · [OBSERVED] 2026-12-02, TBInfo of `data-Paradigm-1.9.1`, `data-v1.11p` and `data-Anomaly-v0.65.0-checked` · Realm: both*
