@@ -78,7 +78,8 @@ public sealed class StockQuestResponseWatcherTests
     }
 
     // The shipped seed: the wounded messenger's first words start the first good
-    // alignment quest (126 to 1), and the guildmaster's mark is its second step.
+    // alignment quest (126 to 1), the guildmaster's mark is its second step, and a line
+    // that prints only a message is known by that message.
     [Fact]
     public void TheShippedSeed_KnowsStock111psAlignmentQuestResponses()
     {
@@ -88,6 +89,8 @@ public sealed class StockQuestResponseWatcherTests
         Assert.Equal(new[] { (126, 1) },
             table.StepsFor("The wounded messenger says, \"Indeed, I know not how I am going to complete this"));
         Assert.Equal(new[] { (126, 2) }, table.StepsFor(Unique));
+        // A step that prints only a message: the third evil alignment tier's start.
+        Assert.Equal(new[] { (128, 3) }, table.StepsFor("You renounce your past life, and begin a Life of Destruction!"));
     }
 
     private static string RepoRoot([CallerFilePath] string here = "") =>

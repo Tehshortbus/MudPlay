@@ -275,14 +275,19 @@ public sealed partial class AppServices
         return null;
     }
 
-    // What keeps the character busy staying alive: the run waits for it, and sends nothing meanwhile.
+    // What keeps the character busy: the run waits for it, and sends nothing meanwhile.
+    // The movement coordinator's holds are the ones every engine waits on (combat, rest,
+    // meditation, Auto-All off, looting, a gear swap, a party wait), worded as the
+    // navigation strip words them; fleeing, hostiles not yet fought and a rest command
+    // still on its way assert no hold of their own.
     private string? QuestRunSurvivalBusy()
     {
-        if (AutoModeController.KillSwitchEngaged) return "the master switch (Auto-All) is off";
         if (Health.IsFleeing) return "fleeing";
-        if (CombatTracker.IsServerEngaged) return "in combat";
-        if (CombatTracker.HasEngageableHostiles) return "hostile monsters here";
-        if (Health.IsRecoveringRest || Health.RestInFlight) return "resting";
+        if (MovementCoordinator.IsPaused || Conditions.IsMovementPrevented)
+            return ViewModels.Navigation.NavActivity.Describe(
+                MovementCoordinator.AssertedGates, MovementCoordinator.IsPaused, Conditions.IsMovementPrevented).Text;
+        if (CombatTracker.IsServerEngaged || CombatTracker.HasEngageableHostiles) return "in combat";
+        if (Health.RestInFlight) return "resting";
         return null;
     }
 }

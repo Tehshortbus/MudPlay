@@ -81,21 +81,21 @@ public sealed class QuestSectionViewModelTests : IDisposable
     // unknown, which gates nothing, and none is done.
     private static readonly (int Flag, string Title)[] FullOrder =
     {
-        (302, "Beta"), (304, "Twin"), (305, "Twin"), (301, "Alpha"), (300, "Zeta"),
-        (209, "The Last March"), (303, "Riddle"),
+        (303, "Riddle"), (302, "Beta"), (304, "Twin"), (305, "Twin"), (301, "Alpha"), (300, "Zeta"),
+        (209, "The Last March"),
     };
 
     private static (int Flag, string Title)[] Shown(QuestSectionViewModel vm) =>
         vm.Quests.Select(c => (c.Flag, c.Title)).ToArray();
 
     [Fact]
-    public void OnAShelf_CardsGoByLevel_TiesByNameThenFlag_UnknownLevelLast()
+    public void OnAShelf_CardsGoByLevel_TiesByNameThenFlag()
     {
         using QuestSectionViewModel vm = Build();
 
         Assert.Equal(FullOrder, Shown(vm));
-        Assert.Equal("Level 5", vm.Quests[0].RequiredLevelText);
-        Assert.Equal("Level unknown", vm.Quests[^1].RequiredLevelText);
+        Assert.Equal(string.Empty, vm.Quests[0].RequiredLevelText);   // no level gate
+        Assert.Equal("Level 5", vm.Quests[1].RequiredLevelText);
     }
 
     // On Stock a run starts from the guide (user, 2026-12-03): the highest flag value

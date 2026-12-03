@@ -800,5 +800,193 @@
    }
   ],
   "Block": 9619
+ },
+ {
+  "Line": "Your muscles contract, and a searing pain lances through your head!",
+  "Steps": [
+   {
+    "Flag": 131,
+    "Value": 1
+   },
+   {
+    "Flag": 131,
+    "Value": 3
+   }
+  ],
+  "Message": 542
+ },
+ {
+  "Line": "The shimmering glow surrounding you fades, leaving you feeling weak.",
+  "Steps": [
+   {
+    "Flag": 131,
+    "Value": 1
+   },
+   {
+    "Flag": 131,
+    "Value": 3
+   }
+  ],
+  "Message": 543
+ },
+ {
+  "Line": "A cloud of bluish vapour escapes, and you can't help but inhale it!",
+  "Steps": [
+   {
+    "Flag": 132,
+    "Value": 2
+   }
+  ],
+  "Message": 1385
+ },
+ {
+  "Line": "You feel lightheaded, and somewhat more evasive!",
+  "Steps": [
+   {
+    "Flag": 132,
+    "Value": 2
+   }
+  ],
+  "Message": 1386
+ },
+ {
+  "Line": "The sergeant says, \"Excellent! Now that you're blooded, you may pass.\"",
+  "Steps": [
+   {
+    "Flag": 134,
+    "Value": 2
+   }
+  ],
+  "Message": 1993
+ },
+ {
+  "Line": "A black landscape becomes your final destination.",
+  "Steps": [
+   {
+    "Flag": 126,
+    "Value": 28
+   },
+   {
+    "Flag": 127,
+    "Value": 28
+   },
+   {
+    "Flag": 128,
+    "Value": 28
+   }
+  ],
+  "Message": 3046
+ },
+ {
+  "Line": "You renounce your past life, and begin the Life of Justice!",
+  "Steps": [
+   {
+    "Flag": 126,
+    "Value": 6
+   }
+  ],
+  "Message": 3047
+ },
+ {
+  "Line": "You renounce your past life, and begin a Life of Balance!",
+  "Steps": [
+   {
+    "Flag": 127,
+    "Value": 7
+   }
+  ],
+  "Message": 3048
+ },
+ {
+  "Line": "You renounce your past life, and begin a Life of Destruction!",
+  "Steps": [
+   {
+    "Flag": 128,
+    "Value": 3
+   }
+  ],
+  "Message": 3049
+ },
+ {
+  "Line": "You have gained 50,000,000 experience!",
+  "Steps": [
+   {
+    "Flag": 126,
+    "Value": 29
+   },
+   {
+    "Flag": 127,
+    "Value": 29
+   },
+   {
+    "Flag": 128,
+    "Value": 29
+   }
+  ],
+  "Message": 3150
+ },
+ {
+  "Line": "Congratulations upon recompleting this Quest!",
+  "Steps": [
+   {
+    "Flag": 132,
+    "Value": 2
+   }
+  ],
+  "Message": 3293
+ },
+ {
+  "Line": "You have recieved 4,850,000 experience points!",
+  "Steps": [
+   {
+    "Flag": 132,
+    "Value": 2
+   }
+  ],
+  "Message": 3295
+ },
+ {
+  "Line": "<For capturing the ice throne you gain 750,000 experience points!>",
+  "Steps": [
+   {
+    "Flag": 125,
+    "Value": 2
+   }
+  ],
+  "Message": 3384
+ },
+ {
+  "Line": "<For returning the golden chalice you gain 750,000 experience points!>",
+  "Steps": [
+   {
+    "Flag": 130,
+    "Value": 2
+   }
+  ],
+  "Message": 3385
+ },
+ {
+  "Line": "<For touching the ruby, you gain 35,000,000 experience points!>",
+  "Steps": [
+   {
+    "Flag": 131,
+    "Value": 1
+   },
+   {
+    "Flag": 131,
+    "Value": 3
+   }
+  ],
+  "Message": 3387
+ },
+ {
+  "Line": "<For clensing the altar, you gain 750,000 experience points!>",
+  "Steps": [
+   {
+    "Flag": 129,
+    "Value": 2
+   }
+  ],
+  "Message": 3388
  }
 ]

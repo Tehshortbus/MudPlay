@@ -360,9 +360,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     }
 
     // Order the Quest Status list by shelf (Available, Not yet, Locked out, Done);
-    // within each shelf, required level low→high, a quest with no level the data or the
-    // editor gives (0, "Level unknown") after every levelled one, ties broken
-    // alphabetically by the user-facing quest name (case-insensitive), then flag and step
+    // within each shelf, required level low→high, ties broken alphabetically by the
+    // user-facing quest name (case-insensitive), then flag and step
     // so cards of one name (the alignment flags' tiers) keep one order: List.Sort isn't
     // stable. Re-runs live on a completion toggle so a card slides to its group as it's
     // checked, not only on rebuild.
@@ -371,8 +370,6 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         _allCards.Sort(static (a, b) =>
         {
             int c = a.Shelf.CompareTo(b.Shelf);   // Available, Not yet, Locked out, Done
-            if (c != 0) return c;
-            c = (a.RequiredLevel <= 0).CompareTo(b.RequiredLevel <= 0);   // known levels first
             if (c != 0) return c;
             c = a.RequiredLevel.CompareTo(b.RequiredLevel);
             if (c != 0) return c;
