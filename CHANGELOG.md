@@ -1,5 +1,12 @@
 # Version history
 
+## 3.215.0
+
+- Application theme: Dark, Light or your own colours
+- New Display settings tab gathers the theme, terminal colours, navigation lines and Conversation channel colours
+- BBS + Display tab renamed BBS + Status Bar
+- Dialog warnings, the Wire Inspector and chart labels follow the theme
+
 ## 3.214.7
 
 - The terminal background colour can be set under the colour-blind and Custom colour choices

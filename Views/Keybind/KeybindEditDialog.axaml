@@ -63,12 +63,12 @@
                        IsVisible="{Binding HasInfo}"/>
             <TextBlock Grid.Row="2"
                        Text="{Binding StatusMessage}"
-                       Foreground="#FFE0B36D"
+                       Foreground="{StaticResource AccentYellowBrush}"
                        FontSize="11" TextWrapping="Wrap"
                        IsVisible="{Binding HasWarning}"/>
             <TextBlock Grid.Row="2"
                        Text="{Binding StatusMessage}"
-                       Foreground="#FFE06D6D"
+                       Foreground="{StaticResource AccentRedBrush}"
                        FontSize="11" TextWrapping="Wrap"
                        IsVisible="{Binding HasError}"/>
 

@@ -54,7 +54,7 @@
             <TextBlock Grid.Row="1"
                        Margin="108,0,0,0"
                        Text="{Binding StatusMessage}"
-                       Foreground="#FFE06D6D" FontSize="11" TextWrapping="Wrap"
+                       Foreground="{StaticResource AccentRedBrush}" FontSize="11" TextWrapping="Wrap"
                        IsVisible="{Binding HasError}"/>
 
             <!-- ===== Expansion ===== -->

@@ -67,7 +67,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     }
 
     public override string Id => "bbs";
-    public override string Title => "BBS + Display";
+    public override string Title => "BBS + Status Bar";
     public override bool IsDirty => _dirty;
 
     public override IEnumerable<string> SearchableLabels => new[]

@@ -23,7 +23,8 @@ namespace MudPlay.ViewModels.Settings;
 // without a profile reload.
 public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
 {
-    private const string TabKey = "Talk";
+    // The Display tab writes this record's channel colours (DisplaySectionViewModel).
+    internal const string TabKey = "Talk";
 
     private readonly ProfileService _profile;
     private bool _suppressDirty;
@@ -396,38 +397,6 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
         return list;
     }
 
-    // ----- Per-channel Conversation colours (Char-tier) -----
-    // One row per user-facing channel. Each holds an optional Label (accent) and
-    // Text (message-body) colour; blank falls back to the theme default the
-    // ConversationViewModel resolves. Keys mirror ConversationViewModel.GroupKey.
-    public ObservableCollection<ChannelColorRowViewModel> ChannelColorRows { get; } = new();
-
-    private void BuildChannelColorRows()
-    {
-        Color text = ResColor("ChromeFgBrush");
-        (string Key, string Name, string LabelKey)[] channels =
-        {
-            ("Gossip",     "Gossip",    "AccentCyanBrush"),
-            ("Local",      "Say",       "ChromeFgBrush"),
-            ("Telepath",   "Telepath",  "AccentMagentaBrush"),
-            ("Gangpath",   "Gang",      "AccentGreenBrush"),
-            ("Broadcast",  "Broadcast", "AccentYellowBrush"),
-            ("Yell",       "Yell",      "AccentAmberBrush"),
-            ("RealmEvent", "Realm",     "ChromeFgMutedBrush"),
-        };
-        foreach ((string key, string name, string labelKey) in channels)
-            ChannelColorRows.Add(new ChannelColorRowViewModel(
-                key, name, ResColor(labelKey), text, MarkDirty));
-    }
-
-    // Resolve a theme brush resource to its underlying Color so the picker can
-    // seed and compare against it. Solid brushes are the only kind in the
-    // palette; anything else falls back to grey.
-    private static Color ResColor(string key)
-        => Application.Current is { } app
-           && app.TryGetResource(key, null, out object? v) && v is ISolidColorBrush b
-               ? b.Color : Colors.Gray;
-
     public TalkSectionViewModel() : this(AppServices.Current.Profile) { }
 
     public TalkSectionViewModel(ProfileService profile)
@@ -441,7 +410,6 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
             _profile.ProfileLoaded -= OnProfileChanged;
             _profile.ProfileClosed -= OnProfileClosedExternally;
         });
-        BuildChannelColorRows();
         _suppressDirty = true;
         LoadFromProfile();
         _suppressDirty = false;
@@ -476,7 +444,8 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
             // the app default if it ever moves.
             ConvoFont = SelectedConvoFont is { } cf && cf.Uri != DefaultConvoFontUri ? cf.Uri : "",
             ConvoFontSize = SelectedConvoFontSize is { } cs && cs.Value != DefaultConvoFontSize ? cs.Value : 0,
-            ChannelColors = BuildChannelColors(),
+            // Set on the Display tab; kept as saved.
+            ChannelColors = existing.ChannelColors,
             ConvoShowGossip     = existing.ConvoShowGossip,
             ConvoShowLocal      = existing.ConvoShowLocal,
             ConvoShowTelepath   = existing.ConvoShowTelepath,
@@ -544,32 +513,11 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
                                 ?? ConvoFontSizeOptions.First(o => o.Value == DefaultConvoFontSize);
         ConvoShowEmotes = dto.ConvoShowEmotes;
         HydrateEmotes();
-        foreach (ChannelColorRowViewModel row in ChannelColorRows)
-        {
-            ChannelColor? co = null;
-            dto.ChannelColors?.TryGetValue(row.Key, out co);
-            row.Load(co?.Label, co?.Text);
-        }
 
         // Mirror loaded settings into the live engine so the user's
         // policy applies from first connection, not just after the
         // Settings window is visited.
         ApplyToServices(dto);
-    }
-
-    // Collapse the row edits into the persisted dictionary, dropping channels
-    // that are fully default (both slots blank) so the delta stays minimal.
-    private Dictionary<string, ChannelColor>? BuildChannelColors()
-    {
-        Dictionary<string, ChannelColor> map = new();
-        foreach (ChannelColorRowViewModel row in ChannelColorRows)
-        {
-            string? label = row.LabelOverride;
-            string? text  = row.TextOverride;
-            if (label is null && text is null) continue;
-            map[row.Key] = new ChannelColor { Label = label, Text = text };
-        }
-        return map.Count == 0 ? null : map;
     }
 
     private TalkSettings ReadOrDefault() => SettingsSection.Read<TalkSettings>(_profile.Current, TabKey);

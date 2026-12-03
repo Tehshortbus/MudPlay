@@ -67,7 +67,7 @@
 
             <TextBlock Grid.Row="3"
                        Text="{Binding ErrorMessage}"
-                       Foreground="#FFE06D6D" FontSize="11"
+                       Foreground="{StaticResource AccentRedBrush}" FontSize="11"
                        IsVisible="{Binding HasError}"
                        TextWrapping="Wrap"/>
 

@@ -48,14 +48,14 @@ public sealed record ConnectionLoss(
          + (SilentFor is { TotalSeconds: >= 5 } quiet ? $" - NOTHING FROM THE SERVER FOR {Seconds(quiet)}" : string.Empty)
          + "]";
 
-    // The Settings → BBS + Display tick box that would have redialed this drop,
+    // The Settings → BBS + Status Bar tick box that would have redialed this drop,
     // named as the tab labels it.
     public string Trigger => WentSilent ? "Server stops responding" : "Carrier is lost mid-session";
 
     // Said in the terminal when the matching tick box is off, so the drop isn't
     // left looking like a client still waiting for the game.
     public string NotReconnectingLine
-        => $"[NOT RECONNECTING: \"{Trigger.ToUpperInvariant()}\" IS OFF UNDER SETTINGS > BBS + DISPLAY. PRESS CONNECT TO DIAL BACK IN.]";
+        => $"[NOT RECONNECTING: \"{Trigger.ToUpperInvariant()}\" IS OFF UNDER SETTINGS > BBS + STATUS BAR. PRESS CONNECT TO DIAL BACK IN.]";
 
     public string LogLine
         => $"Connection to {Host}:{Port} lost — "

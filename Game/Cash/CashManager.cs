@@ -34,7 +34,7 @@ namespace MudPlay.Game.Cash;
 //     only signals.
 //
 // Per-realm runic naming: the runic denomination's word varies per realm
-// (Settings → BBS + Display, the realm's settings). CurrencyNaming resolves the active word; every
+// (Settings → BBS + Status Bar, the realm's settings). CurrencyNaming resolves the active word; every
 // denomination check here folds through _naming.IsRunic, and outgoing
 // drop/get commands carry the wire word so the server accepts them.
 //

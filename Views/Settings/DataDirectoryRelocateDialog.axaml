@@ -76,7 +76,7 @@
             <TextBlock Grid.Row="5"
                        VerticalAlignment="Top"
                        Text="{Binding StatusMessage}"
-                       Foreground="#FFE06D6D"
+                       Foreground="{StaticResource AccentRedBrush}"
                        FontSize="11" TextWrapping="Wrap"
                        IsVisible="{Binding HasError}"/>
 

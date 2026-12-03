@@ -308,7 +308,7 @@ public sealed class HealthManager : IDisposable
 
     // Constructor with a readHangupCommand selector so the hangup-on-emergency
     // path uses the user's configured exit command (the realm's Game exit
-    // command on Settings → BBS + Display). Without it, the hangup path no-ops
+    // command on Settings → BBS + Status Bar). Without it, the hangup path no-ops
     // with a log warning. AppServices wires () => GameCommands.ExitCommand.
     public HealthManager(
         PlayerState state,
@@ -2115,7 +2115,7 @@ public sealed class HealthManager : IDisposable
         if (string.IsNullOrWhiteSpace(hangCmd))
         {
             _log?.Warn(LogCategory,
-                $"HANGUP ({reason}) but no hangup command configured — set the realm's Game exit command on Settings → BBS + Display.");
+                $"HANGUP ({reason}) but no hangup command configured — set the realm's Game exit command on Settings → BBS + Status Bar.");
             return EscapeOutcome.NotSent;
         }
 

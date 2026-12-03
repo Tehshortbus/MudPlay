@@ -274,7 +274,7 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
 
         // Confirm-exit prompt + auto-save the loaded profile before exit.
         //
-        // When the user has "Confirm exit" turned on in Settings → BBS + Display,
+        // When the user has "Confirm exit" turned on in Settings → BBS + Status Bar,
         // intercept the first Closing fire, cancel it, run the modeless
         // confirm dialog async, then re-issue Close() if the user said
         // yes. The _exitConfirmed latch makes the second Close skip the

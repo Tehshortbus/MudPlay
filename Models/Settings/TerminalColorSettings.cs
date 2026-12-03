@@ -1,7 +1,7 @@
 namespace MudPlay.Models.Settings;
 
 // Which colours the 16 base ANSI colours are drawn in (Global tier: one look for
-// every character), chosen in Settings → General. Scheme names a
+// every character), chosen in Settings → Display. Scheme names a
 // Terminal.AnsiColorScheme; null or an unknown name is the standard colours. Colors
 // is the user's own set, kept for the Custom scheme and across a switch away from
 // it, keyed by ANSI index (0–15), each "#RRGGBB"; a colour left at the standard one

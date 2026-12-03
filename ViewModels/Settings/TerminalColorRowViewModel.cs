@@ -5,7 +5,7 @@ using MudPlay.Terminal;
 
 namespace MudPlay.ViewModels.Settings;
 
-// One of the 16 base ANSI colours in the Settings → General colour list: what it is
+// One of the 16 base ANSI colours in the Settings → Display colour list: what it is
 // called, the colour it is drawn in under the scheme picked, and a sample of text
 // in it on the terminal's backdrop. Under the Custom scheme the swatch opens a picker
 // and Reset puts the standard colour back; under the others the row only shows.

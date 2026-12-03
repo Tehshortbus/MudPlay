@@ -4,7 +4,9 @@
              xmlns:edit="using:MudPlay.ViewModels.GameData.Edit"
              x:Class="MudPlay.App"
              RequestedThemeVariant="Dark">
-    <!-- Dark variant: the chrome palette in Themes/Palette.axaml is dark-only. -->
+    <!-- Dark until the saved app theme says otherwise: AppServices switches the
+         variant (for Fluent's own controls) and recolours Themes/Palette.axaml
+         at launch and on every Settings save. -->
 
     <Application.Resources>
         <ResourceDictionary>
@@ -39,7 +41,7 @@
              this the Game Data Browser grids render with no chrome. -->
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
         <!-- ColorPicker ships its theme separately too; without this the
-             Settings → Talk channel-colour pickers render with no chrome. -->
+             Settings → Display colour pickers render with no chrome. -->
         <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml"/>
         <!-- The stock DataGrid header ellipsis-trims its label and reserves
              padding plus a sort-glyph slot, so even a short header like "Str"

@@ -89,6 +89,16 @@ How to keep it current:
 - Checks: the legacy FujinTerm copy backfills only missing files and never overwrites; the 3.0–3.2 `Data/` subfolder is lifted to the app-folder root, merging without clobbering newer flat files.
 - Why: non-destructive upgrades from older installs.
 
+### AppThemeEditorViewModelTests.cs
+- Covers: ViewModels/Settings/AppThemeEditorViewModel, AppThemeColorRowViewModel
+- Checks: nothing saved is Dark and saves nothing; picking Light shows and saves its name; Custom starts from the theme on show and its rows can be edited; the user's own colours survive a switch away and back; Start from Light copies Light over them; showing a theme, or a row set under a built-in theme, is no edit.
+- Why: the application theme picker on Settings → Display (user, 2026-12-03).
+
+### AppThemePaletteTests.cs
+- Covers: Services/AppThemePalette, and Themes/Palette.axaml's keys
+- Checks: saved theme names parse (unknown is Dark); Dark is the palette as defined and Light sets every token; Custom lays the user's colours over Dark, leaving out bad values and unknown tokens; the Fluent variant follows the window background; Apply recolours the brushes in place (same instance), writes each Color, and drives the soft washes and severity brushes; Palette.axaml defines every token's Color and Brush.
+- Why: Dark / Light / Custom app themes (user, 2026-12-03). Recolouring the brush a window already holds is what lets open windows follow a switch.
+
 ### AreaRankingFilesSafetyTests.cs
 - Covers: Services/AreaRankingFiles path building (through Services/PathGuard)
 - Checks: - Hostile set, BBS and profile names (`..`, absolute, empty, slash) are refused by every read, write, move and delete, with canaries untouched. A refusal is logged once per operation and name. - Odd but harmless names still get a file inside the Simulator folder. - BBS, Simulator and set folders that are links are never followed.
@@ -1128,6 +1138,11 @@ How to keep it current:
 - Covers: Game/Map/DetourCombatHold
 - Checks: the deposit/sell detour holds combat only outside the loop's rooms, releases when the detour ends, never holds with the box off, holds for a whole lair detour.
 - Why: report paradigm-20260929-224330 (a deposit trip walked past monsters).
+
+### DisplaySectionViewModelTests.cs
+- Covers: ViewModels/Settings/DisplaySectionViewModel
+- Checks: the Conversation channel colours load from the character's Talk record, and saving writes them back into it without touching the Talk tab's other fields.
+- Why: the Display tab gathers how things look (user, 2026-12-03); the channel colours stay stored with the Talk settings, which two tabs now write.
 
 ### DisposingCacheTests.cs
 - Covers: Controls/DisposingCache (the text-layout cache of MapControl, ManaRegenChart and CellRunText).
@@ -3418,7 +3433,7 @@ How to keep it current:
 ### RadioGroupScopeTests.cs
 - Covers: Controls/RadioGroupScope (ToThisView, Release), and every view or window under Views/ whose XAML names a radio group
 - Checks: two copies of a view built while not attached to a window, their named radios bound to one bool and its inverse, both build (unscoped, Avalonia 12.0.2's shared group registry spun forever) and building and checking the second never writes into the first copy's model (unscoped, it does on 12.1.4 too, though its two flips can leave the first box where it started); within one copy the radios still exclude each other; a released copy is out of its group, so a box checked under its old name leaves its choice alone; every view or window naming a group outside a template calls ToThisView right after InitializeComponent, and the named groups inside templates are exactly the reviewed ones. Each test first checks the model did check its box. A box and its model are joined as a TwoWay binding joins them on the UI thread, by hand: an Avalonia binding off the thread owning the UI dispatcher only posts its update there, and which test thread owns it depends on test order. Each test runs on a fresh thread of its own, so a spin times out and fails only that test.
-- Why: report paradigm-20261019-095332: a Settings reopen while the closed window's section views were still uncollected froze the client.
+- Why: report paradigm-20261019-095332: a Settings reopen while the closed window's section views were still uncollected froze the client. The reviewed templated groups are the Monster Intel rounds choice and the Display tab's theme and terminal-colour choices.
 
 ### RankingStampTests.cs
 - Covers: Game/Simulation/RankingWorld, RankingWorldWatch, Services/RankingStampReader, MonsterOverlaySeedStore.StampOf, RankingCharacter, RankingCheck, RankingReach

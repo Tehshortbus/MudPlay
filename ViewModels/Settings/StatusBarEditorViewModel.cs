@@ -7,7 +7,7 @@ using MudPlay.ViewModels.StatusBar;
 
 namespace MudPlay.ViewModels.Settings;
 
-// The status-bar layout editor on Settings → BBS + Display: up to four rows, each
+// The status-bar layout editor on Settings → BBS + Status Bar: up to four rows, each
 // with a left, centre and right zone of items, and a preview that redraws on every
 // edit so the bar can be judged before it is saved.
 public sealed partial class StatusBarEditorViewModel : ObservableObject, IDisposable

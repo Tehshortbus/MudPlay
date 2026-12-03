@@ -196,7 +196,7 @@
             <CheckBox Content="Print monster HP in the terminal when I look"
                       IsChecked="{Binding PrintMonsterHpOnLook, Mode=TwoWay}"
                       Margin="0,8,0,0"
-                      ToolTip.Tip="When checked (default): looking at a monster prints a yellow line in the terminal with its estimated remaining hit points (e.g. [large orc: 100 HP, Sev: 30-49, ~41]). The status bar's target HP readout isn't affected: add or remove it under BBS + Display → Status bar. Applies only for this character."/>
+                      ToolTip.Tip="When checked (default): looking at a monster prints a yellow line in the terminal with its estimated remaining hit points (e.g. [large orc: 100 HP, Sev: 30-49, ~41]). The status bar's target HP readout isn't affected: add or remove it under BBS + Status Bar → Status bar. Applies only for this character."/>
 
             <!-- Note: Monster Intel's "Est. Rounds to Kill" cap moved out of
                  here and lives entirely in that window now (a NumericUpDown

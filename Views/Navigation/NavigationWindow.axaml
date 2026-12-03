@@ -2550,7 +2550,7 @@
                                                             <!-- Death-summon lair: exp/time already fold in the
                                                                  whole summon tree; this flags why the yield is
                                                                  higher than the base monster's face value. -->
-                                                            <TextBlock FontSize="11" Foreground="#B98BE0"
+                                                            <TextBlock FontSize="11" Foreground="{StaticResource AccentVioletBrush}"
                                                                        IsVisible="{Binding Summons}"
                                                                        ToolTip.Tip="This monster summons more monsters on death — its exp and clear time fold in the whole tree."
                                                                        Text="summons"/>
@@ -2580,7 +2580,7 @@
                                                                        TextTrimming="CharacterEllipsis"
                                                                        ToolTip.Tip="{Binding Label}"
                                                                        Text="{Binding Label}"/>
-                                                            <TextBlock Grid.Column="1" FontSize="11" Foreground="#E0B060"
+                                                            <TextBlock Grid.Column="1" FontSize="11" Foreground="{StaticResource AccentAmberBrush}"
                                                                        Text="{Binding ContribLabel}"/>
                                                         </Grid>
                                                     </DataTemplate>
@@ -2605,7 +2605,7 @@
                                                                        TextTrimming="CharacterEllipsis"
                                                                        ToolTip.Tip="{Binding SpellName}"
                                                                        Text="{Binding SpellName}"/>
-                                                            <TextBlock Grid.Column="2" FontSize="11" Foreground="#E0B060"
+                                                            <TextBlock Grid.Column="2" FontSize="11" Foreground="{StaticResource AccentAmberBrush}"
                                                                        Text="{Binding ContribLabel}"/>
                                                         </Grid>
                                                     </DataTemplate>

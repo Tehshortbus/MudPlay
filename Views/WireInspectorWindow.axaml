@@ -10,7 +10,7 @@
         Width="1000" Height="520"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
-        Background="#101010">
+        Background="{StaticResource ChromeBgSunkenBrush}">
 
     <Design.DataContext>
         <vm:WireInspectorViewModel/>
@@ -19,7 +19,7 @@
     <DockPanel LastChildFill="True">
 
         <!-- Control strip -->
-        <Border DockPanel.Dock="Top" Padding="8,6" Background="#202020">
+        <Border DockPanel.Dock="Top" Padding="8,6" Background="{StaticResource ChromeBgElevBrush}">
             <DockPanel LastChildFill="True">
                 <Button DockPanel.Dock="Right" Margin="6,0,0,0"
                         Content="Find next" Click="OnFindNext"/>
@@ -34,23 +34,23 @@
                     <Button Margin="6,0,0,0" Content="Export stripped…" Click="OnExportStripped"/>
                     <Button Margin="6,0,0,0" Content="Export classified…" Click="OnExportClassified"/>
                     <TextBlock Margin="14,0,6,0" VerticalAlignment="Center"
-                               Foreground="#888888" Text="View:"/>
-                    <CheckBox IsChecked="{Binding ShowRaw}" Content="Raw" Foreground="#CCCCCC"/>
+                               Foreground="{StaticResource ChromeFgMutedBrush}" Text="View:"/>
+                    <CheckBox IsChecked="{Binding ShowRaw}" Content="Raw" Foreground="{StaticResource ChromeFgBrush}"/>
                     <CheckBox Margin="8,0,0,0" IsChecked="{Binding ShowStripped}"
-                              Content="Stripped" Foreground="#CCCCCC"/>
+                              Content="Stripped" Foreground="{StaticResource ChromeFgBrush}"/>
                     <CheckBox Margin="8,0,0,0" IsChecked="{Binding ShowClassified}"
-                              Content="Classified" Foreground="#CCCCCC"/>
+                              Content="Classified" Foreground="{StaticResource ChromeFgBrush}"/>
                     <CheckBox Margin="14,0,0,0" IsChecked="{Binding AutoScroll}"
-                              Content="Auto-scroll" Foreground="#CCCCCC"/>
+                              Content="Auto-scroll" Foreground="{StaticResource ChromeFgBrush}"/>
                     <CheckBox Margin="8,0,0,0" IsChecked="{Binding SyncScroll}"
-                              Content="Sync scroll" Foreground="#CCCCCC"/>
+                              Content="Sync scroll" Foreground="{StaticResource ChromeFgBrush}"/>
                 </WrapPanel>
             </DockPanel>
         </Border>
 
         <!-- Status bar -->
-        <Border DockPanel.Dock="Bottom" Padding="8,3" Background="#181818">
-            <TextBlock Foreground="#888888" FontSize="11"
+        <Border DockPanel.Dock="Bottom" Padding="8,3" Background="{StaticResource ChromeBgBrush}">
+            <TextBlock Foreground="{StaticResource ChromeFgMutedBrush}" FontSize="11"
                        Text="{Binding StatusText}"/>
         </Border>
 
@@ -63,51 +63,51 @@
             </Grid.ColumnDefinitions>
 
             <DockPanel Grid.Column="0" IsVisible="{Binding ShowRaw}" LastChildFill="True">
-                <Border DockPanel.Dock="Top" Padding="8,4" Background="#1A1A1A">
-                    <TextBlock Foreground="#A0A0A0" FontSize="11" Text="Raw"/>
+                <Border DockPanel.Dock="Top" Padding="8,4" Background="{StaticResource ChromeBgElevBrush}">
+                    <TextBlock Foreground="{StaticResource ChromeFgSecBrush}" FontSize="11" Text="Raw"/>
                 </Border>
                 <ScrollViewer x:Name="RawScroll"
                               HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Auto"
-                              Background="#0D0D0D">
+                              Background="{StaticResource ChromeBgSunkenBrush}">
                     <SelectableTextBlock x:Name="RawBody"
                                          FontFamily="Cascadia Mono,Consolas,Menlo,monospace"
-                                         FontSize="12" Foreground="#E8E8E8" Padding="8"
+                                         FontSize="12" Foreground="{StaticResource ChromeFgBrush}" Padding="8"
                                          TextWrapping="Wrap" Text="{Binding RawText}"/>
                 </ScrollViewer>
             </DockPanel>
 
             <Border Grid.Column="1" IsVisible="{Binding ShowStripped}"
-                    BorderBrush="#2E2E2E" BorderThickness="1,0,0,0">
+                    BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="1,0,0,0">
                 <DockPanel LastChildFill="True">
-                    <Border DockPanel.Dock="Top" Padding="8,4" Background="#1A1A1A">
-                        <TextBlock Foreground="#A0A0A0" FontSize="11" Text="Stripped"/>
+                    <Border DockPanel.Dock="Top" Padding="8,4" Background="{StaticResource ChromeBgElevBrush}">
+                        <TextBlock Foreground="{StaticResource ChromeFgSecBrush}" FontSize="11" Text="Stripped"/>
                     </Border>
                     <ScrollViewer x:Name="StrippedScroll"
                                   HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Auto"
-                                  Background="#0D0D0D">
+                                  Background="{StaticResource ChromeBgSunkenBrush}">
                         <SelectableTextBlock x:Name="StrippedBody"
                                              FontFamily="Cascadia Mono,Consolas,Menlo,monospace"
-                                             FontSize="12" Foreground="#E8E8E8" Padding="8"
+                                             FontSize="12" Foreground="{StaticResource ChromeFgBrush}" Padding="8"
                                              TextWrapping="Wrap" Text="{Binding StrippedText}"/>
                     </ScrollViewer>
                 </DockPanel>
             </Border>
 
             <Border Grid.Column="2" IsVisible="{Binding ShowClassified}"
-                    BorderBrush="#2E2E2E" BorderThickness="1,0,0,0">
+                    BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="1,0,0,0">
                 <DockPanel LastChildFill="True">
-                    <Border DockPanel.Dock="Top" Padding="8,4" Background="#1A1A1A">
-                        <TextBlock Foreground="#A0A0A0" FontSize="11" Text="Classified"/>
+                    <Border DockPanel.Dock="Top" Padding="8,4" Background="{StaticResource ChromeBgElevBrush}">
+                        <TextBlock Foreground="{StaticResource ChromeFgSecBrush}" FontSize="11" Text="Classified"/>
                     </Border>
                     <ScrollViewer x:Name="ClassifiedScroll"
                                   HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Auto"
-                                  Background="#0D0D0D">
+                                  Background="{StaticResource ChromeBgSunkenBrush}">
                         <SelectableTextBlock x:Name="ClassifiedBody"
                                              FontFamily="Cascadia Mono,Consolas,Menlo,monospace"
-                                             FontSize="12" Foreground="#E8E8E8" Padding="8"
+                                             FontSize="12" Foreground="{StaticResource ChromeFgBrush}" Padding="8"
                                              TextWrapping="Wrap" Text="{Binding ClassifiedText}"/>
                     </ScrollViewer>
                 </DockPanel>

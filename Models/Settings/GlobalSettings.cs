@@ -74,17 +74,22 @@ public sealed class GlobalSettings
     public int PlayerCleanupDays { get; set; } = 90;
 
     // Per-line navigation-line appearance overrides (colour + thickness), edited in
-    // Settings → General. Delta only — null (or an all-default NavLineStyles) means
+    // Settings → Display. Delta only — null (or an all-default NavLineStyles) means
     // the map draws its factory pens (NavLineDefaults). Install-wide (Global tier)
     // so one look applies to every character. Read live by NavigationViewModel,
     // which pushes it to MapControl.
     public NavLineStyles? NavLines { get; set; }
 
     // Which colours the 16 base ANSI colours are drawn in: the standard ones, a
-    // scheme for a kind of colour blindness, or the user's own (Settings → General).
+    // scheme for a kind of colour blindness, or the user's own (Settings → Display).
     // Null means the standard colours. Install-wide (Global tier), and pushed to
     // Terminal.AnsiPalette at launch and on every save.
     public TerminalColorSettings? TerminalColors { get; set; }
+
+    // The look of MudPlay's own windows: Dark, Light, or the user's own colours
+    // (Settings → Display). Null means Dark. Install-wide (Global tier), and pushed
+    // to the application's palette at launch and on every save.
+    public AppThemeSettings? AppTheme { get; set; }
 
     // The Program Log window's switches (Debug / Combat channels, Auto-collect
     // logs, Hop timing, Capture unrecognized messages). Null until first set, which

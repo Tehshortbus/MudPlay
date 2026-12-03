@@ -8,7 +8,10 @@
   `<token>Brush`. XAML that binds Background / Foreground reaches for the
   brush form; styles that need alpha-blending use the color form.
 
-  Chrome colours aren't user-editable; the values here are authoritative.
+  These are the Dark theme's colours, and the colours every window starts in.
+  Settings → General can switch to Light or the user's own colours:
+  Services/AppThemePalette recolours these brushes in place (a StaticResource
+  hands out the brush itself, so open windows follow) and shadows each Color.
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
