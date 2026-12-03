@@ -1,10 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.211.0**
+> **Version 3.212.0**
 >
-> - Quest steps that need an alignment show the range they take, with its titles (alignment quests)
-> - Written quest guides pick up a step's alignment from the step they match
+> - Anomaly's quests read by the names its quest book gives them, offline too (Corwick's Job, the alignment tiers)
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
