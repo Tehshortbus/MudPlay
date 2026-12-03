@@ -659,6 +659,10 @@ public static class DefaultPatterns
         // Anomaly's own announcements: a boss's first kill in the realm, and the start
         // and end of its daily maintenance (its live cleanup). They come as game text,
         // not on the server's chat feed, and no player line starts with them.
+        // The Stock engine's line for a sysop's message to one player (its `sys god`
+        // commands); no player line starts with it.
+        yield return new RegexPattern(KnownPatterns.ConversationGodsTell,
+            @"^The gods tell you: (?<message>.+)$");
         yield return new RegexPattern(KnownPatterns.ConversationAnomalyNotice,
             @"^(?<message>REALM FIRST! .+ has been slain!|Daily maintenance is starting\.\.\.|Daily maintenance complete\.)$");
         // user-emote is distinguished purely by ANSI colour bytes the

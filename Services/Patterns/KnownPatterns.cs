@@ -383,6 +383,8 @@ public static class KnownPatterns
     // Anomaly's own server notices: "REALM FIRST! <boss> has been slain!" and the
     // daily maintenance pair.
     public const string ConversationAnomalyNotice = "conversation.anomaly-notice";
+    // A sysop's message to one player, printed by the game: "The gods tell you: <msg>".
+    public const string ConversationGodsTell = "conversation.gods-tell";
     // UserEmote intentionally omitted — the emote line is distinguished purely
     // by ANSI colour bytes the LineExtractor consumes. Re-add when
     // attribute-aware matching ships.

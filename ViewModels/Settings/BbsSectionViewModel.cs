@@ -73,6 +73,8 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     public override IEnumerable<string> SearchableLabels => new[]
     {
         "GMCP", "Server data", "Shadow", "BBS", "Host", "Port", "Telnet", "Redial", "Cleanup", "Reconnect",
+        "Messages", "Sysop broadcast", "Broadcast", "Shutdown warning", "Time limit", "Page", "Paging",
+        "Board disconnect line",
         "Status bar", "Marquee", "Status bar row", "Custom text",
         "Sysop", "Sys Goto", "Terminal", "Cols", "Rows", "NAWS", "Connection",
         "Game entry command", "Game exit command", "Enter realm", "Logoff",
@@ -339,6 +341,23 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     // swallows a varying run. Empty = only the built-in "just disconnected" /
     // "just hung up" forms are watched.
     [ObservableProperty] private string? _disconnectPattern;
+
+    // The host's own messages for the conversation window (Game.BbsMessageRule): the
+    // text that starts each and how many rows it runs to. A blank text keeps the
+    // built-in one, shown as the box's placeholder.
+    [ObservableProperty] private string? _sysopBroadcastText;
+    [ObservableProperty] private int _sysopBroadcastLines = Game.BbsMessageRule.SysopBroadcast.Lines;
+    public static string SysopBroadcastBuiltInText => Game.BbsMessageRule.SysopBroadcast.Text;
+    [ObservableProperty] private string? _shutdownWarningText;
+    [ObservableProperty] private int _shutdownWarningLines = Game.BbsMessageRule.ShutdownWarning.Lines;
+    public static string ShutdownWarningBuiltInText => Game.BbsMessageRule.ShutdownWarning.Text;
+    [ObservableProperty] private string? _timeLimitText;
+    [ObservableProperty] private int _timeLimitLines = Game.BbsMessageRule.TimeLimit.Lines;
+    public static string TimeLimitBuiltInText => Game.BbsMessageRule.TimeLimit.Text;
+    [ObservableProperty] private string? _pageText;
+    [ObservableProperty] private int _pageLines = Game.BbsMessageRule.Page.Lines;
+    public static string PageBuiltInText => Game.BbsMessageRule.Page.Text;
+    public static int BbsMessageMaxLines => Game.BbsMessageRule.MaxLines;
 
     // The selected realm's label for the top (runic) denomination — some realms
     // rename it, which changes both the coin wording the server sends and the
@@ -869,6 +888,14 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         ScrollbackLines = profile.ScrollbackLines;
         BackscrollWheelLines = profile.BackscrollWheelLines;
         DisconnectPattern = profile.DisconnectPattern;
+        SysopBroadcastText = profile.SysopBroadcastText;
+        SysopBroadcastLines = profile.SysopBroadcastLines ?? Game.BbsMessageRule.SysopBroadcast.Lines;
+        ShutdownWarningText = profile.ShutdownWarningText;
+        ShutdownWarningLines = profile.ShutdownWarningLines ?? Game.BbsMessageRule.ShutdownWarning.Lines;
+        TimeLimitText = profile.TimeLimitText;
+        TimeLimitLines = profile.TimeLimitLines ?? Game.BbsMessageRule.TimeLimit.Lines;
+        PageText = profile.PageText;
+        PageLines = profile.PageLines ?? Game.BbsMessageRule.Page.Lines;
 
         // Land on the loaded character's realm when this is its BBS.
         string? characterRealm = CanPickCharacterRealm
@@ -1325,6 +1352,14 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         ScrollbackLines = defaults.ScrollbackLines;
         BackscrollWheelLines = defaults.BackscrollWheelLines;
         DisconnectPattern = defaults.DisconnectPattern;
+        SysopBroadcastText = null;
+        SysopBroadcastLines = Game.BbsMessageRule.SysopBroadcast.Lines;
+        ShutdownWarningText = null;
+        ShutdownWarningLines = Game.BbsMessageRule.ShutdownWarning.Lines;
+        TimeLimitText = null;
+        TimeLimitLines = Game.BbsMessageRule.TimeLimit.Lines;
+        PageText = null;
+        PageLines = Game.BbsMessageRule.Page.Lines;
         LogonSteps.Clear();
         bool prev = _suppressDirty;
         _suppressDirty = true;
@@ -1389,6 +1424,14 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         profile.BackscrollWheelLines = BackscrollWheelLines;
         profile.DisconnectPattern = string.IsNullOrWhiteSpace(DisconnectPattern)
             ? null : DisconnectPattern.Trim();
+        profile.SysopBroadcastText = string.IsNullOrWhiteSpace(SysopBroadcastText) ? null : SysopBroadcastText.Trim();
+        profile.SysopBroadcastLines = SysopBroadcastLines == Game.BbsMessageRule.SysopBroadcast.Lines ? null : SysopBroadcastLines;
+        profile.ShutdownWarningText = string.IsNullOrWhiteSpace(ShutdownWarningText) ? null : ShutdownWarningText.Trim();
+        profile.ShutdownWarningLines = ShutdownWarningLines == Game.BbsMessageRule.ShutdownWarning.Lines ? null : ShutdownWarningLines;
+        profile.TimeLimitText = string.IsNullOrWhiteSpace(TimeLimitText) ? null : TimeLimitText.Trim();
+        profile.TimeLimitLines = TimeLimitLines == Game.BbsMessageRule.TimeLimit.Lines ? null : TimeLimitLines;
+        profile.PageText = string.IsNullOrWhiteSpace(PageText) ? null : PageText.Trim();
+        profile.PageLines = PageLines == Game.BbsMessageRule.Page.Lines ? null : PageLines;
 
         if (SelectedRealm() is not { } realm) return;
         RealmProfile defaults = new();
@@ -1544,6 +1587,14 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     partial void OnCleanupTimeOfDayChanged(string value)        { PushToCache(); Dirty(); }
     partial void OnCleanupTimeZoneIdChanged(string value)       { PushToCache(); Dirty(); }
     partial void OnDisconnectPatternChanged(string? value)      { PushToCache(); Dirty(); }
+    partial void OnSysopBroadcastTextChanged(string? value) { PushToCache(); Dirty(); }
+    partial void OnSysopBroadcastLinesChanged(int value) { PushToCache(); Dirty(); }
+    partial void OnShutdownWarningTextChanged(string? value) { PushToCache(); Dirty(); }
+    partial void OnShutdownWarningLinesChanged(int value) { PushToCache(); Dirty(); }
+    partial void OnTimeLimitTextChanged(string? value) { PushToCache(); Dirty(); }
+    partial void OnTimeLimitLinesChanged(int value) { PushToCache(); Dirty(); }
+    partial void OnPageTextChanged(string? value) { PushToCache(); Dirty(); }
+    partial void OnPageLinesChanged(int value) { PushToCache(); Dirty(); }
     partial void OnRunicCurrencyNameChanged(string value)       { PushToCache(); Dirty(); }
     partial void OnRealmGameDataSetChanged(string value)
     {

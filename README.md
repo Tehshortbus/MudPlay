@@ -1,8 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.212.4**
+> **Version 3.213.0**
 >
+> - The BBS's own messages show in the Conversation window (SERVER): sysop broadcasts, shutdown and time-limit warnings, pages
+> - Settings → BBS + Display has a Messages section to set a board's own wording, with the board disconnect line
+> - The game's `The gods tell you:` sysop messages show under SERVER
 > - Anomaly's REALM FIRST boss-kill announcements show in the Conversation window (SERVER)
 > - Anomaly's daily maintenance start and end show there too
 > - Those announcements are no longer read as the boss arriving and attacked

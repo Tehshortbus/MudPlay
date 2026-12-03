@@ -110,6 +110,22 @@ public sealed class BbsProfile
     //   ►►► [{name}] logs OFF*
     public string? DisconnectPattern { get; set; }
 
+    // The host's own messages the conversation window picks out (Game.BbsMessageRule):
+    // the text that starts each and how many rows it runs to. Null keeps the built-in
+    // Galacticomm wording, which a board's sysop may have edited.
+    public string? SysopBroadcastText { get; set; }
+    [SettingRange(1, Game.BbsMessageRule.MaxLines)]
+    public int? SysopBroadcastLines { get; set; }
+    public string? ShutdownWarningText { get; set; }
+    [SettingRange(1, Game.BbsMessageRule.MaxLines)]
+    public int? ShutdownWarningLines { get; set; }
+    public string? TimeLimitText { get; set; }
+    [SettingRange(1, Game.BbsMessageRule.MaxLines)]
+    public int? TimeLimitLines { get; set; }
+    public string? PageText { get; set; }
+    [SettingRange(1, Game.BbsMessageRule.MaxLines)]
+    public int? PageLines { get; set; }
+
     // ----- Logon -----
 
     // The steps the LoginAutomator walks after connecting, the board's own: every

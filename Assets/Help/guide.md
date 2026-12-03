@@ -4508,7 +4508,7 @@ Press **Alt+C** to open the **Conversation** window — a dedicated view of all 
 
 Chat is collected into one merged, timestamped stream (not per-channel tabs). Each line shows the time, a colored **channel tag**, the speaker, and the message:
 
-- **GOS** gossip · **SAY** local say · **YELL** yells (one heard from the next room doesn't name the yeller, so it shows as from *Someone* with where it came from, e.g. *Someone (from the north)*, *Someone (from above)*; the talk log keeps that too) · **←TELE / TELE→** telepaths received and sent · **GANG** gang/guild · **BCAST** broadcasts · **SERVER** realm notices (players entering and leaving, Paradigm's PvP messages, Anomaly's *REALM FIRST! <boss> has been slain!* and its *Daily maintenance* start and end).
+- **GOS** gossip · **SAY** local say · **YELL** yells (one heard from the next room doesn't name the yeller, so it shows as from *Someone* with where it came from, e.g. *Someone (from the north)*, *Someone (from above)*; the talk log keeps that too) · **←TELE / TELE→** telepaths received and sent · **GANG** gang/guild · **BCAST** broadcasts · **SERVER** realm notices (players entering and leaving, Paradigm's PvP messages, Anomaly's *REALM FIRST! <boss> has been slain!* and its *Daily maintenance* start and end, *The gods tell you: …*) and the BBS's own messages: sysop broadcasts, shutdown and time-limit warnings, pages (Settings → BBS + Display → *Messages*).
 
 Each channel has its own color, and web links inside a message are clickable. Party chat isn't shown here — it has its own **Party** window.
 
@@ -5318,7 +5318,7 @@ Settings → "BBS + Display" — despite the plain "BBS" name in some places, th
 
 To make each setting's persistence level obvious, the tab is split into three banner-headed sections:
 
-- **BBS settings** — stored with the board, shared by every character on it: connection, retry/reconnect, display size + scrollback, board disconnect line, the board's **realms** (each with its own game data, game-menu commands, realm mechanics and runic-currency name — see *Realms* below), and the automated logon-menu steps.
+- **BBS settings** — stored with the board, shared by every character on it: connection, retry/reconnect, display size + scrollback, the BBS's messages (its own notices and the board disconnect line), the board's **realms** (each with its own game data, game-menu commands, realm mechanics and runic-currency name — see *Realms* below), and the automated logon-menu steps.
 - **Character profile settings** — only for the loaded character: the realm it plays, username/password, the read-only captured suicide password, SYSOP powers, and the Sys Goto table.
 - **Global client settings** — app-wide, regardless of BBS or character: the confirmation prompts and the status bar layout, both documented separately below.
 
@@ -5545,7 +5545,21 @@ Where the record shows up:
 **Default:** `21:00`, your computer's local time zone.
 **What it does:** The realm's daily maintenance time. Some boss monsters only respawn at this specific wall-clock time rather than on a countdown timer — MudPlay's boss tracker uses this to know when a "cleanup-only" boss should flip back to alive. Leave the time blank to turn cleanup-boss timers off. The zone box beside it picks which time zone the time is in.
 
+### Messages
+
+**Default:** blank boxes (the BBS software's standard wording)
+**What it does:** Picks out the messages the BBS itself prints into the game and puts each in the Conversation window under **SERVER**:
+- **Sysop broadcast:** a message from the sysop to you or to everyone online. Standard wording: `From Sysop:` on one row and the message on the next.
+- **Shutdown warning:** the BBS going down in a few minutes, for its nightly cleanup or at the sysop's word. Standard wording: `Sorry to interrupt here, but the BBS will be shutting` / `down in 5 minutes…`.
+- **Time limit:** your time for the call or the day nearly or all used (`You're just about all out of time…`, `Sorry, you're all out of time…`).
+- **Page:** another user or the sysop paging you (`Bob is paging you from MajorMUD:` and the message on the next row).
+
+**How the options work:** each message has a text and a **Rows** count. A row containing the text (any case) starts the message, and it runs to that many rows, counting its own. A blank row, the prompt, or the end of what the BBS sent at once ends it sooner, so the game's next line isn't taken in. A page that ends in `!` carries no message and is one row. A sysop can reword all of these; when this board's differ, type the board's text in the box. Blank boxes use the standard text shown in grey.
+**Important notes:** BBS-tier, shared by every character on this board. The lines still show in the terminal as before. The game's own `The gods tell you: …` (a sysop's message through the game) goes under SERVER too and needs no setting. The cleanup log-off reads the shutdown warning on its own, whatever these boxes say.
+
 ### Board disconnect line
+
+Part of **Messages**.
 
 **Default:** blank (built-in lines only)
 **What it does:** An optional extra logoff line for MudPlay to watch, on top of the built-in "just disconnected" / "just hung up" forms. Some boards emit a custom logoff line keyed on a player's **account** name rather than their character name, which the standard detection misses — so a party member's drop slips past and the party runs off without them. Teaching MudPlay that line means the drop is caught and the party waits for them.
@@ -7763,6 +7777,10 @@ This section is a compact, technical lookup table for every setting documented a
 | Hang-up in combat with monsters: Items dropped (up to) | `0` | 0–100 | `HangupPveItemsDropped` | Models/Settings/RealmProfile.cs |
 | Also penalised outside a fight (every hang-up) | `false` | bool | `HangupOutsideFightPenaltyEnabled` | Models/Settings/RealmProfile.cs |
 | Boss cleanup time / zone | `"21:00"` / local zone | `HH:mm` / IANA/Windows tz id | `CleanupTimeOfDay` / `CleanupTimeZoneId` | Models/Settings/RealmProfile.cs |
+| Messages: Sysop broadcast text / rows | `From Sysop:` / `2` | text (blank = built-in) / 1–6 | `SysopBroadcastText` / `SysopBroadcastLines` | Models/Settings/BbsProfile.cs |
+| Messages: Shutdown warning text / rows | `BBS will be shutting` / `3` | text / 1–6 | `ShutdownWarningText` / `ShutdownWarningLines` | Models/Settings/BbsProfile.cs |
+| Messages: Time limit text / rows | `all out of time` / `2` | text / 1–6 | `TimeLimitText` / `TimeLimitLines` | Models/Settings/BbsProfile.cs |
+| Messages: Page text / rows | `is paging you from` / `2` | text / 1–6 | `PageText` / `PageLines` | Models/Settings/BbsProfile.cs |
 | Board disconnect line | `null` | pattern string | `DisconnectPattern` | Models/Settings/BbsProfile.cs |
 | Runic currency name | `"runic"` | string (blank = `runic`) | `RunicCurrencyName` | Models/Settings/RealmProfile.cs |
 | Columns / Rows (NAWS) | `80` / `25` | 40–200 / 20–100 | `TerminalCols` / `TerminalRows` | Models/Settings/BbsProfile.cs |

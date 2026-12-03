@@ -267,16 +267,68 @@
                                TextWrapping="Wrap"
                                Text="Columns / rows are advertised via Telnet NAWS. MajorMUD renders against a fixed 80×25 grid and won't reflow if you push higher; non-game BBS doors usually do reflow."/>
 
-                    <!-- ===== Board disconnect line (per-BBS) =====
-                         Additive to the built-in "X just disconnected!!!" /
-                         "X just hung up!!!" forms. Some boards (Playpen) emit a
-                         custom BBS-level logoff line keyed on the ACCOUNT name,
-                         not the character name — this teaches the client that
-                         line so a party member's drop is caught. {name} captures
-                         the disconnecting player (matched against a player's
-                         account-name override, else their character name); *
-                         swallows a varying run (e.g. a trailing user count). -->
-                    <TextBlock Classes="GroupHeader" Text="Board disconnect line"/>
+                    <!-- ===== Messages (per-BBS) =====
+                         Lines the BBS itself prints into the game session. The host's
+                         own messages (sysop broadcast, shutdown and time-limit warnings,
+                         pages) go to the conversation window's SERVER channel; each
+                         board's sysop can reword them, so each text can be set here.
+                         The board disconnect line is the BBS-level logoff line. -->
+                    <TextBlock Classes="GroupHeader" Text="Messages"/>
+                    <TextBlock Classes="FieldLabel" TextWrapping="Wrap"
+                               Text="Messages the BBS itself prints into the game. These go to the Conversation window under SERVER. Blank boxes use the BBS software's standard wording; set your own text when this board's sysop reworded one."/>
+                    <Grid ColumnDefinitions="140,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                          RowSpacing="6" ColumnSpacing="8" Margin="0,6,0,0">
+                        <TextBlock Grid.Row="0" Grid.Column="1" Classes="FieldLabel" Text="Starts with a row containing"/>
+                        <TextBlock Grid.Row="0" Grid.Column="2" Classes="FieldLabel" Text="Rows"/>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" VerticalAlignment="Center" Text="Sysop broadcast:"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Width="280"
+                                 Text="{Binding SysopBroadcastText, Mode=TwoWay}"
+                                 PlaceholderText="{Binding SysopBroadcastBuiltInText}"
+                                 FontFamily="{StaticResource FontMono}"
+                                 ToolTip.Tip="A message the sysop sends to you or to everyone online. A row containing this text (any case) starts it. Blank uses the built-in text shown."/>
+                        <NumericUpDown Grid.Row="1" Grid.Column="2"
+                                       Value="{Binding SysopBroadcastLines, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                       Minimum="1" Maximum="{Binding BbsMessageMaxLines}" Increment="1"
+                                       FormatString="0" Width="110"
+                                       ToolTip.Tip="How many rows the message runs to, counting the one with the text. A blank row or the prompt ends it sooner."/>
+                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="FieldLabel" VerticalAlignment="Center" Text="Shutdown warning:"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" Width="280"
+                                 Text="{Binding ShutdownWarningText, Mode=TwoWay}"
+                                 PlaceholderText="{Binding ShutdownWarningBuiltInText}"
+                                 FontFamily="{StaticResource FontMono}"
+                                 ToolTip.Tip="The BBS's warning that it shuts down in a few minutes, for its nightly cleanup or at the sysop's word. A row containing this text (any case) starts it. Blank uses the built-in text shown."/>
+                        <NumericUpDown Grid.Row="2" Grid.Column="2"
+                                       Value="{Binding ShutdownWarningLines, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                       Minimum="1" Maximum="{Binding BbsMessageMaxLines}" Increment="1"
+                                       FormatString="0" Width="110"
+                                       ToolTip.Tip="How many rows the message runs to, counting the one with the text. A blank row or the prompt ends it sooner."/>
+                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="FieldLabel" VerticalAlignment="Center" Text="Time limit:"/>
+                        <TextBox Grid.Row="3" Grid.Column="1" Width="280"
+                                 Text="{Binding TimeLimitText, Mode=TwoWay}"
+                                 PlaceholderText="{Binding TimeLimitBuiltInText}"
+                                 FontFamily="{StaticResource FontMono}"
+                                 ToolTip.Tip="The BBS's warning that your time for the call or the day is nearly or all used. A row containing this text (any case) starts it. Blank uses the built-in text shown."/>
+                        <NumericUpDown Grid.Row="3" Grid.Column="2"
+                                       Value="{Binding TimeLimitLines, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                       Minimum="1" Maximum="{Binding BbsMessageMaxLines}" Increment="1"
+                                       FormatString="0" Width="110"
+                                       ToolTip.Tip="How many rows the message runs to, counting the one with the text. A blank row or the prompt ends it sooner."/>
+                        <TextBlock Grid.Row="4" Grid.Column="0" Classes="FieldLabel" VerticalAlignment="Center" Text="Page:"/>
+                        <TextBox Grid.Row="4" Grid.Column="1" Width="280"
+                                 Text="{Binding PageText, Mode=TwoWay}"
+                                 PlaceholderText="{Binding PageBuiltInText}"
+                                 FontFamily="{StaticResource FontMono}"
+                                 ToolTip.Tip="Another user, or the sysop, paging you from elsewhere on the BBS. A row containing this text (any case) starts it. Blank uses the built-in text shown."/>
+                        <NumericUpDown Grid.Row="4" Grid.Column="2"
+                                       Value="{Binding PageLines, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                       Minimum="1" Maximum="{Binding BbsMessageMaxLines}" Increment="1"
+                                       FormatString="0" Width="110"
+                                       ToolTip.Tip="How many rows the message runs to, counting the one with the text. A blank row or the prompt ends it sooner."/>
+                    </Grid>
+
+                    <TextBlock Classes="FieldLabel"
+                               Margin="0,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                               Text="Board disconnect line"/>
                     <TextBlock Classes="FieldLabel"
                                Margin="0,4,0,0" TextWrapping="Wrap"
                                Text="Extra logoff line to watch, on top of the built-in &quot;just disconnected&quot; / &quot;just hung up&quot; forms. Use {name} for the player and * for a varying run. Leave blank on boards that use the standard lines."/>

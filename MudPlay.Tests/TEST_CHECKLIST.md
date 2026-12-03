@@ -671,6 +671,11 @@ How to keep it current:
 - Checks: player chat never drives game patterns; chat still classified.
 - Why: report paradigm-20260921-053754 (broadcast "flat on your back").
 
+### ChatRouterBbsMessageTests.cs
+- Covers: Game/ChatRouter (ChatRouter.Bbs.cs), BbsMessageRule, the `ConversationGodsTell` pattern
+- Checks: the host's sysop broadcast, nightly and sysop shutdown warnings, time-limit warning and pages (with text, and without, which ends on its own row) each become one SERVER entry joined across their rows, fed as the host writes them (markers, beeps, colours) through ServerFeed; a blank row, or the end of the server's read, ends a message short of its rows so the game's next line isn't taken; a board's own text and row count replace the built-in ones; every row of a message is marked for the unrecognized-line watcher and the next game row is not; `The gods tell you: …` is a SERVER entry.
+- Why: BBS-level messages never reached the conversation window (user, 2026-12-03).
+
 ### ChatRouterTests.cs
 - Covers: Game/ChatRouter (+ TelepathPacer)
 - Checks: channel classification; telepath send/confirmation pairing and whose send; stale discards; not-sent/ambiguous telepaths; yells/says/realm/server events; Anomaly's `REALM FIRST! <boss> has been slain!` and `Daily maintenance is starting...` / `Daily maintenance complete.` are Server entries kept whole on any realm, while a player gossiping the same text stays gossip.

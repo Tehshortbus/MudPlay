@@ -217,6 +217,10 @@ public sealed partial class ChatRouter : IDisposable
                 result.Line.Text));
         }));
 
+        // A sysop's word to one player through the game, kept whole.
+        _subs.Add(router.Subscribe(KnownPatterns.ConversationGodsTell, result =>
+            Raise(new ChatLogEntry(result.Line.Timestamp, ChatChannel.Server, null, result.Line.Text.Trim(), result.Line.Text))));
+
         // Anomaly's own notices, kept whole: "REALM FIRST!" is the news.
         _subs.Add(router.Subscribe(KnownPatterns.ConversationAnomalyNotice, result =>
             Raise(new ChatLogEntry(
@@ -231,6 +235,7 @@ public sealed partial class ChatRouter : IDisposable
         // server's confirmation arrives.
         _router.LineDispatched += OnLineDispatched;
         _router.ReadEnded += ReleaseHeldSocials;
+        _router.ReadEnded += FlushBbsMessage;
     }
 
     private void OnLineDispatched(Terminal.LineExtractor.EmittedLine line)
@@ -241,6 +246,7 @@ public sealed partial class ChatRouter : IDisposable
         TryCaptureShownTelepath(line.Text);
         TryCaptureDirectedSay(line.Text);
         TryCustomDisconnectLine(line);
+        TryBbsMessage(line);
         if (social != ActionEmoteClassifier.Kind.None) HoldSocial(line, social, actor);
     }
 
@@ -839,6 +845,7 @@ public sealed partial class ChatRouter : IDisposable
         _disposed = true;
         _router.LineDispatched -= OnLineDispatched;
         _router.ReadEnded -= ReleaseHeldSocials;
+        _router.ReadEnded -= FlushBbsMessage;
         foreach (IDisposable sub in _subs) sub.Dispose();
         _subs.Clear();
     }
