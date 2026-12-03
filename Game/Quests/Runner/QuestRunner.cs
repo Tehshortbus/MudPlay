@@ -158,13 +158,9 @@ public sealed class QuestRunner
     // Whether the run pointed the combat engine at the fight under way, or is watching one
     // the engine had already.
     private bool _fightEngaged;
-    // The fight under way, and whether evil warnings have already been switched off for
-    // it: an attack the game refuses for them is asked for again once, with them off.
     private QuestRunStep? _fightStep;
-    private bool _fightWarningsTried;
-    // Evil warnings the run switched off (the game's refusal showed them on) and has not
-    // switched back on yet.
-    private bool _warningsOff;
+    // The run holds the walker's coin reserve for a buy it is walking to.
+    private bool _reserving;
 
     // What Start disclosed: a run buys and hands over only these.
     private readonly Dictionary<int, long> _disclosedBuys = new();
@@ -509,11 +505,10 @@ public sealed class QuestRunner
             : string.Empty;
         string reason = _reason is null ? string.Empty : $"; reason: {_reason}";
         string reval = _needsRevalidation ? "; needs revalidation" : string.Empty;
-        string warnings = _warningsOff ? "; evil warnings switched off by this run, to be switched back on" : string.Empty;
         string ways = _choices.Count == 0 ? string.Empty
             : "; ways picked: " + string.Join(", ", _choices.Select(c => string.Create(CultureInfo.InvariantCulture, $"to {c.Key} by {c.Value}")));
         return $"{_state}/{_phase} — {_plan?.QuestName} (flag {_plan?.Flag}, step {_plan?.Step}, complete at {_plan?.CompleteValue}); "
-            + reading + step + walk + gather + hunting + teleports + ways + money + warnings + reval + reason;
+            + reading + step + walk + gather + hunting + teleports + ways + money + reval + reason;
     }
 
     // ----- Lifecycle inputs (UI thread) -----------------------------------------------
@@ -610,7 +605,6 @@ public sealed class QuestRunner
         if (_hunt is { } hunt && _p.CarriedCount(hunt.KeyItemId) >= hunt.Count)
         {
             _tick++;
-            RestoreWarnings();
             DropOwnWalk("the hunted item is carried");
             StopFarm("the hunted item is carried");
             HuntDone();
@@ -637,9 +631,7 @@ public sealed class QuestRunner
         // It came: the next copy, if the step takes more, starts with its own tries.
         _gatherTries.Remove(g.ItemId);
         _tick++;
-        // A kill's item is here: that fight is over, with its watch dropped above.
-        RestoreWarnings();
-        _p.ReserveCopper(0);
+        ReleaseReserve();
         DropOwnWalk($"{item} is carried");
         if (_step is { } step) Begin(step);
         return true;
@@ -703,62 +695,17 @@ public sealed class QuestRunner
 
     // The game refused the attack the run has just asked for. A good or lawful good monster
     // is an evil act to attack, refused while the character's evil warnings are on
-    // (GAME_MECHANICS "How your alignment moves during play"). A run does the quest for
-    // the player, that fight included: it switches the warnings off, asks for the same
-    // fight again, and switches them back on when the fight is over (RestoreWarnings).
-    // The refusal is what shows they were on, so on is how they are left. The refusal
-    // spent no try: no fight began. A refusal no setting changes (too far to the evil
-    // side, lawful) pauses with the game's own line.
+    // (GAME_MECHANICS "How your alignment moves during play"). Whether to commit one is
+    // the player's to decide, so a run never switches the warnings off: it pauses with
+    // the game's own line, and the player can switch them off and Resume.
     public void OnAttackRefused(string line)
     {
         if (_state != QuestRunState.Running || !_fightEngaged || _fighting.Length == 0) return;
         if (_p.Now() - _fightStarted > QuietFightWindow) return;
-        string name = _fighting;
-        if (!line.Contains("evil warnings", StringComparison.OrdinalIgnoreCase) || _fightStep is not { } step)
-        {
-            Pause($"the game refused the attack on {name}: \"{line.Trim()}\"");
-            return;
-        }
-        if (_fightWarningsTried)
-        {
-            Pause($"the game still refuses the attack on {name} after `set warning off`: \"{line.Trim()}\"");
-            return;
-        }
-        _fightWarningsTried = true;
-        _warningsOff = true;
-        _action = $"switching evil warnings off to fight {name}";
-        _p.Log?.Info(LogCategory, $"The game refused the attack on {name}: it is an evil act and evil warnings are on. "
-            + "Switching them off for this fight (`set warning off`); they go back on when it is over.");
-        Publish();
-        // This timer replaces the watch Fight armed. It is armed before the send, since
-        // the game's answer can land at once; the attack goes out again a settle later.
-        Arm(SettleWindow, () =>
-        {
-            _fightStarted = _p.Now();
-            _quietSince = null;
-            _action = $"fighting {name}";
-            Publish();
-            Arm(PollInterval, () => WatchFight(step));
-            _p.Engage(name);
-        });
-        _p.Send("set warning off");
-    }
-
-    // The fight the run asked for is over, or the run's work is: evil warnings the run
-    // switched off go back on. With the game not there to hear it (gameGone: the
-    // connection has just dropped) they are left owed, and the next call sends it.
-    private void RestoreWarnings(bool gameGone = false)
-    {
-        if (!_warningsOff) return;
-        if (gameGone || _p.CurrentRoom() is null)
-        {
-            _p.Log?.Warn(LogCategory, "Evil warnings were switched off by this run and the game isn't there to switch them back on: "
-                + "the run does it when it next ends a fight or ends, or send `set warning on` yourself.");
-            return;
-        }
-        _warningsOff = false;
-        _p.Log?.Info(LogCategory, "Switching evil warnings back on (`set warning on`): the run had switched them off for a fight.");
-        _p.Send("set warning on");
+        string why = line.Contains("evil warnings", StringComparison.OrdinalIgnoreCase)
+            ? " — attacking it is an evil act; send `set warning off` yourself if you mean to, then Resume"
+            : string.Empty;
+        Pause($"the game refused the attack on {_fighting}: \"{line.Trim()}\"{why}");
     }
 
     public void OnPlayerDied()
@@ -778,7 +725,7 @@ public sealed class QuestRunner
 
     public void OnDisconnected()
     {
-        if (Active) NeedRevalidation("disconnected — reconnect, revalidate, then Resume", gameGone: true);
+        if (Active) NeedRevalidation("disconnected — reconnect, revalidate, then Resume");
     }
 
     // A profile load, realm or game-data change. The same character loaded again (a
@@ -1027,7 +974,7 @@ public sealed class QuestRunner
                 Pause(why);
                 return;
             }
-            _p.ReserveCopper(source.PriceCopper ?? 0);
+            Reserve(source.PriceCopper ?? 0);
         }
 
         _gathering = source;
@@ -1218,7 +1165,7 @@ public sealed class QuestRunner
                 int baseline = _gatherBaseline;
                 _p.Log?.Info(LogCategory, $"{ItemName(still.ItemId)} didn't arrive from {still.Label} — reading the pack before trying again.");
                 _gathering = null;
-                _p.ReserveCopper(0);
+                ReleaseReserve();
                 // The item may have landed unannounced: a fresh pack, then the step
                 // again. A buy that did land is spent all the same.
                 FreshInventoryThen(() =>
@@ -2117,6 +2064,16 @@ public sealed class QuestRunner
         // The walk can end inside WalkTo (already there, an instant jump): what came
         // after it has run, and a travel timer armed now would cut its own timers short.
         if (_walkTarget != to) return;
+        // It can also end inside WalkTo short of the room, with no step taken: a boss room
+        // the player marked "stop before entering" is stopped for where the character
+        // stands when it lies one room away.
+        if (_p.WalkDestination() is null && _p.WalkJourney() is null && _p.CurrentRoom() != to)
+        {
+            _walkTarget = null;
+            _onArrive = null;
+            Pause($"the walk to {to} ended at {_p.CurrentRoom()} (a room you marked stop before entering): go in yourself, then Resume");
+            return;
+        }
         _p.Log?.Info(LogCategory, $"Walking to {to}.");
         Publish();
         WatchWalk(to, _p.Now(), null);
@@ -2362,7 +2319,6 @@ public sealed class QuestRunner
         _fighting = name;
         _fightEngaged = engage;
         _fightStep = step;
-        _fightWarningsTried = false;
         _fightStarted = _p.Now();
         _quietSince = null;
         _action = $"fighting {name}";
@@ -2421,7 +2377,6 @@ public sealed class QuestRunner
             _quietSince ??= _p.Now();
             if (_p.Now() - _quietSince >= QuietFightWindow)
             {
-                RestoreWarnings();
                 if (_hunt is not null)
                 {
                     HuntQuiet(step);
@@ -2452,7 +2407,6 @@ public sealed class QuestRunner
             Arm(PollInterval, () => WatchFight(step));
             return;
         }
-        RestoreWarnings();
         _phase = QuestRunPhase.Confirming;
         if (_gathering is { Kind: QuestItemSourceKind.Kill })
         {
@@ -2640,10 +2594,25 @@ public sealed class QuestRunner
         Publish();
     }
 
-    private void Pause(string reason, bool gameGone = false)
+    // The walker's coin reserve (what its toll decisions leave untouched) is shared with
+    // the training walk and the spell-shop trip, so the run clears only what it set.
+    private void Reserve(long copper)
+    {
+        _reserving = copper > 0;
+        _p.ReserveCopper(copper);
+    }
+
+    private void ReleaseReserve()
+    {
+        if (!_reserving) return;
+        _reserving = false;
+        _p.ReserveCopper(0);
+    }
+
+    private void Pause(string reason)
     {
         if (!Active) return;
-        CancelWork(reason, gameGone);
+        CancelWork(reason);
         // What a Resume agrees to is what the pause it answers named, and no other's.
         _pendingTeleports.Clear();
         _state = QuestRunState.Paused;
@@ -2654,9 +2623,9 @@ public sealed class QuestRunner
         Publish();
     }
 
-    private void NeedRevalidation(string reason, bool gameGone = false)
+    private void NeedRevalidation(string reason)
     {
-        Pause(reason, gameGone);
+        Pause(reason);
         _needsRevalidation = true;
         Publish();
     }
@@ -2690,15 +2659,13 @@ public sealed class QuestRunner
     }
 
     // Ends the run's own work and nothing else: its timers, its read, its walk (only
-    // while the walker is still on it), its coin reserve, and evil warnings it switched
-    // off for a fight, which go back on.
-    private void CancelWork(string reason, bool gameGone = false)
+    // while the walker is still on it) and its coin reserve.
+    private void CancelWork(string reason)
     {
         _tick++;
         _cts.Cancel();
         _cts.Dispose();
         _cts = new CancellationTokenSource();
-        RestoreWarnings(gameGone);
         DropOwnWalk(reason);
         StopFarm(reason);
         _onInventory = null;
@@ -2708,7 +2675,7 @@ public sealed class QuestRunner
         _farm = null;
         _huntDue.Clear();
         _gateItems.Clear();
-        _p.ReserveCopper(0);
+        ReleaseReserve();
     }
 
     private bool EpochHolds()
@@ -2953,10 +2920,10 @@ public sealed class QuestRunner
             firstProblem = string.Create(CultureInfo.InvariantCulture,
                 $"flag {plan.Flag} is at {stage}: finish the tier before this one first");
 
-        // A fight that is an evil act says so before Start, with what the run does about
-        // the game's refusal of it; whether the warnings are on isn't known until then.
+        // A fight that is an evil act says so before Start; whether the warnings are on
+        // isn't known until the game refuses it, which pauses the run.
         string EvilAct(IEnumerable<int> monsters) => monsters.Any(IsGoodMonster)
-            ? " (an evil act: if the game refuses it for your evil warnings, the run switches them off for the fight and back on after it)"
+            ? " (an evil act: with your evil warnings on the game refuses it and the run pauses for you)"
             : string.Empty;
 
         string Copies(int n, int item) => n > 1

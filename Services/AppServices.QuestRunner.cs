@@ -245,9 +245,9 @@ public sealed partial class AppServices
         if (QuestRunPartySize() > 1)
             items = items.Concat(QuestRunRoutes.EachCarries(Bfs, RoomGraph, Walker, Movement,
                 new QuestRunWalkTerms(allowed, Array.Empty<int>()), here, to)).Distinct().ToList();
-        if (items.Count == 0) return QuestRunWalkStart.Start(Walker, to, () => Walker.WalkTo(to, alsoAllowTeleports: allowed));
+        if (items.Count == 0) return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(to, alsoAllowTeleports: allowed));
         Log.Info(QuestRunner.LogCategory, $"walk {here} -> {to} fetches item(s) {string.Join(", ", items)} on the way");
-        return QuestRunWalkStart.Start(Walker, to,
+        return QuestRunWalkStart.Start(Walker,
             () => Walker.WalkTo(to, planThroughAcquirableGates: true, fetch: NewJourneyFetch(items), alsoAllowTeleports: allowed));
     }
 

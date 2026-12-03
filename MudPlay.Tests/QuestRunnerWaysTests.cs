@@ -340,20 +340,23 @@ public sealed class QuestRunnerWaysTests : IDisposable
         _w.AssertNothingMoreHappens();
     }
 
-    // The walker ends a walk to a boss room marked "stop before entering" one room short.
-    // A run's kill is in that room: its walk goes in.
+    // The walker ends a walk to a boss room marked "stop before entering" one room short,
+    // and a run's walk keeps the player's rule: the run pauses there for the player to go
+    // in, and fights nothing. The lair is one room from the Square, so the walk ends
+    // where the character stands, with no step taken.
     [Fact]
-    public async Task AKillInABossRoomMarkedStopBefore_IsWalkedInto()
+    public async Task AKillInABossRoomMarkedStopBefore_PausesShortOfIt_ForThePlayerToGoIn()
     {
         _w.StopBeforeRooms.Add(Lair);
         _w.Present.Add(RatKing);
 
         await _w.Runner.StartAsync(RatFlag, 0);
 
-        Assert.Equal(QuestRunState.Running, _w.Status.State);
-        Assert.Equal(Lair, _w.Walker.Destination);
-        _w.WalkThere();
-        Assert.Equal(new[] { "rat king" }, _w.Engaged);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.EndsWith("go in yourself, then Resume", _w.Status.Reason);
+        Assert.NotEqual(Lair, _w.Tracker.State.CurrentRoom?.Key);
+        Assert.Empty(_w.Engaged);
     }
 
     // The badge's only dropper stands in the Outpost, past the Hill's hole: the walk to

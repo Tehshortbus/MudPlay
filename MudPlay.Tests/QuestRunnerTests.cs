@@ -90,6 +90,22 @@ public sealed class QuestRunnerTests : IDisposable
         Assert.Equal("sys god abil read", _w.Status.ProgressSource);
     }
 
+    // The walker's coin reserve is shared with the training walk and the spell-shop trip.
+    // A run that holds none leaves theirs alone when it starts, pauses and stops.
+    [Fact]
+    public async Task ARunHoldingNoReserve_LeavesAnotherEnginesReserveAlone()
+    {
+        ServerPlaysTheRingQuest();
+        _w.Reserved = 300;
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(Hall, _w.Walker.Destination);   // to Annora: nothing to buy yet
+        _w.Runner.Pause();
+        _w.Runner.Stop();
+
+        Assert.Equal(300, _w.Reserved);
+    }
+
     [Fact]
     public async Task Start_TakesTheStepsAlreadyDone_FromTheFreshFlagRead()
     {
@@ -493,9 +509,9 @@ public sealed class QuestRunnerTests : IDisposable
     private const string PresentProof = "hand over 1 severed head, 1 locked box: present proof (1/1)";
 
     // Markus is lawful good, so the fight is an evil act: the preview says so before Start,
-    // with what the run does when the game refuses it, and it is no pause.
-    private const string KillMarkus = "kill commander markus for severed head, locked box (1/8) (an evil act: if the game refuses it "
-        + "for your evil warnings, the run switches them off for the fight and back on after it)";
+    // and that the run pauses for the player if the game refuses it; it is no pause yet.
+    private const string KillMarkus = "kill commander markus for severed head, locked box (1/8) (an evil act: "
+        + "with your evil warnings on the game refuses it and the run pauses for you)";
 
     [Fact]
     public async Task AMonsterWhoseDeathHandsOverTheItems_IsTheirSource_OneFightForBoth()

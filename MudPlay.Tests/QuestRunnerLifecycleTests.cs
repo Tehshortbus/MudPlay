@@ -877,13 +877,11 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Empty(_w.Engaged);
     }
 
-    // The scratch runs stood at Commander Markus on an attack the game had refused: he is
-    // lawful good and the character's evil warnings were on. A run does the quest for the
-    // player, that fight included (user, 2026-12-02): it switches the warnings off, asks
-    // for the same fight again, and switches them back on once the fight is over. The
-    // refusal spends no try.
+    // Commander Markus is lawful good, so attacking him is an evil act the game refuses
+    // while the character's evil warnings are on. Committing one is the player's call: the
+    // run never switches the warnings off, it pauses with the game's line and says how.
     [Fact]
-    public async Task AnAttackRefusedForEvilWarnings_SwitchesThemOff_FightsAgain_AndSwitchesThemBackOnAfterTheKill()
+    public async Task AnAttackRefusedForEvilWarnings_PausesWithTheGamesLine_AndSendsNothing()
     {
         ServerPlaysMarkus();
         await _w.Runner.StartAsync(MarkusFlag, 0);
@@ -891,60 +889,13 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Equal(new[] { "Commander Markus" }, _w.Engaged);
 
         _w.Line("To do this action, you must turn off your evil warnings.");
-        Assert.Equal(new[] { "set warning off" }, _w.Sent);
-        Assert.Single(_w.Engaged);                // the attack waits for the game's answer
-        _w.Wait(Settle);
-        Assert.Equal(2, _w.Engaged.Count);
-        Assert.Equal(QuestRunState.Running, _w.Status.State);
-
-        _w.Kill(Markus);
-        _w.Wait(Poll);
-        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
-        _w.Wait(Settle);
-        _w.Carry("severed head", "locked box");
-        _w.WalkThere();
-        _w.Wait(Settle);
-
-        Assert.Equal(new[] { "set warning off", "set warning on", "present proof" }, _w.Sent);
-        Assert.Equal(QuestRunState.Completed, _w.Status.State);
-        Assert.Equal(2, _w.Engaged.Count);
-    }
-
-    // The head and the box can reach the pack before the run's watch sees the fight over
-    // (the live run's order): the run goes on at once, and the warnings still go back on.
-    [Fact]
-    public async Task TheKillsItemsArrivingBeforeTheFightIsSeenOver_StillSwitchTheWarningsBackOn()
-    {
-        ServerPlaysMarkus();
-        await _w.Runner.StartAsync(MarkusFlag, 0);
-        _w.WalkThere();
-        _w.Line("To do this action, you must turn off your evil warnings.");
-        _w.Wait(Settle);
-
-        _w.Carry("severed head", "locked box");   // the death's line handed them over
-
-        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
-        Assert.Equal(Square, _w.Walker.Destination);
-    }
-
-    // An attack still refused with the warnings off is not asked for a third time, and the
-    // warnings are not left off behind the pause.
-    [Fact]
-    public async Task AnAttackStillRefusedWithTheWarningsOff_Pauses_AndTheWarningsGoBackOn()
-    {
-        ServerPlaysMarkus();
-        await _w.Runner.StartAsync(MarkusFlag, 0);
-        _w.WalkThere();
-        _w.Line("To do this action, you must turn off your evil warnings.");
-        _w.Wait(Settle);
-
-        _w.Line("To do this action, you must turn off your evil warnings.");
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("the game still refuses the attack on Commander Markus after `set warning off`: "
-            + "\"To do this action, you must turn off your evil warnings.\"", _w.Status.Reason);
-        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
-        Assert.Equal(2, _w.Engaged.Count);
+        Assert.Equal("the game refused the attack on Commander Markus: "
+            + "\"To do this action, you must turn off your evil warnings.\" — attacking it is an evil act; "
+            + "send `set warning off` yourself if you mean to, then Resume", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+        Assert.Single(_w.Engaged);
         _w.AssertNothingMoreHappens();
     }
 
@@ -964,32 +915,6 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Empty(_w.Sent);
         Assert.Single(_w.Engaged);
         _w.AssertNothingMoreHappens();
-    }
-
-    // The connection drops with the warnings off: nothing is typed into a dead connection,
-    // and they are switched back on when the run next ends a fight.
-    [Fact]
-    public async Task WarningsOffWhenTheConnectionDrops_AreSwitchedBackOnAfterTheResumedFight()
-    {
-        ServerPlaysMarkus();
-        await _w.Runner.StartAsync(MarkusFlag, 0);
-        _w.WalkThere();
-        _w.Line("To do this action, you must turn off your evil warnings.");
-        _w.Wait(Settle);
-
-        _w.Runner.OnDisconnected();
-        Assert.Equal(new[] { "set warning off" }, _w.Sent);
-        Assert.Contains("evil warnings switched off by this run", _w.Runner.Describe());
-
-        _w.Reconnect();
-        _w.Runner.RevalidateAfterReconnect();
-        _w.Runner.Resume();
-        Assert.Equal(3, _w.Engaged.Count);        // they are still off: the game takes the attack
-        _w.Kill(Markus);
-        _w.Wait(Poll);
-
-        Assert.Equal(new[] { "set warning off", "set warning on" }, _w.Sent);
-        Assert.DoesNotContain("evil warnings switched off", _w.Runner.Describe());
     }
 
     [Fact]

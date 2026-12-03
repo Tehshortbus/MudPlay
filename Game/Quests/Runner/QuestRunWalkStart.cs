@@ -7,16 +7,15 @@ namespace MudPlay.Game.Quests.Runner;
 // and its missing counter, a locked door and its key, a level window, a toll) before it
 // returns false. Null when the walk is under way.
 //
-// A run walks to a room to act in it. The walker stops a walk one room short of a boss
-// room marked "stop before entering"; for a run the kill there is the step, named in
-// the preview before Start, so its walk to such a room is told to go in.
+// A boss room the player marked "stop before entering" keeps that rule on a run's walk
+// too: the walker ends the walk one room short, and the run pauses there for the player
+// to go in (QuestRunner.OnWalkEvent).
 public static class QuestRunWalkStart
 {
-    public static string? Start(AutoWalkManager walker, RoomKey to, Func<bool> walk)
+    public static string? Start(AutoWalkManager walker, Func<bool> walk)
     {
         ArgumentNullException.ThrowIfNull(walker);
         ArgumentNullException.ThrowIfNull(walk);
-        walker.SetBossRoomRule(to, walkAround: null, haltBefore: null, enterDestination: true);
         string? reason = null;
         void Caught(WalkEvent e)
         {

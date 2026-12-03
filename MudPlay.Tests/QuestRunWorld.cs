@@ -477,7 +477,8 @@ internal sealed class QuestRunWorld : IDisposable
     public HashSet<RoomKey> StopBeforeRooms { get; } = new();
     // lair → when the server says a slot of it is back.
     public Dictionary<RoomKey, DateTimeOffset> LairReady { get; } = new();
-    public long? Reserved { get; private set; }
+    // The walker's coin reserve, which the training walk and the spell-shop trip write too.
+    public long? Reserved { get; set; }
     // The board's goto table, for a character with the sys goto power; the jumps fired.
     public List<SysopGotoLocation> SysGotos { get; } = new();
     public List<string> SysGotosFired { get; } = new();
@@ -581,7 +582,7 @@ internal sealed class QuestRunWorld : IDisposable
             SysGotoWay = (a, b) => Walker.SysGotoCardPlan(a, b, stepsToBeat: null) is { } jump
                 ? (jump.Location.Name, jump.LandHops) : null,
             // The walk AppServices makes when the way needs nothing fetched.
-            WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, key, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
+            WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
             WalkDestination = () => Walker.Destination,
             WalkJourney = () => Walker.Journey?.Destination,
             StopWalk = reason => Walker.Stop(reason),
