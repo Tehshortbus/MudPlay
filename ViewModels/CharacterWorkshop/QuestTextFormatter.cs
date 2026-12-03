@@ -102,6 +102,11 @@ internal static partial class QuestTextFormatter
     // Room links named on one kill line for a monster that spawns in many rooms.
     private const int MaxDropperRooms = 3;
 
+    // Room links one monster adds to the kill line of a step its death runs: a boss stands
+    // in a dozen rooms at most, but a pack that roams a whole region stands in hundreds,
+    // which would bury the line.
+    private const int MaxKillRooms = 12;
+
     // One followable step drafted in the hand-written guide's own shape:
     //   (map/room) (items required) `command` (get items)
     // The Called-From location's rooms become clickable (map/room) links (all of
@@ -166,7 +171,7 @@ internal static partial class QuestTextFormatter
         string rooms = killTargets.Count > 0
                 ? string.Join(" ", killTargets
                     .SelectMany(m => monsterRooms is not null && monsterRooms.TryGetValue(m, out IReadOnlyList<RoomKey>? keys)
-                        ? keys : Array.Empty<RoomKey>())
+                        ? keys.Take(MaxKillRooms) : Array.Empty<RoomKey>())
                     .Distinct()
                     .Select(k => string.Create(CultureInfo.InvariantCulture, $"({k.Map}/{k.Room})")))
             : monsterLoc ? (hasCommand ? MonsterRoomLinks(monster, monsterRooms) : string.Empty)
