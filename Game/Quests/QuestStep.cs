@@ -34,6 +34,8 @@ namespace MudPlay.Game.Quests;
 //   Block — the textblock the line sits in; 0 when unknown. QuestDeathSpells reads a
 //     block that hangs straight off a monster other than as its dialogue as that
 //     monster's death script.
+//   EvilAtLeast / EvilAtMost — the evil points the line's `evilaligned N` / `goodaligned N`
+//     guards admit (at least N / at most N); null when it has no such guard.
 //   StraightAskFrom — for an ask Command read off an NPC keyword block that names the
 //     step's own textblock with no block between, the step's Called-From before the
 //     ask re-anchored it; null otherwise. Drafts before that ask was read had no
@@ -50,4 +52,6 @@ public sealed record QuestStep(
     string? Note = null,
     int? ClassId = null,
     string? StraightAskFrom = null,
-    int Block = 0);
+    int Block = 0,
+    int? EvilAtLeast = null,
+    int? EvilAtMost = null);

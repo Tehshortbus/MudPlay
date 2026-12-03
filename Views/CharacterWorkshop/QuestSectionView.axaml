@@ -436,6 +436,9 @@
                                                                 IsVisible="{Binding IsItemPlain}" Margin="0,1,4,1">
                                                             <TextBlock Text="{Binding ChipText}" TextWrapping="Wrap"/>
                                                         </Border>
+                                                        <Border Classes="Chip needs" IsVisible="{Binding IsAlignment}" Margin="0,1,4,1">
+                                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                                        </Border>
                                                     </Panel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>

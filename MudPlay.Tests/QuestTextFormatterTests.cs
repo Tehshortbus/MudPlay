@@ -452,6 +452,8 @@ public sealed class QuestTextFormatterTests
             QuestTextFormatter.SplitItemNotes("(gleaming shard required) (sold at Dwarven Tavern) (get gleaming dagger)"));
         Assert.Equal([("obtain milkstone crystal", QuestStepLinkKind.None), ("iron-banded chest", QuestStepLinkKind.From)],
             QuestTextFormatter.SplitItemNotes("obtain milkstone crystal (from iron-banded chest)"));
+        Assert.Equal([("alignment -51 or less: Good or better", QuestStepLinkKind.Alignment), ("`pray`", QuestStepLinkKind.None)],
+            QuestTextFormatter.SplitItemNotes("(alignment -51 or less: Good or better) `pray`"));
         Assert.Equal([("kill orc captain", QuestStepLinkKind.None)], QuestTextFormatter.SplitItemNotes("kill orc captain"));
     }
     // A quest whose hand-in gives each class its own item, as Good 4's cloak does
@@ -482,9 +484,9 @@ public sealed class QuestTextFormatterTests
         (GameDataCache cache, CrawledQuest q) = PerClassReward();
         const string guide = "[] (1/1) `hurl egg`";
 
-        Assert.Equal("[] (1/1) `hurl egg` (get cape)", QuestTextFormatter.WithRewards(cache, q, guide, classId: 3));
-        Assert.Equal("[] (1/1) `hurl egg` (get tabard)", QuestTextFormatter.WithRewards(cache, q, guide, classId: 1));
-        Assert.Equal("[] (1/1) `hurl egg` (get rope)", QuestTextFormatter.WithRewards(cache, q, "[] (1/1) `hurl egg` (get rope)", classId: 3));
+        Assert.Equal("[] (1/1) `hurl egg` (get cape)", QuestTextFormatter.WithDraftNotes(cache, q, guide, classId: 3));
+        Assert.Equal("[] (1/1) `hurl egg` (get tabard)", QuestTextFormatter.WithDraftNotes(cache, q, guide, classId: 1));
+        Assert.Equal("[] (1/1) `hurl egg` (get rope)", QuestTextFormatter.WithDraftNotes(cache, q, "[] (1/1) `hurl egg` (get rope)", classId: 3));
         Assert.Contains(QuestTextFormatter.StepLines(cache, q, classId: 3), line => line.EndsWith("(get cape)", StringComparison.Ordinal));
     }
     // An ask matches by its keyword and the NPC words the guide uses: the guide's `ask
@@ -507,8 +509,8 @@ public sealed class QuestTextFormatterTests
         cache.SwitchSet("alpha");
         CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 60);
 
-        Assert.Equal("[] `ask annora foe` (get cape)", QuestTextFormatter.WithRewards(cache, q, "[] `ask annora foe`"));
-        Assert.Equal("[] `ask markus foe`", QuestTextFormatter.WithRewards(cache, q, "[] `ask markus foe`"));
+        Assert.Equal("[] `ask annora foe` (get cape)", QuestTextFormatter.WithDraftNotes(cache, q, "[] `ask annora foe`"));
+        Assert.Equal("[] `ask markus foe`", QuestTextFormatter.WithDraftNotes(cache, q, "[] `ask markus foe`"));
     }
 
     // An item chip opens the record of the item the step means. Two items can share a
@@ -595,9 +597,9 @@ public sealed class QuestTextFormatterTests
             "[] obtain leather folio",
         }, QuestTextFormatter.StepLines(cache, q));
         Assert.Equal("[] kill orc warleader (get worn parchment)",
-            QuestTextFormatter.WithRewards(cache, q, "[] kill orc warleader (worn parchment)"));
+            QuestTextFormatter.WithDraftNotes(cache, q, "[] kill orc warleader (worn parchment)"));
         Assert.Equal("[] kill orc warleader (if alive) (get worn parchment)",
-            QuestTextFormatter.WithRewards(cache, q, "[] kill orc warleader (if alive)"));
+            QuestTextFormatter.WithDraftNotes(cache, q, "[] kill orc warleader (if alive)"));
     }
 
     // A kill target a room command summons, through another monster's script, says what
@@ -625,5 +627,36 @@ public sealed class QuestTextFormatterTests
         CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 210);
 
         Assert.Equal("[] `lift latch` kill Margrave Ostric (get leather folio)", QuestTextFormatter.StepLines(cache, q)[1]);
+    }
+
+    // A step's alignment guard is marked with the evil points it admits (`goodaligned N`
+    // at N or fewer, `evilaligned N` at N or more) and the titles they cover, where a
+    // bound inside a title's band says so. 210 is Fiend's start on Stock but inside
+    // Villain on Paradigm, so it gets the number alone. A guide line matching the step
+    // takes the note too.
+    [Fact]
+    public void AStepsAlignmentGuard_IsMarkedWithItsRange()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-questtext-tests-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "alpha");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 1, "Called From": "Room 1/1",
+                "Action": "pray:goodaligned -51 801:failability 126:giveability 126 1\nbow:evilaligned -50:goodaligned 29:checkability 126 1:giveability 126 2\nkneel:evilaligned 60 865:checkability 126 2:giveability 126 3\nwave:evilaligned 210:checkability 126 3:giveability 126 4\nnod:checkability 126 4:giveability 126 5" } ]
+            """);
+        GameDataCache cache = new(root);
+        cache.SwitchSet("alpha");
+        CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 126);
+
+        Assert.Equal(new[]
+        {
+            "[] (1/1) (alignment -51 or less: Good or better) `pray`",
+            "[] (1/1) (alignment -50 to 29: Neutral) `bow`",
+            "[] (1/1) (alignment 60 or more: Outlaw from 60 or worse) `kneel`",
+            "[] (1/1) (alignment 210 or more) `wave`",
+            "[] (1/1) `nod`",
+        }, QuestTextFormatter.StepLines(cache, q));
+        Assert.Equal("[] (1/1) `pray` (alignment -51 or less: Good or better)\n[] (1/1) `nod`",
+            QuestTextFormatter.WithDraftNotes(cache, q, "[] (1/1) `pray`\n[] (1/1) `nod`"));
     }
 }

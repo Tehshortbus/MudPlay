@@ -1,5 +1,10 @@
 # Version history
 
+## 3.211.0
+
+- Quest steps that need an alignment show the range they take, with its titles (alignment quests)
+- Written quest guides pick up a step's alignment from the step they match
+
 ## 3.210.16
 
 - Quest steps reached by asking an NPC now name the ask and the NPC's room (naga tail hand-in)

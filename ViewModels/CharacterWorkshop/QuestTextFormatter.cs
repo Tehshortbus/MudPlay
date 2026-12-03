@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using MudPlay.Game;
+using MudPlay.Game.Calculators;
 using MudPlay.Game.Combat;
 using MudPlay.Game.GameData;
 using MudPlay.Game.Map;
@@ -141,6 +143,7 @@ internal static partial class QuestTextFormatter
                 .Select(k => string.Create(CultureInfo.InvariantCulture, $"({k.Map}/{k.Room})")));
             if (where.Length == 0) where = RoomLinks(s.Location);
             if (where.Length > 0) segments.Add(where);
+            if (AlignmentNote(s) is { } gate) segments.Add(gate);
             if (!string.IsNullOrWhiteSpace(s.Command)) segments.Add($"`{s.Command.Trim()}`");
             string names = string.Join(" or ", droppers.Select(m => MonsterName(gameData, m)).Distinct());
             segments.Add(granted.Length > 0 ? $"kill {names} (get {granted})" : $"kill {names}");
@@ -180,6 +183,7 @@ internal static partial class QuestTextFormatter
             .Distinct().ToList();
         if (needs.Count > 0)
             segments.Add("(" + string.Join(", ", needs.Select(id => ItemName(gameData, id))) + " required)");
+        if (AlignmentNote(s) is { } alignment) segments.Add(alignment);
 
         if (handInOnly)
         {
@@ -206,6 +210,43 @@ internal static partial class QuestTextFormatter
         if (!string.IsNullOrWhiteSpace(s.Note)) segments.Add($"({s.Note})");
 
         return segments.Count > 0 ? string.Join(" ", segments) : null;
+    }
+
+    // A step's alignment guard as the draft writes it, "(alignment -51 or less: Good or
+    // better)": the evil points it admits, and the who titles they cover when Paradigm's
+    // and Stock's bands agree on them (Fiend starts at 300 on Paradigm, 210 on Stock).
+    // A bound inside a title's band says where it falls ("Outlaw from 60"). Null for a
+    // step with no guard.
+    public static string? AlignmentNote(QuestStep s)
+    {
+        if (s.EvilAtLeast is null && s.EvilAtMost is null) return null;
+        string range = (s.EvilAtLeast, s.EvilAtMost) switch
+        {
+            ({ } lo, { } hi) => string.Create(CultureInfo.InvariantCulture, $"{lo} to {hi}"),
+            ({ } lo, null) => string.Create(CultureInfo.InvariantCulture, $"{lo} or more"),
+            (null, { } hi) => string.Create(CultureInfo.InvariantCulture, $"{hi} or less"),
+            _ => string.Empty,
+        };
+        string? paradigm = AlignmentTitles(s.EvilAtLeast, s.EvilAtMost, RealmType.ParaMud);
+        string? stock = AlignmentTitles(s.EvilAtLeast, s.EvilAtMost, RealmType.Stock);
+        return paradigm is not null && paradigm == stock ? $"(alignment {range}: {paradigm})" : $"(alignment {range})";
+    }
+
+    private static readonly string[] AlignmentLadder = ["Saint", "Good", "Neutral", "Seedy", "Outlaw", "Criminal", "Villain", "Fiend"];
+
+    private static string? AlignmentTitles(int? atLeast, int? atMost, RealmType realm)
+    {
+        if (atLeast is int a && atMost is int b && a > b) return null;
+        string low = atLeast is int lo ? AlignmentBands.TitleForEvilPoints(lo, realm) : AlignmentLadder[0];
+        string high = atMost is int hi ? AlignmentBands.TitleForEvilPoints(hi, realm) : AlignmentLadder[^1];
+        string lowPart = atLeast is int l && EvilPointRange.ForTitle(low, realm) is { } lowBand && l > lowBand.Lo
+            ? string.Create(CultureInfo.InvariantCulture, $"{low} from {l}") : low;
+        string highPart = atMost is int h && EvilPointRange.ForTitle(high, realm) is { } highBand && h < highBand.Hi
+            ? string.Create(CultureInfo.InvariantCulture, $"{high} to {h}") : high;
+        if (low == high) return atLeast is null ? highPart : lowPart;
+        if (atMost is null) return $"{lowPart} or worse";
+        if (atLeast is null) return $"{highPart} or better";
+        return $"{lowPart} to {highPart}";
     }
 
     // The Called-From location's room coordinates as space-joined (map/room) link
@@ -296,48 +337,59 @@ internal static partial class QuestTextFormatter
         return lines;
     }
 
-    // A guide's step lines with what each hands over added, "(get …)", where the guide
-    // leaves it out: the shipped guides list `ask annora foe` and `hurl egg` but not the
-    // cloak or the phoenix feather they give. A guide line takes the items of the drafted
-    // step of the same tier it matches, by its command (an ask matches by its keyword
-    // and the NPC words the guide uses), or by the monster a "kill <monster>" line names.
-    // The drafted step is the character's class's, so a per-class reward reads as the
-    // class's own. A line that already says "(get …)" is left as it is.
-    public static string WithRewards(GameDataCache gameData, CrawledQuest q, string guide,
+    // A guide's step lines with what the drafted step they match says and they leave
+    // out: what it hands over, "(get …)" (the shipped guides list `ask annora foe` and
+    // `hurl egg` but not the cloak or the phoenix feather they give), and the alignment
+    // it asks for, "(alignment …)". A guide line matches a drafted step of the same tier
+    // by its command (an ask by its keyword and the NPC words the guide uses), or by the
+    // monster a "kill <monster>" line names. The drafted step is the character's class's,
+    // so a per-class reward reads as the class's own. A line that already says either
+    // keeps its own.
+    public static string WithDraftNotes(GameDataCache gameData, CrawledQuest q, string guide,
         ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null, int? classId = null)
     {
-        var rewards = new List<(string? Command, IReadOnlyList<string> Kills, string Items)>();
+        var notes = new List<(string? Command, IReadOnlyList<string> Kills, string? Items, string? Alignment)>();
         IReadOnlyList<QuestStep> steps = ClassFirst(QuestStepGraph.Build(gameData, q.Flag, q.ProgressByValue), q.ProgressByValue, classId);
         (int Start, int End)? range = DraftRange(q);
         foreach (QuestStep st in QuestItemGathering.Draft(gameData, steps, q.ProgressByValue, itemSources, itemDrops,
                      TierOf(gameData, q.Flag)))
         {
-            if (st.GrantedItems.Count == 0 || (range is { } r && (st.Order < r.Start || st.Order > r.End))) continue;
-            string items = string.Join(", ", st.GrantedItems.Select(id => ItemName(gameData, id)));
+            if (range is { } r && (st.Order < r.Start || st.Order > r.End)) continue;
+            string? items = st.GrantedItems.Count == 0 ? null
+                : string.Join(", ", st.GrantedItems.Select(id => ItemName(gameData, id)));
+            string? alignment = AlignmentNote(st);
+            if (items is null && alignment is null) continue;
             bool hasCommand = !string.IsNullOrWhiteSpace(st.Command);
             IEnumerable<int> killed = st.Droppers ?? QuestDeathSpells.KilledAt(gameData, st);
-            rewards.Add((hasCommand ? st.Command!.Trim() : null,
-                killed.Select(m => MonsterName(gameData, m)).ToList(), items));
+            notes.Add((hasCommand ? st.Command!.Trim() : null,
+                killed.Select(m => MonsterName(gameData, m)).ToList(), items, alignment));
         }
-        if (rewards.Count == 0) return guide;
+        if (notes.Count == 0) return guide;
 
         var lines = guide.Split('\n');
         for (int i = 0; i < lines.Length; i++)
         {
             string line = lines[i];
-            if (line.Contains("(get ", StringComparison.OrdinalIgnoreCase)) continue;
             string? command = SplitStepLinks(line).Select(seg => seg.Command).FirstOrDefault(c => c is not null);
             Match kill = command is null ? KillName().Match(line) : Match.Empty;
-            string? items = rewards.FirstOrDefault(rw =>
-                command is not null ? rw.Command is { } drafted && SameCommand(command, drafted)
-                : kill.Success && rw.Kills.Any(k => string.Equals(k, kill.Groups[1].Value.Trim(), StringComparison.OrdinalIgnoreCase))).Items;
-            if (items is null) continue;
-            // A guide that names the drop already, "kill queen ant (unfertilized eggs)",
-            // has it marked as what the step hands over rather than said twice.
-            Match named = Regex.Match(line, $@"\(({Regex.Escape(items)}s?)\)", RegexOptions.IgnoreCase);
-            lines[i] = named.Success
-                ? line[..named.Index] + $"(get {named.Groups[1].Value})" + line[(named.Index + named.Length)..]
-                : line.TrimEnd() + $" (get {items})";
+            bool Matches((string? Command, IReadOnlyList<string> Kills, string? Items, string? Alignment) n) =>
+                command is not null ? n.Command is { } drafted && SameCommand(command, drafted)
+                : kill.Success && n.Kills.Any(k => string.Equals(k, kill.Groups[1].Value.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (!line.Contains("(get ", StringComparison.OrdinalIgnoreCase)
+                && notes.FirstOrDefault(n => n.Items is not null && Matches(n)).Items is { } items)
+            {
+                // A guide that names the drop already, "kill queen ant (unfertilized eggs)",
+                // has it marked as what the step hands over rather than said twice.
+                Match named = Regex.Match(line, $@"\(({Regex.Escape(items)}s?)\)", RegexOptions.IgnoreCase);
+                line = named.Success
+                    ? line[..named.Index] + $"(get {named.Groups[1].Value})" + line[(named.Index + named.Length)..]
+                    : line.TrimEnd() + $" (get {items})";
+            }
+            if (!line.Contains("(alignment ", StringComparison.OrdinalIgnoreCase)
+                && notes.FirstOrDefault(n => n.Alignment is not null && Matches(n)).Alignment is { } alignment)
+                line = line.TrimEnd() + " " + alignment;
+            lines[i] = line;
         }
         return string.Join("\n", lines);
     }
@@ -632,8 +684,8 @@ internal static partial class QuestTextFormatter
     }
 
     // Split a prose run of a step into the items it needs, "(… required)", the items it
-    // hands over, "(get …)", the chest an item comes out of, "(from …)", and the prose
-    // between, so the step card shows each as a chip. The parentheses are dropped from an
+    // hands over, "(get …)", the chest an item comes out of, "(from …)", the alignment it
+    // asks for, "(alignment …)", and the prose between, so the step card shows each as a chip. The parentheses are dropped from an
     // item run; everything else is kept.
     public static IReadOnlyList<(string Text, QuestStepLinkKind Kind)> SplitItemNotes(string text)
     {
@@ -644,7 +696,8 @@ internal static partial class QuestTextFormatter
             if (m.Index > pos) AddProse(text[pos..m.Index]);
             parts.Add(m.Groups["needs"].Success ? (m.Groups["needs"].Value.Trim(), QuestStepLinkKind.Needs)
                 : m.Groups["gets"].Success ? (m.Groups["gets"].Value.Trim(), QuestStepLinkKind.Gets)
-                : (m.Groups["from"].Value.Trim(), QuestStepLinkKind.From));
+                : m.Groups["from"].Success ? (m.Groups["from"].Value.Trim(), QuestStepLinkKind.From)
+                : (m.Groups["align"].Value.Trim(), QuestStepLinkKind.Alignment));
             pos = m.Index + m.Length;
         }
         if (pos < text.Length) AddProse(text[pos..]);
@@ -656,7 +709,7 @@ internal static partial class QuestTextFormatter
         }
     }
 
-    [GeneratedRegex(@"\((?<needs>[^()]+?) required\)|\(get (?<gets>[^()]+)\)|\(from (?<from>[^()]+)\)")]
+    [GeneratedRegex(@"\((?<needs>[^()]+?) required\)|\(get (?<gets>[^()]+)\)|\(from (?<from>[^()]+)\)|\((?<align>alignment [^()]+)\)")]
     private static partial Regex ItemNote();
 
     // A clickable quest-step token: a (map/room) coordinate (walk link) or a quoted
