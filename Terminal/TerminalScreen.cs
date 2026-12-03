@@ -236,8 +236,9 @@ public sealed class TerminalScreen
 
     // Scroll the rectangle rows [top..bottom] up by n rows; the bottom n rows
     // are filled with blanks using attr. Used both for normal LF-at-bottom
-    // scrolling and for explicit CSI S sequences.
-    public void ScrollUp(int top, int bottom, int n, CellAttributes attr)
+    // scrolling and for explicit CSI S sequences. keepHistory false is for rows
+    // being taken back, which never belong in the scrollback.
+    public void ScrollUp(int top, int bottom, int n, CellAttributes attr, bool keepHistory = true)
     {
         top = Math.Clamp(top, 0, Rows - 1);
         bottom = Math.Clamp(bottom, top, Rows - 1);
@@ -251,7 +252,7 @@ public sealed class TerminalScreen
         // No blank-row filter: every row that scrolled off the terminal is
         // a row the user saw, so it belongs in scrollback regardless of
         // whether the server happened to write content into it.
-        if (top == 0)
+        if (top == 0 && keepHistory)
         {
             for (int y = 0; y < n; y++)
             {

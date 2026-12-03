@@ -20,5 +20,6 @@ public enum CombatLineCategory
     CombatMarkers,
     Experience,
     CoinDrops,
+    DeathMessages,
     Unknown,
 }

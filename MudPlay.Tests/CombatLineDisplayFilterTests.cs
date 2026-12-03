@@ -22,14 +22,17 @@ public sealed class CombatLineDisplayFilterTests
         public List<string> Party { get; } = new() { "Raine" };
         public HashSet<string> Players { get; } = new(StringComparer.OrdinalIgnoreCase) { "Bob" };
         public bool Unrecognized { get; set; }
+        // The realm's death rows, as RealmEventLines reads them from the game data.
+        public HashSet<string> DeathTexts { get; } = new() { "The giant rat falls to the ground with a tortured squeak." };
 
         public Harness(params CombatLineCategory[] hidden)
         {
             DefaultPatterns.Seed(Router);
             Feed = new ServerFeed(Router);
-            Filter = new CombatLineDisplayFilter(Router, () => Party, Players.Contains, () => Unrecognized);
+            Filter = new CombatLineDisplayFilter(Router, () => Party, Players.Contains, () => Unrecognized, DeathTexts.Contains);
             Filter.SetHidden(hidden);
-            Feed.Emulator.HideFinishedRow = Filter.TakeRowHidden;
+            Feed.Emulator.FinishedRowFate = Filter.TakeRowFate;
+            Feed.Emulator.HeldRowHidden = Filter.HeldRowHidden;
         }
 
         public void Engage() => Feed.Line("*Combat Engaged*");
@@ -73,6 +76,8 @@ public sealed class CombatLineDisplayFilterTests
         { "Raine moves to cast fireball upon cave worm.", White, false, CombatLineCategory.AttackStarts },
         { "You gain 50 experience.", White, false, CombatLineCategory.Experience },
         { "12 copper drop to the ground.", White, false, CombatLineCategory.CoinDrops },
+        { "3 silver drop to the ground.", White, false, CombatLineCategory.CoinDrops },
+        { "The giant rat falls to the ground with a tortured squeak.", White, false, CombatLineCategory.DeathMessages },
     };
 
     [Theory]
@@ -156,6 +161,110 @@ public sealed class CombatLineDisplayFilterTests
         Assert.Contains("The moss glows before the fight.", h.Screen());
         Assert.DoesNotContain("The green slime bursts open with a rancid smell.", h.Screen());
         Assert.Contains("A line something does recognize.", h.Screen());
+    }
+
+    // A death text the realm's data doesn't carry is unknown until our exp line follows it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUnknownLine_OurExpLineFollows_IsAKillsDeathText_AndStays(bool expHidden)
+    {
+        using Harness h = expHidden
+            ? new(CombatLineCategory.Unknown, CombatLineCategory.Experience)
+            : new(CombatLineCategory.Unknown);
+        h.Unrecognized = true;
+        h.Engage();
+        h.Say("The acid slime dissolves into a puddle of bluish goo.");
+        h.Say("You gain 16 experience.");
+        h.Say("*Combat Off*");
+
+        string[] expected = expHidden
+            ? new[] { "*Combat Engaged*", "The acid slime dissolves into a puddle of bluish goo.", "*Combat Off*" }
+            : new[] { "*Combat Engaged*", "The acid slime dissolves into a puddle of bluish goo.", "You gain 16 experience.", "*Combat Off*" };
+        Assert.Equal(expected, h.Screen());
+        Assert.DoesNotContain("Unknown 1", h.Filter.Summary());
+    }
+
+    [Fact]
+    public void AnUnknownLine_OurExpLineFollows_IsHiddenByTheDeathMessagesBox()
+    {
+        using Harness h = new(CombatLineCategory.DeathMessages);
+        h.Unrecognized = true;
+        h.Engage();
+        h.Say("The acid slime dissolves into a puddle of bluish goo.");
+        h.Say("You gain 16 experience.");
+        h.Say("The wind howls through the trees.");
+        h.Say("*Combat Off*");
+
+        Assert.Equal(new[] { "*Combat Engaged*", "You gain 16 experience.", "The wind howls through the trees.", "*Combat Off*" },
+            h.Screen());
+        Assert.Contains("DeathMessages 1", h.Filter.Summary());
+    }
+
+    [Fact]
+    public void AnUnknownLine_AnythingElseFollows_IsTakenBack_AndTheRestClosesUp()
+    {
+        using Harness h = new(CombatLineCategory.Unknown);
+        h.Unrecognized = true;
+        h.Engage();
+        h.Say("The wind howls through the trees.");
+        h.Say("");
+        h.Say("The cave worm chomps Raine for 9 damage!", Red, true);
+        h.Say("After");
+
+        Assert.Equal(new[] { "*Combat Engaged*", "The cave worm chomps Raine for 9 damage!", "After" }, h.Screen());
+        Assert.Contains("Unknown 1", h.Filter.Summary());
+    }
+
+    [Fact]
+    public void AnUnknownLine_TakenBackAtTheBottomOfTheScreen_LeavesNoHistory()
+    {
+        using Harness h = new(CombatLineCategory.Unknown);
+        for (int i = 0; i < 30; i++) h.Say($"Filler {i}");
+        h.Unrecognized = true;
+        h.Engage();
+        int scrolled = h.Feed.Emulator.Screen.Scrollback.Count;
+
+        h.Say("The wind howls through the trees.");
+        h.Say("After");
+
+        Assert.Equal(scrolled + 1, h.Feed.Emulator.Screen.Scrollback.Count);
+        Assert.DoesNotContain("The wind howls through the trees.", h.Screen());
+        Assert.DoesNotContain(h.Feed.Emulator.Screen.Scrollback.Enumerate(),
+            r => new string(r.Cells.Select(c => c.Char).ToArray()).Contains("wind howls", StringComparison.Ordinal));
+        Assert.Equal("After", h.Screen()[^1]);
+    }
+
+    [Fact]
+    public void AnUnknownLine_TakenBackFromTheTopRow_LeavesNoHistory()
+    {
+        using Harness h = new(CombatLineCategory.Unknown);
+        h.Unrecognized = true;
+        h.Engage();
+        h.Feed.Raw("\u001b[2J\u001b[H");
+        int scrolled = h.Feed.Emulator.Screen.Scrollback.Count;
+
+        h.Say("The wind howls through the trees.");
+        h.Say("After");
+
+        Assert.Equal(scrolled, h.Feed.Emulator.Screen.Scrollback.Count);
+        Assert.Equal(new[] { "After" }, h.Screen());
+    }
+
+    [Fact]
+    public void AHeldLine_TheScreenWasRedrawnUnder_CutsNothingInItsPlace()
+    {
+        using Harness h = new(CombatLineCategory.Unknown);
+        h.Unrecognized = true;
+        h.Engage();
+        h.Say("The wind howls through the trees.");
+        h.Feed.Raw("\u001b[2J\u001b[H");
+        h.Filter.ClientIsWriting = true;
+        foreach (string notice in new[] { "[one]", "[two]", "[three]" }) h.Say(notice);
+        h.Filter.ClientIsWriting = false;
+        h.Say("After");
+
+        Assert.Equal(new[] { "[one]", "[two]", "[three]", "After" }, h.Screen());
     }
 
     [Fact]

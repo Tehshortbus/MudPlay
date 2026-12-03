@@ -5617,8 +5617,9 @@ public sealed class AppServices
                 .Select(m => Models.GameData.PlayerObservation.SplitName(m.Name).Given).ToList(),
             isPlayer: name => Players.Find(name) is not null,
             lastLineUnrecognized: () => MessageCandidateWatcher.LastLineUnrecognized,
+            isDeathText: text => RealmEvents.IsDeath(text, out _),
             log: Log);
-        MessageCandidateWatcher.ReadsForDisplay = () => CombatLineDisplay.HidesUnknown;
+        MessageCandidateWatcher.ReadsForDisplay = () => CombatLineDisplay.ReadsUnknownLines;
         Profile.ProfileLoaded += _ => ReadHiddenCombatLines();
         Profile.ProfileMutated += _ => ReadHiddenCombatLines();
         Profile.ProfileClosed += ReadHiddenCombatLines;

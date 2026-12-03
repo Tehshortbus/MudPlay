@@ -31,10 +31,20 @@ public sealed class TerminalEmulator
     // a scroll, a clear or a shrink pushes the row into the ring.
     public event Action<ScrollbackBuffer.Row>? LineCompleted;
 
-    // Asked once a row has been read by every LineCompleted subscriber: true takes it
-    // back off the screen, as if it had never been printed. What the row said has
-    // already gone to every parser, so this changes the display and nothing else.
-    public Func<bool>? HideFinishedRow { get; set; }
+    // Asked once a row has been read by every LineCompleted subscriber: Hide takes it
+    // back off the screen, as if it had never been printed; Hold leaves it up until
+    // HeldRowHidden settles it. What the row said has already gone to every parser,
+    // so this changes the display and nothing else.
+    public Func<RowFate>? FinishedRowFate { get; set; }
+
+    // Asked about a held row as each later row finishes, before that row's own fate:
+    // true takes the held row back, false lets it stand, null keeps holding.
+    public Func<bool?>? HeldRowHidden { get; set; }
+
+    // The held row: where its first row sits now, and what it showed, so a screen
+    // redrawn under it since is never cut.
+    private int _heldTop;
+    private Cell[][]? _heldRows;
 
     // The rows above the cursor that a long line wrapped from, still awaiting its end.
     private int _wrappedRowsAbove;
@@ -241,11 +251,14 @@ public sealed class TerminalEmulator
         {
             int wrapped = _wrappedRowsAbove;
             _wrappedRowsAbove = 0;
-            if (HideFinishedRow?.Invoke() == true)
+            SettleHeldRow();
+            RowFate fate = FinishedRowFate?.Invoke() ?? RowFate.Show;
+            if (fate == RowFate.Hide)
             {
                 TakeRowBack(wrapped);
                 return;
             }
+            if (fate == RowFate.Hold) HoldRow(wrapped);
         }
         // The row keeps how it was left, into the scrollback: a reader of the
         // transcript can then tell the row below is this line carrying on.
@@ -256,6 +269,7 @@ public sealed class TerminalEmulator
             // ScrollUp captures the top row into Scrollback before
             // overwriting it.
             Screen.ScrollUp(_scrollTop, _scrollBottom, 1, _attr);
+            if (_heldRows is not null && --_heldTop < _scrollTop) _heldRows = null;
         }
         else if (Screen.CursorY + 1 < Screen.Rows)
         {
@@ -271,6 +285,30 @@ public sealed class TerminalEmulator
         Screen.CursorY = top;
         Screen.CursorX = 0;
         _wrapPending = false;
+        Screen.Bump();
+    }
+
+    private void HoldRow(int wrappedRowsAbove)
+    {
+        int top = Math.Max(_scrollTop, Screen.CursorY - wrappedRowsAbove);
+        _heldTop = top;
+        _heldRows = new Cell[Screen.CursorY - top + 1][];
+        for (int i = 0; i < _heldRows.Length; i++) _heldRows[i] = Screen.Row(top + i).ToArray();
+    }
+
+    // The held row comes out and everything below it closes up, the cursor with it.
+    // One scrolled off or drawn over since stays as it is.
+    private void SettleHeldRow()
+    {
+        if (_heldRows is not { } held) return;
+        bool? hide = HeldRowHidden?.Invoke();
+        if (hide is null) return;
+        _heldRows = null;
+        if (hide == false || _heldTop + held.Length > Screen.CursorY) return;
+        for (int i = 0; i < held.Length; i++)
+            if (!Screen.Row(_heldTop + i).SequenceEqual(held[i])) return;
+        Screen.ScrollUp(_heldTop, _scrollBottom, held.Length, _attr, keepHistory: false);
+        Screen.CursorY -= held.Length;
         Screen.Bump();
     }
 
@@ -295,7 +333,7 @@ public sealed class TerminalEmulator
         LineCompleted?.Invoke(new ScrollbackBuffer.Row(_now(), cells.ToArray(), false));
         // A painted row stays: the question is only asked so its answer can't fall to
         // the next row.
-        _ = HideFinishedRow?.Invoke();
+        _ = FinishedRowFate?.Invoke();
     }
 
     private void BeginEsc()
