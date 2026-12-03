@@ -146,7 +146,7 @@ public sealed class WinchManager : IDisposable
     // waitForGate = true (same-room winch): after it turns, poll a look until the
     // gate direction reads open, then report Turned. waitForGate = false (cross-room
     // detour, direction irrelevant): report Turned the instant it begins to turn —
-    // the caller walks to the gate room afterward, which covers the open delay.
+    // the gate opened with the turn, and the walk to the gate room comes after.
     public void Enqueue(Direction direction, string pullCommand, bool waitForGate,
         string sender, Action<WinchResult> reply)
     {
@@ -277,10 +277,11 @@ public sealed class WinchManager : IDisposable
         }
     }
 
-    // The gate opens a beat after the winch turns and only shows in a room
-    // re-display, so poll a look and check OpenDoorDirections. Report Turned the
-    // moment the gate reads open; give up after the cap so a winch whose gate
-    // never opens fails instead of polling forever.
+    // The gate opens with the turn but no line says so: it only shows in a room
+    // re-display, and the pull's `adddelay 3` holds the look for 3 s. So poll a look
+    // and check OpenDoorDirections. Report Turned the moment the gate reads open; give
+    // up after the cap so a winch whose gate never opens fails instead of polling
+    // forever.
     private void PollGate()
     {
         if (_current is not { } cur) return;
