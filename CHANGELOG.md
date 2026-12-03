@@ -33,6 +33,12 @@
 - A quest run's walk goes into a boss room marked stop-before instead of ending one room short and waiting out its 20 minutes
 - A monster your combat engine kills as you walk in still counts for the item its death hands over: the pack is read before the run calls it missing
 - The journal no longer tags a quest with an alignment when only some of its lines ask for one
+- A quest run takes a walk the walker gave up part-way up again three times, fifteen seconds apart, before it pauses (moves refused while confused go through once it wears off)
+- A gate's item whose dropper stands past a teleport is planned with that teleport offered before Start, instead of reading as a gate nothing opens
+- A quest run reads where a hand-over sends you (the duergar lord's `transport` in the Evil 3rd quest) and lays the next walk out from there
+- A quest run types the room command that brings a monster whose death hands over a step's item (`tip coffin` for the Death Mist of Ozrinom's black gem)
+- A quest run hunts a dropper only another monster's death brings where that monster stands (the Mayor of Arlysia, then the arachnigoth)
+- A pause for an item only another quest hands over names that quest and its step
 
 ## 3.214.6
 

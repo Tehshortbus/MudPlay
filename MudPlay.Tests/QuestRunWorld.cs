@@ -103,6 +103,19 @@ namespace MudPlay.Tests;
 // (every time), and the sentry stands past the Hill's hole.
 // Flag 923, "Loft" (complete at 1): `sweep loft` in the Gear Loft (1/30), south of the
 // Ring Shop behind an exit that wants the great gear.
+// Flag 924, "Watch" (complete at 1): `salute` in the Watch Room (1/31), north of the Den
+// behind an exit that wants the sentry's badge.
+// Flag 925, "Dust" (complete at 1): `scatter dust` in the Square takes wraith dust, which
+// only the wraith drops (every time). The wraith stands nowhere: the death of the husk in
+// the Barrow (1/32, west of the Sewer) brings it.
+// Flag 926, "Mist" (complete at 2): `wade in` in the Square (to 1), then `offer pearl`
+// there takes the mist pearl, which the bog mist's death hands over at flag value 1. The
+// bog mist stands nowhere: `stir mire` in the Mire (1/33, south of the Barrow) brings it.
+// Flag 927, "Pantry" (complete at 2): `knock twice` in the Square (to 1), then `salt
+// stew` in the Pantry (1/34), which no exit leads into. `take salt` in the Rat Lair hands
+// the salt over and casts a spell whose script sends the character to the Pantry.
+// Flag 928, "Post" (complete at 1): `post letter` in the Square takes the sealed letter,
+// which only the Silver Ring's first step hands over.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -136,6 +149,14 @@ internal sealed class QuestRunWorld : IDisposable
     public const int RubyFlag = 921;
     public const int BadgeFlag = 922;
     public const int LoftFlag = 923;
+    public const int WatchFlag = 924;
+    public const int DustFlag = 925;
+    public const int MistFlag = 926;
+    public const int PantryFlag = 927;
+    public const int PostFlag = 928;
+    public const int Husk = 19;
+    public const int Wraith = 20;
+    public const int BogMist = 21;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
@@ -173,6 +194,10 @@ internal sealed class QuestRunWorld : IDisposable
     public static readonly RoomKey Dock = new(1, 28);
     public static readonly RoomKey Sewer = new(1, 29);
     public static readonly RoomKey Loft = new(1, 30);
+    public static readonly RoomKey WatchRoom = new(1, 31);
+    public static readonly RoomKey Barrow = new(1, 32);
+    public static readonly RoomKey Mire = new(1, 33);
+    public static readonly RoomKey Pantry = new(1, 34);
 
     private const string Rooms = """
         [
@@ -218,7 +243,9 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 20, "Name": "Chapel", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 13,
             "N": "0", "S": "1/2", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 21, "Name": "Den", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 14,
-            "N": "0", "S": "0", "E": "1/8", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/31 (Item: 320)", "S": "0", "E": "1/8", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 31, "Name": "Watch Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "1/21", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 24, "Name": "Cellar", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "1/3", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 25, "Name": "Golem Pen", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 15,
@@ -232,7 +259,13 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 30, "Name": "Gear Loft", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "1/4", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 29, "Name": "Sewer", "Light": 0, "Shop": 0, "Lair": "(Max 2): 17,[3-1-1-2]", "Delay": 2, "NPC": 0,
-            "N": "0", "S": "0", "E": "1/28", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            "N": "0", "S": "0", "E": "1/28", "W": "1/32", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 32, "Name": "Barrow", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 19,
+            "N": "0", "S": "1/33", "E": "1/29", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 33, "Name": "Mire", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/32", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 34, "Name": "Pantry", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "1/8", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
@@ -252,13 +285,20 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 16, "Name": "ferryman", "DeathSpell": 0, "GreetTXT": 7340 },
           { "Number": 17, "Name": "sewer rat", "DeathSpell": 0, "DropItem-0": 319, "DropItem%-0": 50,
             "Summoned By": "Group(lair): 1/29" },
-          { "Number": 18, "Name": "sentry", "DeathSpell": 0, "DropItem-0": 320, "DropItem%-0": 100, "Summoned By": "Room 1/17" } ]
+          { "Number": 18, "Name": "sentry", "DeathSpell": 0, "DropItem-0": 320, "DropItem%-0": 100, "Summoned By": "Room 1/17" },
+          { "Number": 19, "Name": "husk", "DeathSpell": 60, "Summoned By": "Room 1/32" },
+          { "Number": 20, "Name": "wraith", "DeathSpell": 0, "DropItem-0": 321, "DropItem%-0": 100, "Summoned By": "Spell #60" },
+          { "Number": 21, "Name": "bog mist", "DeathSpell": 61, "Summoned By": "Textblock #7401" } ]
         """;
 
     private const string Spells = """
         [ { "Number": 50, "Name": "rat king death", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7020 },
           { "Number": 51, "Name": "Markus temp", "Targets": 12, "Abil-0": 151, "AbilVal-0": 52 },
-          { "Number": 52, "Name": "markus text", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7131 } ]
+          { "Number": 52, "Name": "markus text", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7131 },
+          { "Number": 60, "Name": "summon wraith", "Targets": 1, "MinBase": 20, "MaxBase": 20, "Abil-0": 12 },
+          { "Number": 61, "Name": "mist temp", "Targets": 12, "Abil-0": 151, "AbilVal-0": 62 },
+          { "Number": 62, "Name": "mist text", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7400 },
+          { "Number": 63, "Name": "pantry jump", "Targets": 13, "Abil-0": 148, "AbilVal-0": 7411 } ]
         """;
 
     private const string Items = """
@@ -279,7 +319,10 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 317, "Name": "white gloves" },
           { "Number": 318, "Name": "black potion" },
           { "Number": 319, "Name": "rat tail" },
-          { "Number": 320, "Name": "sentry badge" } ]
+          { "Number": 320, "Name": "sentry badge" },
+          { "Number": 321, "Name": "wraith dust" },
+          { "Number": 322, "Name": "mist pearl" },
+          { "Number": 323, "Name": "pantry salt" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
@@ -336,6 +379,19 @@ internal sealed class QuestRunWorld : IDisposable
             + "touch ruby:testability 921 2:giveability 921 3", "Room 1/1"),
         (7370, "pin badge:checkitem 320:takeitem 320:failability 922:giveability 922 1", "Room 1/1"),
         (7380, "sweep loft:failability 923:giveability 923 1", "Room 1/30"),
+        (7390, "salute:failability 924:giveability 924 1", "Room 1/31"),
+        (7392, "scatter dust:checkitem 321:takeitem 321:failability 925:giveability 925 1", "Room 1/1"),
+        // The bog mist's death runs 7400 through its death spell's EndCast; `stir mire` brings it.
+        (7400, "testability 926 1:checkability 926 1:failitem 322:giveitem 322", "Spell #62"),
+        (7401, "stir mire:summon 21", "Room 1/33"),
+        (7402, "wade in:failability 926:giveability 926 1\n"
+            + "offer pearl:checkability 926 1:checkitem 322:takeitem 322:giveability 926 2", "Room 1/1"),
+        // `take salt` casts the pantry jump, whose own script opens with the teleport.
+        (7410, "take salt:testability 927 1:checkability 927 1:failitem 323:giveitem 323:cast 63", "Room 1/5"),
+        (7411, "text 7412:teleport 34 1:checkability 927 1", "Spell #63"),
+        (7413, "knock twice:failability 927:giveability 927 1", "Room 1/1"),
+        (7414, "salt stew:checkability 927 1:checkitem 323:takeitem 323:giveability 927 2", "Room 1/34"),
+        (7420, "post letter:checkitem 301:takeitem 301:failability 928:giveability 928 1", "Room 1/1"),
         // The Hill's hole and the Tunnel's way back up: room commands that teleport.
         (7200, "go hole:teleport 16 1", "Room 1/15"),
         (7201, "go hole:teleport 15 1", "Room 1/16"),
@@ -480,16 +536,7 @@ internal sealed class QuestRunWorld : IDisposable
         {
             GameData = Cache,
             QuestFor = (flag, step) => QuestCrawler.Crawl(Cache, null).FirstOrDefault(q => q.Flag == flag && q.Step == step) is { } q
-                ? new QuestRunTarget(q, flag switch
-                {
-                    RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
-                    GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
-                    GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb", MarkusFlag => "Markus Proof",
-                    LedgerFlag => "Ledger", CryptFlag => "Crypt Candle", OrdersFlag => "Outpost Orders",
-                    ChaliceFlag => "Chalice", CellarFlag => "Cellar", GearFlag => "Great Gear", SkyFlag => "Sky Hall",
-                    TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge", LoftFlag => "Loft",
-                    _ => "Lost Note",
-                },
+                ? new QuestRunTarget(q, QuestName(flag),
                     q.CompleteValue, ClassId)
                 : null,
             Ineligible = q => QuestEligibilityResolver.IsIneligible(q, ClassId, null, null, true, true, true)
@@ -540,8 +587,10 @@ internal sealed class QuestRunWorld : IDisposable
             ItemName = id => Cache.FindNameByNumber("Items", id),
             // As AppServices binds them.
             ItemGives = id => QuestItemSources.Gives(id, Givers, MonsterRooms),
+            QuestStepGiving = (item, flag) => QuestItemSources.QuestStepGiving(item, flag, Givers, MonsterRooms, (f, _) => QuestName(f)),
             ItemHunt = (item, count, from, terms) => QuestKeyHuntPlanner.PlanItem(item, count, Drops, Givers, Graph.GetRoom, MonsterRooms, from,
-                room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms))),
+                room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms)),
+                monster => QuestRunPlanner.BringersOf(Cache, monster)),
             ArmTimer = Timers.Schedule,
             Now = () => Now,
             Log = Log,
@@ -616,6 +665,19 @@ internal sealed class QuestRunWorld : IDisposable
         Sent.Add(command);
         if (Respond.TryGetValue(command, out Action? respond)) respond();
     }
+
+    private static string QuestName(int flag) => flag switch
+    {
+        RingFlag => "The Silver Ring", RatFlag => "Rat King", GiftFlag => "Annora's Gift", VaultFlag => "The Vault",
+        GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
+        GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb", MarkusFlag => "Markus Proof",
+        LedgerFlag => "Ledger", CryptFlag => "Crypt Candle", OrdersFlag => "Outpost Orders",
+        ChaliceFlag => "Chalice", CellarFlag => "Cellar", GearFlag => "Great Gear", SkyFlag => "Sky Hall",
+        TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge", LoftFlag => "Loft",
+        WatchFlag => "Watch", DustFlag => "Dust", MistFlag => "Mist", PantryFlag => "Pantry",
+        PostFlag => "Post",
+        _ => "Lost Note",
+    };
 
     public QuestRunStatus Status => Runner.Status;
 

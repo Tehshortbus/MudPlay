@@ -40,6 +40,12 @@ public sealed class QuestRunner
     // the kill may have counted.
     public TimeSpan QuietFightWindow { get; set; } = TimeSpan.FromSeconds(6);
     public TimeSpan TravelWindow { get; set; } = TimeSpan.FromMinutes(20);
+    // How often, and how long apart, the run takes up again a walk the walker gave up
+    // part-way before it pauses with the walker's reason. Moves the game keeps refusing
+    // are often a condition that wears off (`You fumble in confusion!`, cast in the Dark
+    // Temple on the way out with the chalice).
+    public int MaxWalkRetries { get; set; } = 3;
+    public TimeSpan WalkRetryWait { get; set; } = TimeSpan.FromSeconds(15);
     // A buy's or a give's item to arrive.
     public TimeSpan ItemWindow { get; set; } = TimeSpan.FromSeconds(6);
     public TimeSpan InventoryWindow { get; set; } = TimeSpan.FromSeconds(6);
@@ -89,6 +95,8 @@ public sealed class QuestRunner
 
     private RoomKey? _walkTarget;
     private Action? _onArrive;
+    // Walks given up part-way and taken up again since the run last arrived somewhere.
+    private int _walkRetries;
     // Set while the run itself is starting or stopping a walk: the walker raises Stopped
     // for the walk it supersedes, and that churn is ours, not someone taking over.
     private bool _drivingWalker;
@@ -354,6 +362,7 @@ public sealed class QuestRunner
         _stepTries.Clear();
         _gatherTries.Clear();
         _gatherByKill.Clear();
+        _walkRetries = 0;
         _state = QuestRunState.Running;
         _reason = null;
         _p.Log?.Info(LogCategory, $"Resumed {_plan.QuestName}.");
@@ -453,7 +462,8 @@ public sealed class QuestRunner
         string step = _step is { } s
             ? $"; step {s.Text} (tries {_stepTries.GetValueOrDefault(s.SetsValue)}/{MaxStepTries})"
             : string.Empty;
-        string walk = _walkTarget is { } w ? $"; walking to {w}" : string.Empty;
+        string walk = (_walkTarget is { } w ? $"; walking to {w}" : string.Empty)
+            + (_walkRetries > 0 ? string.Create(CultureInfo.InvariantCulture, $"; walks given up and taken up again {_walkRetries}/{MaxWalkRetries}") : string.Empty);
         string gather = _gathering is { } g
             ? g.Kind == QuestItemSourceKind.Kill
                 ? $"; killing {g.Label} ({g.Room}) for {ItemName(g.ItemId)} (fights {_gatherTries.GetValueOrDefault(g.ItemId)}/{MaxGatherTries})"
@@ -501,6 +511,7 @@ public sealed class QuestRunner
             // which TravelTo pauses with; pausing here as well would say it twice.
             case WalkEventKind.Failed or WalkEventKind.Finished when ours && !_drivingWalker:
                 _walkTarget = null;
+                if (e.Kind == WalkEventKind.Failed && RetryWalk(target, e.Detail)) break;
                 Pause($"couldn't reach {target} ({e.Detail})");
                 break;
             // The walker ended the run's walk somewhere else (it re-points a walk one
@@ -511,6 +522,27 @@ public sealed class QuestRunner
                 Pause($"the walk to {target} ended at {_p.CurrentRoom()} ({e.Detail}): go in yourself, then Resume");
                 break;
         }
+    }
+
+    // The walker gave the run's walk up part-way. The run waits a moment and starts again
+    // from a fresh read (a hunt, from its next lair), MaxWalkRetries times between
+    // arrivals; after that the walker's reason is the pause. False when it won't retry.
+    private bool RetryWalk(RoomKey target, string detail)
+    {
+        if (_state != QuestRunState.Running || _walkRetries >= MaxWalkRetries) return false;
+        _walkRetries++;
+        _onArrive = null;
+        _action = string.Create(CultureInfo.InvariantCulture,
+            $"the walk to {target} was given up ({detail}); trying again in {WalkRetryWait.TotalSeconds:0} s ({_walkRetries} of {MaxWalkRetries})");
+        _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+            $"The walk to {target} was given up part-way ({detail}): trying again in {WalkRetryWait.TotalSeconds:0} s ({_walkRetries} of {MaxWalkRetries})."));
+        Publish();
+        Arm(WalkRetryWait, () =>
+        {
+            if (_hunt is not null) HuntNext();
+            else ReadThenAdvance();
+        });
+        return true;
     }
 
     // A whole `i` was read: the only pack a decision about a hand-in may rest on.
@@ -1010,11 +1042,29 @@ public sealed class QuestRunner
                 ? $"no way as things stand to where {Droppers(hunt)} can be hunted for {ItemName(item)}: bring it yourself, then Resume"
                 : own.Concat(elsewhere).Any(g => !Free(g))
                     ? $"{ItemName(item)} comes only by a trade the plan shown at Start didn't list: Stop, look at the quest's Auto-run… again and Start"
-                    : $"{NoSource} for {ItemName(item)} (no line of the quest, shop, hand-over or monster's drop in the game data supplies it)";
+                    : $"{NoSource} for {ItemName(item)} ({NoSourceWhy(item, _plan?.Flag ?? 0)})";
         return null;
     }
 
+    // Why nothing a run does gets an item: the step of another quest that hands it over,
+    // when there is one, since that says what to do about it.
+    private string NoSourceWhy(int item, int flag) => _p.QuestStepGiving(item, flag) is { } step
+        ? $"only {step}, hands it over: do that first"
+        : "no line of the quest, shop, hand-over or monster's drop in the game data supplies it";
+
+    // The same of a gate's items, in the words of the walk's own line.
+    private string Unsupplied(IReadOnlyList<int> gate, int flag) =>
+        gate.Select(i => _p.QuestStepGiving(i, flag)).FirstOrDefault(step => step is not null) is { } giving
+            ? $"which only {giving}, hands over"
+            : "which nothing a run can do supplies";
+
     private const string NoSource = "no trusted source";
+    private const string MayNotUse = "which automatic walks may not use";
+
+    // A preview's line that offers a teleport for the player to allow. It stops nothing
+    // on paper: the walks after it are laid out with the teleport taken as allowed.
+    private static bool IsTeleportOffer(string line) =>
+        line.StartsWith("the way to ", StringComparison.Ordinal) && line.Contains(MayNotUse, StringComparison.Ordinal);
 
     // Why killing a kill source's monster wouldn't hand its item over to a character at
     // stage carrying what carried counts, or null when it would. The run never drops or
@@ -1131,26 +1181,37 @@ public sealed class QuestRunner
         }
         // Not here: gone to the combat engine on the way in, perhaps. A fresh pack says
         // whether its item came before the run calls it missing.
-        WhenIdle(() => WhenPresent(fight, n => FightOrWatch(fight, n), _p.Now(),
-            () => FreshInventoryThen(() =>
+        WhenIdle(() =>
+        {
+            // It stands nowhere until its words bring it: they are sent once a visit.
+            if (kill.Summon is { Length: > 0 } words && !_stepSummoned && Here(fight) is null)
             {
-                if (_p.CarriedCount(kill.ItemId) <= _gatherBaseline)
+                _stepSummoned = true;
+                _p.Log?.Info(LogCategory, $"{kill.Label} isn't here: sending `{words}`, which brings it.");
+                _p.Send(words);
+            }
+            WhenPresent(fight, n => FightOrWatch(fight, n), _p.Now(),
+                () => FreshInventoryThen(() =>
                 {
-                    Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — {ComeBackIn}");
-                    return;
-                }
-                _gathering = null;
-                _gatherTries.Remove(kill.ItemId);
-                _p.Log?.Info(LogCategory, $"{kill.Label} isn't here and {ItemName(kill.ItemId)} is in the pack: it died on the way in, before the run's own fight.");
-                if (_step is { } step) Begin(step);
-            }, $"no fresh inventory to see whether {ItemName(kill.ItemId)} came")), _p.Now());
+                    if (_p.CarriedCount(kill.ItemId) <= _gatherBaseline)
+                    {
+                        Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — "
+                            + (kill.Summon is null ? ComeBackIn : $"`{kill.Summon}` didn't bring it: see what the game answers, then Resume"));
+                        return;
+                    }
+                    _gathering = null;
+                    _gatherTries.Remove(kill.ItemId);
+                    _p.Log?.Info(LogCategory, $"{kill.Label} isn't here and {ItemName(kill.ItemId)} is in the pack: it died on the way in, before the run's own fight.");
+                    if (_step is { } step) Begin(step);
+                }, $"no fresh inventory to see whether {ItemName(kill.ItemId)} came"));
+        }, _p.Now());
     }
 
     // The fight a kill source asks for, in the shape the kill step's fight code reads.
     private QuestRunStep KillFight(QuestItemSource kill) =>
         new(_stage ?? 0, QuestRunStepKind.Kill, $"kill {kill.Label} for {ItemName(kill.ItemId)} ({kill.Room})", null,
             new[] { kill.Room }, kill.Kill!.Monsters, Array.Empty<int>(), Array.Empty<int>(),
-            kill.Kill.Hands(_p.CarriedCount));
+            kill.Kill.Hands(_p.CarriedCount)) { Summon = kill.Summon };
 
     // The fight for an item is over: a fresh pack says whether it came; either way the
     // step starts again from what is held, and Gather counts the fight as a try.
@@ -1435,13 +1496,15 @@ public sealed class QuestRunner
         _p.Send("look");
     }
 
-    // A dropper is listed here and nothing is fighting it. Watched only, it is pointed at
-    // once; pointed at already, the combat engine won't have it (its own rules for this
-    // monster or this room), and the lair is left rather than stood in.
+    // A dropper is listed here and nothing is fighting it. Watched only, or come since the
+    // one pointed at died, it is pointed at once; pointed at already, the combat engine
+    // won't have it (its own rules for this monster or this room), and the lair is left
+    // rather than stood in.
     private void HuntQuiet(QuestRunStep fight)
     {
         if (_hunt is null) return;
-        if (!_fightEngaged && Here(fight) is { } name)
+        // Another than the one pointed at is one its death brought: that one's turn.
+        if (Here(fight) is { } name && (!_fightEngaged || !string.Equals(name, _fighting, StringComparison.OrdinalIgnoreCase)))
         {
             _p.Log?.Info(LogCategory, $"{name} is listed and nothing is fighting it — engaging it.");
             Fight(fight, name, engage: true);
@@ -1529,9 +1592,15 @@ public sealed class QuestRunner
             + $"({hunt.BestDropPercent}% a kill), and none of their lairs can be reached from {from} without that door: "
             + $"bring the key, or go in yourself, then Resume");
 
-    // "dark monk or dark mystic".
-    private static string Droppers(QuestKeyHunt hunt) =>
-        string.Join(" or ", hunt.Droppers.Select(d => d.MonsterName.ToLowerInvariant()).Distinct());
+    // "dark monk or dark mystic"; a dropper only another monster's death brings reads
+    // "arachnigoth (brought by the death of mayor of arlysia)".
+    private static string Droppers(QuestKeyHunt hunt)
+    {
+        static string Names(IEnumerable<string> of) => string.Join(" or ", of.Select(n => n.ToLowerInvariant()).Distinct());
+        return hunt.Bringers.Count == 0 ? Names(hunt.Droppers.Select(d => d.MonsterName))
+            : $"{Names(hunt.Droppers.Where(d => !hunt.Bringers.Contains(d.MonsterId)).Select(d => d.MonsterName))} (brought by the death of "
+                + $"{Names(hunt.Droppers.Where(d => hunt.Bringers.Contains(d.MonsterId)).Select(d => d.MonsterName))})";
+    }
 
     // "the 24 lairs nearest the door at 2/176", "the lair at 1/11 by the door at 1/9".
     // For an item a step needs: "its room at 6/76", "the 12 lairs nearest 3/348".
@@ -1681,7 +1750,7 @@ public sealed class QuestRunner
                 string one = gate.Count == 1 ? "it" : "one";
                 shut = $"the way needs {string.Join(" or ", gate.Select(ItemName))}, "
                     + (cannot is null || cannot.StartsWith(NoSource, StringComparison.Ordinal)
-                        ? "which nothing a run can do supplies" : $"which a run can't get ({cannot})")
+                        ? Unsupplied(gate, _plan?.Flag ?? 0) : $"which a run can't get ({cannot})")
                     + $": bring {one}, or go there yourself, then Resume";
             }
             else if (Ridden()) return;
@@ -1792,6 +1861,7 @@ public sealed class QuestRunner
         Action? then = _onArrive;
         _walkTarget = null;
         _onArrive = null;
+        _walkRetries = 0;
         _tick++;
         then?.Invoke();
     }
@@ -2285,6 +2355,7 @@ public sealed class QuestRunner
         _stepTries.Clear();
         _gatherTries.Clear();
         _gatherByKill.Clear();
+        _walkRetries = 0;
         _huntedKeys.Clear();
         _allowedTeleports.Clear();
         _pendingTeleports.Clear();
@@ -2368,7 +2439,7 @@ public sealed class QuestRunner
                         teleports.Add(need with { For = walk });
                         paperTeleports.UnionWith(need.Exits);
                     }
-                    unsupported.Add($"the way to {walk} uses {TeleportNames(needs)}, which automatic walks may not use "
+                    unsupported.Add($"the way to {walk} uses {TeleportNames(needs)}, {MayNotUse} "
                         + $"(Settings → Teleports): allow {(needs.Count == 1 ? "it" : "them")} for this run before Start, "
                         + "or the run pauses before that walk and asks");
                 }
@@ -2422,7 +2493,7 @@ public sealed class QuestRunner
                 // run can't open it.
                 string needs = _p.RouteGates(from, rooms[0], paper).FirstOrDefault() is { } gate
                     ? $": the way needs {string.Join(" or ", gate.Select(ItemName))}, "
-                        + (gateWhy is null ? "which nothing a run can do supplies" : $"which a run can't get ({gateWhy})")
+                        + (gateWhy is null ? Unsupplied(gate, plan.Flag) : $"which a run can't get ({gateWhy})")
                     : string.Empty;
                 gateWhy = null;
                 unsupported.Add($"no route as things stand from {from} to {walk}"
@@ -2473,8 +2544,11 @@ public sealed class QuestRunner
                     paperItems.Add(item);
                     return true;
                 }
-                // "No trusted source" is what the walk's own line says already.
-                if (unsupported.Count > u && !unsupported[u].StartsWith(NoSource, StringComparison.Ordinal)) gateWhy = unsupported[u];
+                // Why the fetch came to nothing: its first line that isn't a teleport to
+                // allow. "No trusted source" is what the walk's own line says already.
+                if (unsupported.Skip(u).FirstOrDefault(line => !IsTeleportOffer(line)) is { } why
+                    && !why.StartsWith(NoSource, StringComparison.Ordinal))
+                    gateWhy = why;
                 actions.RemoveRange(a, actions.Count - a);
                 handIns.RemoveRange(h, handIns.Count - h);
                 purchases.RemoveRange(b, purchases.Count - b);
@@ -2523,6 +2597,15 @@ public sealed class QuestRunner
             held[item] = need;
         }
 
+        // A hand-over whose own line sends the character somewhere: the walks after it
+        // start from where it lands.
+        string Carried(QuestItemSource give)
+        {
+            if (give.LandsIn is not RoomKey landing) return string.Empty;
+            at = landing;
+            return $", which carries the character to {landing}";
+        }
+
         // Lays out getting an item until need copies are held, by the sources a run takes
         // in the order it takes them (ChooseSource). False when nothing supplies it.
         bool Fetch(int item, int need, string forWhat, int depth)
@@ -2536,7 +2619,7 @@ public sealed class QuestRunner
                 if (own.FirstOrDefault(g => g.Takes.All(t => Held(t.Item) >= t.Count)) is { } give)
                 {
                     Walk(new[] { give.Room }, give.Label);
-                    actions.Add($"get {ItemName(item)}: {give.Command} ({give.Room})");
+                    actions.Add($"get {ItemName(item)}: {give.Command} ({give.Room})" + Carried(give));
                     foreach ((int taken, int count) in give.Takes)
                     {
                         handIns.Add(string.Create(CultureInfo.InvariantCulture, $"{count} {ItemName(taken)} ({give.Command})"));
@@ -2567,7 +2650,8 @@ public sealed class QuestRunner
                     QuestItemSource kill = openKills[0];
                     Walk(openKills.Select(k => k.Room).Distinct().ToList(), kill.Label);
                     IReadOnlyList<int> hands = kill.Kill!.Hands(Held);
-                    actions.Add($"kill {kill.Label} for {string.Join(", ", hands.Distinct().Select(ItemName))} ({at ?? kill.Room})"
+                    string brought = kill.Summon is { Length: > 0 } summon ? $", brought by `{summon}`" : string.Empty;
+                    actions.Add($"kill {kill.Label} for {string.Join(", ", hands.Distinct().Select(ItemName))} ({at ?? kill.Room}{brought})"
                         + EvilAct(kill.Kill.Monsters));
                     foreach (int got in hands) held[got] = Held(got) + 1;
                     if (!hands.Contains(item)) held[item] = Held(item) + 1;
@@ -2597,7 +2681,7 @@ public sealed class QuestRunner
                     foreach ((int taken, int count) in trade.Takes)
                         if (!Fetch(taken, count * more, trade.Command, depth + 1)) return false;
                     Walk(new[] { trade.Room }, trade.Label);
-                    actions.Add($"get {Copies(more, item)}: {trade.Command} ({trade.Room})");
+                    actions.Add($"get {Copies(more, item)}: {trade.Command} ({trade.Room})" + Carried(trade));
                     foreach ((int taken, int count) in trade.Takes)
                     {
                         handIns.Add(string.Create(CultureInfo.InvariantCulture, $"{count * more} {ItemName(taken)} ({trade.Command})"));
@@ -2619,14 +2703,16 @@ public sealed class QuestRunner
                 {
                     int pauses = unsupported.Count;
                     Walk(far.Beyond, Droppers(far));
-                    if (unsupported.Count == pauses && at is RoomKey there && far.Beyond.Contains(there)
+                    // A teleport the walk asks the player to allow is no stop.
+                    bool laidOut = unsupported.Skip(pauses).All(IsTeleportOffer);
+                    if (laidOut && at is RoomKey there && far.Beyond.Contains(there)
                         && _p.ItemHunt(item, need, there, paper) is { Lairs.Count: > 0 } near)
                     {
                         Hunt(near, item, need);
                         continue;
                     }
                     // The walk's own line under the pauses says what is in the way.
-                    if (unsupported.Count == pauses)
+                    if (laidOut)
                         unsupported.Add($"no way as things stand to where {Droppers(far)} can be hunted for {ItemName(item)}, which {forWhat} needs");
                     return false;
                 }
@@ -2635,7 +2721,7 @@ public sealed class QuestRunner
                     ? $"{KillRefusal(kills[0], atStage, Held)}, which {forWhat} needs"
                     : hunt is not null
                         ? $"no way as things stand to where {Droppers(hunt)} can be hunted for {ItemName(item)}, which {forWhat} needs"
-                        : $"{NoSource} for {ItemName(item)}, which {forWhat} needs (no line of the quest, shop, hand-over or monster's drop in the game data supplies it)";
+                        : $"{NoSource} for {ItemName(item)}, which {forWhat} needs ({NoSourceWhy(item, plan.Flag)})";
                 unsupported.Add(why);
                 firstProblem ??= why;
                 return false;

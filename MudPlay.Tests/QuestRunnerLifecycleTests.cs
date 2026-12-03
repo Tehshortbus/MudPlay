@@ -122,6 +122,39 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.AssertNothingMoreHappens();
     }
 
+    // A condition can make the game refuse moves for a while (`You fumble in confusion!`):
+    // the walker gives the walk up after its own retries. The run takes the walk up
+    // again a few times, a wait apart, before it pauses with the walker's reason.
+    [Fact]
+    public async Task AWalkTheWalkerGivesUpPartWay_IsTakenUpAgain_ThenPausesWithTheWalkersReason()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(Hall, _w.Walker.Destination);
+
+        for (int retry = 1; retry <= _w.Runner.MaxWalkRetries; retry++)
+        {
+            TheGameRefusesEveryMove();
+            Assert.Equal(QuestRunState.Running, _w.Status.State);
+            Assert.Null(_w.Walker.Destination);
+            Assert.Contains($"trying again in 15 s ({retry} of 3)", _w.Status.Action);
+            _w.Wait(_w.Runner.WalkRetryWait);
+            Assert.Equal(Hall, _w.Walker.Destination);          // walking again, from a fresh read
+        }
+
+        TheGameRefusesEveryMove();
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.StartsWith("couldn't reach 1/2 (", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    // Each move the walker sends is refused until it gives the walk up.
+    private void TheGameRefusesEveryMove()
+    {
+        for (int refusals = 0; refusals < 60 && _w.Walker.Destination is not null; refusals++) _w.Tracker.NoteMoveBlocked();
+        Assert.Null(_w.Walker.Destination);
+    }
+
     [Fact]
     public async Task WithTheKeyHeld_TheRunWalksThroughTheDoor()
     {

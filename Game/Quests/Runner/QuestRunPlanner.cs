@@ -172,7 +172,7 @@ public static partial class QuestRunPlanner
         IReadOnlyDictionary<int, int>? counts = CountsOf(s);
         QuestRunStep Make(QuestRunStepKind kind, string? command, IReadOnlyList<RoomKey> rooms, IReadOnlyList<int> monsters)
             => new(s.Order, kind, StepText(cache, kind, command, rooms, monsters, s.TurnInItems, counts), command, rooms, monsters,
-                needs, s.TurnInItems, s.GrantedItems) { Counts = counts, LandsIn = LandingOf(s) };
+                needs, s.TurnInItems, s.GrantedItems) { Counts = counts, LandsIn = LandingOf(cache, s) };
         QuestRunStep Unsupported(string why)
             => new(s.Order, QuestRunStepKind.Unsupported, CannotRun(s.Order, why), s.Command, Array.Empty<RoomKey>(),
                 Array.Empty<int>(), needs, s.TurnInItems, s.GrantedItems, why);
@@ -199,10 +199,11 @@ public static partial class QuestRunPlanner
         if (killers.Count > 0)
         {
             RoomKey[] rooms = killers.SelectMany(monsterRooms).Distinct().ToArray();
-            if (rooms.Length > 0) return Make(QuestRunStepKind.Kill, null, rooms, killers);
-            // It stands nowhere until a script line brings it.
-            return Brought(cache, killers, monsterRooms) is { } brought
-                ? Make(QuestRunStepKind.Kill, null, brought.Rooms, killers) with { Summon = brought.Command }
+            // It stands nowhere, or only where a script line brings it, until that line runs.
+            if (BroughtThere(cache, killers, rooms, monsterRooms) is { } brought)
+                return Make(QuestRunStepKind.Kill, null, brought.Rooms, killers) with { Summon = brought.Command };
+            return rooms.Length > 0
+                ? Make(QuestRunStepKind.Kill, null, rooms, killers)
                 : Unsupported($"no known room for the kill of monster {string.Join("/", killers)}");
         }
 
@@ -214,13 +215,62 @@ public static partial class QuestRunPlanner
         return Unsupported("a flag move with nothing traced that sets it off");
     }
 
-    // Where the step's line teleports the character it runs for; null when it doesn't.
-    private static RoomKey? LandingOf(QuestStep s)
+    // Where the step's line sends the character it runs for; null when it doesn't: by a
+    // `teleport` of its own, or by a spell it casts on the character whose own script
+    // teleports (the duergar lord's `transport` ends `cast 582`, "duergar teleport").
+    private static RoomKey? LandingOf(GameDataCache cache, QuestStep s)
     {
         if (s.Script is not { Length: > 0 } script) return null;
-        QuestScriptStep jump = QuestScriptLine.Parse(script).Steps.LastOrDefault(st => st.Verb == "teleport");
-        return jump.Verb == "teleport" && jump.Int(0) is int room && jump.Int(1) is int map && room > 0 && map > 0
+        QuestScriptLine line = QuestScriptLine.Parse(script);
+        if (TeleportOf(line.Steps.LastOrDefault(st => st.Verb == "teleport")) is { } own) return own;
+        foreach (QuestScriptStep cast in line.Steps.Where(st => st.Verb == "cast"))
+            if (cast.Int(0) is int spell && CastLanding(cache, spell) is { } landing) return landing;
+        return null;
+    }
+
+    private static RoomKey? TeleportOf(QuestScriptStep jump) =>
+        jump.Verb == "teleport" && jump.Int(0) is int room && jump.Int(1) is int map && room > 0 && map > 0
             ? new RoomKey(map, room) : null;
+
+    // Where a spell a line casts sends the character: the script its TextBlock ability
+    // names, when that opens with a teleport no check comes before (`text 1310:teleport
+    // 1398 6:…`). The walker's reading of such a spell is for an exit and gives up on a
+    // line that goes on after its teleport (TBInfoCastTeleportResolver.TextblockLandings);
+    // a quest's line casts it once its own checks have passed.
+    private static RoomKey? CastLanding(GameDataCache cache, int spell)
+    {
+        if (cache.GetTable("Spells")?.FindByNumber(spell) is not { } row || cache.GetTable("TBInfo") is not { } tbinfo) return null;
+        for (int slot = 0; slot < SpellAbilitySlots; slot++)
+        {
+            string n = slot.ToString(CultureInfo.InvariantCulture);
+            if (QuestDeathSpells.Int(row, "Abil-" + n) != Spells.SpellTextBlock.AbilityCode) continue;
+            int block = Spells.SpellTextBlock.Number(QuestDeathSpells.Int(row, "AbilVal-" + n) ?? 0,
+                QuestDeathSpells.Int(row, "MinBase") ?? 0, QuestDeathSpells.Int(row, "MaxBase") ?? 0);
+            if (block <= 0 || tbinfo.FindByNumber(block) is not { } entry || !entry.TryGetProperty("Action", out GameValue action)
+                || action.ValueKind != System.Text.Json.JsonValueKind.String) continue;
+            string first = (action.GetString() ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? string.Empty;
+            foreach (QuestScriptStep step in QuestScriptLine.Parse(first).Steps)
+            {
+                if (TeleportOf(step) is { } landing) return landing;
+                if (step.Verb is not ("text" or "message")) break;
+            }
+        }
+        return null;
+    }
+
+    private const int SpellAbilitySlots = 10;
+
+    // The line that brings a kill target, when nothing but that line puts it anywhere: it
+    // stands in no room, or only in the rooms the line is typed in, which is where the kill
+    // rooms place a monster a room command summons (RoomSearchService.QuestKillRooms) until
+    // someone types it. Null for a monster that stands somewhere of its own accord.
+    private static (IReadOnlyList<RoomKey> Rooms, string? Command)? BroughtThere(GameDataCache cache,
+        IReadOnlyList<int> monsters, IReadOnlyList<RoomKey> rooms, Func<int, IReadOnlyList<RoomKey>> monsterRooms)
+    {
+        if (Brought(cache, monsters, monsterRooms) is not { } brought) return null;
+        if (rooms.Count == 0) return brought;
+        return brought.Command is not null && rooms.All(brought.Rooms.Contains) ? brought : null;
     }
 
     // Where a monster nothing places turns up: a line with `summon <monster>` brings it.
@@ -337,6 +387,14 @@ public static partial class QuestRunPlanner
                         if (!all.Contains(bringer)) all.Add(bringer);
         }
         return all;
+    }
+
+    // The monsters whose death brings one, each with its name; none for a monster no
+    // other's death brings.
+    public static IReadOnlyList<(int Monster, string Name)> BringersOf(GameDataCache cache, int monster)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        return WithBringers(cache, new List<int> { monster }).Skip(1).Select(b => (b, MonsterName(cache, b))).ToList();
     }
 
     // The monsters whose death runs a command-less step: its death-spell chain and the
@@ -619,10 +677,11 @@ public static partial class QuestRunPlanner
             label = "the quest's room command";
         }
 
+        RoomKey? landing = LandingOf(cache, gather);
         foreach (int item in gather.GrantedItems)
             foreach (RoomKey room in rooms)
                 yield return new QuestItemSource(QuestItemSourceKind.QuestGive, item, room, command, label,
-                    TakesItemId: takes);
+                    TakesItemId: takes) { LandsIn = landing };
     }
 
     // A line of the quest's own script that a monster's death runs and that hands over an
@@ -643,9 +702,18 @@ public static partial class QuestRunPlanner
         {
             QuestKillTerms terms = QuestKillTerms.Read(WithBringers(cache, new List<int> { monster }), flag, line);
             string label = MonsterName(cache, monster);
+            IReadOnlyList<RoomKey> rooms = monsterRooms(monster);
+            string? summon = null;
+            // It stands nowhere, or only where a line brings it, until that line runs (the
+            // Death Mist of Ozrinom: `tip coffin` in 17/2243).
+            if (BroughtThere(cache, new[] { monster }, rooms, monsterRooms) is { } brought)
+                (rooms, summon) = (brought.Rooms, brought.Command);
             foreach (int item in gather.GrantedItems)
-                foreach (RoomKey room in monsterRooms(monster))
-                    yield return new QuestItemSource(QuestItemSourceKind.Kill, item, room, string.Empty, label, Kill: terms);
+                foreach (RoomKey room in rooms)
+                    yield return new QuestItemSource(QuestItemSourceKind.Kill, item, room, string.Empty, label, Kill: terms)
+                    {
+                        Summon = summon,
+                    };
         }
     }
 

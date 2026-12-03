@@ -122,6 +122,9 @@ public sealed class QuestRunPorts
     // item → the typed hand-overs the game data holds for it outside the quest's own
     // lines, free or in trade (QuestItemSourceKind.Give; QuestItemSources.Gives).
     public Func<int, IReadOnlyList<QuestItemSource>> ItemGives { get; init; } = static _ => Array.Empty<QuestItemSource>();
+    // (item, the run's own flag) → the step of some quest that hands the item over, in
+    // words for a pause that needs it (QuestItemSources.QuestStepGiving); null when none.
+    public Func<int, int, string?> QuestStepGiving { get; init; } = static (_, _) => null;
     // (item, copies, from, terms) → where its droppers are hunted from that room, as the
     // run's walks stand (QuestKeyHuntPlanner.PlanItem); null when nothing drops it.
     public Func<int, int, RoomKey, QuestRunWalkTerms, QuestKeyHunt?> ItemHunt { get; init; } = static (_, _, _, _) => null;

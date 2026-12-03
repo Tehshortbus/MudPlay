@@ -71,6 +71,10 @@ public static class QuestKeyHuntPlanner
     // is the droppers' lairs nearest the start as well, as for a key. Null when nothing
     // drops the item; an empty ground when no dropper can be walked to as things stand,
     // with the rooms they are in listed all the same (QuestKeyHunt.Beyond).
+    //
+    // bringersOf names the monsters whose death brings one (QuestRunPlanner.BringersOf).
+    // A dropper that stands and lairs nowhere is hunted where its bringers do, at its own
+    // chance: they join the hunt's droppers, marked as QuestKeyHunt.Bringers.
     public static QuestKeyHunt? PlanItem(
         int item,
         int count,
@@ -79,7 +83,8 @@ public static class QuestKeyHuntPlanner
         Func<RoomKey, Room?> roomOf,
         Func<int, IReadOnlyList<RoomKey>> placedRooms,
         RoomKey from,
-        Func<RoomKey, IReadOnlyDictionary<RoomKey, int>> stepsFrom)
+        Func<RoomKey, IReadOnlyDictionary<RoomKey, int>> stepsFrom,
+        Func<int, IReadOnlyList<(int Monster, string Name)>>? bringersOf = null)
     {
         ArgumentNullException.ThrowIfNull(drops);
         ArgumentNullException.ThrowIfNull(roomOf);
@@ -87,6 +92,19 @@ public static class QuestKeyHuntPlanner
         ArgumentNullException.ThrowIfNull(stepsFrom);
         List<MonsterDropIndex.MonsterDrop> droppers = drops.DroppersOf(item).Where(d => d.DropPercent > 0).ToList();
         if (droppers.Count == 0) return null;
+        List<int> bringers = new();
+        if (bringersOf is not null)
+            foreach (MonsterDropIndex.MonsterDrop dropper in droppers.ToList())
+            {
+                if (drops.SpawnRoomsOf(dropper.MonsterId).Count > 0
+                    || placedRooms(dropper.MonsterId).Any(room => roomOf(room)?.Npc == dropper.MonsterId)) continue;
+                foreach ((int bringer, string name) in bringersOf(dropper.MonsterId))
+                {
+                    if (droppers.Exists(d => d.MonsterId == bringer)) continue;
+                    droppers.Add(new MonsterDropIndex.MonsterDrop(bringer, name, dropper.DropPercent));
+                    bringers.Add(bringer);
+                }
+            }
 
         IReadOnlyDictionary<RoomKey, int> reach = stepsFrom(from);
         List<QuestHuntLair> stands = new();
@@ -113,7 +131,10 @@ public static class QuestKeyHuntPlanner
         IReadOnlyList<RoomKey> unreached = ground.Count > 0 ? Array.Empty<RoomKey>()
             : beyond.OrderByDescending(b => b.Percent).Select(b => b.Room)
                 .Concat(LairsOf(droppers, drops, roomOf).Select(l => l.Room)).Distinct().Take(MaxLairs).ToList();
-        return new QuestKeyHunt(item, droppers, from, ground) { Count = Math.Max(1, count), ForItem = true, Beyond = unreached };
+        return new QuestKeyHunt(item, droppers, from, ground)
+        {
+            Count = Math.Max(1, count), ForItem = true, Beyond = unreached, Bringers = bringers,
+        };
     }
 
     // Every lair that lists one of the droppers, with its slots and how many of them it

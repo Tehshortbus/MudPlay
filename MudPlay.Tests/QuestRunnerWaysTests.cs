@@ -374,4 +374,146 @@ public sealed class QuestRunnerWaysTests : IDisposable
             "hand over 1 sentry badge: pin badge (1/1)",
         }, allowed.NextActions);
     }
+
+    // The Watch Room's exit wants the sentry's badge, and the sentry stands past the
+    // Hill's hole. The teleport the fetch needs is offered with the rest before Start,
+    // not dropped with a fetch taken for one that came to nothing.
+    [Fact]
+    public async Task AGateWhoseItemsDropperIsPastATeleport_OffersTheTeleport_AndPlansTheKill()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(WatchFlag, 0);
+
+        QuestRunTeleport teleport = Assert.Single(preview.Teleports);
+        Assert.Equal(HoleTeleport, teleport.Title);
+        Assert.Equal("1/17 (sentry)", teleport.For);
+        Assert.All(preview.Unsupported, line => Assert.Contains("allow it for this run before Start", line));
+
+        QuestRunPreview allowed = _w.Runner.PreviewAt(WatchFlag, 0, 0, teleport.Exits);
+        Assert.Empty(allowed.Unsupported);
+        Assert.Equal(new[]
+        {
+            "kill sentry for sentry badge (1/17; it drops it every time)",
+            "on to 1/31 with the sentry badge",
+            "salute (1/31)",
+        }, allowed.NextActions);
+
+        // The run takes the same order: the sentry first, by the hole it was allowed.
+        await _w.Runner.StartAsync(WatchFlag, 0, teleport.Exits);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Outpost, _w.Walker.Destination);
+    }
+
+    // Wraith dust falls only from the wraith, which stands nowhere until the husk's death
+    // brings it: the hunt is where the husk stands, and fights the husk, then what comes.
+    [Fact]
+    public async Task ADropperAnotherMonstersDeathBrings_IsHuntedWhereThatOneStands()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(DustFlag, 0);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(new[]
+        {
+            "kill wraith (brought by the death of husk) for wraith dust (1/32; it drops it every time)",
+            "hand over 1 wraith dust: scatter dust (1/1)",
+        }, preview.NextActions);
+
+        _w.Present.Add(Husk);
+        _w.Respond["get wraith dust"] = () => _w.Carry("wraith dust");
+        _w.Respond["scatter dust"] = () => _w.ServerFlags[DustFlag] = 1;
+        await _w.Runner.StartAsync(DustFlag, 0);
+        Assert.Equal(Barrow, _w.Walker.Destination);
+        _w.WalkThere();
+        Assert.Equal(new[] { "husk" }, _w.Engaged);
+
+        // The husk dies and the wraith is there with nothing fighting it: the hunt points
+        // the combat engine at it rather than leave.
+        _w.Present.Add(Wraith);
+        _w.Kill(Husk);
+        for (int i = 0; i < 20 && _w.Engaged.Count < 2; i++) _w.Wait(Settle);
+        Assert.Equal(new[] { "husk", "wraith" }, _w.Engaged);
+
+        // The wraith dies: the run looks at the floor, picks the dust up and hands it in.
+        _w.Kill(Wraith);
+        for (int i = 0; i < 5 && !_w.Sent.Contains("look"); i++) _w.Wait(Settle);
+        _w.Line("You notice wraith dust here.");
+        Assert.Equal(new[] { "look", "get wraith dust" }, _w.Sent);
+        Assert.Equal(Square, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // The mist pearl comes from the bog mist's death at flag value 1, and the bog mist
+    // stands nowhere until `stir mire` brings it: the run goes to the Mire, says the
+    // words once and fights what comes.
+    [Fact]
+    public async Task AKillForAnItemWhoseMonsterARoomCommandBrings_SendsItsWords_ThenFights()
+    {
+        _w.ServerFlags[MistFlag] = 1;
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(MistFlag, 0);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(new[]
+        {
+            "kill bog mist for mist pearl (1/33, brought by `stir mire`)",
+            "hand over 1 mist pearl: offer pearl (1/1)",
+        }, preview.NextActions);
+
+        _w.Respond["stir mire"] = () => _w.Present.Add(BogMist);
+        await _w.Runner.StartAsync(MistFlag, 0);
+        Assert.Equal(Mire, _w.Walker.Destination);
+        _w.WalkThere();
+        Assert.Equal(new[] { "stir mire" }, _w.Sent);
+        Assert.Equal(new[] { "bog mist" }, _w.Engaged);
+    }
+
+    // Words that bring nothing are not said again: the pause names them.
+    [Fact]
+    public async Task WordsThatBringNoMonster_PauseTheRun_WithoutASecondSend()
+    {
+        _w.ServerFlags[MistFlag] = 1;
+        await _w.Runner.StartAsync(MistFlag, 0);
+        _w.WalkThere();
+        // The wait for it to show runs out, and a fresh pack shows no pearl.
+        for (int i = 0; i < 40 && _w.InventoryRefreshes == 0; i++) _w.Wait(Settle);
+        _w.Carry();
+
+        Assert.Equal(new[] { "stir mire" }, _w.Sent);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Contains("`stir mire` didn't bring it", _w.Status.Reason);
+        Assert.Empty(_w.Engaged);
+    }
+
+    // `take salt` hands the salt over and casts a spell whose script sends the character
+    // to the Pantry, which no exit leads into: the preview lays the next walk from there
+    // instead of calling the Pantry out of reach.
+    [Fact]
+    public async Task AHandOverThatCarriesTheCharacter_StartsTheNextWalkWhereItLands()
+    {
+        _w.ServerFlags[PantryFlag] = 1;
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(PantryFlag, 0);
+
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(new[]
+        {
+            "get pantry salt: take salt (1/5), which carries the character to 1/34",
+            "hand over 1 pantry salt: salt stew (1/34)",
+        }, preview.NextActions);
+    }
+
+    // The sealed letter comes only as the Silver Ring's first step: a run for another
+    // quest never asks for it, and says whose step it is rather than "nothing supplies it".
+    [Fact]
+    public async Task AnItemOnlyAnotherQuestsStepHandsOver_IsNamedWithThatStep()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(PostFlag, 0);
+
+        Assert.Equal("no trusted source for sealed letter, which hand over 1 sealed letter: post letter (1/1) needs "
+            + "(only `ask annora quest` (1/2), a step of The Silver Ring (flag 900 to 1), hands it over: do that first)",
+            Assert.Single(preview.Unsupported));
+
+        await _w.Runner.StartAsync(PostFlag, 0);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("no trusted source for sealed letter (only `ask annora quest` (1/2), a step of The Silver Ring (flag 900 to 1), "
+            + "hands it over: do that first)", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+    }
 }

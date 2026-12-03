@@ -10,7 +10,9 @@ namespace MudPlay.Game.Quests.Runner;
 // Drop has no command either: Hunt is where its droppers are hunted and how many copies
 // are wanted. Label names the source for the log ("Gnome Commander", "Weapon Shoppe").
 // A Kill has no command (Command is empty): Label is the monster, and Kill says when
-// its death hands the item over.
+// its death hands the item over; Summon is a room command that brings the monster when
+// it stands nowhere by itself. LandsIn is where a hand-over's own line sends the
+// character as it hands the item over (the duergar lord's `transport`).
 public sealed record QuestItemSource(
     QuestItemSourceKind Kind,
     int ItemId,
@@ -24,6 +26,8 @@ public sealed record QuestItemSource(
     QuestKeyHunt? Hunt = null)
 {
     public IReadOnlyList<(int Item, int Count)>? AlsoTakes { get; init; }
+    public string? Summon { get; init; }
+    public RoomKey? LandsIn { get; init; }
 
     // Everything the hand-over takes, each with how many; empty for a free one.
     public IEnumerable<(int Item, int Count)> Takes =>

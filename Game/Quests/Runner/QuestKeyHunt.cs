@@ -29,6 +29,11 @@ public sealed record QuestKeyHunt(
     // (a teleport to allow, a gate to open) before it plans the hunt again from there.
     public IReadOnlyList<RoomKey> Beyond { get; init; } = Array.Empty<RoomKey>();
 
+    // The monsters among Droppers that drop nothing of the hunt's themselves: their death
+    // brings a dropper that stands nowhere until then (the Mayor of Arlysia and the
+    // arachnigoth), so the hunt fights them where they stand, then what comes.
+    public IReadOnlyCollection<int> Bringers { get; init; } = Array.Empty<int>();
+
     // The droppers a round of every lair meets when all are full, on average.
     public double DroppersARound => Lairs.Sum(l => l.Droppers);
 

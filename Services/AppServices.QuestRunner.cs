@@ -95,9 +95,11 @@ public sealed partial class AppServices
         // Hand-overs the game data holds outside the quest's own lines, and where an item's
         // droppers stand or lair as this run's walks can reach them.
         ItemGives = id => QuestItemSources.Gives(id, ItemSources, QuestRunMonsterRooms),
+        QuestStepGiving = (item, flag) => QuestItemSources.QuestStepGiving(item, flag, ItemSources, QuestRunMonsterRooms, QuestRunTierName),
         ItemHunt = (item, count, from, terms) => QuestKeyHuntPlanner.PlanItem(item, count, MonsterDrops, ItemSources,
             RoomGraph.GetRoom, QuestRunMonsterRooms, from,
-            room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Movement, terms))),
+            room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Movement, terms)),
+            monster => QuestRunPlanner.BringersOf(GameData, monster)),
 
         ArmTimer = (delay, action) => _ = Task.Delay(delay)
             .ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(action), TaskScheduler.Default),
@@ -127,6 +129,18 @@ public sealed partial class AppServices
 
     // Why this character can't take the quest, by the journal's own rules (class, race,
     // the alignment chain the player declared, the Quest editor's class limit, level).
+    // The tier of a flag's chain whose steps reach a value: the first that completes at it
+    // or above.
+    private string? QuestRunTierName(int flag, int value)
+    {
+        int? classId = CompletedQuestBonuses.ResolveClassId(GameData, PlayerStats.Class);
+        CrawledQuest? tier = QuestCrawler.Crawl(GameData, classId)
+            .Where(q => q.Flag == flag && !q.IsProgressMark)
+            .OrderBy(q => q.Step)
+            .FirstOrDefault(q => (Quests.Resolve(q.Flag, q.Step).CompleteValueOverride ?? q.CompleteValue) is int complete && complete >= value);
+        return tier is null ? null : ViewModels.CharacterWorkshop.QuestTextFormatter.Title(Quests, tier);
+    }
+
     private string? QuestRunIneligible(CrawledQuest quest)
     {
         Models.Profile.QuestDefinition def = Quests.Resolve(quest.Flag, quest.Step);
