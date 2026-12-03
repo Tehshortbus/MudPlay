@@ -70,12 +70,26 @@ public static class QuestCrawler
         return cache.Derived(key, () => CrawlSet(cache, classId));
     }
 
-    private static IReadOnlyList<CrawledQuest> CrawlSet(GameDataCache cache, int? classId)
+    // The flags that are steps of another quest rather than quests of their own, each
+    // with the quest it belongs to: the alignment ladders' check flags and the markers a
+    // quest sets and reads back (DiscoverAlignmentHelperFlags, DiscoverQuestMarkerFlags).
+    // The crawl leaves them out; the Game Data browser's Quest Flags table names them.
+    public static IReadOnlyDictionary<int, int> StepFlags(GameDataCache cache)
     {
-        GameTable? tbinfo = cache.GetTable("TBInfo");
-        if (tbinfo is null) return Array.Empty<CrawledQuest>();
+        ArgumentNullException.ThrowIfNull(cache);
+        return cache.Derived("quest step flags", () =>
+        {
+            List<string> rawChains = RawChains(cache);
+            Dictionary<int, int> steps = DiscoverAlignmentHelperFlags(rawChains);
+            foreach ((int flag, int parent) in DiscoverQuestMarkerFlags(rawChains)) steps.TryAdd(flag, parent);
+            return (IReadOnlyDictionary<int, int>)steps;
+        });
+    }
 
+    private static List<string> RawChains(GameDataCache cache)
+    {
         var rawChains = new List<string>();
+        if (cache.GetTable("TBInfo") is not { } tbinfo) return rawChains;
         foreach (GameRow block in tbinfo.Rows)
         {
             if (!block.TryGetProperty("Action", out GameValue actionEl)) continue;
@@ -86,6 +100,13 @@ public static class QuestCrawler
             foreach (string raw in action.Split('\n', StringSplitOptions.RemoveEmptyEntries))
                 rawChains.Add(raw);
         }
+        return rawChains;
+    }
+
+    private static IReadOnlyList<CrawledQuest> CrawlSet(GameDataCache cache, int? classId)
+    {
+        if (cache.GetTable("TBInfo") is null) return Array.Empty<CrawledQuest>();
+        List<string> rawChains = RawChains(cache);
 
         // Pass 1: the quest-flag set is every giveability target in the data; an
         // addability into that set is progress, anything else is a stat reward.
@@ -117,14 +138,13 @@ public static class QuestCrawler
         // in Paradigm) — sub-markers granted only inside an alignment quest chain, never quests
         // in their own right. Dropped so they don't surface as standalone quests. See
         // DiscoverAlignmentHelperFlags.
-        HashSet<int> helperFlags = DiscoverAlignmentHelperFlags(rawChains);
-        helperFlags.UnionWith(DiscoverQuestMarkerFlags(rawChains));
+        IReadOnlyDictionary<int, int> helperFlags = StepFlags(cache);
 
         var quests = new List<CrawledQuest>();
         foreach (IGrouping<int, ParsedChain> flagGroup in chains.GroupBy(c => c.Flag).OrderBy(g => g.Key))
         {
             int flag = flagGroup.Key;
-            if (helperFlags.Contains(flag)) continue;
+            if (helperFlags.ContainsKey(flag)) continue;
             List<ParsedChain> flagChains = flagGroup.ToList();
             (IReadOnlyList<int>? classRestrict, IReadOnlyList<int>? raceRestrict) = ResolveRestrictions(flagChains);
             IReadOnlyDictionary<int, int>? classLevels = ResolveClassLevels(flagChains, classRestrict);
@@ -329,14 +349,15 @@ public static class QuestCrawler
     // and must not surface as one. A granted flag qualifies when EVERY chain that grants it
     // check/tests a canonical alignment flag at value >= 1; the alignment flags themselves are
     // never treated as helpers (they cross-check each other in the conversion pledges).
-    private static HashSet<int> DiscoverAlignmentHelperFlags(IEnumerable<string> rawChains)
+    private static Dictionary<int, int> DiscoverAlignmentHelperFlags(IEnumerable<string> rawChains)
     {
         var grantTotal = new Dictionary<int, int>();
         var grantGatedOnAlignment = new Dictionary<int, int>();
+        var alignmentOf = new Dictionary<int, int>();
         foreach (string raw in rawChains)
         {
             int? granted = null;
-            bool checksAlignment = false;
+            int? checksAlignment = null;
             foreach (string segment in raw.Split(':'))
             {
                 string[] p = segment.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -349,19 +370,23 @@ public static class QuestCrawler
                     case "checkability" or "testability"
                         when p.Length >= 3 && int.TryParse(p[1], out int cf) && int.TryParse(p[2], out int cv)
                         && cv >= 1 && Array.IndexOf(AlignmentFlags, cf) >= 0:
-                        checksAlignment = true;
+                        checksAlignment = cf;
                         break;
                 }
             }
             if (granted is not int g) continue;
             grantTotal[g] = grantTotal.GetValueOrDefault(g) + 1;
-            if (checksAlignment) grantGatedOnAlignment[g] = grantGatedOnAlignment.GetValueOrDefault(g) + 1;
+            if (checksAlignment is int a)
+            {
+                grantGatedOnAlignment[g] = grantGatedOnAlignment.GetValueOrDefault(g) + 1;
+                alignmentOf[g] = a;
+            }
         }
 
-        var helpers = new HashSet<int>();
+        var helpers = new Dictionary<int, int>();
         foreach ((int flag, int total) in grantTotal)
             if (Array.IndexOf(AlignmentFlags, flag) < 0 && grantGatedOnAlignment.GetValueOrDefault(flag) == total)
-                helpers.Add(flag);
+                helpers[flag] = alignmentOf[flag];
         return helpers;
     }
 
@@ -372,7 +397,7 @@ public static class QuestCrawler
     // giveability 3004 1`, TBInfo #11754) and asks for all three to move on to 17 (#11728).
     // Read off the 2026-12-02 sets, this catches the eight markers of Anomaly's quest
     // 3000 and nothing on Paradigm or Stock.
-    private static HashSet<int> DiscoverQuestMarkerFlags(IEnumerable<string> rawChains)
+    private static Dictionary<int, int> DiscoverQuestMarkerFlags(IEnumerable<string> rawChains)
     {
         var lines = new List<(HashSet<int> Gives, HashSet<int> Checks)>();
         foreach (string raw in rawChains)
@@ -397,7 +422,7 @@ public static class QuestCrawler
         }
 
         HashSet<int> granted = lines.SelectMany(l => l.Gives).ToHashSet();
-        var markers = new HashSet<int>();
+        var markers = new Dictionary<int, int>();
         foreach (int flag in granted)
         {
             HashSet<int>? parents = null;
@@ -413,7 +438,7 @@ public static class QuestCrawler
                 if (granted.Contains(parent)
                     && lines.Any(l => !l.Gives.Contains(flag) && l.Checks.Contains(parent) && l.Checks.Contains(flag)))
                 {
-                    markers.Add(flag);
+                    markers[flag] = parent;
                     break;
                 }
         }

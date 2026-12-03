@@ -452,4 +452,60 @@ public sealed class QuestTextFormatterTests
             QuestTextFormatter.SplitItemNotes("(gleaming shard required) (sold at Dwarven Tavern) (get gleaming dagger)"));
         Assert.Equal([("kill orc captain", QuestStepLinkKind.None)], QuestTextFormatter.SplitItemNotes("kill orc captain"));
     }
+    // A quest whose hand-in gives each class its own item, as Good 4's cloak does
+    // (TBInfo #2854): flag 50 starts at 1, and `hurl egg` takes it to 2 with a tabard for
+    // class 1 and a cape for class 3.
+    private static (GameDataCache Cache, CrawledQuest Quest) PerClassReward()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-questtext-tests-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "alpha");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 1, "Called From": "Room 1/1",
+                "Action": "giveability 50 1\nhurl egg:class 1:checkability 50 1:giveitem 10:giveability 50 2\nhurl egg:class 3:checkability 50 1:giveitem 11:giveability 50 2" } ]
+            """);
+        File.WriteAllText(Path.Combine(dir, "Items.json"), """
+            [ { "Number": 10, "Name": "tabard" }, { "Number": 11, "Name": "cape" } ]
+            """);
+        GameDataCache cache = new(root);
+        cache.SwitchSet("alpha");
+        return (cache, QuestCrawler.Crawl(cache, null).First(q => q.Flag == 50));
+    }
+
+    // A guide names the command but not what it hands over (the shipped guides' `ask annora
+    // foe`, `hurl egg`): the matching drafted step adds it, as the character's class's own.
+    [Fact]
+    public void AGuideStep_GetsWhatItsDraftedStepHandsOver_TheClassesOwn()
+    {
+        (GameDataCache cache, CrawledQuest q) = PerClassReward();
+        const string guide = "[] (1/1) `hurl egg`";
+
+        Assert.Equal("[] (1/1) `hurl egg` (get cape)", QuestTextFormatter.WithRewards(cache, q, guide, classId: 3));
+        Assert.Equal("[] (1/1) `hurl egg` (get tabard)", QuestTextFormatter.WithRewards(cache, q, guide, classId: 1));
+        Assert.Equal("[] (1/1) `hurl egg` (get rope)", QuestTextFormatter.WithRewards(cache, q, "[] (1/1) `hurl egg` (get rope)", classId: 3));
+        Assert.Contains(QuestTextFormatter.StepLines(cache, q, classId: 3), line => line.EndsWith("(get cape)", StringComparison.Ordinal));
+    }
+    // An ask matches by its keyword and the NPC words the guide uses: the guide's `ask
+    // annora foe` is the drafted `ask chancellor annora foe`, but not an ask of anyone else.
+    [Fact]
+    public void AGuideAsk_MatchesTheDraftedAskByKeywordAndTheNpcWordsItUses()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-questtext-tests-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "alpha");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "Monsters.json"), """[ { "Number": 7, "Name": "chancellor annora" } ]""");
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 1, "Called From": "Room 1/1", "Action": "giveability 60 1" },
+              { "Number": 2, "Called From": "Monster #7", "Action": "foe:3" },
+              { "Number": 3, "Called From": "Textblock #2", "Action": "text 100" },
+              { "Number": 4, "Called From": "Textblock #3", "Action": "checkability 60 1:giveitem 10:giveability 60 2" } ]
+            """);
+        File.WriteAllText(Path.Combine(dir, "Items.json"), """[ { "Number": 10, "Name": "cape" } ]""");
+        GameDataCache cache = new(root);
+        cache.SwitchSet("alpha");
+        CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 60);
+
+        Assert.Equal("[] `ask annora foe` (get cape)", QuestTextFormatter.WithRewards(cache, q, "[] `ask annora foe`"));
+        Assert.Equal("[] `ask markus foe`", QuestTextFormatter.WithRewards(cache, q, "[] `ask markus foe`"));
+    }
 }

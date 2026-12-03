@@ -63,15 +63,13 @@
         <Style Selector="Border.Chip.done > TextBlock">
             <Setter Property="Foreground" Value="{StaticResource AccentVioletBrush}"/>
         </Style>
+        <!-- Whatever the quest hands you, an item or a stat, in one colour of its own,
+             apart from the green of a command to type. -->
         <Style Selector="Border.Chip.gets">
-            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentMagentaBrush}"/>
         </Style>
         <Style Selector="Border.Chip.gets > TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}"/>
-        </Style>
-        <Style Selector="Border.Chip.bonus > TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}"/>
-            <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentMagentaBrush}"/>
         </Style>
 
         <!-- Shelf chips over the list: the one in use is filled. -->
@@ -132,7 +130,7 @@
 
         <!-- Summary: how many are done, the shelves as one bar, and the experience the
              Available shelf holds. -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18" IsVisible="{Binding HasQuests}">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="18" IsVisible="{Binding HasQuests}">
             <Panel Width="68" Height="68" VerticalAlignment="Center"
                    ToolTip.Tip="Quests done, of all the quests listed for this character.">
                 <Ellipse Stroke="{StaticResource ChromeBorderBrush}" StrokeThickness="6"/>
@@ -172,13 +170,13 @@
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
-            <Border Grid.Column="2" Classes="Panel" Padding="14,8" MinWidth="200">
+            <Border Grid.Column="2" Classes="Panel" Padding="14,8" VerticalAlignment="Center"
+                    ToolTip.Tip="The experience the quests on the Available shelf pay between them.">
                 <StackPanel Spacing="2">
-                    <TextBlock Classes="Caps" Text="EXP TO EARN"/>
+                    <TextBlock Classes="Caps" Text="AVAILABLE QUEST EXP"/>
                     <TextBlock Text="{Binding ExpToEarnText}" FontSize="{StaticResource FontSizeXL}"
                                FontFamily="{StaticResource FontMono}" FontWeight="SemiBold"
                                Foreground="{StaticResource AccentGreenBrush}"/>
-                    <TextBlock Classes="Muted" Text="on the Available shelf"/>
                 </StackPanel>
             </Border>
         </Grid>
@@ -290,11 +288,12 @@
                                                    FontFamily="{StaticResource FontMono}" FontWeight="SemiBold"
                                                    Foreground="{StaticResource AccentGreenBrush}"/>
                                         <TextBlock Text="{Binding RequiredLevelText}" Classes="Muted"
+                                                   IsVisible="{Binding !IsNotYet}"
                                                    Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <Border Classes="Chip bonus" IsVisible="{Binding HasBonus}" Margin="0,0,4,0">
+                                        <Border Classes="Chip gets" IsVisible="{Binding HasBonus}" Margin="0,0,4,0">
                                             <TextBlock Text="{Binding BonusText}"/>
                                         </Border>
-                                        <Border Classes="Chip" IsVisible="{Binding HasAward}">
+                                        <Border Classes="Chip gets" IsVisible="{Binding HasAward}">
                                             <TextBlock Text="{Binding AwardText}" TextTrimming="CharacterEllipsis" MaxWidth="220"/>
                                         </Border>
                                     </WrapPanel>
@@ -333,7 +332,8 @@
                         </Border>
                         <TextBlock Text="{Binding ReasonText}" IsVisible="{Binding HasReasons}" Margin="0,0,10,4"
                                    VerticalAlignment="Center" Foreground="{StaticResource AccentAmberBrush}"/>
-                        <TextBlock Text="{Binding RequiredLevelText}" Classes="Muted" Margin="0,0,10,4" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding RequiredLevelText}" Classes="Muted" Margin="0,0,10,4" VerticalAlignment="Center"
+                                   IsVisible="{Binding !IsNotYet}"/>
                         <Border Classes="Chip" IsVisible="{Binding HasAlignment}" Margin="0,0,10,4">
                             <TextBlock Text="{Binding AlignmentText, StringFormat='{}{0} path'}"/>
                         </Border>
@@ -352,7 +352,7 @@
                                    Foreground="{StaticResource AccentGreenBrush}"/>
                     </WrapPanel>
                     <WrapPanel>
-                        <Border Classes="Chip bonus" IsVisible="{Binding HasBonus}" Margin="0,0,6,4">
+                        <Border Classes="Chip gets" IsVisible="{Binding HasBonus}" Margin="0,0,6,4">
                             <TextBlock Text="{Binding BonusText}" TextWrapping="Wrap"/>
                         </Border>
                         <Border Classes="Chip gets" IsVisible="{Binding HasAward}" Margin="0,0,6,4">

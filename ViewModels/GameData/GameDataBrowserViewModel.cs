@@ -251,7 +251,8 @@ public sealed partial class GameDataBrowserViewModel : ObservableObject, IDispos
         // Derived views over the MDB tables (not backed by their own JSON): the unobtainable
         // Items and the quest-flag → source index.
         Sections.Add(new UnobtainableSectionViewModel(_gameData, _resolver, _roomGraph));
-        Sections.Add(new QuestFlagsSectionViewModel(_questFlags, _gameData, _dialogs));
+        Sections.Add(new QuestFlagsSectionViewModel(_questFlags, _gameData, _dialogs,
+            () => AppServices.CurrentOrNull?.RoomSearch.QuestKillRooms()));
     }
 
     // External entry point (e.g. the Item Finder's row double-click) to jump the browser
