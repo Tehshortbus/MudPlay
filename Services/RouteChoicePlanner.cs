@@ -213,12 +213,6 @@ public static class RouteChoicePlanner
     // ignore this floor.
     private const int MinItemGateSavings = 2;
 
-    // Minimum rooms a teleport shortcut must save before the picker surfaces the
-    // walk-vs-teleport fork. A teleport that shaves only a room isn't worth
-    // interrupting the walk to weigh against its danger; below this the walker
-    // just takes it (unchanged silent behavior).
-    private const int MinTeleportSavings = 2;
-
     // Minimum rooms an avoid-crossing route must save before the picker offers the
     // TWO-ROUTE avoid override (an avoid-honouring route ALSO exists but is longer).
     // Below this, the user's marked avoid is worth keeping — a one-room saving isn't
@@ -479,14 +473,14 @@ public static class RouteChoicePlanner
 
     // Compares the shortest route (teleport hops allowed — BFS treats an item /
     // CMD-cast teleport exit as a normal short edge) against the pure-walking
-    // route (teleports refused). Returns a Teleport RouteChoice when the shortest
-    // route takes a teleport the walking route avoids AND the walk is meaningfully
-    // longer, so the user can weigh the teleport's shortcut against its danger — a
-    // teleport can drop the crosser on a damaging plane or across water with no
-    // boat, survivable or lethal depending on the character, a call only the user
-    // can make. Null when the shortest route already walks the whole way (no
-    // teleport to weigh), no walking route exists (teleport is the only way there,
-    // so there's no fork), or the teleport saves too little to be worth the risk.
+    // route (teleports refused). Returns a Teleport RouteChoice whenever the shortest
+    // route takes a teleport and a route with none exists, however few rooms the
+    // teleport saves (user, 2026-12-03: "if there is a route where we take no
+    // teleports available, it should always show as a route card"), so the user can
+    // weigh the shortcut against its danger — a teleport can drop the crosser on a
+    // damaging plane or across water with no boat, a call only the user can make.
+    // Null when the shortest route already walks the whole way (no teleport to weigh)
+    // or no walking route exists (the teleport is the only way there, so no fork).
     public static RouteChoice? EvaluateTeleport(
         BfsMapper bfs,
         MovementFilter filter,
@@ -513,10 +507,6 @@ public static class RouteChoicePlanner
         IReadOnlyList<Direction>? walk =
             bfs.FindPath(source, destination, filter, refuseTeleports: true);
         if (walk is null || walk.Count == 0) return null;
-
-        // The teleport must shave enough walking to be worth weighing against its
-        // danger — a one-room shortcut isn't worth a lethal-plane gamble.
-        if (walk.Count - tele.Count < MinTeleportSavings) return null;
 
         // ...but if OBTAINING an acquirable gate item opens a WALKING route shorter than
         // the teleport itself, that route is the better answer — defer to Evaluate, which

@@ -7,6 +7,7 @@
 > - Each step is checked with the server's flag (`abil`, or `sys god abil` on Stock), or on Stock without sysop powers by the guide and the quest's own replies
 > - Items come from the quest itself, the walk's own fetches, or a farm on the item's loop or with Auto-Lair
 > - Start asks before a run attacks a good monster, and puts evil warnings back when it ends
+> - A walking route is always offered as a card beside a teleport route, however few rooms the teleport saves
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

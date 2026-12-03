@@ -306,7 +306,7 @@ public sealed class RouteChoicePlannerTests
         ]
         """;
 
-    // Teleport saves only one room over the walk — below the picker's floor.
+    // Teleport saves only one room over the walk: still a card.
     // Teleport: 1/1 ──E(teleport)── 1/9   (1 hop).
     // Walk:     1/1 ──N── 1/2 ──E── 1/9   (2 hops).
     private const string TeleportSavesOneJson = """
@@ -1376,17 +1376,20 @@ public sealed class RouteChoicePlannerTests
         });
     }
 
+    // A route with no teleport is always a card beside the teleport route, however
+    // little the teleport saves (user, 2026-12-03).
     [Fact]
-    public void NoTeleportChoice_WhenTeleportSavesOnlyOneStep()
+    public void OffersTeleportChoice_WhenTeleportSavesOnlyOneStep()
     {
         WithTeleportGraph(TeleportSavesOneJson, (bfs, graph, filter) =>
         {
             RouteChoice? choice = RouteChoicePlanner.EvaluateTeleport(
                 bfs, filter, graph, new RoomKey(1, 1), new RoomKey(1, 9));
 
-            // Teleport 1 hop, walk 2 hops — a single room saved isn't worth
-            // interrupting the walk to weigh against the teleport's danger.
-            Assert.Null(choice);
+            Assert.NotNull(choice);
+            Assert.Equal(RouteChoiceKind.Teleport, choice!.Kind);
+            Assert.Equal(2, choice.FreeStepCount);      // walking route
+            Assert.Equal(1, choice.GatedStepCount);     // teleport hop
         });
     }
 
