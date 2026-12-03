@@ -58,8 +58,8 @@ public sealed record MoveStep(Direction Direction, RoomKey ExpectedTarget, strin
 // is in a different room than the gate it opens). The walker routes it through
 // WinchManager so it RE-PULLS until the winch turns (the pull is a strength roll
 // that can "not budge") instead of firing once fire-and-forget — the gate poll
-// isn't needed because the detour walks back to the gate room afterward, covering
-// the open delay. A plain CommandStep (IsWinchPull=false) is fire-and-forget.
+// isn't needed because the gate opens with the turn and the detour walks back to
+// the gate room afterward. A plain CommandStep (IsWinchPull=false) is fire-and-forget.
 public sealed record CommandStep(string Command, bool IsWinchPull = false) : WalkStep
 {
     // The door or gate this lever action opens (MultiActionExitData.DoorOrGate):

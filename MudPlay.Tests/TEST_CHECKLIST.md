@@ -671,10 +671,15 @@ How to keep it current:
 - Checks: player chat never drives game patterns; chat still classified.
 - Why: report paradigm-20260921-053754 (broadcast "flat on your back").
 
+### ChatRouterBbsMessageTests.cs
+- Covers: Game/ChatRouter (ChatRouter.Bbs.cs), BbsMessageRule, the `ConversationGodsTell` pattern
+- Checks: the host's sysop broadcast, nightly and sysop shutdown warnings, time-limit warning and pages (with text, and without, which ends on its own row) each become one SERVER entry joined across their rows, fed as the host writes them (markers, beeps, colours) through ServerFeed; a blank row, or the end of the server's read, ends a message short of its rows so the game's next line isn't taken; a board's own text and row count replace the built-in ones; every row of a message is marked for the unrecognized-line watcher and the next game row is not; `The gods tell you: …` is a SERVER entry.
+- Why: BBS-level messages never reached the conversation window (user, 2026-12-03).
+
 ### ChatRouterTests.cs
 - Covers: Game/ChatRouter (+ TelepathPacer)
-- Checks: channel classification; telepath send/confirmation pairing and whose send; stale discards; not-sent/ambiguous telepaths; yells/says/realm/server events.
-- Why: misattributed telepath replies (paradigm-20260915-055754); timer-sync standing.
+- Checks: channel classification; telepath send/confirmation pairing and whose send; stale discards; not-sent/ambiguous telepaths; yells/says/realm/server events; Anomaly's `REALM FIRST! <boss> has been slain!` and `Daily maintenance is starting...` / `Daily maintenance complete.` are Server entries kept whole on any realm, while a player gossiping the same text stays gossip.
+- Why: misattributed telepath replies (paradigm-20260915-055754); timer-sync standing; Anomaly's realm-first kills never reached the conversation (user, 2026-12-03).
 
 ### ChestContentsReaderTests.cs
 - Covers: Game/GameData/ChestContentsReader
@@ -1972,8 +1977,8 @@ How to keep it current:
 
 ### ItemSourceIndexTests.cs
 - Covers: Services/ItemSourceIndex
-- Checks: chests as containers; givers (turn-in, purchase, quest reward, chains, menus, plain trades); room commands; drops from summoned monsters; warm-ups running concurrently.
-- Why: paradigm-20261006-095806, -20261008-175938, -20260911-010954
+- Checks: chests as containers; givers (turn-in, purchase, quest reward, chains, menus, plain trades); Anomaly's counted hand-ins (`checkitems` / `takeitems`: the requirement lists each item with its count, the give is no free sure one, a line led by `checkitems` takes its keyword from the menu, the refusal message is kept, a counted check of an item not taken is a needed item and one of an item taken is not; a `takeitem` repeated is counted the same way); room commands; drops from summoned monsters; warm-ups running concurrently.
+- Why: paradigm-20261006-095806, -20261008-175938, -20260911-010954; user, 2026-12-03 (Anomaly's crafting hand-ins read as free gives)
 
 ### ItemUseCastEffectTests.cs
 - Covers: ItemMdbViewBuilder casts, ItemsSectionViewModel row builders
@@ -3175,6 +3180,11 @@ How to keep it current:
 - Checks: look-back and look-on-arrival toggles; skips self (and party members on arrival); once per local day across both paths; looks by given name.
 - Why: a look-back loop between two clients.
 
+### PlayerRerollWatcherTests.cs
+- Covers: Game/PlayerRerollWatcher, PlayerDatabase.ForgetCharacter, LeaderboardSnapshotStore.RemoveHero, the `PlayerExits` / `PlayerRerolled` patterns, ChatRouter's realm event
+- Checks: Anomaly's `<Name> has rerolled and left the Realm.`, fed through ServerFeed, clears the character's class, race, alignment, title, gang and level and restarts its first-seen, while the relationship, account name, client version and the per-player settings (remote controls, invite, notes) stay and another player is untouched; the character leaves the toplist capture, which still reads as a cut-off window; the conversation says *rerolled and left the Realm* once; a plain departure clears nothing; the reroll is a departure for `PlayerExits` readers.
+- Why: a rerolled name comes back as a new character, so stored facts about the old one are wrong (user, 2026-12-03).
+
 ### PlayerSightingTrackerTests.cs
 - Covers: Game/PlayerSightingTracker, PartyState.HasMember
 - Checks: sightings keyed by given name; counted once per visit; an arrival suppresses the redisplay count; self, party members, non-players and synthetic re-fires skipped.
@@ -3362,8 +3372,8 @@ How to keep it current:
 
 ### QuestItemGatheringTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter.StepLines/StepEntries/PriorTierLine, QuestTickMigration
-- Checks: drafted checklists add kill and fetch lines for turn-ins; reissue left out; drop versus give versus roll ranking; a restocking shop's buy ahead of a chancy drop, ahead of a never-restocking or out-of-game shop (each restock field on its own); a never-restocking shop as the last resort, noted; the `message` keyword asked; tier boundaries; ticks migrate.
-- Why: report paradigm-20261011-230844; user, 2026-10-17; user, 2026-11-04 (Mandos: buy the crystal, never kill Giovanni; `ask ethereal message`).
+- Checks: drafted checklists add kill and fetch lines for turn-ins; reissue left out; drop versus give versus roll ranking; a restocking shop's buy ahead of a chancy drop, ahead of a never-restocking or out-of-game shop (each restock field on its own); a never-restocking shop as the last resort, noted; the `message` keyword asked; tier boundaries; ticks migrate. An item made from a quantity of another (`checkitems` / `takeitems`) is fetched with the counts named.
+- Why: report paradigm-20261011-230844; user, 2026-10-17; user, 2026-11-04 (Mandos: buy the crystal, never kill Giovanni; `ask ethereal message`).; user, 2026-12-03 (a fetch from a counted hand-in names the counts)
 
 ### QuestKillRoomsTests.cs
 - Covers: Services/RoomSearchService.QuestKillRooms
@@ -3583,8 +3593,8 @@ How to keep it current:
 
 ### RoomEntryWatcherTests.cs
 - Covers: Game/Combat/RoomEntryWatcher
-- Checks: arrival forms (articles, in/into, greet text, directions); sneak notice is a player; colour hints; flavor resolution; colour-scan custom spawns; client notices ignored; a known player's yellow gear-swap line naming a monster's item (`shadow bracelet`) is no arrival, fed as wire bytes through ServerFeed, while the same shape from a non-player is still scanned; a monster's own appear line puts the one monster that prints it on the roster (`A mist of gold appears in front of you!`), while one several monsters share, or one worded as a monster already here coming to life (the idol, statue, frost giant lines), leaves the roster short, all fed through ServerFeed; a condition's own yellow line naming a monster (`Your vision returns to normal.`, black curse's wear-off read by a real ConditionTracker) is no arrival, while a spawn line still is.
-- Why: reports paradigm-20260928-230226, paradigm-20261020-203400 (`elfu removes shadow`), paradigm-20261025-011825 (the golden mist) and stock-20261127-175832 (a phantom 'Your vision' kept the room from ever reading empty).
+- Checks: arrival forms (articles, in/into, greet text, directions); sneak notice is a player; colour hints; flavor resolution; colour-scan custom spawns; client notices ignored; a known player's yellow gear-swap line naming a monster's item (`shadow bracelet`) is no arrival, fed as wire bytes through ServerFeed, while the same shape from a non-player is still scanned; a monster's own appear line puts the one monster that prints it on the roster (`A mist of gold appears in front of you!`), while one several monsters share, or one worded as a monster already here coming to life (the idol, statue, frost giant lines), leaves the roster short, all fed through ServerFeed; a condition's own yellow line naming a monster (`Your vision returns to normal.`, black curse's wear-off read by a real ConditionTracker) is no arrival, while a spawn line still is; Anomaly's bold-yellow `REALM FIRST! Ironcoil has been slain!`, fed as wire bytes, is no arrival.
+- Why: reports paradigm-20260928-230226, paradigm-20261020-203400 (`elfu removes shadow`), paradigm-20261025-011825 (the golden mist) and stock-20261127-175832 (a phantom 'Your vision' kept the room from ever reading empty); user 2026-12-03 (`mmis FIRST! Ironcoil` sent at a realm-first announcement).
 
 ### RoomExitParseTests.cs
 - Covers: Game/Map/RoomExit.TryParseWire, FormatLevelGate, CastsOnWalk

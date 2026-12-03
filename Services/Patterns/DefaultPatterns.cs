@@ -656,6 +656,15 @@ public static class DefaultPatterns
         // redundant prefix and keep only the body.
         yield return new RegexPattern(KnownPatterns.ConversationServerPvp,
             @"^Server PvP Message: (?<message>.+)$");
+        // Anomaly's own announcements: a boss's first kill in the realm, and the start
+        // and end of its daily maintenance (its live cleanup). They come as game text,
+        // not on the server's chat feed, and no player line starts with them.
+        // The Stock engine's line for a sysop's message to one player (its `sys god`
+        // commands); no player line starts with it.
+        yield return new RegexPattern(KnownPatterns.ConversationGodsTell,
+            @"^The gods tell you: (?<message>.+)$");
+        yield return new RegexPattern(KnownPatterns.ConversationAnomalyNotice,
+            @"^(?<message>REALM FIRST! .+ has been slain!|Daily maintenance is starting\.\.\.|Daily maintenance complete\.)$");
         // user-emote is distinguished purely by ANSI colour bytes the
         // LineExtractor strips, so it's omitted until attribute-aware matching
         // ships — see the class summary above.
@@ -764,8 +773,13 @@ public static class DefaultPatterns
         // can act on; some BBSes disable it but when it's on we use it.
         yield return new RegexPattern(KnownPatterns.PlayerHungUp,
             @"^(?<player>\w+) just hung up!!!\.?");
+        // Anomaly prints "<name> has rerolled and left the Realm." when a player deletes
+        // the character; it is a departure like any other, and PlayerRerolled reads it
+        // as the character being gone too.
         yield return new RegexPattern(KnownPatterns.PlayerExits,
-            @"^(?<player>\w+) just left the Realm\.");
+            @"^(?<player>\w+) (?:just|has rerolled and) left the Realm\.");
+        yield return new RegexPattern(KnownPatterns.PlayerRerolled,
+            @"^(?<player>\w+) has rerolled and left the Realm\.");
         yield return new RegexPattern(KnownPatterns.PlayerEnters,
             @"^(?<player>\w+) just entered the Realm\.");
         // Another player materialising in our room by teleport — a recall

@@ -186,11 +186,12 @@ internal static class QuestItemGathering
     // A give from an NPC or room: the item it takes, and any it checks for, are needed
     // first (and fetched in turn); a purchase is noted, since what it costs isn't an
     // item, and so is a give that comes only on a roll — with no odds, which the line
-    // doesn't state.
+    // doesn't state — and the counts of a hand-in that takes several of an item.
     private static QuestStep GiverStep(int order, int[] granted, ItemGiver g, string? command, string location)
     {
         var notes = new List<string>();
-        if (g.TakenItemId == 0 && g.Requirement.Length > 0) notes.Add(g.Requirement);
+        // A counted hand-in's requirement carries the counts the needed items don't.
+        if ((g.TakenItemId == 0 || g.CountedTakes) && g.Requirement.Length > 0) notes.Add(g.Requirement);
         if (g.Rolled) notes.Add("on a roll");
         return new(order, command, location, g.NeededItems ?? Array.Empty<int>(),
             g.TakenItemId > 0 ? new[] { g.TakenItemId } : Array.Empty<int>(), granted, Gathers: true,

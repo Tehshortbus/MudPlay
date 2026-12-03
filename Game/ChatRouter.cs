@@ -201,6 +201,7 @@ public sealed partial class ChatRouter : IDisposable
         // window can render.
         SubscribeRealmEvent(router, KnownPatterns.PlayerEnters,       "entered the Realm");
         SubscribeRealmEvent(router, KnownPatterns.PlayerExits,        "left the Realm");
+        SubscribeRealmEvent(router, KnownPatterns.PlayerRerolled,     "rerolled and left the Realm");
         SubscribeRealmEvent(router, KnownPatterns.PlayerDisconnects,  "disconnected");
 
         // Paradigm server PvP announcements (kills and other "Server PvP
@@ -217,11 +218,25 @@ public sealed partial class ChatRouter : IDisposable
                 result.Line.Text));
         }));
 
+        // A sysop's word to one player through the game, kept whole.
+        _subs.Add(router.Subscribe(KnownPatterns.ConversationGodsTell, result =>
+            Raise(new ChatLogEntry(result.Line.Timestamp, ChatChannel.Server, null, result.Line.Text.Trim(), result.Line.Text))));
+
+        // Anomaly's own notices, kept whole: "REALM FIRST!" is the news.
+        _subs.Add(router.Subscribe(KnownPatterns.ConversationAnomalyNotice, result =>
+            Raise(new ChatLogEntry(
+                result.Line.Timestamp,
+                ChatChannel.Server,
+                null,
+                SafeGroup(result, 0) ?? result.Line.Text,
+                result.Line.Text))));
+
         // Sniff every dispatched line for the /recipient message pattern, so a
         // telepath whose send was not seen going out still has its text when the
         // server's confirmation arrives.
         _router.LineDispatched += OnLineDispatched;
         _router.ReadEnded += ReleaseHeldSocials;
+        _router.ReadEnded += FlushBbsMessage;
     }
 
     private void OnLineDispatched(Terminal.LineExtractor.EmittedLine line)
@@ -232,6 +247,7 @@ public sealed partial class ChatRouter : IDisposable
         TryCaptureShownTelepath(line.Text);
         TryCaptureDirectedSay(line.Text);
         TryCustomDisconnectLine(line);
+        TryBbsMessage(line);
         if (social != ActionEmoteClassifier.Kind.None) HoldSocial(line, social, actor);
     }
 
@@ -809,6 +825,11 @@ public sealed partial class ChatRouter : IDisposable
     {
         _subs.Add(router.Subscribe(patternId, result =>
         {
+            // A reroll is also a departure; its own event says so, once.
+            if (patternId == KnownPatterns.PlayerExits
+                && router.TryGetPattern(KnownPatterns.PlayerRerolled, out IMessagePattern reroll)
+                && reroll.TryMatch(result.Line, out _))
+                return;
             string? player = SafeGroup(result, 0);
             Raise(new ChatLogEntry(
                 result.Line.Timestamp,
@@ -830,6 +851,7 @@ public sealed partial class ChatRouter : IDisposable
         _disposed = true;
         _router.LineDispatched -= OnLineDispatched;
         _router.ReadEnded -= ReleaseHeldSocials;
+        _router.ReadEnded -= FlushBbsMessage;
         foreach (IDisposable sub in _subs) sub.Dispose();
         _subs.Clear();
     }

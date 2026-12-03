@@ -380,6 +380,11 @@ public static class KnownPatterns
     // "Server PvP Message: " prefix (a kill, "X just killed Y!", is one form).
     // ChatRouter realm-gates these to paradigm before emitting.
     public const string ConversationServerPvp   = "conversation.server-pvp";
+    // Anomaly's own server notices: "REALM FIRST! <boss> has been slain!" and the
+    // daily maintenance pair.
+    public const string ConversationAnomalyNotice = "conversation.anomaly-notice";
+    // A sysop's message to one player, printed by the game: "The gods tell you: <msg>".
+    public const string ConversationGodsTell = "conversation.gods-tell";
     // UserEmote intentionally omitted — the emote line is distinguished purely
     // by ANSI colour bytes the LineExtractor consumes. Re-add when
     // attribute-aware matching ships.
@@ -436,6 +441,8 @@ public static class KnownPatterns
     public const string PlayerDisconnects = "presence.player-disconnects";
     public const string PlayerHungUp      = "presence.player-hung-up";    // "X just hung up!!!" — clean logoff via in-game hangup command; some BBSes disable this line entirely
     public const string PlayerExits       = "presence.player-exits";
+    // Anomaly: "<name> has rerolled and left the Realm." The character is deleted; the name may come back as another.
+    public const string PlayerRerolled = "player.rerolled";
     public const string PlayerEnters      = "presence.player-enters";
     public const string RoomAlsoHere      = "presence.room-also-here";    // "Also here: A, B, and C." — per-room occupant list
     public const string PlayerTeleportsIn = "presence.player-teleports-in"; // "X appears in a blinding flash of light!" — another player materialising in our room (recall / party-splitting chime teleport)

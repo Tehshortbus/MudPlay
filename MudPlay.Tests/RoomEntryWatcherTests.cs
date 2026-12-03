@@ -593,6 +593,20 @@ public sealed class RoomEntryWatcherTests
         Assert.Single(h.Arrivals);
     }
 
+    // Anomaly announces a boss's first kill in the realm in bold yellow, naming the boss:
+    // the scan put 'FIRST! Ironcoil' on the roster and `mmis` went out at it twice (user,
+    // 2026-12-03). The line is the conversation's, so the scan leaves it alone.
+    [Fact]
+    public void AnomalysRealmFirstAnnouncement_NamingABoss_IsNotAnArrival()
+    {
+        using Harness h = new();
+        h.AddMonster(4255, "Ironcoil");
+        ServerFeed feed = new(h.Router);
+        feed.Raw("\u001b[1;33mREALM FIRST! Ironcoil has been slain!\r\n");
+
+        Assert.Empty(h.Arrivals);
+    }
+
     // Another player's gear swap is painted yellow, and "shadow bracelet" carries the
     // monster name "shadow": the scan put "removes shadow" on the roster and the attack
     // spell went out at it (report paradigm-20261020-203400). Bytes as the wire sent them.

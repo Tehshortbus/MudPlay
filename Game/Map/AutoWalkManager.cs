@@ -3315,7 +3315,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
         // route it through WinchManager so it re-pulls until the winch turns, then
         // advances (OnWinchReply's CommandStep branch), rather than firing once and
         // walking on. Pull-only (no gate poll — the detour walks to the gate room
-        // next, covering the open delay). Falls back to fire-and-forget when unwired.
+        // next; the gate opened with the turn). Falls back to fire-and-forget when unwired.
         if (step.IsWinchPull && _winchEnqueuer is not null)
         {
             _awaitingWinch = true;

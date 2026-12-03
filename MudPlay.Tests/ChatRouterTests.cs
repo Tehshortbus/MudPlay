@@ -1138,6 +1138,23 @@ public sealed class ChatRouterTests
     }
 
     [Fact]
+    public void AnomalysNotices_ClassifyAsServer_WholeLine_OnAnyRealm()
+    {
+        var (router, _, entries) = Setup(isParadigmRealm: () => false);
+        router.Dispatch(Line("REALM FIRST! Ironcoil has been slain!"));
+        router.Dispatch(Line("Daily maintenance is starting..."));
+        router.Dispatch(Line("Daily maintenance complete."));
+        router.Dispatch(Line("Tristian gossips: REALM FIRST! Ironcoil has been slain!"));
+
+        Assert.Equal(4, entries.Count);
+        Assert.All(entries.Take(3), e => Assert.Equal(ChatChannel.Server, e.Channel));
+        Assert.All(entries.Take(3), e => Assert.Null(e.Speaker));
+        Assert.Equal(new[] { "REALM FIRST! Ironcoil has been slain!", "Daily maintenance is starting...", "Daily maintenance complete." },
+            entries.Take(3).Select(e => e.Message));
+        Assert.Equal(ChatChannel.Gossip, entries[3].Channel);
+    }
+
+    [Fact]
     public void Dispose_UnsubscribesAllHandlers()
     {
         var (router, chat, entries) = Setup();

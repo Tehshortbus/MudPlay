@@ -56,10 +56,18 @@ public enum ItemGiverKind { Monster, Room }
 // (`checkitem`) besides the one it takes, on the award line or, for a table's line, on
 // the line that draws the table (`pry coffin:checkitem 570:…:random 9379`); null when
 // none.
+//
+// CountedTakes is true when the line takes more than one of an item: Stock and Paradigm
+// write a quantity as the same `takeitem` repeated (35 of them for Trina's wyvernhide
+// tunic), Anomaly as one `takeitems <item> <count>` (GAME_MECHANICS "Textblock
+// directives — the Stock interpreter's list"). The Requirement then lists every item
+// it takes with its count ("turn in wyvern hide ×35"), since the count is what the
+// player has to gather.
 public readonly record struct ItemGiver(
     ItemGiverKind Kind, int Number, int Map, int Room, string Name, string Requirement,
     string Keyword, bool Deterministic, IReadOnlyList<int>? RefusalMessages = null,
-    int TradeItemId = 0, int TakenItemId = 0, bool Rolled = false, IReadOnlyList<int>? NeededItems = null);
+    int TradeItemId = 0, int TakenItemId = 0, bool Rolled = false, IReadOnlyList<int>? NeededItems = null,
+    bool CountedTakes = false);
 
 // One monster a room command summons on demand, which drops an item at a
 // guaranteed rate. This is the deterministic corner of monster drops, and the
@@ -325,6 +333,9 @@ public sealed class ItemSourceIndex
                 giveItems.Clear();
                 List<int>? refusals = null;
                 List<int>? checkedItems = null;
+                List<int>? countedChecks = null;
+                // Every item the line takes, in order, with how many; a plain takeitem is one.
+                var taken = new List<(int Item, int Count)>();
                 int takeId = 0, takes = 0;
                 bool hasPrice = false, hasAbility = false, hasRandom = false;
                 bool plainExchange = true;
@@ -348,8 +359,17 @@ public sealed class ItemSourceIndex
                     {
                         takes++;
                         if (takeId == 0) takeId = ti;
+                        AddTaken(taken, ti, 1);
+                    }
+                    else if (TryArg(tok, "takeitems", out int tsi) && tsi > 0)
+                    {
+                        // Not counted in takes: a quantity is never the one-item swap a
+                        // trade is, and takeitems isn't an exchange token anyway.
+                        if (takeId == 0) takeId = tsi;
+                        AddTaken(taken, tsi, Math.Max(1, SecondInt(tok)));
                     }
                     else if (TryArg(tok, "checkitem", out int ci)) (checkedItems ??= new List<int>()).Add(ci);
+                    else if (TryArg(tok, "checkitems", out int csi) && csi > 0) (countedChecks ??= new List<int>()).Add(csi);
                     else if (tok.StartsWith("price", StringComparison.OrdinalIgnoreCase)) hasPrice = true;
                     else if (tok.StartsWith("giveability", StringComparison.OrdinalIgnoreCase)) hasAbility = true;
                     else if (tok.StartsWith("random", StringComparison.OrdinalIgnoreCase)) hasRandom = true;
@@ -358,13 +378,21 @@ public sealed class ItemSourceIndex
                     if (tok.Length > 0 && !isLineKeyword && !IsExchangeToken(tok)) plainExchange = false;
                 }
                 if (giveItems.Count == 0) continue;
+                bool countedTakes = taken.Exists(t => t.Count > 1);
+                // A counted check for an item the line doesn't take is a needed item like a
+                // plain check; one for an item it takes is the take's own check.
+                if (countedChecks is not null)
+                    foreach (int id in countedChecks)
+                        if (!taken.Exists(t => t.Item == id)) (checkedItems ??= new List<int>()).Add(id);
                 // A check for some other item is a condition, not part of the trade.
                 if (checkedItems is not null && checkedItems.Exists(id => id != takeId)) plainExchange = false;
 
                 // Turn-in names the required item (the most useful hint); a bare
                 // price is a purchase; a lone giveability marks a quest reward.
                 string requirement =
-                    takeId > 0 ? "turn in " + ResolveName(itemNames, takeId, $"item #{takeId}")
+                    countedTakes ? "turn in " + string.Join(", ", taken.Select(t =>
+                        $"{ResolveName(itemNames, t.Item, $"item #{t.Item}")}{(t.Count > 1 ? $" ×{t.Count}" : "")}"))
+                    : takeId > 0 ? "turn in " + ResolveName(itemNames, takeId, $"item #{takeId}")
                     : hasPrice ? "purchase"
                     : hasAbility ? "quest reward"
                     : string.Empty;
@@ -405,7 +433,8 @@ public sealed class ItemSourceIndex
                             new ItemGiver(root.Kind, root.Number, root.Map, root.Room, name, requirement,
                                 keyword, deterministic, refusals, tradeItemId, takeId,
                                 Rolled: rollBand || hasRandom || drawn,
-                                NeededItems: needs.Count > 0 ? needs : null));
+                                NeededItems: needs.Count > 0 ? needs : null,
+                                CountedTakes: countedTakes));
                     }
                 }
             }
@@ -862,14 +891,40 @@ public sealed class ItemSourceIndex
         "failability", "takeitem",
     };
 
+    // Anomaly's counted forms carry the item and a count ahead of their message:
+    // `checkitems <item> <count> <msg>`, `takeitems <item> <count> [msg]`.
+    private static readonly HashSet<string> s_countedRefusingVerbs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "checkitems", "takeitems",
+    };
+
     // The fail-message number a condition token carries ("goodaligned -51 3075" →
     // 3075), or null when it's not such a condition or names no message.
     private static int? RefusalMessageOf(string tok)
     {
         string[] words = tok.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length != 3 || !s_refusingVerbs.Contains(words[0])) return null;
-        return int.TryParse(words[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0
+        string? message = words.Length == 3 && s_refusingVerbs.Contains(words[0]) ? words[2]
+            : words.Length == 4 && s_countedRefusingVerbs.Contains(words[0]) ? words[3]
+            : null;
+        return message is not null
+            && int.TryParse(message, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0
             ? n : null;
+    }
+
+    // One more of an item the line takes, folded into its running count.
+    private static void AddTaken(List<(int Item, int Count)> taken, int item, int count)
+    {
+        int at = taken.FindIndex(t => t.Item == item);
+        if (at < 0) taken.Add((item, count));
+        else taken[at] = (item, taken[at].Count + count);
+    }
+
+    // The second number of a directive ("takeitems 3222 35" → 35); 0 when there is none.
+    private static int SecondInt(string tok)
+    {
+        string[] words = tok.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length >= 3 && int.TryParse(words[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)
+            ? n : 0;
     }
 
     private static int LeadingInt(string s)

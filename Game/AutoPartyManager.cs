@@ -218,9 +218,9 @@ public sealed class AutoPartyManager : IDisposable
     }
 
     // The room we're in (RoomTracker's current room), so a split-teleport reform can
-    // tell the leader has crossed. Some teleports wait before moving anyone (Darkwood's
-    // `go vortex` carries `adddelay 5`), and until the leader lands the members are
-    // still standing beside it: seeing them there isn't an arrival.
+    // tell the leader has crossed. Until the room we land in is read, the members seen
+    // are the ones still standing in the room we left: seeing them there isn't an
+    // arrival.
     private Func<Map.RoomKey?>? _currentRoom;
     public void SetRoomProbe(Func<Map.RoomKey?> currentRoom) => _currentRoom = currentRoom;
 

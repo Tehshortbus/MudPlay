@@ -19,8 +19,8 @@ public static class ConversationChannelTags
         ChatChannel.Gangpath          => "GANG",
         ChatChannel.Broadcast         => "BCAST",
         ChatChannel.Yell              => "YELL",
-        // Paradigm's realm events are server-authored, styled like the
-        // Server PvP notices — same red "SERVER" chip.
+        // Realm events are server-authored, styled like the server's own
+        // announcements — same red "SERVER" chip.
         ChatChannel.RealmEvent        => "SERVER",
         ChatChannel.Server            => "SERVER",
         // Actions ride the say grouping — same chip, so they read as room-local.

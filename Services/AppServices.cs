@@ -1933,6 +1933,8 @@ public sealed class AppServices
     public Game.Combat.MonsterEntranceWatcher MonsterEntrances { get; private set; } = null!;
     // A monster's death read from its own death text, for a kill that paid us nothing.
     public Game.Combat.MonsterDeathLineWatcher MonsterDeathLines { get; private set; } = null!;
+    // Built with the leaderboard store; clears a rerolled character's records.
+    public Game.PlayerRerollWatcher PlayerRerolls { get; private set; } = null!;
 
     // Holds the movement stack for a short beat after each dead-reckoned dark-room
     // advance, so the game engine has time to reveal a hostile (its "strides in"
@@ -3312,6 +3314,9 @@ public sealed class AppServices
         // category — otherwise a board with a non-standard logoff line evicts the
         // roster member but never logs the disconnect in the conversation.
         Chat.DisconnectPatternProvider = ActiveDisconnectPattern;
+        // The host's own messages (sysop broadcast, shutdown and time-limit warnings,
+        // pages): the board's texts, else the built-in ones.
+        Chat.BbsMessageRules = () => ActiveBbsLineSettings().MessageRules;
         // Known-player gate for others'-POV actions/emotes: the actor of a room-local
         // social is a player in our room's entity list. Rejects room names, monsters
         // and ambient flavour that share the action-green colour.
@@ -5597,7 +5602,8 @@ public sealed class AppServices
             // all-green colouring plus a known-player check — the exact recognizer
             // ChatRouter uses to file these under the SAY channel.
             isRecognizedLine: line =>
-                Game.ActionEmoteClassifier.IsAllGreen(line)
+                Chat.LastLineWasBbsMessage
+                || Game.ActionEmoteClassifier.IsAllGreen(line)
                 && Game.ActionEmoteClassifier.Classify(line.Text, IsKnownRoomPlayer, out _)
                    != Game.ActionEmoteClassifier.Kind.None,
             // "<Actor> <verb> an <ammo> at <target>!" reads identically whether it's
@@ -9211,6 +9217,7 @@ public sealed class AppServices
         Profile.BbsPinApplied += _ => Leaderboards.OnRealmChanged(ActiveRealmFolder());
         Tick.HeartbeatElapsed += () => Leaderboards.TakeInOutsideChanges();
         LeaderboardCapture = new Game.Leaderboard.LeaderboardCaptureTracker(Leaderboards, PromptScanner, Log);
+        PlayerRerolls = new Game.PlayerRerollWatcher(Router, Players, Leaderboards, log: Log);
         // The top list states each listed player's class outright; put it on the
         // records of the players we know. Off the capture, not the store's load: a
         // realm switch loads the list before the players, and the old realm's
@@ -12125,32 +12132,39 @@ public sealed class AppServices
         return selector(cached.Dto.AutoMode);
     }
 
-    // The pinned BBS's custom disconnect line, read by the chat and party routers on
-    // every line. Each read used to load and parse bbs.json from disk, a quarter of
-    // all line handling. It's kept until the file's write time changes, so an edit
-    // from Settings (or from another running client) is still picked up; even the
-    // write-time check costs a file-system call, so it's made at most every two
-    // seconds.
-    private (string Name, DateTime Written, long CheckedAt, string? Pattern)? _disconnectPattern;
-    private const long DisconnectPatternRecheckMs = 2000;
+    // The pinned BBS's message settings (its custom disconnect line, its host-message
+    // texts), read by the chat and party routers on every line. Each read used to load
+    // and parse bbs.json from disk, a quarter of all line handling. They're kept until
+    // the file's write time changes, so an edit from Settings (or from another running
+    // client) is still picked up; even the write-time check costs a file-system call,
+    // so it's made at most every two seconds.
+    private sealed record BbsLineSettings(string? DisconnectPattern, IReadOnlyList<Game.BbsMessageRule> MessageRules)
+    {
+        public static BbsLineSettings Of(Models.Settings.BbsProfile? bbs) => new(bbs?.DisconnectPattern, Game.BbsMessageRule.For(bbs));
+    }
 
-    private string? ActiveDisconnectPattern()
+    private (string Name, DateTime Written, long CheckedAt, BbsLineSettings Settings)? _bbsLineSettings;
+    private const long BbsLineSettingsRecheckMs = 2000;
+
+    private BbsLineSettings ActiveBbsLineSettings()
     {
         string? name = Profile.CurrentBbsName;
-        if (string.IsNullOrEmpty(name)) return PeekActiveBbs()?.DisconnectPattern;
+        if (string.IsNullOrEmpty(name)) return BbsLineSettings.Of(PeekActiveBbs());
         long now = Environment.TickCount64;
-        if (_disconnectPattern is { } recent && recent.Name == name && now - recent.CheckedAt < DisconnectPatternRecheckMs)
-            return recent.Pattern;
+        if (_bbsLineSettings is { } recent && recent.Name == name && now - recent.CheckedAt < BbsLineSettingsRecheckMs)
+            return recent.Settings;
         DateTime written = File.GetLastWriteTimeUtc(AppPaths.BbsProfileFile(name));
-        if (_disconnectPattern is { } memo && memo.Name == name && memo.Written == written)
+        if (_bbsLineSettings is { } memo && memo.Name == name && memo.Written == written)
         {
-            _disconnectPattern = memo with { CheckedAt = now };
-            return memo.Pattern;
+            _bbsLineSettings = memo with { CheckedAt = now };
+            return memo.Settings;
         }
-        string? pattern = PeekActiveBbs()?.DisconnectPattern;
-        _disconnectPattern = (name, written, now, pattern);
-        return pattern;
+        BbsLineSettings settings = BbsLineSettings.Of(PeekActiveBbs());
+        _bbsLineSettings = (name, written, now, settings);
+        return settings;
     }
+
+    private string? ActiveDisconnectPattern() => ActiveBbsLineSettings().DisconnectPattern;
 
     // @status / @path movement snapshot with the specific pause reason attached.
     // Capture() flags THAT the walker is paused; the plain-English WHY (resting,

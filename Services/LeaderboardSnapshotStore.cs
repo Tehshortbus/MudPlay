@@ -137,6 +137,30 @@ public sealed class LeaderboardSnapshotStore
     }
 
     // Wipe the history for the active realm (the tab's "Clear history" button).
+    // Drop a deleted character from every capture. A capture that had filled its
+    // asked-for count still reads as a cut-off window, not the whole pool.
+    public int RemoveHero(string firstName)
+    {
+        TakeInOutsideChanges();
+        int removed = 0;
+        for (int i = 0; i < _snapshots.Count; i++)
+        {
+            LeaderboardSnapshot s = _snapshots[i];
+            LeaderboardEntry[] kept = s.Entries
+                .Where(e => !e.FirstName.Equals(firstName, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (kept.Length == s.Entries.Count) continue;
+            removed += s.Entries.Count - kept.Length;
+            int asked = s.RequestedCount > 0 && s.Entries.Count >= s.RequestedCount
+                ? s.RequestedCount - (s.Entries.Count - kept.Length)
+                : s.RequestedCount;
+            _snapshots[i] = s with { Entries = kept, RequestedCount = asked };
+        }
+        if (removed == 0) return 0;
+        Persist();
+        Changed?.Invoke();
+        return removed;
+    }
+
     public void Clear()
     {
         TakeInOutsideChanges();

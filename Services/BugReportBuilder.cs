@@ -766,6 +766,8 @@ public static class BugReportBuilder
         // config a "party sprinted off after a member dropped" report needs to
         // confirm the custom logoff line was actually taught to the client.
         Kv(sb, "BBS disconnect pattern", svc.PeekActiveBbs()?.DisconnectPattern ?? "(built-in lines only)");
+        Kv(sb, "BBS messages", string.Join("; ", Game.BbsMessageRule.For(svc.PeekActiveBbs())
+            .Select(r => $"{r.Kind} '{r.Text}' {r.Lines} row(s)")));
         // Follower reconnect-rejoin state — the leader we'd @comeback on the
         // next reconnect (crash-survivable). A "didn't auto-rejoin after a drop"
         // report hinges on whether the leader was remembered at all.

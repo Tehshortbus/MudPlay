@@ -1,5 +1,16 @@
 # Version history
 
+## 3.213.0
+
+- The BBS's own messages show in the Conversation window (SERVER): sysop broadcasts, shutdown and time-limit warnings, pages
+- Settings → BBS + Display has a Messages section to set a board's own wording, with the board disconnect line
+- The game's `The gods tell you:` sysop messages show under SERVER
+- Anomaly's REALM FIRST boss-kill announcements show in the Conversation window (SERVER)
+- Anomaly's daily maintenance start and end show there too
+- Anomaly rerolls clear what was stored on that character and drop them from the toplist; relationship and settings stay
+- Crafting and trade hand-ins show every item they take with its count (Anomaly's counted words and Stock / Paradigm's repeats alike), and Anomaly's no longer pass as free gives
+- Those announcements are no longer read as the boss arriving and attacked
+
 ## 3.212.2
 
 - Hiding unknown fight lines no longer hides a monster's death message the game data doesn't carry

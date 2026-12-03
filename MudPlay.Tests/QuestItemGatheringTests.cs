@@ -56,7 +56,9 @@ public sealed class QuestItemGatheringTests : IDisposable
           { "Number": 695, "Name": "ancient chalice" },
           { "Number": 696, "Name": "silver idol" },
           { "Number": 697, "Name": "opaline crystal" },
-          { "Number": 698, "Name": "spirit token" }
+          { "Number": 698, "Name": "spirit token" },
+          { "Number": 720, "Name": "wyvernhide tunic" },
+          { "Number": 721, "Name": "wyvern hide" }
         ]
         """;
 
@@ -80,7 +82,8 @@ public sealed class QuestItemGatheringTests : IDisposable
           { "Number": 76, "Name": "greater hellion", "DeathSpell": 600 },
           { "Number": 77, "Name": "lesser hellion", "DeathSpell": 601 },
           { "Number": 78, "Name": "cave bat", "DeathSpell": 0, "DropItem-0": 697, "DropItem%-0": 25 },
-          { "Number": 79, "Name": "ethereal figure", "DeathSpell": 0 }
+          { "Number": 79, "Name": "ethereal figure", "DeathSpell": 0 },
+          { "Number": 80, "Name": "trina", "DeathSpell": 0 }
         ]
         """;
 
@@ -109,6 +112,10 @@ public sealed class QuestItemGatheringTests : IDisposable
           { "Number": 350, "Action": "bow:testability 126 4:checkability 126 4:giveitem 622:giveability 126 5\nbow:testability 126 5:checkability 126 5:failitem 622:giveitem 622\n", "Called From": "Room 2/2518" },
           { "Number": 353, "Action": "kneel:testability 126 5:checkability 126 5:checkitem 622 3208:takeitem 622:giveability 126 6\n", "Called From": "Room 1/1333" },
           { "Number": 354, "Action": "forge:checkability 126 6:takeitem 684:giveability 126 7\n", "Called From": "Room 6/1357" },
+
+          { "Number": 940, "Action": "wyvernhide tunic:941\n", "Called From": "Monster #80" },
+          { "Number": 941, "Action": "checkitems 721 35 8636:takeitems 721 35 8636:giveitem 720\n", "Called From": "Textblock #940" },
+          { "Number": 942, "Action": "show tunic:takeitem 720:giveability 310 1\n", "Called From": "Room 1/2306" },
 
           { "Number": 900, "Action": "heads:910\n", "Called From": "Monster #62" },
           { "Number": 910, "Action": "takeitem 700:giveitem 701\n", "Called From": "Textblock #900" },
@@ -214,6 +221,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         [60] = new[] { new RoomKey(14, 247) },
         [61] = new[] { new RoomKey(6, 76) },
         [62] = new[] { new RoomKey(1, 2305) },
+        [80] = new[] { new RoomKey(1, 2306) },
         [63] = new[] { new RoomKey(2, 2518) },
         [64] = new[] { new RoomKey(6, 834) },
         [65] = new[] { new RoomKey(7, 1363) },
@@ -561,6 +569,20 @@ public sealed class QuestItemGatheringTests : IDisposable
             "[] (6/1346) `buy spirit token` (get spirit token) (sold at Dwarven Jeweler; never restocked)",
             "[] (3/11) (spirit token required) `offer token`",
         }, QuestTextFormatter.StepLines(cache, Quest(cache, 147), Placement, givers, drops));
+    }
+
+    // An item made from a quantity of another (Anomaly's `checkitems` / `takeitems`):
+    // the fetch line says how many the maker takes, since the needed item alone
+    // doesn't (user, 2026-12-03).
+    [Fact]
+    public void AnItemMadeFromACountOfAnother_ItsFetchSaysHowMany()
+    {
+        GameDataCache cache = NewCache();
+        (ItemSourceIndex givers, MonsterDropIndex drops) = Indexes(cache);
+
+        string[] lines = QuestTextFormatter.StepLines(cache, Quest(cache, 310), Placement, givers, drops).ToArray();
+        Assert.Contains(lines, l => l.Contains("`ask trina wyvernhide tunic`", StringComparison.Ordinal)
+                                    && l.Contains("wyvern hide ×35", StringComparison.Ordinal));
     }
 }
 
