@@ -73,6 +73,34 @@ namespace MudPlay.Tests;
 // Flag 915, "Outpost Orders" (complete at 2), the shape of the walk from Balthazar to
 // Commander Markus: `read orders` in the Study (to 1), then `ring gong` in the Outpost,
 // which only the Hill's hole reaches.
+//
+// Off the map above: the Chapel (1/20, the Bishop #13) north of the Hall through an exit
+// shut to a character past Seedy; the Den (1/21, the greasy thief #14) west of the
+// Quarters; the Cellar (1/24) south of the Lever Room, behind an exit that wants the
+// cellar pass; the Golem Pen (1/25, the cog golem #15) west of the Rat Lair; the Dock
+// (1/28, the ferryman #16) north-west of the Square, with the Sewer (1/29, a sewer rat
+// lair) west of it; and the Sky Dock (1/26) and Sky Hall (1/27), which no exit leads to.
+// A short cut from the Square straight to the Lever Room wants an old token nothing
+// supplies. A sentry (#18) stands in the Outpost.
+//
+// Flag 916, "Chalice" (complete at 2), the shape of Anomaly's Blood Champ: the golden
+// chalice goes to the Bishop (`ask bishop return`, white gloves) or, for a character
+// with 40 evil points or more, to the greasy thief (`ask greasy thief return`, a black
+// potion). Each has a line for a character without the flag and one for it at 1.
+// Flag 917, "Cellar" (complete at 1): `taste wine` in the Cellar; `search nest` in the
+// Rat Lair hands the cellar pass over.
+// Flag 918, "Great Gear" (complete at 1): `mount gear` in the Square takes a great gear,
+// which `fit cogs` in the Lever Room makes of a bronze cog (the Ring Shop's, 10 copper)
+// and an iron cog (the cog golem's, every time).
+// Flag 919, "Sky Hall" (complete at 2): `ring chime` in the Square (to 1), then `touch
+// orb` in the Sky Hall, which sends the character back to the Square. The ferryman's
+// `passage` carries a neutral character whose flag stands at 1 or more to the Sky Dock.
+// Flag 920, "Rat Tails" (complete at 1): `offer tails` in the Square takes three rat
+// tails, which sewer rats drop (50%).
+// Flag 921, "Ruby" (complete at 3): `move ruby` (to 1), `get ruby` (1 to 2), and `touch
+// ruby`, which goes straight to 3 from anything up to 2.
+// Flag 922, "Badge" (complete at 1): `pin badge` in the Square takes the sentry's badge
+// (every time), and the sentry stands past the Hill's hole.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -98,6 +126,13 @@ internal sealed class QuestRunWorld : IDisposable
     public const int LedgerFlag = 913;
     public const int CryptFlag = 914;
     public const int OrdersFlag = 915;
+    public const int ChaliceFlag = 916;
+    public const int CellarFlag = 917;
+    public const int GearFlag = 918;
+    public const int SkyFlag = 919;
+    public const int TailsFlag = 920;
+    public const int RubyFlag = 921;
+    public const int BadgeFlag = 922;
     public const int GhoulLord = 8;
     public const int Ring = 300;
     public const int Letter = 301;
@@ -107,6 +142,10 @@ internal sealed class QuestRunWorld : IDisposable
     public const int LockedBox = 305;
     public const int SerpentKey = 306;
     public const int CryptKey = 307;
+    public const int CellarPass = 311;
+    public const int OldToken = 315;
+    public const int CogGolem = 15;
+    public const int Sentry = 18;
     public const int Annora = 5;
     public const int RatKing = 7;
     public const int Markus = 9;
@@ -122,25 +161,33 @@ internal sealed class QuestRunWorld : IDisposable
     public const int DarkMonk = 10;
     public const string HoleTeleport = "Hill (1/15) ⇄ Tunnel (1/16)";
     public static readonly RoomKey Tomb = new(1, 7);
+    public static readonly RoomKey Chapel = new(1, 20);
+    public static readonly RoomKey Den = new(1, 21);
+    public static readonly RoomKey Cellar = new(1, 24);
+    public static readonly RoomKey GolemPen = new(1, 25);
+    public static readonly RoomKey SkyDock = new(1, 26);
+    public static readonly RoomKey SkyHall = new(1, 27);
+    public static readonly RoomKey Dock = new(1, 28);
+    public static readonly RoomKey Sewer = new(1, 29);
 
     private const string Rooms = """
         [
           { "Map Number": 1, "Room Number": 1, "Name": "Square", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "1/15", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "1/15", "NW": "1/28", "SE": "1/3 (Item: 315)", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 2, "Name": "Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 5,
-            "N": "0", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/20 (Alignment: Saint to Seedy)", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
-            "N": "0", "S": "0", "E": "1/4", "W": "1/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "0", "S": "1/24 (Item: 311)", "E": "1/4", "W": "1/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 4, "Name": "Ring Shop", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "1/6 (Item: 302)", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 5, "Name": "Rat Lair", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 7,
-            "N": "0", "S": "1/1", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "0", "S": "1/1", "E": "0", "W": "1/25", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 6, "Name": "Vault", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "0", "W": "1/4", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 7, "Name": "Sealed Tomb", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 8, "Name": "Quarters", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 9,
-            "N": "0", "S": "0", "E": "1/1", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "0", "S": "0", "E": "1/1", "W": "1/21", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 9, "Name": "Gatehouse", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "1/1", "S": "1/10 (Key: 306 [or 81 picklocks])", "E": "1/11", "W": "1/13 (Key: 307 [or 81 picklocks])",
             "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
@@ -158,12 +205,28 @@ internal sealed class QuestRunWorld : IDisposable
             "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "1/1", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 16, "Name": "Tunnel", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0, "CMD": 7201,
             "N": "0", "S": "0", "E": "1/17", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
-          { "Map Number": 1, "Room Number": 17, "Name": "Outpost", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+          { "Map Number": 1, "Room Number": 17, "Name": "Outpost", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 18,
             "N": "0", "S": "0", "E": "0", "W": "1/16", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 18, "Name": "Monk Yard", "Light": 0, "Shop": 0, "Lair": "(Max 1): 10,12,[1-1-2-1]", "Delay": 2, "NPC": 0,
             "N": "0", "S": "0", "E": "1/19", "W": "1/11", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 19, "Name": "Bell Tower", "Light": 0, "Shop": 0, "Lair": "(Max 2): 10,[1-1-1-2]", "Delay": 3, "NPC": 0,
-            "N": "0", "S": "0", "E": "0", "W": "1/18", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            "N": "0", "S": "0", "E": "0", "W": "1/18", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 20, "Name": "Chapel", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 13,
+            "N": "0", "S": "1/2", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 21, "Name": "Den", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 14,
+            "N": "0", "S": "0", "E": "1/8", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 24, "Name": "Cellar", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/3", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 25, "Name": "Golem Pen", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 15,
+            "N": "0", "S": "0", "E": "1/5", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 26, "Name": "Sky Dock", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/27", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 27, "Name": "Sky Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "1/26", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 28, "Name": "Dock", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 16,
+            "N": "0", "S": "0", "E": "0", "W": "1/29", "NE": "0", "NW": "0", "SE": "1/1", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 29, "Name": "Sewer", "Light": 0, "Shop": 0, "Lair": "(Max 2): 17,[3-1-1-2]", "Delay": 2, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/28", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
@@ -176,7 +239,14 @@ internal sealed class QuestRunWorld : IDisposable
             "Summoned By": "Group: 1/9,Group(lair): 1/12,Group(lair): 1/11,Group(lair): 1/18,Group(lair): 1/19" },
           { "Number": 11, "Name": "crypt ghoul", "DeathSpell": 0, "DropItem-0": 307, "DropItem%-0": 20,
             "Summoned By": "Group(lair): 1/14" },
-          { "Number": 12, "Name": "novice", "DeathSpell": 0, "Summoned By": "Group(lair): 1/18" } ]
+          { "Number": 12, "Name": "novice", "DeathSpell": 0, "Summoned By": "Group(lair): 1/18" },
+          { "Number": 13, "Name": "Bishop", "DeathSpell": 0 },
+          { "Number": 14, "Name": "greasy thief", "DeathSpell": 0 },
+          { "Number": 15, "Name": "cog golem", "DeathSpell": 0, "DropItem-0": 314, "DropItem%-0": 100, "Summoned By": "Room 1/25" },
+          { "Number": 16, "Name": "ferryman", "DeathSpell": 0, "GreetTXT": 7340 },
+          { "Number": 17, "Name": "sewer rat", "DeathSpell": 0, "DropItem-0": 319, "DropItem%-0": 50,
+            "Summoned By": "Group(lair): 1/29" },
+          { "Number": 18, "Name": "sentry", "DeathSpell": 0, "DropItem-0": 320, "DropItem%-0": 100, "Summoned By": "Room 1/17" } ]
         """;
 
     private const string Spells = """
@@ -193,7 +263,17 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 304, "Name": "severed head" },
           { "Number": 305, "Name": "locked box" },
           { "Number": 306, "Name": "black serpent key" },
-          { "Number": 307, "Name": "crypt key" } ]
+          { "Number": 307, "Name": "crypt key" },
+          { "Number": 311, "Name": "cellar pass" },
+          { "Number": 312, "Name": "great gear" },
+          { "Number": 313, "Name": "bronze cog" },
+          { "Number": 314, "Name": "iron cog" },
+          { "Number": 315, "Name": "old token" },
+          { "Number": 316, "Name": "golden chalice" },
+          { "Number": 317, "Name": "white gloves" },
+          { "Number": 318, "Name": "black potion" },
+          { "Number": 319, "Name": "rat tail" },
+          { "Number": 320, "Name": "sentry badge" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
@@ -227,6 +307,28 @@ internal sealed class QuestRunWorld : IDisposable
         (7150, "light candle:failability 914:giveability 914 1", "Room 1/13"),
         (7160, "read orders:failability 915:giveability 915 1", "Room 1/10"),
         (7161, "ring gong:checkability 915 1:giveability 915 2", "Room 1/17"),
+        // The chalice: the Bishop's lines ask nothing of alignment, the thief's ask 40 evil points.
+        (7300, "return:7301", "Monster #13"),
+        (7301, "text 7302", "Textblock #7300"),
+        (7302, "failability 916:checkitem 316:takeitem 316:giveability 916 2:giveitem 317\n"
+            + "checkability 916 1:testability 916 1:checkitem 316:takeitem 316:giveability 916 2:giveitem 317", "Textblock #7301"),
+        (7310, "return:7311", "Monster #14"),
+        (7311, "text 7312", "Textblock #7310"),
+        (7312, "evilaligned 40:failability 916:checkitem 316:takeitem 316:giveability 916 2:giveitem 318\n"
+            + "evilaligned 40:checkability 916 1:testability 916 1:checkitem 316:takeitem 316:giveability 916 2:giveitem 318", "Textblock #7311"),
+        (7320, "search nest:giveitem 311", "Room 1/5"),
+        (7321, "taste wine:failability 917:giveability 917 1", "Room 1/24"),
+        (7330, "mount gear:checkitem 312:takeitem 312:failability 918:giveability 918 1", "Room 1/1"),
+        (7331, "fit cogs:takeitem 313:takeitem 314:giveitem 312", "Room 1/3"),
+        // The ferryman's keyword checks alignment and the flag, then teleports.
+        (7340, "passage:7341", "Monster #16"),
+        (7341, "evilaligned -50 7345:goodaligned 29 7345:checkability 919 1:teleport 26 1:text 7342", "Textblock #7340"),
+        (7343, "ring chime:failability 919:giveability 919 1", "Room 1/1"),
+        (7344, "touch orb:checkability 919 1:giveability 919 2:teleport 1 1", "Room 1/27"),
+        (7350, "offer tails:checkitem 319:takeitem 319:takeitem 319:takeitem 319:failability 920:giveability 920 1", "Room 1/1"),
+        (7360, "move ruby:failability 921:giveability 921 1\nget ruby:checkability 921 1:testability 921 1:giveability 921 2\n"
+            + "touch ruby:testability 921 2:giveability 921 3", "Room 1/1"),
+        (7370, "pin badge:checkitem 320:takeitem 320:failability 922:giveability 922 1", "Room 1/1"),
         // The Hill's hole and the Tunnel's way back up: room commands that teleport.
         (7200, "go hole:teleport 16 1", "Room 1/15"),
         (7201, "go hole:teleport 15 1", "Room 1/16"),
@@ -249,6 +351,9 @@ internal sealed class QuestRunWorld : IDisposable
     public MessageRouter Router { get; } = new();
     public GroundItemTracker Ground { get; }
     public MonsterDropIndex Drops { get; }
+    public ItemSourceIndex Givers { get; }
+    // Where the character's evil points can lie; null: not known.
+    public (double Lo, double Hi)? EvilPoints { get; set; }
     public InventoryManager Inventory { get; } = new();
     public QuestFlagProbe Probe { get; }
     public QuestFlagAuthority Authority { get; }
@@ -284,6 +389,7 @@ internal sealed class QuestRunWorld : IDisposable
     {
         [Ring] = new() { (RingShop, "Ring Shop", 25) },
         [VaultCoin] = new() { (Vault, "Vault Shop", 5) },
+        [313] = new() { (RingShop, "Ring Shop", 10) },
     };
     // (from, to) → gate items that walk fetches on its way.
     public Dictionary<(RoomKey From, RoomKey To), int[]> RouteFetches { get; } = new();
@@ -349,6 +455,7 @@ internal sealed class QuestRunWorld : IDisposable
         _dispose.Add(Ground);
         Drops = new MonsterDropIndex(Cache);
         Drops.OnActiveSetChanged("alpha");
+        Givers = new ItemSourceIndex(Cache, textblocks);
         Inventory.AttachLineExtractor(_server.Lines);
         _dispose.Add(Inventory);
 
@@ -367,14 +474,16 @@ internal sealed class QuestRunWorld : IDisposable
                     GhoulFlag => "Ghoul Lord", DevotionFlag => "Devotion", OathFlag => "Oath", AltarFlag => "Altar",
                     GateFlag => "Gate", TollFlag => "Toll Stone", TombFlag => "Tomb", MarkusFlag => "Markus Proof",
                     LedgerFlag => "Ledger", CryptFlag => "Crypt Candle", OrdersFlag => "Outpost Orders",
+                    ChaliceFlag => "Chalice", CellarFlag => "Cellar", GearFlag => "Great Gear", SkyFlag => "Sky Hall",
+                    TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge",
                     _ => "Lost Note",
                 },
                     q.CompleteValue, ClassId)
                 : null,
             Ineligible = q => QuestEligibilityResolver.IsIneligible(q, ClassId, null, null, true, true, true)
                 ? "the quest is for another class" : null,
-            MonsterRooms = id => RoomSearch.QuestKillRooms().TryGetValue(id, out IReadOnlyList<RoomKey>? rooms)
-                ? rooms : Array.Empty<RoomKey>(),
+            MonsterRooms = MonsterRooms,
+            EvilPoints = () => EvilPoints,
             ReadFresh = ReadFresh,
             Epoch = () => Authority.Epoch,
             OnAnomaly = () => OnAnomaly,
@@ -395,6 +504,8 @@ internal sealed class QuestRunWorld : IDisposable
                 QuestRunRoutes.Gates(Bfs, Graph, Walker, Filter, terms, from, to), Drops, Graph.GetRoom, from,
                 room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms)), id => Shops.ContainsKey(id)),
             TeleportsNeeded = (from, to, terms) => QuestRunRoutes.TeleportsNeeded(Bfs, Graph, Walker, Filter, terms, from, to),
+            RouteGates = (from, to, terms) => QuestRunRoutes.GateItems(Bfs, Graph, Walker, Filter, terms, from, to),
+            Transports = () => QuestTransport.Find(Cache, MonsterRooms),
             LairReadyAt = room => LairReady.TryGetValue(room, out DateTimeOffset at) ? at : null,
             OnFloor = id => Cache.FindNameByNumber("Items", id) is { } name
                 && Ground.Items.Any(i => i.Contains(name, StringComparison.OrdinalIgnoreCase)),
@@ -414,6 +525,10 @@ internal sealed class QuestRunWorld : IDisposable
                     "buy " + Cache.FindNameByNumber("Items", id), o.Shop, o.Price)).ToList()
                 : Array.Empty<QuestItemSource>(),
             ItemName = id => Cache.FindNameByNumber("Items", id),
+            // As AppServices binds them.
+            ItemGives = id => QuestItemSources.Gives(id, Givers, MonsterRooms),
+            ItemHunt = (item, count, from, terms) => QuestKeyHuntPlanner.PlanItem(item, count, Drops, Givers, Graph.GetRoom, MonsterRooms, from,
+                room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms))),
             ArmTimer = Timers.Schedule,
             Now = () => Now,
             Log = Log,
@@ -432,6 +547,9 @@ internal sealed class QuestRunWorld : IDisposable
     }
 
     public int? ClassId { get; set; }
+
+    public IReadOnlyList<RoomKey> MonsterRooms(int id) =>
+        RoomSearch.QuestKillRooms().TryGetValue(id, out IReadOnlyList<RoomKey>? rooms) ? rooms : Array.Empty<RoomKey>();
 
     public int Carried(int itemId) =>
         Cache.FindNameByNumber("Items", itemId) is { } name ? Inventory.Snapshot.PackCount(name) : 0;

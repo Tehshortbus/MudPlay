@@ -80,18 +80,20 @@ public static class QuestStepGraph
                 && numEl.ValueKind == JsonValueKind.Number && numEl.TryGetInt32(out int n) ? n : 0;
             IReadOnlyList<int>? killHooks = hooks.TryGetValue(number, out IReadOnlyList<int>? killed) ? killed : null;
 
-            foreach (string raw in action.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            string[] lines = action.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            for (int at = 0; at < lines.Length; at++)
             {
+                string raw = lines[at];
                 if (!raw.Contains(flagDigits, StringComparison.Ordinal)) continue;
                 QuestStep? step = byAbilityValue ? BuildValueStep(raw, flag, location) : BuildStep(raw, flag, location);
                 if (step is null)
                 {
                     // The value axis already takes every line that gates on the flag.
                     if (!byAbilityValue && BuildGatherStep(raw, flag, location) is { } gather)
-                        gathers.Add(WithKillHooks(ResolveAsk(WithAlignment(gather with { Block = number }, raw, readsGoodability), number, cache, tbinfo), killHooks));
+                        gathers.Add(WithKillHooks(ResolveAsk(WithAlignment(gather with { Block = number, Line = at }, raw, readsGoodability), number, cache, tbinfo), killHooks));
                     continue;
                 }
-                step = WithKillHooks(ResolveAsk(WithAlignment(step with { Block = number }, raw, readsGoodability), number, cache, tbinfo), killHooks);
+                step = WithKillHooks(ResolveAsk(WithAlignment(step with { Block = number, Line = at }, raw, readsGoodability), number, cache, tbinfo), killHooks);
                 if (seen.Add(CanonicalKey(step))) steps.Add(step);
             }
         }
@@ -119,8 +121,10 @@ public static class QuestStepGraph
             .ToArray();
     }
 
-    // Parse one chain into a step when its terminal (last) giveability advances
-    // `flag`; else null. The give-step of that grant orders the step.
+    // Parse one chain into a step when a giveability of it sets `flag`; else null. The
+    // give-step of its last grant of that flag orders the step. A chain may set another
+    // flag after it (Anomaly's second alignment hand-in ends `giveability 128 4:giveability
+    // 251 1`, the weapon voucher, for seven of the classes): it is a step of each.
     private static QuestStep? BuildStep(string raw, int flag, string? location)
     {
         string[] segments = raw.Split(':');
@@ -141,9 +145,7 @@ public static class QuestStepGraph
             switch (p[0].ToLowerInvariant())
             {
                 case "giveability" when p.Length >= 3
-                    && int.TryParse(p[1], out int gf) && int.TryParse(p[2], out int gs):
-                    // Last grant wins: the chain belongs to the flag it terminally
-                    // advances, matching the crawler's identity rule.
+                    && int.TryParse(p[1], out int gf) && int.TryParse(p[2], out int gs) && gf == flag:
                     terminalFlag = gf; terminalStep = gs;
                     break;
                 case "class" when p.Length >= 2 && int.TryParse(p[1], out int cls):
@@ -297,12 +299,17 @@ public static class QuestStepGraph
     // guard/effect directive — otherwise the chain is reached by dialogue branch. A
     // leading number is a line of a `random` roll table (the roll runs the first line
     // whose number is above it), so it isn't typed either.
+    //
+    // `summon` is both: the directive names a monster by number, so `summon avatar` and
+    // `summon zanthus` are room commands of that wording.
     internal static string? ReadCommand(string[] segments)
     {
         string first = segments[0].Trim();
         if (first.Length == 0) return null;
         if (int.TryParse(first, out _)) return null;
-        string kw = first.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToLowerInvariant() ?? "";
+        string[] words = first.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string kw = words.FirstOrDefault()?.ToLowerInvariant() ?? "";
+        if (kw == "summon" && words.Length >= 2 && !int.TryParse(words[1], out _)) return first;
         return DirectiveKeywords.Contains(kw) ? null : first;
     }
 

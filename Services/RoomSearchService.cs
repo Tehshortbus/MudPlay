@@ -587,16 +587,20 @@ public sealed class RoomSearchService
         GameTable? doc = _gameData.GetTable("Monsters");
         if (doc is not null)
         {
-            // Map each summon spell to the NPC(s) whose CreateSpell casts it, so a
-            // "Summoned By: Spell #N" target can borrow its summoner's placement.
+            // Map each summon spell to the NPC(s) whose CreateSpell or DeathSpell casts it,
+            // so a "Summoned By: Spell #N" target can borrow its summoner's placement: the
+            // greater hellion comes as the Champion of Blood dies, where the Champion stood.
             Dictionary<int, List<int>> summonerBySpell = new();
             foreach (GameRow row in doc.Rows)
             {
                 if (!TryInt(row, "Number", out int owner)) continue;
-                if (!TryInt(row, "CreateSpell", out int spell) || spell <= 0) continue;
-                if (!summonerBySpell.TryGetValue(spell, out List<int>? owners))
-                    summonerBySpell[spell] = owners = new List<int>();
-                owners.Add(owner);
+                foreach (string field in SummoningSpellFields)
+                {
+                    if (!TryInt(row, field, out int spell) || spell <= 0) continue;
+                    if (!summonerBySpell.TryGetValue(spell, out List<int>? owners))
+                        summonerBySpell[spell] = owners = new List<int>();
+                    if (!owners.Contains(owner)) owners.Add(owner);
+                }
             }
 
             // Fallback for monsters with no static placement: their own Summoned By
@@ -709,6 +713,8 @@ public sealed class RoomSearchService
                 refs[n] = text;
         return refs;
     }
+
+    private static readonly string[] SummoningSpellFields = { "CreateSpell", "DeathSpell" };
 
     private static bool TryInt(GameRow row, string property, out int value)
     {

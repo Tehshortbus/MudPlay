@@ -306,16 +306,19 @@ public static class QuestCrawler
     // gate directives on the chains that build it. Anomaly's engine also reads goodability
     // as goodaligned (its first number an evil-points ceiling, not an ability), so it gates
     // the same way; Stock's passes over the word, whose only Stock uses are the pledge lines
-    // of the alignment ladders below. A chain gating good-only tags the flag Good, evil-only tags Evil, and
-    // one bracketed by BOTH (a "not too good, not too evil" neutral range) tags Neutral —
-    // using only which gate types appear, never their thresholds. Abilities 126/127/128 are
-    // the canonical Good/Neutral/Evil alignment ladders, forced to their known bucket
-    // regardless of detection quirks; the same gate-shape detection catches any other
-    // alignment-gated quest. A flag with no alignment gate is absent from the map (not
+    // of the alignment ladders below. A chain gating good-only is Good, evil-only is Evil,
+    // and one bracketed by BOTH (a "not too good, not too evil" neutral range) is Neutral —
+    // using only which gate types appear, never their thresholds. A flag is tagged only when
+    // every chain that gives it is gated the same way: Blood Champ's chalice (flag 130) goes
+    // to the bishop from anyone and to the greasy thief from an evil character only, so the
+    // quest is everyone's and the thief is one way to do it. Abilities 126/127/128 are the
+    // canonical Good/Neutral/Evil alignment ladders, forced to their known bucket whenever
+    // any chain of theirs is gated. A flag with no tag is absent from the map (not
     // alignment-restricted).
     private static Dictionary<int, AlignmentBucket> DetectFlagAlignments(IReadOnlyList<string> rawChains)
     {
-        var result = new Dictionary<int, AlignmentBucket>();
+        var gated = new Dictionary<int, HashSet<AlignmentBucket>>();
+        var open = new HashSet<int>();
         foreach (string raw in rawChains)
         {
             bool hasGood = false, hasEvil = false;
@@ -333,16 +336,29 @@ public static class QuestCrawler
                         break;
                 }
             }
-            if ((!hasGood && !hasEvil) || flags.Count == 0) continue;
+            if (flags.Count == 0) continue;
+            if (!hasGood && !hasEvil)
+            {
+                open.UnionWith(flags);
+                continue;
+            }
             AlignmentBucket bucket = hasGood && hasEvil ? AlignmentBucket.Neutral
                                    : hasGood ? AlignmentBucket.Good
                                    : AlignmentBucket.Evil;
-            foreach (int f in flags) result[f] = bucket;
+            foreach (int f in flags)
+            {
+                if (!gated.TryGetValue(f, out HashSet<AlignmentBucket>? buckets)) gated[f] = buckets = new HashSet<AlignmentBucket>();
+                buckets.Add(bucket);
+            }
         }
+
+        var result = new Dictionary<int, AlignmentBucket>();
+        foreach ((int flag, HashSet<AlignmentBucket> buckets) in gated)
+            if (buckets.Count == 1 && !open.Contains(flag)) result[flag] = buckets.First();
         // Canonical alignment ladders win over any per-chain detection quirk.
         foreach ((int flag, AlignmentBucket canon) in
                  new[] { (126, AlignmentBucket.Good), (127, AlignmentBucket.Neutral), (128, AlignmentBucket.Evil) })
-            if (result.ContainsKey(flag)) result[flag] = canon;
+            if (gated.ContainsKey(flag)) result[flag] = canon;
         return result;
     }
 

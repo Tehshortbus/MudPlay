@@ -50,9 +50,14 @@ public enum ItemGiverKind { Monster, Room }
 //
 // TakenItemId is the first item the award line takes, whatever else it asks (the item
 // its "turn in" Requirement names), so a quest draft can say what to fetch first; zero
-// when the line takes nothing. Rolled is true when the give is one outcome of a roll —
-// a line of a `random` table, or a line that draws one — so typing the keyword may well
-// hand nothing over. NeededItems are the items the give checks the character holds
+// when the line takes nothing. TakenCount is how many of it: the line writes its
+// `takeitem` once for each copy (fifty orc-heads for Aldreth's quest token), or Anomaly
+// says the count in one `takeitems <item> <count>`. AlsoTaken
+// are the other items the same line takes, each with how many (the Dark Temple's device
+// takes a cross key, a runed key and a skull key for its one key). Rolled is true when
+// the give is one outcome of a roll — a line of a `random` table, or a line that draws
+// one — so typing the keyword may well hand nothing over. NeededItems are the items the
+// give checks the character holds
 // (`checkitem`) besides the one it takes, on the award line or, for a table's line, on
 // the line that draws the table (`pry coffin:checkitem 570:…:random 9379`); null when
 // none.
@@ -67,7 +72,7 @@ public readonly record struct ItemGiver(
     ItemGiverKind Kind, int Number, int Map, int Room, string Name, string Requirement,
     string Keyword, bool Deterministic, IReadOnlyList<int>? RefusalMessages = null,
     int TradeItemId = 0, int TakenItemId = 0, bool Rolled = false, IReadOnlyList<int>? NeededItems = null,
-    bool CountedTakes = false);
+    bool CountedTakes = false, int TakenCount = 0, IReadOnlyList<(int Item, int Count)>? AlsoTaken = null);
 
 // One monster a room command summons on demand, which drops an item at a
 // guaranteed rate. This is the deterministic corner of monster drops, and the
@@ -379,6 +384,8 @@ public sealed class ItemSourceIndex
                 }
                 if (giveItems.Count == 0) continue;
                 bool countedTakes = taken.Exists(t => t.Count > 1);
+                List<(int Item, int Count)>? alsoTaken = taken.Exists(t => t.Item != takeId)
+                    ? taken.Where(t => t.Item != takeId).ToList() : null;
                 // A counted check for an item the line doesn't take is a needed item like a
                 // plain check; one for an item it takes is the take's own check.
                 if (countedChecks is not null)
@@ -434,7 +441,9 @@ public sealed class ItemSourceIndex
                                 keyword, deterministic, refusals, tradeItemId, takeId,
                                 Rolled: rollBand || hasRandom || drawn,
                                 NeededItems: needs.Count > 0 ? needs : null,
-                                CountedTakes: countedTakes));
+                                CountedTakes: countedTakes,
+                                TakenCount: taken.Find(t => t.Item == takeId).Count,
+                                AlsoTaken: alsoTaken));
                     }
                 }
             }
@@ -701,7 +710,11 @@ public sealed class ItemSourceIndex
                     || string.Equals(e.Keyword, giver.Keyword, StringComparison.OrdinalIgnoreCase)))
             {
                 if (e.Requirement.Length == 0 && giver.Requirement.Length > 0)
-                    e = e with { Requirement = giver.Requirement, TakenItemId = giver.TakenItemId };
+                    e = e with
+                    {
+                        Requirement = giver.Requirement, TakenItemId = giver.TakenItemId,
+                        TakenCount = giver.TakenCount, AlsoTaken = giver.AlsoTaken,
+                    };
                 if (e.Keyword.Length == 0 && giver.Keyword.Length > 0)
                     e = e with { Keyword = giver.Keyword };
                 if (!e.Deterministic && giver.Deterministic)

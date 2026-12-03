@@ -7,19 +7,26 @@ namespace MudPlay.Game.Map;
 // SuspendAcquirableGates) opens too much: from Rhudaur to the Outpost (Anomaly v1.0.4)
 // it finds a way past a hidden exit that wants an amber talisman nobody has.
 //
-// Only an exit shut for want of such an item opens. Whatever else shuts it (a level, a
-// toll, a hazard beyond it) still does.
+// Only an exit shut for want of such an item opens: a door's key, a passage's item, and
+// the counter to the hazard of the room beyond (the rope and grapple a run buys for the
+// pit down to the Library). Whatever else shuts it (a level, a toll, a hazard the items
+// don't counter) still does.
 public sealed class ItemsOnPaperFilter : IRoomFilter
 {
     private readonly IRoomFilter _inner;
     private readonly IReadOnlyCollection<int> _items;
+    private readonly Func<RoomKey, IReadOnlyCollection<int>, bool>? _hazardCountered;
 
-    public ItemsOnPaperFilter(IRoomFilter inner, IReadOnlyCollection<int> items)
+    // hazardCountered says whether a room's cast-on-enter hazard is one the items, with
+    // what is carried, make safe to walk into; unset, no hazard room opens on paper.
+    public ItemsOnPaperFilter(IRoomFilter inner, IReadOnlyCollection<int> items,
+        Func<RoomKey, IReadOnlyCollection<int>, bool>? hazardCountered = null)
     {
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(items);
         _inner = inner;
         _items = items;
+        _hazardCountered = hazardCountered;
     }
 
     public bool IsExitBlocked(in RoomExit exit) => _inner.IsExitBlocked(in exit) && !OpenedOnPaper(in exit);
@@ -31,9 +38,11 @@ public sealed class ItemsOnPaperFilter : IRoomFilter
     private bool OpenedOnPaper(in RoomExit exit)
     {
         ExitBlockReason why = _inner.DescribeExitBlock(in exit);
-        if (why == ExitBlockReason.None
-            || (why & ~(ExitBlockReason.LockedDoor | ExitBlockReason.Item)) != ExitBlockReason.None)
+        const ExitBlockReason forItems = ExitBlockReason.LockedDoor | ExitBlockReason.Item | ExitBlockReason.Hazard;
+        if (why == ExitBlockReason.None || (why & ~forItems) != ExitBlockReason.None) return false;
+        if ((why & ExitBlockReason.Hazard) != ExitBlockReason.None && _hazardCountered?.Invoke(exit.Target, _items) != true)
             return false;
+        if ((why & (ExitBlockReason.LockedDoor | ExitBlockReason.Item)) == ExitBlockReason.None) return true;
         if (exit.Hint == RoomExitHint.KeyLocked) return exit.KeyItemId > 0 && _items.Contains(exit.KeyItemId);
         IReadOnlyList<int> wanted = ExitGateItems.Of(in exit);
         return wanted.Count > 0 && wanted.All(_items.Contains);

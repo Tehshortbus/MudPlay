@@ -86,11 +86,6 @@ public sealed class QuestScriptLine
             command = typed;
             first = 1;
         }
-        else if (IsTypedSummon(lead))
-        {
-            command = lead;
-            first = 1;
-        }
 
         return new QuestScriptLine(text, command, rollBand, StepsFrom(segments, first));
     }
@@ -117,16 +112,6 @@ public sealed class QuestScriptLine
             if (MinLevel > 0) return $"{min}+";
             return MaxLevel > 0 ? $"up to {max}" : string.Empty;
         }
-    }
-
-    // The summon directive names a monster by number; a leading "summon healer" or "summon
-    // avatar" is a room command of that wording.
-    private static bool IsTypedSummon(string lead)
-    {
-        string[] words = lead.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.Length >= 2
-            && words[0].Equals("summon", StringComparison.OrdinalIgnoreCase)
-            && !IsNumber(words[1]);
     }
 
     private static bool IsNumber(string s)

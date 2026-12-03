@@ -27,11 +27,13 @@ public static class QuestKeyHuntPlanner
     public const double DroppersARound = 3.0;
     public const int MaxLairs = 24;
 
-    // gates are the still-shut gates on the walk's own route (QuestRunRoutes.Gates);
-    // stepsFrom gives the steps from a room to every room the walk can reach from it as
-    // things stand, so with the key not held and the door shut; keyHasCertainSource is
-    // the walk's own test for a key it fetches by itself. Null when the walk needs no
-    // such key: none of its gates is a door, the key is held, or the walk fetches it.
+    // gates are the still-shut gates on the walk's own route, in the order it meets them
+    // (QuestRunRoutes.Gates); stepsFrom gives the steps from a room to every room the
+    // walk can reach from it as things stand, so with the key not held and the door
+    // shut; keyHasCertainSource is the walk's own test for a key it fetches by itself.
+    // Only the first gate is looked at: one before the door has to be opened first, and
+    // the ground may lie past it. Null when the walk needs no such key there: that gate
+    // is no door, the key is held, or the walk fetches it.
     public static QuestKeyHunt? Plan(
         IReadOnlyList<(RoomKey Room, Direction Dir, RouteRequirement Requirement)> gates,
         MonsterDropIndex drops,
@@ -46,9 +48,9 @@ public static class QuestKeyHuntPlanner
         ArgumentNullException.ThrowIfNull(stepsFrom);
         ArgumentNullException.ThrowIfNull(keyHasCertainSource);
 
-        foreach ((RoomKey door, _, RouteRequirement need) in gates)
+        foreach ((RoomKey door, _, RouteRequirement need) in gates.Where(g => !g.Requirement.Carried).Take(1))
         {
-            if (need.Kind != RouteRequirementKind.DoorKey || need.Carried) continue;
+            if (need.Kind != RouteRequirementKind.DoorKey) continue;
             foreach (int key in need.ItemIds)
             {
                 if (key <= 0 || keyHasCertainSource(key)) continue;
@@ -61,6 +63,76 @@ public static class QuestKeyHuntPlanner
         return null;
     }
 
+    // Where an item a step needs is hunted from a room: nothing certain supplies it, and
+    // monsters drop it. A dropper that stands in a room of its own (the room's own
+    // monster: the metallic monstrosity and its gleaming shard) or that a room's command
+    // brings (`rub altar` for the dark naga) is gone to where it stands; when one of
+    // those always drops the item the ground is those rooms alone. Otherwise the ground
+    // is the droppers' lairs nearest the start as well, as for a key. Null when nothing
+    // drops the item; an empty ground when no dropper can be walked to as things stand,
+    // with the rooms they are in listed all the same (QuestKeyHunt.Beyond).
+    public static QuestKeyHunt? PlanItem(
+        int item,
+        int count,
+        MonsterDropIndex drops,
+        ItemSourceIndex? gives,
+        Func<RoomKey, Room?> roomOf,
+        Func<int, IReadOnlyList<RoomKey>> placedRooms,
+        RoomKey from,
+        Func<RoomKey, IReadOnlyDictionary<RoomKey, int>> stepsFrom)
+    {
+        ArgumentNullException.ThrowIfNull(drops);
+        ArgumentNullException.ThrowIfNull(roomOf);
+        ArgumentNullException.ThrowIfNull(placedRooms);
+        ArgumentNullException.ThrowIfNull(stepsFrom);
+        List<MonsterDropIndex.MonsterDrop> droppers = drops.DroppersOf(item).Where(d => d.DropPercent > 0).ToList();
+        if (droppers.Count == 0) return null;
+
+        IReadOnlyDictionary<RoomKey, int> reach = stepsFrom(from);
+        List<QuestHuntLair> stands = new();
+        // Where a dropper stands that no walk leads to as things stand, surest first.
+        List<(RoomKey Room, int Percent)> beyond = new();
+        void Stand(RoomKey room, int percent, string? summon)
+        {
+            if (stands.Exists(l => l.Room == room) || beyond.Exists(b => b.Room == room)) return;
+            if (reach.TryGetValue(room, out int steps))
+                stands.Add(new QuestHuntLair(room, 1, percent / 100.0, steps) { Placed = true, Summon = summon });
+            else beyond.Add((room, percent));
+        }
+        foreach (MonsterDropIndex.MonsterDrop dropper in droppers)
+            foreach (RoomKey room in placedRooms(dropper.MonsterId))
+                if (roomOf(room) is { } placed && placed.Npc == dropper.MonsterId) Stand(room, dropper.DropPercent, null);
+        if (gives is not null)
+            foreach (SummonDropSource summon in gives.SummonDropsOf(item))
+                Stand(new RoomKey(summon.Map, summon.Room), summon.DropPercent, summon.Command);
+        stands.Sort(static (a, b) => a.Steps.CompareTo(b.Steps));
+
+        List<QuestHuntLair> sure = stands.Where(l => l.Droppers >= 1.0).ToList();
+        IReadOnlyList<QuestHuntLair> ground = sure.Count > 0 ? sure
+            : stands.Concat(Ground(droppers, drops, roomOf, from, from, stepsFrom).Where(l => stands.All(p => p.Room != l.Room))).ToList();
+        IReadOnlyList<RoomKey> unreached = ground.Count > 0 ? Array.Empty<RoomKey>()
+            : beyond.OrderByDescending(b => b.Percent).Select(b => b.Room)
+                .Concat(LairsOf(droppers, drops, roomOf).Select(l => l.Room)).Distinct().Take(MaxLairs).ToList();
+        return new QuestKeyHunt(item, droppers, from, ground) { Count = Math.Max(1, count), ForItem = true, Beyond = unreached };
+    }
+
+    // Every lair that lists one of the droppers, with its slots and how many of them it
+    // holds when full, on average.
+    private static IEnumerable<(RoomKey Room, int Slots, double Droppers)> LairsOf(
+        IReadOnlyList<MonsterDropIndex.MonsterDrop> droppers, MonsterDropIndex drops, Func<RoomKey, Room?> roomOf)
+    {
+        HashSet<int> dropperIds = droppers.Select(d => d.MonsterId).ToHashSet();
+        HashSet<RoomKey> seen = new();
+        foreach (MonsterDropIndex.MonsterDrop dropper in droppers)
+            foreach (RoomKey key in drops.SpawnRoomsOf(dropper.MonsterId))
+            {
+                if (!seen.Add(key) || roomOf(key) is not { HasLair: true } room) continue;
+                RoomTooltipBuilder.ParseLairTag(room.RawLairTag!, out int? max, out IReadOnlyList<int> listed);
+                int here = listed.Count(dropperIds.Contains);
+                if (max is > 0 && here > 0) yield return (key, max.Value, max.Value * (double)here / listed.Count);
+            }
+    }
+
     private static IReadOnlyList<QuestHuntLair> Ground(
         IReadOnlyList<MonsterDropIndex.MonsterDrop> droppers, MonsterDropIndex drops, Func<RoomKey, Room?> roomOf,
         RoomKey from, RoomKey door, Func<RoomKey, IReadOnlyDictionary<RoomKey, int>> stepsFrom)
@@ -71,20 +143,11 @@ public static class QuestKeyHuntPlanner
         IReadOnlyDictionary<RoomKey, int> rank = door.Equals(from) ? reach
             : reach.ContainsKey(door) ? stepsFrom(door)
             : reach;
-        HashSet<int> dropperIds = droppers.Select(d => d.MonsterId).ToHashSet();
 
         List<QuestHuntLair> lairs = new();
-        HashSet<RoomKey> seen = new();
-        foreach (MonsterDropIndex.MonsterDrop dropper in droppers)
-            foreach (RoomKey key in drops.SpawnRoomsOf(dropper.MonsterId))
-            {
-                if (!seen.Add(key) || !reach.ContainsKey(key) || !rank.TryGetValue(key, out int steps)) continue;
-                if (roomOf(key) is not { HasLair: true } room) continue;
-                RoomTooltipBuilder.ParseLairTag(room.RawLairTag!, out int? max, out IReadOnlyList<int> listed);
-                int here = listed.Count(dropperIds.Contains);
-                if (max is not > 0 || here == 0) continue;
-                lairs.Add(new QuestHuntLair(key, max.Value, max.Value * (double)here / listed.Count, steps));
-            }
+        foreach ((RoomKey key, int slots, double holds) in LairsOf(droppers, drops, roomOf))
+            if (reach.ContainsKey(key) && rank.TryGetValue(key, out int steps))
+                lairs.Add(new QuestHuntLair(key, slots, holds, steps));
 
         lairs.Sort(static (a, b) =>
         {

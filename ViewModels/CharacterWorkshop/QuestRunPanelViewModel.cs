@@ -74,12 +74,15 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     // The teleports the run's walks need that automatic walks may not use: each the
     // player's to allow for this run, here, before Start.
     public ObservableCollection<QuestRunTeleportViewModel> Teleports { get; } = new();
+    // The steps of the picked quest that are the player's to choose a way for.
+    public ObservableCollection<QuestRunChoiceViewModel> Choices { get; } = new();
 
     [ObservableProperty] private bool _hasNextActions;
     [ObservableProperty] private bool _hasHandIns;
     [ObservableProperty] private bool _hasPurchases;
     [ObservableProperty] private bool _hasUnsupported;
     [ObservableProperty] private bool _hasTeleports;
+    [ObservableProperty] private bool _hasChoices;
 
     // After a reconnect the run waits for the player to have it checked again:
     // Revalidate takes Resume's place until that has passed.
@@ -108,6 +111,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         Fill(Unsupported, [], v => HasUnsupported = v);
         Teleports.Clear();
         HasTeleports = false;
+        Choices.Clear();
+        HasChoices = false;
         HasPreview = true;
         IsPreviewing = true;
         Refresh();
@@ -136,6 +141,14 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
             if (Teleports.All(t => t.Teleport.Title != need.Title))
                 Teleports.Add(new QuestRunTeleportViewModel(need, OnTeleportTicked));
         HasTeleports = Teleports.Count > 0;
+        // The same steps with the same ways keep their ticks where they stand; anything
+        // else is laid out afresh.
+        if (preview.Choices.Count != Choices.Count || !preview.Choices.Zip(Choices).All(c => c.Second.Matches(c.First)))
+        {
+            Choices.Clear();
+            foreach (QuestRunChoice choice in preview.Choices) Choices.Add(new QuestRunChoiceViewModel(choice, OnChoicePicked));
+        }
+        HasChoices = Choices.Count > 0;
         Refresh();
     }
 
@@ -144,8 +157,15 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     private void OnTeleportTicked()
     {
         if (Active || IsPreviewing || _preview is not { Stage: int stage } preview) return;
-        ShowPreview(_runner.PreviewAt(preview.Flag, preview.Step, stage, AllowedTeleports()));
+        ShowPreview(_runner.PreviewAt(preview.Flag, preview.Step, stage, AllowedTeleports(), PickedChoices()));
     }
+
+    // A way was ticked or unticked for a step that is the player's to choose: the plan is
+    // laid out again with it, from the value already read.
+    private void OnChoicePicked() => OnTeleportTicked();
+
+    private Dictionary<int, string> PickedChoices() =>
+        Choices.Where(c => c.Picked is not null).ToDictionary(c => c.Value, c => c.Picked!);
 
     private List<(Game.Map.RoomKey From, Game.Map.RoomKey To)> AllowedTeleports() =>
         Teleports.Where(t => t.IsAllowed).SelectMany(t => t.Teleport.Exits).ToList();
@@ -154,7 +174,7 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     private async Task StartAsync()
     {
         if (_preview is not { CanStart: true } preview) return;
-        await _runner.StartAsync(preview.Flag, preview.Step, AllowedTeleports());
+        await _runner.StartAsync(preview.Flag, preview.Step, AllowedTeleports(), PickedChoices());
     }
 
     [RelayCommand(CanExecute = nameof(CanPause))]
@@ -217,6 +237,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         Fill(Unsupported, [], v => HasUnsupported = v);
         Teleports.Clear();
         HasTeleports = false;
+        Choices.Clear();
+        HasChoices = false;
     }
 
     private static string PhaseText(QuestRunPhase phase) => phase switch

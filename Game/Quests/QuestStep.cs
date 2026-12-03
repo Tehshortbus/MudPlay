@@ -66,6 +66,12 @@ public sealed record QuestStep(
     IReadOnlyList<int>? KillHooks = null,
     string? Script = null)
 {
+    // The step's place among the lines of its textblock (Block), -1 when not known (a
+    // gather step drawn from the set's indexes). The engine tries a block's lines in order
+    // and runs the first whose checks pass, so which line a character gets depends on the
+    // lines above it (QuestRunPlanner).
+    internal int Line { get; init; } = -1;
+
     // The other ways the data words Command, null when it has one: an NPC answers
     // `favour` and `favor` with the same reply, so either asks the step.
     internal IReadOnlyList<string>? OtherCommands { get; init; }

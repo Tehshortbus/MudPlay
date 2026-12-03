@@ -19,6 +19,10 @@ public sealed class QuestRunPorts
     // monster → the rooms quests place it in (RoomSearchService.QuestKillRooms).
     public required Func<int, IReadOnlyList<RoomKey>> MonsterRooms { get; init; }
 
+    // Where the character's evil points can lie (AlignmentTracker.SelfEvilPoints), null
+    // while not known: a line an alignment check shuts isn't this character's way.
+    public Func<(double Lo, double Hi)?> EvilPoints { get; init; } = static () => null;
+
     // ----- Progress (QuestFlagAuthority) ------------------------------------
     // Asks the server now; Unknown when nothing current can be had.
     public required Func<int, CancellationToken, Task<QuestFlagReading>> ReadFresh { get; init; }
@@ -64,6 +68,15 @@ public sealed class QuestRunPorts
     // a way, or it has one.
     public Func<RoomKey, RoomKey, QuestRunWalkTerms, IReadOnlyList<QuestRunTeleport>> TeleportsNeeded { get; init; }
         = static (_, _, _) => Array.Empty<QuestRunTeleport>();
+    // The gates still shut on the walk from one room to another, in the order it meets
+    // them, each as the items any one of which opens it (a door's key, a hazard's
+    // counters), with what is carried or taken as carried by the terms left out
+    // (QuestRunRoutes.Gates). Empty when the walk has no way even with them all.
+    public Func<RoomKey, RoomKey, QuestRunWalkTerms, IReadOnlyList<IReadOnlyList<int>>> RouteGates { get; init; }
+        = static (_, _, _) => Array.Empty<IReadOnlyList<int>>();
+    // The NPC keywords that carry the asker to a room no exit leads to, behind checks a
+    // run can answer for (QuestTransport.Find).
+    public Func<IReadOnlyList<QuestTransport>> Transports { get; init; } = static () => Array.Empty<QuestTransport>();
     // When a lair is next worth walking into: the server's own word for the room stood
     // in, else its clock from the last visit (LairTimerStore.NextReadyAt). Null when
     // neither is known.
@@ -102,6 +115,12 @@ public sealed class QuestRunPorts
     // item → shops that stock it, with the price there (QuestItemSourceKind.Buy).
     public required Func<int, IReadOnlyList<QuestItemSource>> ShopOffers { get; init; }
     public required Func<int, string?> ItemName { get; init; }
+    // item → the typed hand-overs the game data holds for it outside the quest's own
+    // lines, free or in trade (QuestItemSourceKind.Give; QuestItemSources.Gives).
+    public Func<int, IReadOnlyList<QuestItemSource>> ItemGives { get; init; } = static _ => Array.Empty<QuestItemSource>();
+    // (item, copies, from, terms) → where its droppers are hunted from that room, as the
+    // run's walks stand (QuestKeyHuntPlanner.PlanItem); null when nothing drops it.
+    public Func<int, int, RoomKey, QuestRunWalkTerms, QuestKeyHunt?> ItemHunt { get; init; } = static (_, _, _, _) => null;
 
     // ----- Time ------------------------------------------------------------------
     public required Action<TimeSpan, Action> ArmTimer { get; init; }

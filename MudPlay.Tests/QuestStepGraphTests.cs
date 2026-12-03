@@ -261,16 +261,17 @@ public sealed class QuestStepGraphTests : IDisposable
     }
 
     [Fact]
-    public void Build_OnlyReturnsRequestedFlag_LastGrantWins()
+    public void AChainThatSetsTwoFlags_IsAStepOfEach_AtTheValueItSetsThatFlagTo()
     {
-        // A chain terminally grants its last quest flag; querying the earlier flag
-        // returns nothing, querying the terminal flag returns the step.
+        // Anomaly's second alignment hand-in ends `giveability 128 4:giveability 251 1` for
+        // seven of the classes (the weapon voucher). Read as the last flag's alone, the
+        // hand-in was no step of the quest for them, and a run planned the pledge instead.
         GameDataCache cache = CacheWith(
             ("giveability 125 1:giveability 130 2", "Room 2/2"));
 
-        Assert.Empty(QuestStepGraph.Build(cache, 125));
-        QuestStep step = Assert.Single(QuestStepGraph.Build(cache, 130));
-        Assert.Equal(2, step.Order);
+        Assert.Equal(1, Assert.Single(QuestStepGraph.Build(cache, 125)).Order);
+        Assert.Equal(2, Assert.Single(QuestStepGraph.Build(cache, 130)).Order);
+        Assert.Empty(QuestStepGraph.Build(cache, 131));
     }
 
     [Fact]

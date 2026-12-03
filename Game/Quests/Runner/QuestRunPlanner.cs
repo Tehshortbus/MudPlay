@@ -12,13 +12,27 @@ namespace MudPlay.Game.Quests.Runner;
 //
 // A step is resolved to something a run can set off — a room command in its room, an
 // `ask` of an NPC in the NPC's room, a kill of a placed monster — or to Unsupported with
-// the reason, and the run pauses there rather than guess. Two lines that land the flag
-// on the same value are alternatives: lines that agree on what to do and what they need
-// merge (the same command in several rooms, two records of one boss); lines that don't
-// are ambiguous. Before that, each line's own gates (QuestStep.Script) leave out the
-// lines that aren't this character's way to the value: another class's or race's line,
-// and a line that checks another quest's flag (an alignment pledge copying the other
-// chain's progress) when one that doesn't lands on the same value.
+// the reason, and the run pauses there rather than guess.
+//
+// Several lines can land the flag on one value. Which of them a character gets is read
+// the way the engine reads a textblock: its lines are tried in order and the first whose
+// checks pass runs (GAME_MECHANICS "Quest dialogue steps — NPC keyword dispatch"). So
+// each line carries the flag values it runs at (QuestRunStep.OpenStages):
+// what its own `failability` / `checkability` / `testability` ask, less the values at
+// which a line above it under the same trigger runs instead (`testability 223 2:message`
+// ahead of a reset line keeps the reset to a finished quest). Lines that aren't this
+// character's are left out first: another class's or race's, one whose alignment check
+// the character's evil points fail (`evilaligned 40`), and one that checks another
+// quest's flag (an alignment pledge copying the other chain's progress) when one that
+// doesn't lands on the same value.
+//
+// What is left merges when it is the same action (the same command in several rooms, two
+// records of one boss, lines that differ only in the items they check). Different actions
+// stay apart as the step's Choices: Next narrows them to the ones that run at the flag's
+// value, and when more than one still does, they either come to the same (the run takes
+// the nearest) or differ in what they hand over, which is the player's choice and never
+// the run's (Blood Champ's chalice goes to the bishop for gloves or, for an evil
+// character, to the greasy thief for a potion).
 public static partial class QuestRunPlanner
 {
     // classId / raceId: the character's, or null when not known (no line is left out for it).
@@ -29,7 +43,8 @@ public static partial class QuestRunPlanner
         int? completeValue,
         Func<int, IReadOnlyList<RoomKey>> monsterRooms,
         int? classId = null,
-        int? raceId = null)
+        int? raceId = null,
+        (double Lo, double Hi)? evilPoints = null)
     {
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(quest);
@@ -51,8 +66,13 @@ public static partial class QuestRunPlanner
             .Where(s => !s.Gathers && s.Order > floor && s.Order <= complete)
             .GroupBy(s => s.Order)
             .OrderBy(g => g.Key)
-            .Select(g => Merge(g.Key, OneWordingPerScript(ThisCharactersLines(g.ToList(), quest.Flag, classId, raceId))
-                .Select(s => Resolve(cache, s, monsterRooms)).ToList()))
+            .Select(g => Merge(g.Key, WhoseIsUnknown(g, classId, raceId), OneWordingPerScript(ThisCharactersLines(g.ToList(), quest.Flag, classId, raceId, evilPoints))
+                .Select(s => Resolve(cache, s, monsterRooms) with
+                {
+                    OpenStages = OpenStages(cache, s, quest.Flag, classId, raceId),
+                    Effects = EffectsOf(s, quest.Flag),
+                    Outcome = OutcomeOf(cache, s),
+                }).ToList()))
             .ToList();
 
         Dictionary<int, IReadOnlyList<QuestItemSource>> gives = new();
@@ -79,19 +99,54 @@ public static partial class QuestRunPlanner
         return quest.BandOrdinal > 1 ? quest.StepRangeStart : 0;
     }
 
-    // The step after a fresh flag value: the first whose value is above it.
-    public static QuestRunNext Next(QuestRunPlan plan, int stage)
+    // The step after a fresh flag value. Of the steps above it, the ones whose lines run
+    // at this value; with none known to (checks the plan can't read), the next value up.
+    // When several run from here (a shortcut that lands further, a wording that lands
+    // short), the furthest one that needs nothing more fetched, and with none of those the
+    // nearest value. carried says how many of an item are held; without it only a step
+    // that needs no item counts as needing nothing.
+    public static QuestRunNext Next(QuestRunPlan plan, int stage, Func<int, int>? carried = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        foreach (QuestRunStep step in plan.Steps)
+        List<QuestRunStep> above = plan.Steps.Where(s => s.SetsValue > stage).ToList();
+        if (above.Count == 0)
+            return new QuestRunNext(null, string.Create(CultureInfo.InvariantCulture,
+                $"no step of the quest's script moves flag {plan.Flag} past {stage} (it completes at {plan.CompleteValue})"));
+
+        List<QuestRunStep> open = above.Where(s => s.Kind != QuestRunStepKind.Unsupported && s.OpenAt(stage)).ToList();
+        QuestRunStep step;
+        if (open.Count == 0) step = above[0];
+        else if (open.Count == 1) step = open[0];
+        else
         {
-            if (step.SetsValue <= stage) continue;
-            return step.Kind == QuestRunStepKind.Unsupported
-                ? new QuestRunNext(null, step.Text)
-                : new QuestRunNext(step, null);
+            List<QuestRunStep> ready = open.Where(s => Holds(s, carried)).ToList();
+            step = ready.Count > 0 ? ready.MaxBy(s => s.SetsValue)! : open.MinBy(s => s.SetsValue)!;
         }
-        return new QuestRunNext(null, string.Create(CultureInfo.InvariantCulture,
-            $"no step of the quest's script moves flag {plan.Flag} past {stage} (it completes at {plan.CompleteValue})"));
+        if (step.Kind == QuestRunStepKind.Unsupported) return new QuestRunNext(null, step.Text, step);
+        if (step.Choices is { } all)
+        {
+            // The ways that run at this value; the same words at two values are one way.
+            List<QuestRunStep> now = all.Where(c => c.OpenAt(stage)).ToList();
+            if (now.Count == 0) now = all.ToList();
+            now = now.DistinctBy(c => c.ChoiceKey).ToList();
+            step = now.Count == 1 ? now[0] : step with
+            {
+                Choices = now,
+                PlayersChoice = now.Select(c => c.Effects).Distinct().Count() > 1,
+                Text = ChoiceText(now),
+            };
+        }
+        return new QuestRunNext(step, null);
+    }
+
+    // Whether everything the step needs is held (a step with choices: any of them).
+    private static bool Holds(QuestRunStep step, Func<int, int>? carried)
+    {
+        if (step.Choices is { } ways) return ways.Any(w => Holds(w, carried));
+        if (step.NeedsItems.Count == 0) return true;
+        if (carried is null) return false;
+        if (step.NeedsOneOf is { } sets) return sets.Any(set => set.All(i => carried(i) > 0));
+        return step.NeedsItems.All(i => carried(i) >= step.Need(i));
     }
 
     // Board, bounty and ledger verbs are only mirrored into the exported game data for
@@ -114,9 +169,10 @@ public static partial class QuestRunPlanner
     private static QuestRunStep Resolve(GameDataCache cache, QuestStep s, Func<int, IReadOnlyList<RoomKey>> monsterRooms)
     {
         int[] needs = s.RequiredItems.Concat(s.TurnInItems).Distinct().ToArray();
+        IReadOnlyDictionary<int, int>? counts = CountsOf(s);
         QuestRunStep Make(QuestRunStepKind kind, string? command, IReadOnlyList<RoomKey> rooms, IReadOnlyList<int> monsters)
-            => new(s.Order, kind, StepText(cache, kind, command, rooms, monsters, s.TurnInItems), command, rooms, monsters,
-                needs, s.TurnInItems, s.GrantedItems);
+            => new(s.Order, kind, StepText(cache, kind, command, rooms, monsters, s.TurnInItems, counts), command, rooms, monsters,
+                needs, s.TurnInItems, s.GrantedItems) { Counts = counts, LandsIn = LandingOf(s) };
         QuestRunStep Unsupported(string why)
             => new(s.Order, QuestRunStepKind.Unsupported, CannotRun(s.Order, why), s.Command, Array.Empty<RoomKey>(),
                 Array.Empty<int>(), needs, s.TurnInItems, s.GrantedItems, why);
@@ -139,13 +195,15 @@ public static partial class QuestRunPlanner
                 : Make(QuestRunStepKind.RoomCommand, command, rooms, Array.Empty<int>());
         }
 
-        List<int> killers = KillTargets(cache, s);
+        List<int> killers = WithBringers(cache, KillTargets(cache, s));
         if (killers.Count > 0)
         {
             RoomKey[] rooms = killers.SelectMany(monsterRooms).Distinct().ToArray();
-            return rooms.Length == 0
-                ? Unsupported($"no known room for the kill of monster {string.Join("/", killers)}")
-                : Make(QuestRunStepKind.Kill, null, rooms, killers);
+            if (rooms.Length > 0) return Make(QuestRunStepKind.Kill, null, rooms, killers);
+            // It stands nowhere until a script line brings it.
+            return Brought(cache, killers, monsterRooms) is { } brought
+                ? Make(QuestRunStepKind.Kill, null, brought.Rooms, killers) with { Summon = brought.Command }
+                : Unsupported($"no known room for the kill of monster {string.Join("/", killers)}");
         }
 
         if (MonsterRef(s.Location) is int monster)
@@ -156,10 +214,47 @@ public static partial class QuestRunPlanner
         return Unsupported("a flag move with nothing traced that sets it off");
     }
 
+    // Where the step's line teleports the character it runs for; null when it doesn't.
+    private static RoomKey? LandingOf(QuestStep s)
+    {
+        if (s.Script is not { Length: > 0 } script) return null;
+        QuestScriptStep jump = QuestScriptLine.Parse(script).Steps.LastOrDefault(st => st.Verb == "teleport");
+        return jump.Verb == "teleport" && jump.Int(0) is int room && jump.Int(1) is int map && room > 0 && map > 0
+            ? new RoomKey(map, room) : null;
+    }
+
+    // Where a monster nothing places turns up: a line with `summon <monster>` brings it.
+    // Typed in a room (`confront zanthus` in Anomaly's 304/5), that room and those words;
+    // hung off another monster (Margrave Ostric off the death of the one before him),
+    // where that monster stands, with nothing to type. Null when no such line is found.
+    private static (IReadOnlyList<RoomKey> Rooms, string? Command)? Brought(GameDataCache cache, IReadOnlyList<int> monsters,
+        Func<int, IReadOnlyList<RoomKey>> monsterRooms)
+    {
+        if (cache.GetTable("TBInfo") is not { } tbinfo) return null;
+        foreach (GameRow block in tbinfo.Rows)
+        {
+            if (!block.TryGetProperty("Action", out GameValue actionEl) || actionEl.ValueKind != System.Text.Json.JsonValueKind.String
+                || actionEl.GetString() is not { Length: > 0 } action
+                || !action.Contains("summon ", StringComparison.OrdinalIgnoreCase)) continue;
+            string? from = block.TryGetProperty("Called From", out GameValue cf) && cf.ValueKind == System.Text.Json.JsonValueKind.String
+                ? cf.GetString() : null;
+            foreach (string raw in action.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                QuestScriptLine line = QuestScriptLine.Parse(raw);
+                if (!line.Steps.Any(st => st.Verb == "summon" && st.Int(0) is int id && monsters.Contains(id))) continue;
+                IReadOnlyList<RoomKey> rooms = RoomRefs(from);
+                if (rooms.Count > 0 && line.Command is { Length: > 0 } typed) return (rooms, typed);
+                if (MonsterRef(from) is int host && monsterRooms(host) is { Count: > 0 } stands) return (stands, null);
+            }
+        }
+        return null;
+    }
+
     // The lines landing on one value that are this character's way there. A line with no
     // script (an older data shape) is always kept; if the gates would leave none, all
     // stay, and Merge says what differs.
-    private static List<QuestStep> ThisCharactersLines(List<QuestStep> lines, int flag, int? classId, int? raceId)
+    private static List<QuestStep> ThisCharactersLines(List<QuestStep> lines, int flag, int? classId, int? raceId,
+        (double Lo, double Hi)? evilPoints)
     {
         if (lines.Count < 2) return lines;
         List<(QuestStep Step, QuestScriptLine? Line)> parsed = lines
@@ -169,6 +264,9 @@ public static partial class QuestRunPlanner
             || ((classId is not int c || l.Classes.Count == 0 || l.Classes.Contains(c))
                 && (raceId is not int r || l.Races.Count == 0 || l.Races.Contains(r)))).ToList();
         if (mine.Count == 0) return lines;
+        // A line the character's alignment shuts falls through to the next, as in the game.
+        if (evilPoints is { } evil && mine.Any(p => p.Line is not { } l || !ShutByAlignment(l, flag, evil)))
+            mine = mine.Where(p => p.Line is not { } l || !ShutByAlignment(l, flag, evil)).ToList();
         if (mine.Any(p => p.Line is not { } l || !ChecksAnotherFlag(l, flag)))
             mine = mine.Where(p => p.Line is not { } l || !ChecksAnotherFlag(l, flag)).ToList();
         return mine.Select(p => p.Step).ToList();
@@ -208,11 +306,180 @@ public static partial class QuestRunPlanner
     private static bool ChecksAnotherFlag(QuestScriptLine line, int flag) =>
         line.Steps.Any(st => st.Verb is "checkability" or "testability" && st.Int(0) is int other && other != flag);
 
+    // A kill target that another monster's death brings (its Summoned By names that one's
+    // DeathSpell: the greater hellion and the Champion of Blood) is fought after that one,
+    // in the same room, so the fight is with either: the bringer is added behind it.
+    private static List<int> WithBringers(GameDataCache cache, List<int> monsters)
+    {
+        if (monsters.Count == 0 || cache.GetTable("Monsters") is not { } table) return monsters;
+        Dictionary<int, int[]> byDeathSpell = cache.Derived("quest death-spell owners", () =>
+        {
+            Dictionary<int, List<int>> owners = new();
+            foreach (GameRow row in table.Rows)
+            {
+                if (!row.TryGetProperty("Number", out GameValue n) || !n.TryGetInt32(out int id)) continue;
+                if (!row.TryGetProperty("DeathSpell", out GameValue d) || d.ValueKind != System.Text.Json.JsonValueKind.Number
+                    || !d.TryGetInt32(out int spell) || spell <= 0) continue;
+                if (!owners.TryGetValue(spell, out List<int>? list)) owners[spell] = list = new List<int>();
+                list.Add(id);
+            }
+            return owners.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray());
+        });
+        List<int> all = new(monsters);
+        foreach (int monster in monsters)
+        {
+            if (table.FindByNumber(monster) is not { } row || !row.TryGetProperty("Summoned By", out GameValue by)
+                || by.ValueKind != System.Text.Json.JsonValueKind.String) continue;
+            foreach (Match m in SummonSpellRe().Matches(by.GetString() ?? string.Empty))
+                if (int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int spell)
+                    && byDeathSpell.TryGetValue(spell, out int[]? bringers))
+                    foreach (int bringer in bringers)
+                        if (!all.Contains(bringer)) all.Add(bringer);
+        }
+        return all;
+    }
+
     // The monsters whose death runs a command-less step: its death-spell chain and the
     // engine's kill hooks.
     private static List<int> KillTargets(GameDataCache cache, QuestStep s) => QuestKillTargets.Of(cache, s);
 
-    private static QuestRunStep Merge(int value, List<QuestRunStep> alternatives)
+    // `evilaligned N` passes at N evil points or more, `goodaligned N` (and its `goodability`
+    // spelling) at N or fewer (GAME_MECHANICS "Textblock directives"). Only a check ahead
+    // of the line's own move of the flag decides whether it is taken.
+    private static bool ShutByAlignment(QuestScriptLine line, int flag, (double Lo, double Hi) evil)
+    {
+        foreach (QuestScriptStep step in line.Steps)
+        {
+            if (step.Verb == "giveability" && step.Int(0) == flag) break;
+            if (step.Int(0) is not int n) continue;
+            if (step.Verb == "evilaligned" && evil.Hi < n) return true;
+            if (step.Verb is "goodaligned" or "goodability" && evil.Lo > n) return true;
+        }
+        return false;
+    }
+
+    // The flag values a line's own checks of the flag let it run at, inclusive. Anomaly's
+    // `failability` fails at any value above 0, `checkability N` below N, `testability N`
+    // above N. untilGive stops at the line's own move of the flag: a check after it (the
+    // ruby's `giveability 131 1:checkability 131 3`) doesn't keep the move from happening.
+    private static (int From, int To) FlagWindow(IReadOnlyList<QuestScriptStep> steps, int flag, bool untilGive)
+    {
+        int from = 0, to = int.MaxValue;
+        foreach (QuestScriptStep step in steps)
+        {
+            if (step.Int(0) != flag) continue;
+            switch (step.Verb)
+            {
+                case "giveability" when untilGive: return (from, to);
+                case "failability": to = Math.Min(to, 0); break;
+                case "checkability" when step.Int(1) is int least: from = Math.Max(from, least); break;
+                case "testability" when step.Int(1) is int most: to = Math.Min(to, most); break;
+            }
+        }
+        return (from, to);
+    }
+
+    // The flag values below the one it sets at which the step's line is the one that runs.
+    private static IReadOnlySet<int>? OpenStages(GameDataCache cache, QuestStep s, int flag, int? classId, int? raceId)
+    {
+        if (s.Script is not { Length: > 0 } script) return null;
+        QuestScriptLine line = QuestScriptLine.Parse(script);
+        (int from, int to) = FlagWindow(line.Steps, flag, untilGive: true);
+        List<QuestScriptLine> above = LinesAbove(cache, s, line);
+        HashSet<int> open = new();
+        for (int stage = Math.Max(0, from); stage < s.Order && stage <= to; stage++)
+            if (!above.Any(a => RunsInstead(a, flag, stage, classId, raceId))) open.Add(stage);
+        return open;
+    }
+
+    // The lines ahead of the step's own in its textblock that the same words set off.
+    private static List<QuestScriptLine> LinesAbove(GameDataCache cache, QuestStep s, QuestScriptLine line)
+    {
+        if (s.Block <= 0 || s.Line <= 0) return new List<QuestScriptLine>();
+        string[] block = cache.Derived(string.Create(CultureInfo.InvariantCulture, $"quest block lines {s.Block}"), () =>
+            cache.GetTable("TBInfo")?.FindByNumber(s.Block) is { } row
+            && row.TryGetProperty("Action", out GameValue action) && action.ValueKind == System.Text.Json.JsonValueKind.String
+                ? (action.GetString() ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                : Array.Empty<string>());
+        return block.Take(s.Line).Select(raw => QuestScriptLine.Parse(raw))
+            .Where(a => string.Equals(a.Command, line.Command, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    // What a line does that is no check: a line made only of these and of checks the plan
+    // can answer is known to run, and so to end the scan of its block.
+    private static readonly HashSet<string> NoCheck = new(StringComparer.Ordinal)
+    {
+        "message", "text", "giveability", "addability", "removeability", "addexp", "giveitem", "givecoins",
+        "learnspell", "cast", "teleport", "summon", "remoteaction", "adddelay", "delay", "addevil",
+    };
+
+    // Whether a line above certainly runs for this character at this flag value, so the
+    // lines under it never do. Any check the plan can't answer (an item, a level, another
+    // flag, the room's monsters) leaves it uncertain, and it then shuts nothing out.
+    private static bool RunsInstead(QuestScriptLine above, int flag, int stage, int? classId, int? raceId)
+    {
+        if (above.Classes.Count > 0 && (classId is not int c || !above.Classes.Contains(c))) return false;
+        if (above.Races.Count > 0 && (raceId is not int r || !above.Races.Contains(r))) return false;
+        foreach (QuestScriptStep step in above.Steps)
+        {
+            bool known = step.Verb is "class" or "race"
+                || (step.Verb is "checkability" or "testability" or "failability" && step.Int(0) == flag)
+                || NoCheck.Contains(step.Verb);
+            if (!known) return false;
+        }
+        (int from, int to) = FlagWindow(above.Steps, flag, untilGive: false);
+        return stage >= from && stage <= to;
+    }
+
+    // How many of an item a hand-in takes, for the ones it takes more than once: it writes
+    // its `takeitem` once for each copy (GAME_MECHANICS "Room-command refusals").
+    private static IReadOnlyDictionary<int, int>? CountsOf(QuestStep s)
+    {
+        if (s.Script is not { Length: > 0 } script) return null;
+        Dictionary<int, int> counts = QuestScriptLine.Parse(script).Steps
+            .Where(st => st.Verb == "takeitem" && st.Int(0) is > 0)
+            .GroupBy(st => st.Int(0)!.Value)
+            .Where(g => g.Count() > 1)
+            .ToDictionary(g => g.Key, g => g.Count());
+        return counts.Count > 0 ? counts : null;
+    }
+
+    private static readonly HashSet<string> EffectVerbs = new(StringComparer.Ordinal)
+    {
+        "giveitem", "takeitem", "addexp", "addability", "giveability", "removeability", "learnspell", "givecoins", "cast", "teleport",
+    };
+
+    // What the line does besides moving the quest's own flag, order left out, so two ways
+    // to a value that come to the same read the same.
+    private static string EffectsOf(QuestStep s, int flag)
+    {
+        if (s.Script is not { Length: > 0 } script) return string.Empty;
+        return string.Join(";", QuestScriptLine.Parse(script).Steps
+            .Where(st => EffectVerbs.Contains(st.Verb) && !(st.Verb is "giveability" or "removeability" && st.Int(0) == flag))
+            // A takeitem's second number is its refusal message, not part of what it takes.
+            .Select(st => st.Verb == "takeitem" ? $"takeitem {st.Int(0)}" : st.Raw)
+            .Order(StringComparer.Ordinal));
+    }
+
+    // "gives jade amulet, white satin gloves", for a choice's label; empty when nothing is handed over.
+    private static string OutcomeOf(GameDataCache cache, QuestStep s) =>
+        s.GrantedItems.Count == 0 ? string.Empty : "gives " + string.Join(", ", s.GrantedItems.Select(i => ItemName(cache, i)));
+
+    private static string OpenKey(IReadOnlySet<int>? open) => open is null ? "*" : string.Join(",", open.Order());
+
+    private static string ChoiceText(IReadOnlyList<QuestRunStep> ways) =>
+        string.Join(" | ", ways.Select(w => w.Outcome.Length > 0 ? $"{w.Text} [{w.Outcome}]" : w.Text).Distinct());
+
+    // Lines for a class or a race, with the character's not known: which of them is this
+    // character's can't be said.
+    private static bool WhoseIsUnknown(IEnumerable<QuestStep> lines, int? classId, int? raceId) =>
+        lines.Any(s => s.Script is { Length: > 0 } script && QuestScriptLine.Parse(script) is { } line
+            && ((classId is null && line.Classes.Count > 0) || (raceId is null && line.Races.Count > 0)));
+
+    // whoseUnknown: some of the lines are for a class or race and the character's isn't
+    // known, so different actions among them can't be told apart as this character's.
+    private static QuestRunStep Merge(int value, bool whoseUnknown, List<QuestRunStep> alternatives)
     {
         List<QuestRunStep> runnable = alternatives.Where(a => a.Kind != QuestRunStepKind.Unsupported).ToList();
         if (runnable.Count == 0)
@@ -221,26 +488,50 @@ public static partial class QuestRunPlanner
             return alternatives[0] with { Unsupported = reasons, Text = CannotRun(value, reasons) };
         }
 
-        QuestRunStep first = runnable[0];
-        bool sameAction = runnable.All(a =>
-            a.Kind == first.Kind && string.Equals(a.Command, first.Command, StringComparison.OrdinalIgnoreCase));
-        if (!sameAction)
+        // One way for each action at each set of values it runs at.
+        List<QuestRunStep> ways = runnable
+            .GroupBy(a => (a.Kind, Command: a.Command?.ToLowerInvariant() ?? string.Empty, Open: OpenKey(a.OpenStages)))
+            .Select(g => SameAction(g.ToList()))
+            .ToList();
+        if (ways.Count == 1) return ways[0];
+        if (whoseUnknown && ways.Select(w => w.ChoiceKey).Distinct().Count() > 1)
         {
             string why = string.Create(CultureInfo.InvariantCulture,
-                $"ambiguous: {runnable.Count} different lines set flag value {value} ({string.Join(" | ", runnable.Select(a => a.Text))})");
+                $"ambiguous: {ways.Count} different lines set flag value {value} ({string.Join(" | ", ways.Select(a => a.Text))}), each for a class or race, and the character's isn't known yet");
             return new QuestRunStep(value, QuestRunStepKind.Unsupported, CannotRun(value, why), null, Array.Empty<RoomKey>(),
                 Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>(), why);
         }
 
+        return new QuestRunStep(value, ways[0].Kind, ChoiceText(ways), null,
+            ways.SelectMany(w => w.Rooms).Distinct().ToArray(), ways.SelectMany(w => w.Monsters).Distinct().ToArray(),
+            Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>())
+        {
+            Choices = ways,
+            PlayersChoice = ways.Select(w => w.Effects).Distinct().Count() > 1,
+            OpenStages = ways.Any(w => w.OpenStages is null) ? null : ways.SelectMany(w => w.OpenStages!).ToHashSet(),
+        };
+    }
+
+    // Lines that do the same thing at the same values: one step, in any of their rooms.
+    private static QuestRunStep SameAction(List<QuestRunStep> runnable)
+    {
+        QuestRunStep first = runnable[0];
         if (runnable.Count == 1) return first;
         RoomKey[] rooms = runnable.SelectMany(a => a.Rooms).Distinct().ToArray();
         int[] monsters = runnable.SelectMany(a => a.Monsters).Distinct().ToArray();
+        Dictionary<int, int> counts = new();
+        foreach ((int item, int n) in runnable.Where(a => a.Counts is not null).SelectMany(a => a.Counts!))
+            counts[item] = Math.Max(counts.GetValueOrDefault(item), n);
         QuestRunStep merged = first with
         {
             Rooms = rooms,
             Monsters = monsters,
             GivesItems = runnable.SelectMany(a => a.GivesItems).Distinct().ToArray(),
             Text = MergedText(first, rooms),
+            Counts = counts.Count > 0 ? counts : null,
+            Effects = string.Join("|", runnable.Select(a => a.Effects).Distinct().Order(StringComparer.Ordinal)),
+            // Lines that land the character in different rooms leave it to the room read after the step.
+            LandsIn = runnable.Select(a => a.LandsIn).Distinct().Count() == 1 ? first.LandsIn : null,
         };
 
         // The same command, lines that want different items: the game runs the first
@@ -266,13 +557,15 @@ public static partial class QuestRunPlanner
     // "kill fire giant king (12/345)", "hand over 1 orc head: ask chancellor annora head (1/5)",
     // "sit throne (1/2)".
     private static string StepText(GameDataCache cache, QuestRunStepKind kind, string? command,
-        IReadOnlyList<RoomKey> rooms, IReadOnlyList<int> monsters, IReadOnlyList<int> takes)
+        IReadOnlyList<RoomKey> rooms, IReadOnlyList<int> monsters, IReadOnlyList<int> takes, IReadOnlyDictionary<int, int>? counts)
     {
         string what = kind == QuestRunStepKind.Kill
             ? "kill " + string.Join(" or ", monsters.Select(m => MonsterName(cache, m)).Distinct())
             : command ?? string.Empty;
+        string Copies(int item) => string.Create(CultureInfo.InvariantCulture,
+            $"{(counts is not null && counts.TryGetValue(item, out int n) ? n : 1)} {ItemName(cache, item)}");
         string handIn = takes.Count == 0 ? string.Empty
-            : "hand over " + string.Join(", ", takes.Select(i => "1 " + ItemName(cache, i))) + ": ";
+            : "hand over " + string.Join(", ", takes.Select(Copies)) + ": ";
         return handIn + what + RoomsText(rooms);
     }
 
@@ -348,7 +641,7 @@ public static partial class QuestRunPlanner
 
         foreach (int monster in QuestKillTargets.Of(cache, gather))
         {
-            QuestKillTerms terms = QuestKillTerms.Read(new[] { monster }, flag, line);
+            QuestKillTerms terms = QuestKillTerms.Read(WithBringers(cache, new List<int> { monster }), flag, line);
             string label = MonsterName(cache, monster);
             foreach (int item in gather.GrantedItems)
                 foreach (RoomKey room in monsterRooms(monster))
@@ -379,4 +672,7 @@ public static partial class QuestRunPlanner
 
     [GeneratedRegex(@"Monster\s*#(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MonsterRefRe();
+
+    [GeneratedRegex(@"Spell\s*#(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SummonSpellRe();
 }

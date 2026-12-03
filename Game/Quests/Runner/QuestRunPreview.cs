@@ -22,5 +22,10 @@ public sealed record QuestRunPreview(
     IReadOnlyList<string> Unsupported)
 {
     public IReadOnlyList<QuestRunTeleport> Teleports { get; init; } = Array.Empty<QuestRunTeleport>();
+
+    // The steps that can be done in ways that hand over different things, each the
+    // player's to pick before Start (QuestRunChoice); one left unpicked is listed under
+    // Unsupported, and the run pauses there.
+    public IReadOnlyList<QuestRunChoice> Choices { get; init; } = Array.Empty<QuestRunChoice>();
     public int? Stage { get; init; }
 }

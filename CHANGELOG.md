@@ -23,6 +23,13 @@
 - A checklist line that fetches something is ticked as soon as the pack holds what it brings, as many as the hand-in takes, so each line is ticked as a run moves on from it
 - A written checklist line is matched by any wording the game data lists for its step (`harvest mushrooms` for `cut mushrooms`) or by the item it names
 - Ticking a step by hand no longer drops the flag values other quests' ticks are read from
+- A step several script lines can set off is read as the game runs it: the flag values each line runs at, class, race and alignment; the run no longer stops on "ambiguous" for lines that come to the same
+- A step that hands over different things by the way it is done (the Bishop's Quest's chalice: the bishop or, for an evil character, the greasy thief) is yours to tick in the preview; a way your character has no way to is left out
+- A quest run gets an item from a monster that always drops it, a hand-over or a trade anywhere in the game data, or a hunt of its droppers, as many copies as the step takes; a trade's own items are fetched first
+- A quest run gets what opens a gate on its way (a hazard's counter, a key, a pass) before the walk, and only for a gate with no way round it
+- A quest run asks an NPC for a transport where no walk leads (Jorah's to the Floating Citadel for the Neutral quests) and brings a step's monster a room command summons
+- A pause for a walk with no way names the item the way needs and why the run couldn't get it
+- The journal no longer tags a quest with an alignment when only some of its lines ask for one
 
 ## 3.214.6
 

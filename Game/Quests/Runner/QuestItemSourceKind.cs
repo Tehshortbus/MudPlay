@@ -12,4 +12,11 @@ public enum QuestItemSourceKind
     // (QuestStep.Gathers with no command, its kill told by QuestKillTargets): Markus's
     // head and box in Anomaly's Evil 1st Alignment Quest. Its terms are QuestItemSource.Kill.
     Kill,
+    // An NPC's keyword or a room's command elsewhere in the game data that hands the item
+    // over (ItemSourceIndex), free or for another item in trade: Aldreth's quest token for
+    // fifty orc-heads, the Library's shelves for a book.
+    Give,
+    // Monsters that drop it, hunted where they stand or lair (QuestItemSource.Hunt): the
+    // metallic monstrosity's gleaming shard, ten elf-heads off the woodelves.
+    Drop,
 }

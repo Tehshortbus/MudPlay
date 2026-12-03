@@ -92,7 +92,8 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
     {
         QuestRunPreview preview = await _w.Runner.PreviewAsync(TollFlag, 0);
         Assert.True(preview.CanStart);            // the way may be opened meanwhile
-        Assert.Contains("no route as things stand from 1/1 to 1/6 (Vault Shop)", preview.Unsupported);
+        Assert.Contains("no route as things stand from 1/1 to 1/6 (Vault Shop): the way needs vault key, which nothing a run can do supplies",
+            preview.Unsupported);
 
         await _w.Runner.StartAsync(TollFlag, 0);
 

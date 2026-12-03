@@ -33,8 +33,8 @@ public sealed partial class AppServices
 
         QuestFor = QuestRunTargetFor,
         Ineligible = QuestRunIneligible,
-        MonsterRooms = id => RoomSearch.QuestKillRooms().TryGetValue(id, out IReadOnlyList<RoomKey>? rooms)
-            ? rooms : Array.Empty<RoomKey>(),
+        MonsterRooms = QuestRunMonsterRooms,
+        EvilPoints = () => Alignment.SelfEvilPoints(GameData.ActiveRealm) is { } range ? (range.Lo, range.Hi) : null,
 
         ReadFresh = QuestFlags.ReadFreshAsync,
         Epoch = () => QuestFlags.Epoch,
@@ -65,6 +65,8 @@ public sealed partial class AppServices
             MonsterDrops, RoomGraph.GetRoom, from,
             room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Movement, terms)), DoorKeyHasUntradedSource),
         TeleportsNeeded = (from, to, terms) => QuestRunRoutes.TeleportsNeeded(Bfs, RoomGraph, Walker, Movement, terms, from, to),
+        RouteGates = (from, to, terms) => QuestRunRoutes.GateItems(Bfs, RoomGraph, Walker, Movement, terms, from, to),
+        Transports = () => GameData.Derived("quest transports", () => QuestTransport.Find(GameData, QuestRunMonsterRooms)),
         LairReadyAt = room => LairTimers.NextReadyAt(room),
         OnFloor = IsItemOnFloor,
         Collect = id =>
@@ -89,12 +91,21 @@ public sealed partial class AppServices
         ReserveCopper = copper => Movement.ReservedCopper = copper,
         ShopOffers = QuestRunShopOffers,
         ItemName = id => ItemNames.GetName(id),
+        // Hand-overs the game data holds outside the quest's own lines, and where an item's
+        // droppers stand or lair as this run's walks can reach them.
+        ItemGives = id => QuestItemSources.Gives(id, ItemSources, QuestRunMonsterRooms),
+        ItemHunt = (item, count, from, terms) => QuestKeyHuntPlanner.PlanItem(item, count, MonsterDrops, ItemSources,
+            RoomGraph.GetRoom, QuestRunMonsterRooms, from,
+            room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Movement, terms))),
 
         ArmTimer = (delay, action) => _ = Task.Delay(delay)
             .ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(action), TaskScheduler.Default),
         Now = () => DateTimeOffset.Now,
         Log = Log,
     };
+
+    private IReadOnlyList<RoomKey> QuestRunMonsterRooms(int monster) =>
+        RoomSearch.QuestKillRooms().TryGetValue(monster, out IReadOnlyList<RoomKey>? rooms) ? rooms : Array.Empty<RoomKey>();
 
     // The quest the journal shows under (flag, step) for this character's class, its
     // journal title, and the value it reads complete at (the Quest editor's override first).
@@ -132,12 +143,14 @@ public sealed partial class AppServices
     // Seam A. What a quest run's walk from one room to another fetches on its way:
     // nothing while a gate-free way exists (a run never buys a shortcut), else the gate
     // items the walk can come by itself — a free hand-over, a shop, a guaranteed summon,
-    // never a trade.
+    // never a trade. An item with no such source is the run's own to get before the
+    // walk (QuestRunPorts.RouteGates), whatever kind of gate it opens.
     private IReadOnlyList<int> QuestRouteItems(RoomKey from, RoomKey to)
     {
         if (RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, to) is not { HasFreeRoute: false } route)
             return Array.Empty<int>();
-        return RouteChoicePlanner.SourceableGateItems(route.Requirements, DoorKeyHasUntradedSource);
+        return RouteChoicePlanner.SourceableGateItems(route.Requirements, DoorKeyHasUntradedSource)
+            .Where(DoorKeyHasUntradedSource).ToList();
     }
 
     // Null when the walk is under way, else the walker's own reason it isn't.

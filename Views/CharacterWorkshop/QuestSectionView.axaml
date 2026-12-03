@@ -357,6 +357,27 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                         </StackPanel>
+                                        <!-- A step the game lets a character do in ways that hand over different
+                                             things: the player's to pick, never the run's. -->
+                                        <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding HasChoices}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:QuestRunChoiceViewModel">
+                                                    <StackPanel>
+                                                        <TextBlock Classes="FieldLabel" Text="{Binding Label}" TextWrapping="Wrap"/>
+                                                        <ItemsControl ItemsSource="{Binding Options}" Margin="12,0,0,0">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate DataType="vm:QuestRunChoiceOptionViewModel">
+                                                                    <CheckBox IsChecked="{Binding IsPicked, Mode=TwoWay}"
+                                                                              ToolTip.Tip="Ticked: the run does this step this way. With no way ticked the run pauses at the step and asks.">
+                                                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                                                    </CheckBox>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                         <StackPanel IsVisible="{Binding HasPurchases}">
                                             <TextBlock Classes="FieldLabel" Text="Buys (within your spending limits):"/>
                                             <ItemsControl ItemsSource="{Binding Purchases}" Margin="12,0,0,0">

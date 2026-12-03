@@ -3,7 +3,8 @@ using MudPlay.Services;
 
 namespace MudPlay.Game.Quests.Runner;
 
-// A door key a quest run's walk needs and can't come by on its own: nothing certain
+// An item a quest run hunts off the monsters that drop it. First made for a door key a
+// run's walk needs and can't come by on its own: nothing certain
 // supplies it (no shop, no hand-over, no guaranteed summon), only monsters drop it, at
 // a chance (QuestKeyHuntPlanner). Droppers are those monsters with their chance. Door
 // is the room the walk first needs the key in. Lairs is the ground the run patrols:
@@ -15,6 +16,19 @@ public sealed record QuestKeyHunt(
     RoomKey Door,
     IReadOnlyList<QuestHuntLair> Lairs)
 {
+    // How many copies the hunt is out for: one for a door's key, as many as a hand-in
+    // takes for an item a step needs.
+    public int Count { get; init; } = 1;
+
+    // True for an item a step needs (QuestKeyHuntPlanner.PlanItem) rather than a door's
+    // key: Door is then where the hunt was planned from.
+    public bool ForItem { get; init; }
+
+    // With no ground a walk can reach as things stand (Lairs empty): the rooms the item's
+    // droppers stand or lair in all the same, surest first, for the run to find a way to
+    // (a teleport to allow, a gate to open) before it plans the hunt again from there.
+    public IReadOnlyList<RoomKey> Beyond { get; init; } = Array.Empty<RoomKey>();
+
     // The droppers a round of every lair meets when all are full, on average.
     public double DroppersARound => Lairs.Sum(l => l.Droppers);
 
