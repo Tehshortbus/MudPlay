@@ -116,6 +116,13 @@ public static class GreetTeleportResolver
                 continue;
             }
 
+            // Lines are tried in order and the first that succeeds ends the block, so a
+            // line gated on a monster alive or dead somewhere decides, whenever its gate
+            // passes, that a later teleport never runs. Anomaly's griffon flights open with one
+            // `monsteralive <dragon>:price …:random <table>` line per dragon: while any of
+            // them lives the flight is paid for and drops the rider at random (user,
+            // 2026-12-03). The transport behind such lines isn't a sure hop.
+            bool earlierUnreadable = false;
             foreach (string rawLine in entry.Action.Split('\n'))
             {
                 int lineMinLevel = 0;
@@ -123,6 +130,7 @@ public static class GreetTeleportResolver
                 RoomKey lineDest = default;
                 bool lineHasDest = false;
                 bool lineGated = false;
+                bool lineOnWorldState = false;
                 long linePriceCopper = 0;
 
                 foreach (string tokenRaw in rawLine.Split(':'))
@@ -130,6 +138,7 @@ public static class GreetTeleportResolver
                     string token = tokenRaw.Trim();
                     if (token.Length == 0) continue;
                     if (IsGate(token)) lineGated = true;
+                    if (IsWorldStateGate(token)) lineOnWorldState = true;
                     else if (token.StartsWith("minlevel ", StringComparison.OrdinalIgnoreCase))
                     {
                         int lvl = GuardDoorCommandResolver.FirstIntAfter(token, "minlevel ");
@@ -157,7 +166,7 @@ public static class GreetTeleportResolver
                     }
                 }
 
-                if (lineHasDest && !lineGated)
+                if (lineHasDest && !lineGated && !earlierUnreadable)
                 {
                     dest = lineDest;
                     minLevel = lineMinLevel;
@@ -165,6 +174,7 @@ public static class GreetTeleportResolver
                     fare = linePriceCopper;
                     return true;
                 }
+                if (lineOnWorldState) earlierUnreadable = true;
             }
             return false; // first non-empty block decides
         }
@@ -186,11 +196,22 @@ public static class GreetTeleportResolver
         };
     }
 
+    // A monster alive or dead anywhere in the game: a line led by one runs ahead of the
+    // lines below it for as long as its gate holds.
+    private static bool IsWorldStateGate(string token) =>
+        token.StartsWith("monsteralive ", StringComparison.OrdinalIgnoreCase)
+        || token.StartsWith("monsterdead ", StringComparison.OrdinalIgnoreCase);
+
     // Directives that make a greet effect conditional on alignment or a quest
     // ability the client can't track — their presence marks a quest-gated branch
-    // we must not synthesise into an always-routable edge.
+    // we must not synthesise into an always-routable edge. Anomaly adds a monster
+    // being alive or dead anywhere in the game, its `goodability` alignment gate and
+    // a gang rank (GAME_MECHANICS "Textblock directives — the Stock interpreter's list").
     private static bool IsGate(string token) =>
-        token.StartsWith("evilaligned ", StringComparison.OrdinalIgnoreCase)
+        IsWorldStateGate(token)
+        || token.StartsWith("goodability ", StringComparison.OrdinalIgnoreCase)
+        || token.Equals("checklieutenant", StringComparison.OrdinalIgnoreCase)
+        || token.StartsWith("evilaligned ", StringComparison.OrdinalIgnoreCase)
         || token.StartsWith("goodaligned ", StringComparison.OrdinalIgnoreCase)
         || token.StartsWith("checkability ", StringComparison.OrdinalIgnoreCase)
         || token.StartsWith("testability ", StringComparison.OrdinalIgnoreCase)

@@ -62,6 +62,7 @@ public static class QuestStepGraph
         string flagDigits = Math.Abs((long)flag).ToString(System.Globalization.CultureInfo.InvariantCulture);
         byte[] flagDigitsUtf8 = System.Text.Encoding.ASCII.GetBytes(flagDigits);
 
+        bool readsGoodability = cache.ActiveRealm != RealmType.Stock;
         foreach (GameRow block in tbinfo.Rows)
         {
             if (!block.TryGetProperty("Action", out GameValue actionEl)) continue;
@@ -82,10 +83,10 @@ public static class QuestStepGraph
                 {
                     // The value axis already takes every line that gates on the flag.
                     if (!byAbilityValue && BuildGatherStep(raw, flag, location) is { } gather)
-                        gathers.Add(ResolveAsk(WithAlignment(gather with { Block = number }, raw), number, cache, tbinfo));
+                        gathers.Add(ResolveAsk(WithAlignment(gather with { Block = number }, raw, readsGoodability), number, cache, tbinfo));
                     continue;
                 }
-                step = ResolveAsk(WithAlignment(step with { Block = number }, raw), number, cache, tbinfo);
+                step = ResolveAsk(WithAlignment(step with { Block = number }, raw, readsGoodability), number, cache, tbinfo);
                 if (seen.Add(CanonicalKey(step))) steps.Add(step);
             }
         }
@@ -269,7 +270,9 @@ public static class QuestStepGraph
     // The evil points the line's alignment guards admit: `evilaligned N` passes at N or
     // more, `goodaligned N` at N or fewer (GAME_MECHANICS "Textblock directives — the
     // Stock interpreter's list"). A guard's optional message number is no part of it.
-    private static QuestStep WithAlignment(QuestStep step, string raw)
+    // `goodability N` is the same guard on Anomaly's pledge lines; Stock's engine
+    // doesn't know the word and passes over it, so it counts only off Stock.
+    private static QuestStep WithAlignment(QuestStep step, string raw, bool readsGoodability)
     {
         int? atLeast = null, atMost = null;
         foreach (string segment in raw.Split(':'))
@@ -277,7 +280,9 @@ public static class QuestStepGraph
             string[] p = segment.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (p.Length < 2 || !int.TryParse(p[1], out int n)) continue;
             if (p[0].Equals("evilaligned", StringComparison.OrdinalIgnoreCase)) atLeast = Math.Max(atLeast ?? n, n);
-            else if (p[0].Equals("goodaligned", StringComparison.OrdinalIgnoreCase)) atMost = Math.Min(atMost ?? n, n);
+            else if (p[0].Equals("goodaligned", StringComparison.OrdinalIgnoreCase)
+                     || readsGoodability && p[0].Equals("goodability", StringComparison.OrdinalIgnoreCase))
+                atMost = Math.Min(atMost ?? n, n);
         }
         return atLeast is null && atMost is null ? step : step with { EvilAtLeast = atLeast, EvilAtMost = atMost };
     }

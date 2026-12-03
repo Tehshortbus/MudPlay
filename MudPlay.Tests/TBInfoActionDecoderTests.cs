@@ -38,7 +38,9 @@ public sealed class TBInfoActionDecoderTests : IDisposable
           { "Number": 400, "LinkTo": 0, "Action": "random 410\n" },
           { "Number": 410, "LinkTo": 0, "Action": "50:cast 10\n100:teleport 5 2\n" },
           { "Number": 500, "LinkTo": 0, "Action": "teleport 7 3\n" },
-          { "Number": 600, "LinkTo": 0, "Action": "checkspell 5 600\n" }
+          { "Number": 600, "LinkTo": 0, "Action": "checkspell 5 600\n" },
+          { "Number": 800, "LinkTo": 0, "Action": "pledge:810\n" },
+          { "Number": 810, "LinkTo": 0, "Action": "goodability -51 3154:giveitem 50\n" }
         ]
         """;
 
@@ -134,5 +136,17 @@ public sealed class TBInfoActionDecoderTests : IDisposable
         List<string> lines = Decode(100);
         Assert.Contains("1:Checkspell: heal", lines);
         Assert.Contains("2:(loop → textblock 600)", lines);
+    }
+
+    // Anomaly's pledge lines carry `goodability -51 3154`. It reads as an ability step,
+    // but its number is -51, which names no ability; the step is shown as written, not
+    // dropped (it went missing from the popup, as it does in MMUD Explorer).
+    [Fact]
+    public void AnAbilityStepWithNoAbilityNumber_IsShownAsWritten()
+    {
+        List<string> lines = Decode(800);
+
+        Assert.Contains(lines, l => l.EndsWith("goodability -51 3154", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("golden box", StringComparison.Ordinal));
     }
 }

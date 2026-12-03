@@ -208,4 +208,21 @@ public sealed class TBInfoActionResolverTests : IDisposable
         Assert.False(TBInfoActionResolver.NeedsEmptyRoom(store, 7, "go nowhere"));
         Assert.False(TBInfoActionResolver.NeedsEmptyRoom(store, 0, "go hole"));
     }
+
+    // A room command that only takes something gets a "takes <item>" row. Stock writes
+    // a quantity as `takeitem` repeated, Anomaly as one `takeitems <item> <count>`; both
+    // read as the item the command takes. (A command that also gives is a room action
+    // instead, its takes unlisted on any realm.)
+    [Theory]
+    [InlineData("feed ore:nomonsters 1093:takeitem 3533 9304:takeitem 3533 9304:takeitem 3533 9304:message 9305")]
+    [InlineData("feed ore:nomonsters 1093:checkitems 3533 3 9303:takeitems 3533 3 9304:message 9305")]
+    public void EffectCommands_ACountedTake_IsTheItemTheCommandTakes(string line)
+    {
+        TBInfoStore store = NewStore($$"""[ { "Number": 5237, "LinkTo": 0, "Action": "{{line}}\n" } ]""");
+
+        TBInfoActionResolver.RoomEffectCommand effect = Assert.Single(TBInfoActionResolver.EnumerateEffectCommands(store, 5237));
+        Assert.Equal("feed ore", effect.Keyword);
+        Assert.Equal(TBInfoActionResolver.RoomEffectKind.TakeItem, effect.Kind);
+        Assert.Equal(3533, effect.TargetId);
+    }
 }
