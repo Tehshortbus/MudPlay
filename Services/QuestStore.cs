@@ -21,6 +21,10 @@ namespace MudPlay.Services;
 // realm's own name, which a server sends over GMCP: it ranks below a name the user
 // gave and above the seed's. It is held apart from both layers and never saved, so
 // a realm's name is never taken for a user edit, and it goes with the session.
+// Below it ranks the board's published names (QuestNames.seed.json, keyed by the
+// set's Info "Custom" board name): Anomaly's quest book names the flags its game
+// data leaves as Paradigm's or as "QuestFlag224", so a quest reads by its realm's
+// name before a session has sent one, or offline.
 // The seed is never written. The mechanical data — ordered steps + stat bonuses —
 // is crawled from the active set's TBInfo elsewhere; this store owns only the
 // user/seed text layer.
@@ -41,12 +45,18 @@ public sealed class QuestStore
     private readonly SharedFileStamp _stamp = new();
     // Swapped whole, never changed in place, so a reader holds a consistent list.
     private IReadOnlyList<ServerQuestName> _server = Array.Empty<ServerQuestName>();
+    private IReadOnlyList<ServerQuestName> _board = Array.Empty<ServerQuestName>();
+    private readonly string _boardNamesPath;
 
     // The game-data set whose overlay is loaded, or null when none.
     public string? ActiveSet { get; private set; }
 
     // The connected realm's quest names; empty when it sends none.
     public IReadOnlyList<ServerQuestName> ServerNames => _server;
+
+    // The published names of the active set's board (QuestNames.seed.json), and the board.
+    public IReadOnlyList<ServerQuestName> BoardNames => _board;
+    public string? Board { get; private set; }
 
     // Raised after the overlay reloads (set change, a realm's old file taken in,
     // another client's save) or the realm's names change, so consumers re-resolve
@@ -58,12 +68,14 @@ public sealed class QuestStore
     // ProfileClosed. Without a ProfileService the overlay moves only on
     // OnActiveSetChanged. seedPath defaults to AppPaths.DefaultQuestDefsSeedFile.
     public QuestStore(ProfileService? profile = null, Func<string?>? activeSet = null,
-                      Func<string?>? activeRealmFolder = null, LogService? log = null, string? seedPath = null)
+                      Func<string?>? activeRealmFolder = null, LogService? log = null, string? seedPath = null,
+                      string? boardNamesPath = null)
     {
         _log = log;
         _activeSet = activeSet;
         _activeRealmFolder = activeRealmFolder;
         _seedPath = seedPath ?? AppPaths.DefaultQuestDefsSeedFile;
+        _boardNamesPath = boardNamesPath ?? AppPaths.BundledQuestNamesSeedFile;
         LoadInto(_seed, _seedPath, "seed");
         if (profile is not null)
         {
@@ -83,12 +95,35 @@ public sealed class QuestStore
     {
         _overlay.Clear();
         ActiveSet = string.IsNullOrWhiteSpace(setName) ? null : setName;
+        Board = GameDataRealm.BoardName(ActiveSet);
+        _board = LoadBoardNames(Board);
         if (ActiveSet is not null)
         {
             TakeInRealmFile(ActiveSet, realmFolder);
             Load();
         }
         Reloaded?.Invoke();
+    }
+
+    // The published quest names of the board the set was exported for; none for a
+    // board the file doesn't list.
+    private IReadOnlyList<ServerQuestName> LoadBoardNames(string? board)
+    {
+        if (board is null) return Array.Empty<ServerQuestName>();
+        Dictionary<string, List<ServerQuestName>>? byBoard;
+        try
+        {
+            byBoard = JsonStore.Load<Dictionary<string, List<ServerQuestName>>>(_boardNamesPath);
+        }
+        catch (Exception ex)
+        {
+            // A malformed bundled file leaves the quests on their other names.
+            _log?.Warn("Quests", $"Failed to load the boards' quest names '{_boardNamesPath}': {ex.Message}");
+            return Array.Empty<ServerQuestName>();
+        }
+        List<ServerQuestName>? names = byBoard?.FirstOrDefault(kv => string.Equals(kv.Key, board, StringComparison.OrdinalIgnoreCase)).Value;
+        if (names is { Count: > 0 }) _log?.Info("Quests", $"{board}'s published quest names: {names.Count} range(s)");
+        return names?.ToArray() ?? Array.Empty<ServerQuestName>();
     }
 
     // Re-read the overlay when another client on the set has saved it. Called on
@@ -170,18 +205,18 @@ public sealed class QuestStore
     }
 
     // The name a quest is shown under: the user's own, else the realm's, else the
-    // seed's unless the user cleared it; empty when none names it (the caller builds
+    // board's published one, else the seed's unless the user cleared it; empty when none names it (the caller builds
     // a title from the flag). startValue is the flag value the quest's stage starts
     // at (a band's CrawledQuest.StepRangeStart), which the realm's ranges are in; 0
     // for a quest that is the whole flag.
     public string DisplayName(int flag, int step, int startValue) =>
         UserName(flag, step) is { Length: > 0 } user ? user
-        : ServerName(flag, startValue) ?? ShownSeedName(flag, step);
+        : NameIn(_server, flag, startValue) ?? NameIn(_board, flag, startValue) ?? ShownSeedName(flag, step);
 
     // One name for the whole flag, when only the flag is known (the @quest reply):
     // a name the user gave any of its steps, else the realm's for the range the
     // character's flag value is in (its lowest range before a value is read), else
-    // the seed's. log is the character's quest log; its steps for the flag may be
+    // the board's published one the same way, else the seed's. log is the character's quest log; its steps for the flag may be
     // ones neither layer lists.
     public string FlagName(int flag, IEnumerable<QuestProgress> log)
     {
@@ -190,18 +225,20 @@ public sealed class QuestStore
         List<int> steps = StepsForFlag(flag).Concat(mine.Select(p => p.Step)).Distinct().ToList();
         int reached = mine.Select(p => p.FlagValue ?? 0).DefaultIfEmpty(0).Max();
         return steps.Select(s => UserName(flag, s)).FirstOrDefault(n => n.Length > 0)
-            ?? (reached > 0 ? ServerName(flag, reached) : null)
-            ?? ServerName(flag, 0)
+            ?? (reached > 0 ? NameIn(_server, flag, reached) : null)
+            ?? NameIn(_server, flag, 0)
+            ?? (reached > 0 ? NameIn(_board, flag, reached) : null)
+            ?? NameIn(_board, flag, 0)
             ?? steps.Select(s => ShownSeedName(flag, s)).FirstOrDefault(n => n.Length > 0)
             ?? string.Empty;
     }
 
-    // The realm's name for the range that holds value, or for a whole-flag lookup
-    // (value 0) the range starting lowest, whatever order the server listed them in.
-    private string? ServerName(int flag, int value)
+    // The name for the range that holds value, or for a whole-flag lookup (value 0)
+    // the range starting lowest, whatever order the names were listed in.
+    private static string? NameIn(IReadOnlyList<ServerQuestName> names, int flag, int value)
     {
         ServerQuestName? lowest = null;
-        foreach (ServerQuestName name in _server)
+        foreach (ServerQuestName name in names)
         {
             if (name.Flag != flag) continue;
             if (name.Covers(value)) return name.Name;
@@ -307,7 +344,8 @@ public sealed class QuestStore
 
     // Every named quest known as (flag, name) — the candidate set the @quest name
     // resolver matches against, in DisplayName's order: the user's names, the
-    // realm's, then the seed's for the quests the user didn't rename.
+    // realm's, the board's published ones, then the seed's for the quests the user
+    // didn't rename.
     public IEnumerable<(int Flag, string Name)> NamedQuests()
     {
         HashSet<(int Flag, int Step)> keys = new(_seed.Keys);
@@ -319,6 +357,7 @@ public sealed class QuestStore
             else if (ShownSeedName(k.Flag, k.Step) is { Length: > 0 } seed) seeded.Add((k.Flag, seed));
         }
         foreach (ServerQuestName name in _server) yield return (name.Flag, name.Name);
+        foreach (ServerQuestName name in _board) yield return (name.Flag, name.Name);
         foreach ((int Flag, string Name) seed in seeded) yield return seed;
     }
 

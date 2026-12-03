@@ -3310,6 +3310,11 @@ How to keep it current:
 - Checks: announces each quest whose level is crossed (multi-level, once); login dump only in the realm; the toggle suppresses without a backlog; the announcement line never says "Quest Quest" for a name that already ends in the word Quest (separate or run together), and keeps it for a name that only ends in the letters (`Conquest`, `Request`).
 - Why: report paradigm-20260909-172633; a name ending in Quest (Paradigm's `Volums Quest` flag, a realm's `1st Alignment Quest`) read `… Quest Quest` (user, 2026-10-30).
 
+### QuestBoardNamesTests.cs
+- Covers: Services/QuestStore (the board-names layer), Defaults/QuestNames.seed.json
+- Checks: a set whose Info names Anomaly reads its quests by Anomaly's published names, by the flag value each tier starts at, for its title, flag name and the @quest resolver; the realm's live names and the user's own rank above them; another board's set takes none; the shipped file, unpacked as the client unpacks it, loads and names Anomaly's quests.
+- Why: user, 2026-12-02 (name the quests Anomaly's game data leaves unnamed from its quest book).
+
 ### QuestCrawlerTests.cs
 - Covers: Game/Quests/QuestCrawler
 - Checks: quest discovery from giveability; level bands and tiers; class, race and alignment guards; rewards, keeper items, exp (a total past int's range, MudRev's 500,000,000 a step, is summed); value ladders; complete values; helper flags dropped; start locks are the flags every opening line fails on, never one the quest grants itself or only some opening lines check; a marker a quest sets and reads back is no quest, a quest gated on another one is, and the marker names its quest (StepFlags); a quest whose flag only marks it done (NagaQuest) awards no ability, its exp is the reward.

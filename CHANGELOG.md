@@ -1,5 +1,9 @@
 # Version history
 
+## 3.212.0
+
+- Anomaly's quests read by the names its quest book gives them, offline too (Corwick's Job, the alignment tiers)
+
 ## 3.211.0
 
 - Quest steps that need an alignment show the range they take, with its titles (alignment quests)

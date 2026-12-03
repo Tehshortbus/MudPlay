@@ -1,0 +1,436 @@
+{
+  "Anomaly": [
+    {
+      "Flag": 32,
+      "From": 0,
+      "To": null,
+      "Name": "Smash Quest"
+    },
+    {
+      "Flag": 50,
+      "From": 0,
+      "To": 1,
+      "Name": "Witchunter Magebane Quest"
+    },
+    {
+      "Flag": 57,
+      "From": 0,
+      "To": null,
+      "Name": "Gaunt One See Hidden Quest"
+    },
+    {
+      "Flag": 125,
+      "From": 0,
+      "To": null,
+      "Name": "Ice Sorceress"
+    },
+    {
+      "Flag": 126,
+      "From": 1,
+      "To": 5,
+      "Name": "1st Alignment Quest"
+    },
+    {
+      "Flag": 126,
+      "From": 6,
+      "To": 7,
+      "Name": "2nd Alignment Quest"
+    },
+    {
+      "Flag": 126,
+      "From": 8,
+      "To": 16,
+      "Name": "3rd Alignment Quest"
+    },
+    {
+      "Flag": 126,
+      "From": 17,
+      "To": 18,
+      "Name": "4th Alignment Quest"
+    },
+    {
+      "Flag": 126,
+      "From": 19,
+      "To": 30,
+      "Name": "5th Alignment Quest"
+    },
+    {
+      "Flag": 126,
+      "From": 31,
+      "To": 36,
+      "Name": "The Prison Seal"
+    },
+    {
+      "Flag": 126,
+      "From": 37,
+      "To": 40,
+      "Name": "Save the Lost City"
+    },
+    {
+      "Flag": 126,
+      "From": 41,
+      "To": 45,
+      "Name": "The Cinder Marshal, the Rift Keeper and Zanthus"
+    },
+    {
+      "Flag": 126,
+      "From": 46,
+      "To": 54,
+      "Name": "The Herald and the Warnings"
+    },
+    {
+      "Flag": 126,
+      "From": 55,
+      "To": null,
+      "Name": "The Avatar, the Fire and the Rescue"
+    },
+    {
+      "Flag": 127,
+      "From": 1,
+      "To": 6,
+      "Name": "1st Alignment Quest"
+    },
+    {
+      "Flag": 127,
+      "From": 7,
+      "To": 7,
+      "Name": "2nd Alignment Quest"
+    },
+    {
+      "Flag": 127,
+      "From": 8,
+      "To": 10,
+      "Name": "3rd Alignment Quest"
+    },
+    {
+      "Flag": 127,
+      "From": 11,
+      "To": 12,
+      "Name": "4th Alignment Quest"
+    },
+    {
+      "Flag": 127,
+      "From": 13,
+      "To": 30,
+      "Name": "5th Alignment Quest"
+    },
+    {
+      "Flag": 127,
+      "From": 31,
+      "To": 36,
+      "Name": "The Prison Seal"
+    },
+    {
+      "Flag": 127,
+      "From": 37,
+      "To": 40,
+      "Name": "Save the Lost City"
+    },
+    {
+      "Flag": 127,
+      "From": 41,
+      "To": 45,
+      "Name": "The Cinder Marshal, the Rift Keeper and Zanthus"
+    },
+    {
+      "Flag": 127,
+      "From": 46,
+      "To": 54,
+      "Name": "The Herald and the Warnings"
+    },
+    {
+      "Flag": 127,
+      "From": 55,
+      "To": null,
+      "Name": "The Avatar, the Fire and the Rescue"
+    },
+    {
+      "Flag": 128,
+      "From": 1,
+      "To": 2,
+      "Name": "1st Alignment Quest"
+    },
+    {
+      "Flag": 128,
+      "From": 3,
+      "To": 3,
+      "Name": "2nd Alignment Quest"
+    },
+    {
+      "Flag": 128,
+      "From": 4,
+      "To": 11,
+      "Name": "3rd Alignment Quest"
+    },
+    {
+      "Flag": 128,
+      "From": 12,
+      "To": 13,
+      "Name": "4th Alignment Quest"
+    },
+    {
+      "Flag": 128,
+      "From": 14,
+      "To": 30,
+      "Name": "5th Alignment Quest"
+    },
+    {
+      "Flag": 128,
+      "From": 31,
+      "To": 36,
+      "Name": "The Prison Seal"
+    },
+    {
+      "Flag": 128,
+      "From": 37,
+      "To": 40,
+      "Name": "Save the Lost City"
+    },
+    {
+      "Flag": 128,
+      "From": 41,
+      "To": 45,
+      "Name": "The Cinder Marshal, the Rift Keeper and Zanthus"
+    },
+    {
+      "Flag": 128,
+      "From": 46,
+      "To": 54,
+      "Name": "The Herald and the Warnings"
+    },
+    {
+      "Flag": 128,
+      "From": 55,
+      "To": null,
+      "Name": "The Avatar, the Fire and the Rescue"
+    },
+    {
+      "Flag": 129,
+      "From": 0,
+      "To": null,
+      "Name": "High Druid"
+    },
+    {
+      "Flag": 130,
+      "From": 0,
+      "To": null,
+      "Name": "Champion of Blood/Bishop's Quest"
+    },
+    {
+      "Flag": 131,
+      "From": 0,
+      "To": null,
+      "Name": "Adult Red Dragon Quest"
+    },
+    {
+      "Flag": 132,
+      "From": 0,
+      "To": null,
+      "Name": "Apparatus Quest"
+    },
+    {
+      "Flag": 133,
+      "From": 0,
+      "To": 8,
+      "Name": "Phoenix Feather Quest"
+    },
+    {
+      "Flag": 134,
+      "From": 0,
+      "To": null,
+      "Name": "Sunstone Wristband Quest"
+    },
+    {
+      "Flag": 152,
+      "From": 0,
+      "To": null,
+      "Name": "The Trial of the Ancient Fortress"
+    },
+    {
+      "Flag": 186,
+      "From": 0,
+      "To": null,
+      "Name": "Supernatural Stealth Quest"
+    },
+    {
+      "Flag": 187,
+      "From": 0,
+      "To": null,
+      "Name": "Meditate Quest"
+    },
+    {
+      "Flag": 189,
+      "From": 0,
+      "To": 1,
+      "Name": "Witchunter Badge 1"
+    },
+    {
+      "Flag": 189,
+      "From": 2,
+      "To": 2,
+      "Name": "Witchunter Badge 2"
+    },
+    {
+      "Flag": 189,
+      "From": 3,
+      "To": null,
+      "Name": "Witchunter Badge 3"
+    },
+    {
+      "Flag": 200,
+      "From": 0,
+      "To": null,
+      "Name": "The Archmage's Release"
+    },
+    {
+      "Flag": 201,
+      "From": 0,
+      "To": null,
+      "Name": "Ormund's Legacy"
+    },
+    {
+      "Flag": 202,
+      "From": 0,
+      "To": null,
+      "Name": "Cartographer's Quest"
+    },
+    {
+      "Flag": 203,
+      "From": 0,
+      "To": null,
+      "Name": "Loremaster's Quest"
+    },
+    {
+      "Flag": 206,
+      "From": 0,
+      "To": null,
+      "Name": "Grizzled Ranger Quest"
+    },
+    {
+      "Flag": 207,
+      "From": 0,
+      "To": null,
+      "Name": "Amazon Tracker's Quest"
+    },
+    {
+      "Flag": 208,
+      "From": 0,
+      "To": null,
+      "Name": "The Giantbreakers' Oath"
+    },
+    {
+      "Flag": 209,
+      "From": 0,
+      "To": null,
+      "Name": "The Giantbreakers' Last March"
+    },
+    {
+      "Flag": 210,
+      "From": 0,
+      "To": null,
+      "Name": "Corwick's Job"
+    },
+    {
+      "Flag": 213,
+      "From": 0,
+      "To": null,
+      "Name": "Emeric Songwright's Quest"
+    },
+    {
+      "Flag": 215,
+      "From": 0,
+      "To": null,
+      "Name": "Master Hisoka's Quest"
+    },
+    {
+      "Flag": 220,
+      "From": 0,
+      "To": null,
+      "Name": "Inquisitor Thorand's Quest"
+    },
+    {
+      "Flag": 221,
+      "From": 0,
+      "To": null,
+      "Name": "Grand Inquisitor Dulram's Quest"
+    },
+    {
+      "Flag": 223,
+      "From": 0,
+      "To": null,
+      "Name": "Madam Orlaith's Niece"
+    },
+    {
+      "Flag": 224,
+      "From": 0,
+      "To": null,
+      "Name": "Kotar: The Price of an Open Gate"
+    },
+    {
+      "Flag": 226,
+      "From": 0,
+      "To": null,
+      "Name": "The Price of Iron"
+    },
+    {
+      "Flag": 227,
+      "From": 0,
+      "To": null,
+      "Name": "The Last Drove"
+    },
+    {
+      "Flag": 228,
+      "From": 0,
+      "To": null,
+      "Name": "The Heart Pool"
+    },
+    {
+      "Flag": 229,
+      "From": 0,
+      "To": null,
+      "Name": "Bells Under the Tarn"
+    },
+    {
+      "Flag": 230,
+      "From": 0,
+      "To": null,
+      "Name": "The Ninth Barrow"
+    },
+    {
+      "Flag": 231,
+      "From": 0,
+      "To": null,
+      "Name": "Iron for the Wall"
+    },
+    {
+      "Flag": 232,
+      "From": 0,
+      "To": null,
+      "Name": "The Grounding"
+    },
+    {
+      "Flag": 233,
+      "From": 0,
+      "To": null,
+      "Name": "The Missing Wagon"
+    },
+    {
+      "Flag": 234,
+      "From": 0,
+      "To": null,
+      "Name": "The Registry's Ledger"
+    },
+    {
+      "Flag": 235,
+      "From": 0,
+      "To": null,
+      "Name": "A Roof for the Last Wagon"
+    },
+    {
+      "Flag": 236,
+      "From": 0,
+      "To": null,
+      "Name": "The Watch's Count"
+    }
+  ]
+}

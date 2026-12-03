@@ -428,6 +428,12 @@ public static class AppPaths
     public static string BundledQuestDefsSeedFile =>
         Path.Combine(BundledSeedsDir, "QuestDefs.seed.json");
 
+    // The quest names each board publishes, keyed by the board name a set's Info
+    // "Custom" field gives (Anomaly's quest book). Read-only, read where it is
+    // bundled.
+    public static string BundledQuestNamesSeedFile =>
+        Path.Combine(BundledSeedsDir, "QuestNames.seed.json");
+
     // Where the user's boss list used to live, per game-data set, before it moved
     // to the realm (RealmBossesFile). A realm with no list of its own takes a copy.
     public static string LegacySetBossesFile(string setName) =>

@@ -2132,6 +2132,14 @@ public static class BugReportBuilder
           .Append(profile.QuestTicksPredateKillSteps ? "; ticks predate the kill lines" : string.Empty)
           .Append(")\n");
 
+        // Where quest names come from besides the user's own: the realm's live list, and
+        // the published one of the board the game data was exported for.
+        sb.Append("- **Quest names**: realm (GMCP) ")
+          .Append(svc.Quests.ServerNames.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
+          .Append(" range(s); board ").Append(svc.Quests.Board ?? "(none)").Append(", ")
+          .Append(svc.Quests.BoardNames.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
+          .Append(" published range(s)\n");
+
         // Count only — the Players Seen log can hold many rows; a count tells an
         // "empty / not recording" report apart from a working one without bloating
         // the capture with the whole roster.
