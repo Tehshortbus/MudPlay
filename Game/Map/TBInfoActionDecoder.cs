@@ -274,6 +274,10 @@ public static class TBInfoActionDecoder
                 {
                     Emit("Clear all items from room", depth);
                 }
+                else
+                {
+                    Emit(tok.Trim(), depth);
+                }
             }
             else if (Contains(tok, "ability ") && !Contains(tok, "testability"))
             {
@@ -285,6 +289,13 @@ public static class TBInfoActionDecoder
                     Emit(prefix.Length > 0
                         ? $"Ability, {prefix}: {ability} ({tok.Trim()})"
                         : $"Ability: {ability} ({tok.Trim()})", depth);
+                }
+                else
+                {
+                    // No ability number to name: `goodability -51 3154` (an alignment
+                    // gate on the pledge lines, which reads 0 at the minus sign) is
+                    // shown as written rather than dropped.
+                    Emit(tok.Trim(), depth);
                 }
             }
             else if (Contains(tok, "class "))

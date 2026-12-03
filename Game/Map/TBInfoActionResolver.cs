@@ -354,7 +354,9 @@ public static class TBInfoActionResolver
         else if (StartsWithWord(directive, "giveability")
               || StartsWithWord(directive, "addability")) found = RoomEffectKind.GrantAbility;
         else if (StartsWithWord(directive, "roomitem")) found = RoomEffectKind.PlaceRoomItem;
-        else if (StartsWithWord(directive, "takeitem")) found = RoomEffectKind.TakeItem;
+        // Anomaly writes a quantity as one `takeitems <item> <count>` where Stock repeats
+        // `takeitem`; either reads as the item the command takes.
+        else if (StartsWithWord(directive, "takeitem") || StartsWithWord(directive, "takeitems")) found = RoomEffectKind.TakeItem;
         else if (StartsWithWord(directive, "cast") && FirstArg(directive) > 0) found = RoomEffectKind.CastSpell;
         else return;
 

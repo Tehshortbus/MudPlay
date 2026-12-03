@@ -1714,8 +1714,8 @@ How to keep it current:
 
 ### GreetTeleportResolverTests.cs
 - Covers: Game/Map/GreetTeleportResolver
-- Checks: ungated/class/minlevel teleport topics surfaced; alignment/ability-gated skipped; class-branch tables bound right; paid fares.
-- Why: issue #455, report stock-20260907-175035 (bard-only transport mis-gated).
+- Checks: ungated/class/minlevel teleport topics surfaced; alignment/ability-gated skipped; class-branch tables bound right; paid fares; a flight behind Anomaly's `monsteralive` lines is no sure hop, a teleport behind `monsterdead` or `goodability` is gated, and the same flight with no such line ahead routes with its fare.
+- Why: issue #455, report stock-20260907-175035 (bard-only transport mis-gated); Anomaly's griffon flight routed as a sure trip while a dragon alive diverts it (user, 2026-12-03).
 
 ### GroundItemTrackerTests.cs
 - Covers: Game/Inventory/GroundItemTracker
@@ -3407,8 +3407,8 @@ How to keep it current:
 
 ### QuestTextFormatterTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter
-- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an Anomaly monster's own script other than its dialogue drafts as its kill, and a guide naming a kill's drop has it marked as given; a kill target a room command summons, through another monster's script too, leads with that command; a step's alignment guard is marked with its evil-point range and the titles both realms agree it covers, and a guide line matching the step takes it; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's.
-- Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign; item chips open the item's record).
+- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an Anomaly monster's own script other than its dialogue drafts as its kill, and a guide naming a kill's drop has it marked as given; a kill target a room command summons, through another monster's script too, leads with that command; a step's alignment guard is marked with its evil-point range and the titles both realms agree it covers, and a guide line matching the step takes it; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's; a pledge's `goodability -51` guard carries its range off Stock and none on Stock.
+- Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign; item chips open the item's record); Anomaly's pledge-good steps showed no alignment range (2026-12-03 audit).
 
 ### QuestTickMigrationTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTickMigration, QuestTextFormatter.CheckboxMoves, QuestStepGraph's ask read straight off an NPC's keyword block
@@ -4307,13 +4307,13 @@ How to keep it current:
 
 ### TBInfoActionDecoderTests.cs
 - Covers: Game/Map/TBInfoActionDecoder
-- Checks: decoding of greet text blocks: synonyms grouped with OR, following LinkTo, the directive table (item/addexp/cast/cost/teleport), random-table percentages, and checkspell recursion with loop detection.
-- Why: monster greet info shown in Game Data.
+- Checks: decoding of greet text blocks: synonyms grouped with OR, following LinkTo, the directive table (item/addexp/cast/cost/teleport), random-table percentages, and checkspell recursion with loop detection; an ability step with no ability number (`goodability -51 3154`) is shown as written.
+- Why: monster greet info shown in Game Data; the greet popup dropped Anomaly's pledge guard (2026-12-03 audit).
 
 ### TBInfoActionResolverTests.cs
 - Covers: Game/Map/TBInfoActionResolver
-- Checks: room-action keywords (mine/gather) vs remoteaction keywords; command requirements (one price, tiered bribe, fare plus minimum level, minimum level alone); detection of commands that need an empty room.
-- Why: room tooltips and refusal reasons.
+- Checks: room-action keywords (mine/gather) vs remoteaction keywords; command requirements (one price, tiered bribe, fare plus minimum level, minimum level alone); detection of commands that need an empty room; a take-only command reads repeated `takeitem` and Anomaly's `takeitems` alike as the item it takes.
+- Why: room tooltips and refusal reasons; Anomaly's counted take (2026-12-03 audit).
 
 ### TBInfoCastTeleportResolverTests.cs
 - Covers: Game/Map/TBInfoCastTeleportResolver

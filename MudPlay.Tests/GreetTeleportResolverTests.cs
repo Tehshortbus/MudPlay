@@ -221,4 +221,36 @@ public sealed class GreetTeleportResolverTests : IDisposable
         Assert.Equal(new RoomKey(1, 140), teleports[1].Destination);
         Assert.Equal(string.Empty, teleports[1].CostText);
     }
+
+    // Anomaly's griffon flights (user, 2026-12-03): while any of the named dragons is
+    // alive anywhere in the game, the `monsteralive` line ahead of the flight runs
+    // instead, charging the fare and dropping the rider at random. The flight is no sure
+    // hop, so it isn't offered to the route planner. With no such line ahead the same
+    // flight routes, and a gate further down doesn't touch a teleport above it.
+    [Fact]
+    public void Resolve_AFlightBehindMonsterAliveLines_IsNotASureHop()
+    {
+        TBInfoStore store = NewStore("""
+            [
+              { "Number": 12077, "LinkTo": 0,
+                "Action": "fly fellgate:12294\nfly plain:12295\nfly guarded:12296\nchallenge:12297\n", "Called From": "Monster #3429" },
+              { "Number": 12294, "LinkTo": 0,
+                "Action": "monsteralive 185:price 5000000:text 12236:delay 1:random 12069\nmonsteralive 394:price 5000000:random 12069\nprice 5000000 12862:text 12293:delay 3:teleport 2 138\n",
+                "Called From": "Textblock #12077" },
+              { "Number": 12295, "LinkTo": 0,
+                "Action": "price 5000000 12862:text 12293:teleport 2 138\nmonsterdead 3424 12863:teleport 9 9\n",
+                "Called From": "Textblock #12077" },
+              { "Number": 12296, "LinkTo": 0,
+                "Action": "goodability -51 3154:teleport 3 3\n", "Called From": "Textblock #12077" },
+              { "Number": 12297, "LinkTo": 0,
+                "Action": "monsterdead 3424 12863:teleport 4 4\n", "Called From": "Textblock #12077" }
+            ]
+            """);
+
+        GreetTeleportResolver.GreetTeleport only = Assert.Single(
+            GreetTeleportResolver.Resolve(store, greetNumber: 12077, monsterName: "Eyrie-master Bryn"));
+        Assert.Equal("ask Eyrie-master Bryn fly plain", only.Command);
+        Assert.Equal(new RoomKey(138, 2), only.Destination);
+        Assert.Equal(5_000_000, only.FareCopper);
+    }
 }

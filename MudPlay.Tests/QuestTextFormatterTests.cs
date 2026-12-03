@@ -659,4 +659,29 @@ public sealed class QuestTextFormatterTests
         Assert.Equal("[] (1/1) `pray` (alignment -51 or less: Good or better)\n[] (1/1) `nod`",
             QuestTextFormatter.WithDraftNotes(cache, q, "[] (1/1) `pray`\n[] (1/1) `nod`"));
     }
+
+    // Anomaly's pledge lines guard with `goodability -51` where Paradigm writes
+    // `goodaligned -51`; Anomaly enforces it (user, 2026-12-03: you must be Good to
+    // pledge good), so off Stock the step carries the same range. Stock's engine
+    // doesn't know the word and passes over it, so there the step has none.
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(1, false)]
+    public void APledgesGoodabilityGuard_IsItsRange_OffStock(int legit, bool ranged)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-questtext-tests-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "alpha");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "Info.json"), $$"""[ { "Custom": "Anomaly", "Legit": {{legit}} } ]""");
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 4355, "Called From": "Room 1/163",
+                "Action": "pledge good:checkability 127 7:testability 127 7:takeitem 645 3401:goodability -51 3154:removeability 127:giveability 126 6:giveitem 642:message 3047" } ]
+            """);
+        GameDataCache cache = new(root);
+        cache.SwitchSet("alpha");
+        CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 126);
+
+        string pledge = Assert.Single(QuestTextFormatter.StepLines(cache, q), l => l.Contains("`pledge good`", StringComparison.Ordinal));
+        Assert.Equal(ranged, pledge.Contains("(alignment -51 or less: Good or better)", StringComparison.Ordinal));
+    }
 }
