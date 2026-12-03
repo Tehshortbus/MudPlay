@@ -114,7 +114,7 @@ public static class QuestKeyHuntPlanner
         {
             if (stands.Exists(l => l.Room == room) || beyond.Exists(b => b.Room == room)) return;
             if (reach.TryGetValue(room, out int steps))
-                stands.Add(new QuestHuntLair(room, 1, percent / 100.0, steps) { Placed = true, Summon = summon });
+                stands.Add(new QuestHuntLair(room, 1, percent / 100.0, steps) { Placed = true, Summon = summon, DropPercent = percent });
             else beyond.Add((room, percent));
         }
         foreach (MonsterDropIndex.MonsterDrop dropper in droppers)
@@ -137,20 +137,21 @@ public static class QuestKeyHuntPlanner
         };
     }
 
-    // Every lair that lists one of the droppers, with its slots and how many of them it
-    // holds when full, on average.
-    private static IEnumerable<(RoomKey Room, int Slots, double Droppers)> LairsOf(
+    // Every lair that lists one of the droppers, with its slots, how many of them it
+    // holds when full, on average, and the best chance of the item among those it lists.
+    private static IEnumerable<(RoomKey Room, int Slots, double Droppers, int Percent)> LairsOf(
         IReadOnlyList<MonsterDropIndex.MonsterDrop> droppers, MonsterDropIndex drops, Func<RoomKey, Room?> roomOf)
     {
-        HashSet<int> dropperIds = droppers.Select(d => d.MonsterId).ToHashSet();
+        Dictionary<int, int> percentOf = droppers.GroupBy(d => d.MonsterId).ToDictionary(g => g.Key, g => g.Max(d => d.DropPercent));
         HashSet<RoomKey> seen = new();
         foreach (MonsterDropIndex.MonsterDrop dropper in droppers)
             foreach (RoomKey key in drops.SpawnRoomsOf(dropper.MonsterId))
             {
                 if (!seen.Add(key) || roomOf(key) is not { HasLair: true } room) continue;
                 RoomTooltipBuilder.ParseLairTag(room.RawLairTag!, out int? max, out IReadOnlyList<int> listed);
-                int here = listed.Count(dropperIds.Contains);
-                if (max is > 0 && here > 0) yield return (key, max.Value, max.Value * (double)here / listed.Count);
+                List<int> here = listed.Where(percentOf.ContainsKey).ToList();
+                if (max is > 0 && here.Count > 0)
+                    yield return (key, max.Value, max.Value * (double)here.Count / listed.Count, here.Max(id => percentOf[id]));
             }
     }
 
@@ -166,9 +167,9 @@ public static class QuestKeyHuntPlanner
             : reach;
 
         List<QuestHuntLair> lairs = new();
-        foreach ((RoomKey key, int slots, double holds) in LairsOf(droppers, drops, roomOf))
+        foreach ((RoomKey key, int slots, double holds, int percent) in LairsOf(droppers, drops, roomOf))
             if (reach.ContainsKey(key) && rank.TryGetValue(key, out int steps))
-                lairs.Add(new QuestHuntLair(key, slots, holds, steps));
+                lairs.Add(new QuestHuntLair(key, slots, holds, steps) { DropPercent = percent });
 
         lairs.Sort(static (a, b) =>
         {

@@ -34,6 +34,13 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // line that may be an earlier step in the guide's own words. It is also done when the
 // flag reaches the next step the guide names. A line after the last one named is never
 // proven.
+//
+// Such a line often gets what opens the way to a step, which the quest's own lines never
+// mention: "kill dark bishop (cross key)", "`put keys in slot` (dark temple key)",
+// "obtain darkwood ring{s}". It names an item of the game data in one of two ways (a
+// bracket that holds nothing but item names, or an acquiring verb in a line with no
+// command), and is done while the pack holds that item, or holds what a hand-over made
+// of it: the Dark Temple's device takes the three keys for its one.
 internal sealed partial class QuestChecklistProofs
 {
     // What a checkbox line stands for: a drafted line, or, with Want at 0 or more, the
@@ -46,10 +53,18 @@ internal sealed partial class QuestChecklistProofs
     // A checkbox line: what it stands for, and for one that stands for nothing the next
     // line down that does (Next) and the give-step of the next one down that names a step
     // that moves the flag (Step); null when none follows.
-    private readonly record struct Proof(IReadOnlyList<Claim> Claims, int? Next, int? Step);
+    //
+    // Brings is what a line with no claim gets that the draft doesn't know: each item and
+    // how many (WayItems).
+    private readonly record struct Proof(IReadOnlyList<Claim> Claims, int? Next, int? Step, IReadOnlyList<(int Item, int Count)> Brings);
+
+    private static readonly IReadOnlyList<(int Item, int Count)> BringsNothing = Array.Empty<(int, int)>();
 
     private readonly IReadOnlyList<QuestDraftLine> _draft;
     private readonly List<Proof> _lines = new();
+    // An item a line brings → the items a line of the same guide brings that a hand-over
+    // makes of it.
+    private readonly Dictionary<int, List<int>> _madeInto = new();
 
     private QuestChecklistProofs(IReadOnlyList<QuestDraftLine> draft) => _draft = draft;
 
@@ -61,12 +76,18 @@ internal sealed partial class QuestChecklistProofs
     {
         ArgumentNullException.ThrowIfNull(draft);
         var proofs = new QuestChecklistProofs(draft);
-        for (int i = 0; i < draft.Count; i++) proofs._lines.Add(new Proof(new[] { new Claim(i, -1) }, null, null));
+        for (int i = 0; i < draft.Count; i++) proofs._lines.Add(new Proof(new[] { new Claim(i, -1) }, null, null, BringsNothing));
         return proofs;
     }
 
-    // A written checklist over the draft its quest would get.
-    public static QuestChecklistProofs OfWritten(string written, IReadOnlyList<QuestDraftLine> draft)
+    // The checkbox lines that get something the draft doesn't know (Proof.Brings).
+    public IReadOnlyList<int> WayLines => Enumerable.Range(0, _lines.Count).Where(i => _lines[i].Brings.Count > 0).ToList();
+
+    // A written checklist over the draft its quest would get. itemNamed gives the game
+    // data's item of a name, and takenFor the items a hand-over that gives an item takes
+    // for it; without them no line is read for an item the draft doesn't know.
+    public static QuestChecklistProofs OfWritten(string written, IReadOnlyList<QuestDraftLine> draft,
+        Func<string, int?>? itemNamed = null, Func<int, IReadOnlyCollection<int>>? takenFor = null)
     {
         ArgumentNullException.ThrowIfNull(written);
         ArgumentNullException.ThrowIfNull(draft);
@@ -124,7 +145,8 @@ internal sealed partial class QuestChecklistProofs
                 used[key] = draft[claim.Line].Order;
                 if (!claims.Contains(claim)) claims.Add(claim);
             }
-            proofs._lines.Add(new Proof(claims, null, null));
+            proofs._lines.Add(new Proof(claims, null, null,
+                claims.Count == 0 && itemNamed is not null ? WayItems(text, quoted.Count > 0, itemNamed) : BringsNothing));
             // A line that names two steps has got as far as the later one.
             int? step = claims.Where(c => c.Want < 0 && draft[c.Line].Fetches.Count == 0).Select(c => (int?)draft[c.Line].Order).Max();
             steps.Add(step);
@@ -136,14 +158,71 @@ internal sealed partial class QuestChecklistProofs
         {
             if (proofs._lines[i].Claims.Count == 0)
             {
-                proofs._lines[i] = new Proof(proofs._lines[i].Claims, next, nextStep);
+                proofs._lines[i] = proofs._lines[i] with { Next = next, Step = nextStep };
                 continue;
             }
             next = i;
             if (steps[i] is int step) nextStep = step;
         }
+
+        if (takenFor is not null)
+        {
+            HashSet<int> brought = proofs._lines.SelectMany(l => l.Brings).Select(b => b.Item).ToHashSet();
+            foreach (int made in brought)
+                foreach (int taken in takenFor(made).Where(t => t != made && brought.Contains(t)))
+                {
+                    if (!proofs._madeInto.TryGetValue(taken, out List<int>? into)) proofs._madeInto[taken] = into = new List<int>();
+                    if (!into.Contains(made)) into.Add(made);
+                }
+        }
         return proofs;
     }
+
+    // What a line with no claim gets, by the game data's own item names. A bracket that
+    // holds nothing but item names says what the line yields ("(cross key)", "(get jade
+    // amulet, black potion)"); one that holds anything else is a note ("(if alive)",
+    // "(must have all 3 keys)"). A line with no command may also say it with a verb
+    // ("obtain darkwood ring{s}", "collect 50 black diamonds"). A command's own words
+    // name nothing: `use dark temple key e` is not done by holding the key.
+    private static IReadOnlyList<(int Item, int Count)> WayItems(string text, bool hasCommand, Func<string, int?> itemNamed)
+    {
+        var brings = new List<(int Item, int Count)>();
+        void Bring(int item, int count)
+        {
+            if (!brings.Exists(b => b.Item == item)) brings.Add((item, count));
+        }
+        string prose = Quoted().Replace(text, " ");
+        foreach (Match bracket in Bracket().Matches(prose))
+        {
+            string inside = Squeeze(bracket.Groups["in"].Value);
+            if (inside.StartsWith("get ", StringComparison.OrdinalIgnoreCase)) inside = inside[4..];
+            List<int?> items = ListJoin().Split(inside).Select(Squeeze).Where(part => part.Length > 0)
+                .Select(part => ItemOfName(part, itemNamed)).ToList();
+            if (items.Count > 0 && items.All(i => i is not null))
+                foreach (int? item in items) Bring(item!.Value, 1);
+        }
+        if (hasCommand) return brings;
+        foreach (Match got in Acquire().Matches(Bracket().Replace(prose, " ")))
+        {
+            string[] words = Word().Matches(got.Groups["what"].Value).Select(m => m.Value).ToArray();
+            for (int n = Math.Min(MaxItemWords, words.Length); n >= 1; n--)
+            {
+                if (ItemOfName(string.Join(' ', words, 0, n), itemNamed) is not int item) continue;
+                Bring(item, got.Groups["count"].Success
+                    && int.TryParse(got.Groups["count"].Value, System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out int count) && count > 0 ? count : 1);
+                break;
+            }
+        }
+        return brings;
+    }
+
+    private const int MaxItemWords = 5;
+
+    // The item of a name as a guide writes it: the name itself, or its plural.
+    private static int? ItemOfName(string name, Func<string, int?> itemNamed) =>
+        name.Length == 0 || name.All(char.IsDigit) ? null
+            : itemNamed(name) ?? (name.Length > 1 && name[^1] is 's' or 'S' ? itemNamed(name[..^1]) : null);
 
     // The checkbox lines proven done with the flag at flagValue (0: read, the quest not
     // begun, which proves no step) and, when the pack is known, held saying how many of
@@ -159,7 +238,8 @@ internal sealed partial class QuestChecklistProofs
             bool done = line.Claims.Count > 0
                 ? line.Claims.All(c => Stands(c, flagValue, held, fetched))
                 : (line.Next is int next && proven.Contains(next) && _lines[next].Claims.All(c => InTurn(c, flagValue)))
-                    || (line.Step is int step && flagValue > 0 && step <= flagValue);
+                    || (line.Step is int step && flagValue > 0 && step <= flagValue)
+                    || (line.Brings.Count > 0 && held is not null && line.Brings.All(b => Got(b.Item, b.Count, held, 0)));
             if (done) proven.Add(i);
         }
         return proven;
@@ -172,6 +252,12 @@ internal sealed partial class QuestChecklistProofs
         if (held is null) return false;
         return claim.Want >= 0 ? Holds(line.Needs[claim.Want], held) : Fetched(claim.Line, held, fetched);
     }
+
+    // What a line brings is in the pack, or what a hand-over made of it is: got, and
+    // spent on the way.
+    private bool Got(int item, int count, Func<int, int> held, int depth) =>
+        held(item) >= count
+        || (depth < 3 && _madeInto.TryGetValue(item, out List<int>? into) && into.Exists(made => Got(made, 1, held, depth + 1)));
 
     // Whether every step before the one a line stands for is done.
     private bool InTurn(Claim claim, int flag) => !_draft.Any(l => l.Order < _draft[claim.Line].Order && l.Order > flag);
@@ -240,4 +326,21 @@ internal sealed partial class QuestChecklistProofs
 
     [GeneratedRegex(@"\bkill\b", RegexOptions.IgnoreCase)]
     private static partial Regex KillWord();
+
+    [GeneratedRegex(@"`[^`]*`")]
+    private static partial Regex Quoted();
+
+    [GeneratedRegex(@"\((?<in>[^()]*)\)")]
+    private static partial Regex Bracket();
+
+    [GeneratedRegex(@"\s*,\s*|\s+and\s+", RegexOptions.IgnoreCase)]
+    private static partial Regex ListJoin();
+
+    // "obtain darkwood ring", "Collect 50 black diamonds", "buy a waterskin".
+    [GeneratedRegex(@"\b(?:obtain|collect|gather|get|buy|purchase|acquire|grab|bring|find|farm|loot)\s+(?:(?:(?<count>\d+)|an?|the|some)\s+)?(?<what>[A-Za-z][^,;.(){}`]*)",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex Acquire();
+
+    [GeneratedRegex(@"[A-Za-z0-9'\-]+")]
+    private static partial Regex Word();
 }

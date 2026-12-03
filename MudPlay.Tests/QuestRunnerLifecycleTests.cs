@@ -155,6 +155,142 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Null(_w.Walker.Destination);
     }
 
+    // ----- A walk the walker makes in legs ---------------------------------------------
+
+    // The walker fetches some things a route needs by itself: it walks to the giver or
+    // the summoning room first (a side trip), then on. Each leg starts and arrives on
+    // its own; the side trip's arrival is not the end of the run's walk.
+    [Fact]
+    public async Task AWalkersSideTripArriving_IsNotTheEndOfTheRunsWalk()
+    {
+        _w.Present.Add(Annora);
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(Hall, _w.Walker.Destination);
+
+        // As the client's path-item routers do it: a silent leg of the journey standing.
+        _w.Walker.WalkTo(Lair, supersedeSilently: true);
+        _w.WalkThere();
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Null(_w.Status.Reason);
+        Assert.Equal(Hall, _w.Walker.Journey?.Destination);
+        _w.Wait(_w.Runner.WalkIdleWindow + _w.Runner.WalkIdleWindow);   // at the giver, the hand-over taking its time
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.Walker.WalkTo(Hall, supersedeSilently: true);
+        _w.WalkThere();
+
+        Assert.Equal(new[] { "ask annora quest" }, _w.Sent);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+    }
+
+    // Stop during a side trip stops the walker: the leg is the run's walk as much as the
+    // leg on would be.
+    [Fact]
+    public async Task Stop_DuringAWalkersSideTrip_StopsThatWalkToo()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.Walker.WalkTo(Lair, supersedeSilently: true);
+        Assert.Equal(Lair, _w.Walker.Destination);
+
+        _w.Runner.Stop();
+
+        Assert.Null(_w.Walker.Destination);
+        Assert.Null(_w.Walker.Journey);
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+    }
+
+    // A side trip can end the whole journey with no event a run could go by (the giver
+    // hands nothing over and the router lets the trip go). The walker then stands idle
+    // with no journey: after a moment the run takes its walk up again itself.
+    [Fact]
+    public async Task AWalkTheWalkerLetsGoWithoutAWord_IsTakenUpAgainAfterAMoment()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.Walker.WalkTo(Lair, supersedeSilently: true);
+        _w.WalkThere();
+        _w.Walker.EndJourney();
+
+        _w.Wait(Poll);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Null(_w.Walker.Destination);
+        for (int tick = 0; tick < 10; tick++) _w.Wait(Poll);          // the idle window
+        _w.Wait(_w.Runner.WalkRetryWait);
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(Hall, _w.Walker.Destination);
+        Assert.Contains(_w.Log.Snapshot(), e => e.Message.StartsWith(
+            "The walk to 1/2 was given up part-way (the walker let it go without a word): trying again", StringComparison.Ordinal));
+    }
+
+    // A sell trip or a flee stops the walk and says it is coming back: the run waits, and
+    // goes on when the errand takes the walk up again.
+    [Fact]
+    public async Task AWalkStoppedForAnErrandThatTakesItUpAgain_IsWaitedFor()
+    {
+        _w.Present.Add(Annora);
+        await _w.Runner.StartAsync(RingFlag, 0);
+        Assert.Equal(Hall, _w.Walker.Destination);
+        WalkJourney journey = _w.Walker.Journey!;
+
+        _w.MovementBusy = "an errand (deposit or sell trip)";
+        _w.Walker.Stop("sell trip", willResume: true);
+        for (int tick = 0; tick < 30; tick++) _w.Wait(Poll);          // a minute of errand
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.MovementBusy = null;
+        Assert.True(_w.Walker.ResumeJourney(journey));
+        _w.WalkThere();
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(new[] { "ask annora quest" }, _w.Sent);
+    }
+
+    // The character is on an errand of the client's when the run comes to walk: it waits
+    // for the errand to be over, then walks from wherever that left it.
+    [Fact]
+    public async Task AWalkThatComesDueDuringAnErrand_WaitsForIt_ThenSetsOff()
+    {
+        _w.Present.Add(Annora);
+        _w.Respond["ask annora quest"] = () =>
+        {
+            _w.ServerFlags[RingFlag] = 1;
+            _w.MovementBusy = "an errand (deposit or sell trip)";    // a sell trip starts as she answers
+        };
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Equal("waiting: movement belongs to an errand (deposit or sell trip)", _w.Status.Action);
+
+        _w.MovementBusy = null;
+        _w.Wait(Poll);
+        Assert.Equal(LeverRoom, _w.Walker.Destination);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+    }
+
+    [Fact]
+    public async Task MovementThatStaysSomethingElses_PausesTheRunAfterItsWindow()
+    {
+        _w.Present.Add(Annora);
+        _w.Respond["ask annora quest"] = () =>
+        {
+            _w.ServerFlags[RingFlag] = 1;
+            _w.MovementBusy = "Auto-Lair";
+        };
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        for (int tick = 0; tick < 200 && _w.Status.State == QuestRunState.Running; tick++) _w.Wait(Poll);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("movement belongs to Auto-Lair", _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+    }
+
     [Fact]
     public async Task WithTheKeyHeld_TheRunWalksThroughTheDoor()
     {
@@ -667,7 +803,8 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
 
     // The combat engine can kill the monster as the character walks into its room, before
     // the fight is the run's to start: nobody is there and what the death handed over is
-    // in the pack, unannounced. A fresh pack is read before the run calls him missing.
+    // in the pack, unannounced (a client whose pack the server doesn't send). A fresh pack
+    // is read at once, before the run waits for him or calls him missing.
     [Fact]
     public async Task AKillForItemsThatHappenedOnTheWayIn_IsSeenInAFreshPack_AndTheRunGoesOn()
     {
@@ -675,7 +812,7 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.Present.Remove(Markus);
         await _w.Runner.StartAsync(MarkusFlag, 0);
         _w.WalkThere();
-        WaitForThePackToBeAskedFor();
+        Assert.Equal(1, _w.InventoryRefreshes);
         _w.Carry("severed head", "locked box");
 
         Assert.Equal(QuestRunState.Running, _w.Status.State);
@@ -683,11 +820,27 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Empty(_w.Engaged);
     }
 
-    // The wait for an absent monster runs out a poll at a time, and then a fresh `i` is asked for.
-    private void WaitForThePackToBeAskedFor()
+    // The same kill where the server sends the pack as it changes (Anomaly's item
+    // package): the head and the box are in the pack the client holds before the walk
+    // into his room is over for the run. His line stops at a head already carried, and
+    // that is no reason the run can't have the head it is carrying: the fetch is over.
+    [Fact]
+    public async Task AKillForItemsWhoseItemsAreInThePackBeforeTheWalkIsOver_IsNoPause_AndTheRunGoesOn()
     {
-        for (int polls = 0; polls < 20 && _w.InventoryRefreshes == 0; polls++) _w.Wait(Poll);
-        Assert.Equal(1, _w.InventoryRefreshes);
+        ServerPlaysMarkus();
+        await _w.Runner.StartAsync(MarkusFlag, 0);
+        Assert.Equal(Quarters, _w.Walker.Destination);
+
+        _w.Carry("severed head", "locked box");               // he died to the combat engine as the character walked in
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Null(_w.Status.Reason);
+        Assert.Contains(_w.Log.Snapshot(), e => e.Message
+            == "Got severed head: commander markus died before the fight was the run's to start, and severed head is in the pack.");
+        Assert.Equal(new[] { "present proof" }, _w.Sent);
+        Assert.Empty(_w.Engaged);
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 
     [Fact]
@@ -697,7 +850,11 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.Present.Remove(Markus);
         await _w.Runner.StartAsync(MarkusFlag, 0);
         _w.WalkThere();
-        WaitForThePackToBeAskedFor();
+        Assert.Equal(1, _w.InventoryRefreshes);
+        _w.Carry();
+        // He doesn't show: the wait runs out a poll at a time, and a fresh `i` is asked for once more.
+        for (int polls = 0; polls < 20 && _w.InventoryRefreshes == 1; polls++) _w.Wait(Poll);
+        Assert.Equal(2, _w.InventoryRefreshes);
         _w.Carry();
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);

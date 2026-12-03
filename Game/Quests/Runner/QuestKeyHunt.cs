@@ -38,4 +38,9 @@ public sealed record QuestKeyHunt(
     public double DroppersARound => Lairs.Sum(l => l.Droppers);
 
     public int BestDropPercent => Droppers.Count == 0 ? 0 : Droppers.Max(d => d.DropPercent);
+
+    // The best chance among the droppers the ground itself holds: the darkwood ring falls
+    // from the high druid at 25%, but he stands past the arch the ring opens, and the
+    // dark druids of the grove drop it at 5%.
+    public int GroundDropPercent => Lairs.Where(l => l.DropPercent > 0).Select(l => l.DropPercent).DefaultIfEmpty(BestDropPercent).Max();
 }

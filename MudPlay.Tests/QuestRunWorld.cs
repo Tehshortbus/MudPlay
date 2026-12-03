@@ -154,6 +154,7 @@ internal sealed class QuestRunWorld : IDisposable
     public const int MistFlag = 926;
     public const int PantryFlag = 927;
     public const int PostFlag = 928;
+    public const int FangFlag = 929;
     public const int Husk = 19;
     public const int Wraith = 20;
     public const int BogMist = 21;
@@ -198,6 +199,11 @@ internal sealed class QuestRunWorld : IDisposable
     public static readonly RoomKey Barrow = new(1, 32);
     public static readonly RoomKey Mire = new(1, 33);
     public static readonly RoomKey Pantry = new(1, 34);
+    public static readonly RoomKey ReedBed = new(1, 35);
+    public const int MarshAdder = 22;
+    public const int AdderFang = 324;
+    public const int SewerRat = 17;
+    public const int RatTail = 319;
 
     private const string Rooms = """
         [
@@ -243,7 +249,9 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 20, "Name": "Chapel", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 13,
             "N": "0", "S": "1/2", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 21, "Name": "Den", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 14,
-            "N": "1/31 (Item: 320)", "S": "0", "E": "1/8", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/31 (Item: 320)", "S": "0", "E": "1/8", "W": "1/35", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 35, "Name": "Reed Bed", "Light": 0, "Shop": 0, "Lair": "(Max 2): 22,[4-1-1-2]", "Delay": 2, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/21", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 31, "Name": "Watch Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "1/21", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 24, "Name": "Cellar", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
@@ -288,7 +296,9 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 18, "Name": "sentry", "DeathSpell": 0, "DropItem-0": 320, "DropItem%-0": 100, "Summoned By": "Room 1/17" },
           { "Number": 19, "Name": "husk", "DeathSpell": 60, "Summoned By": "Room 1/32" },
           { "Number": 20, "Name": "wraith", "DeathSpell": 0, "DropItem-0": 321, "DropItem%-0": 100, "Summoned By": "Spell #60" },
-          { "Number": 21, "Name": "bog mist", "DeathSpell": 61, "Summoned By": "Textblock #7401" } ]
+          { "Number": 21, "Name": "bog mist", "DeathSpell": 61, "Summoned By": "Textblock #7401" },
+          { "Number": 22, "Name": "marsh adder", "DeathSpell": 0, "DropItem-0": 324, "DropItem%-0": 5,
+            "Summoned By": "Group(lair): 1/35" } ]
         """;
 
     private const string Spells = """
@@ -322,7 +332,8 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 320, "Name": "sentry badge" },
           { "Number": 321, "Name": "wraith dust" },
           { "Number": 322, "Name": "mist pearl" },
-          { "Number": 323, "Name": "pantry salt" } ]
+          { "Number": 323, "Name": "pantry salt" },
+          { "Number": 324, "Name": "adder fang" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
@@ -392,6 +403,7 @@ internal sealed class QuestRunWorld : IDisposable
         (7413, "knock twice:failability 927:giveability 927 1", "Room 1/1"),
         (7414, "salt stew:checkability 927 1:checkitem 323:takeitem 323:giveability 927 2", "Room 1/34"),
         (7420, "post letter:checkitem 301:takeitem 301:failability 928:giveability 928 1", "Room 1/1"),
+        (7430, "mount fang:checkitem 324:takeitem 324:failability 929:giveability 929 1", "Room 1/1"),
         // The Hill's hole and the Tunnel's way back up: room commands that teleport.
         (7200, "go hole:teleport 16 1", "Room 1/15"),
         (7201, "go hole:teleport 15 1", "Room 1/16"),
@@ -468,6 +480,16 @@ internal sealed class QuestRunWorld : IDisposable
     public List<SysopGotoLocation> SysGotos { get; } = new();
     public List<string> SysGotosFired { get; } = new();
     public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
+    // The loop library: a loop's name → the rooms of its circuit. The loop engine itself
+    // is stood in for, as the combat engine is: what the run starts and stops, the loop
+    // it would find running, and a refusal to start.
+    public Dictionary<string, RoomKey[]> Loops { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public string? LoopRunning { get; set; }
+    public string? LoopRefusal { get; set; }
+    public List<string> LoopsStarted { get; } = new();
+    public List<string> LoopsStopped { get; } = new();
+    // This character and the members following it; 1 alone.
+    public int Party { get; set; } = 1;
 
     // asksAlignment binds the run's `who` (QuestRunPorts.AskAlignment), as AppServices does:
     // a test answers it through Respond. Left unbound, a run goes by EvilPoints as set.
@@ -556,6 +578,7 @@ internal sealed class QuestRunWorld : IDisposable
             // The walk AppServices makes when the way needs nothing fetched.
             WalkTo = (key, teleports) => QuestRunWalkStart.Start(Walker, key, () => Walker.WalkTo(key, alsoAllowTeleports: teleports)),
             WalkDestination = () => Walker.Destination,
+            WalkJourney = () => Walker.Journey?.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,
             RouteFetches = (from, to) => RouteFetches.TryGetValue((from, to), out int[]? ids) ? ids : Array.Empty<int>(),
@@ -591,6 +614,27 @@ internal sealed class QuestRunWorld : IDisposable
             ItemHunt = (item, count, from, terms) => QuestKeyHuntPlanner.PlanItem(item, count, Drops, Givers, Graph.GetRoom, MonsterRooms, from,
                 room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Filter, terms)),
                 monster => QuestRunPlanner.BringersOf(Cache, monster)),
+            // As AppServices binds it, over the library a test fills.
+            FarmLoops = item => Cache.FindNameByNumber("Items", item) is { } name
+                ? QuestFarmLoop.Find(name, Loops.Select(l => (l.Key, (IReadOnlyList<RoomKey>)l.Value)),
+                    Drops.DroppersOf(item).Where(d => d.DropPercent > 0)
+                        .Select(d => (d.MonsterName, d.DropPercent, (IReadOnlyCollection<RoomKey>)Drops.SpawnRoomsOf(d.MonsterId))).ToList())
+                : Array.Empty<QuestFarmLoop>(),
+            StartLoop = name =>
+            {
+                if (LoopRefusal is { } why) return why;
+                LoopsStarted.Add(name);
+                LoopRunning = name;
+                return null;
+            },
+            StopLoop = reason =>
+            {
+                LoopsStopped.Add(reason);
+                LoopRunning = null;
+            },
+            LoopRunning = () => LoopRunning,
+            PartySize = () => Party,
+            EachCarries = (from, to, terms) => QuestRunRoutes.EachCarries(Bfs, Graph, Walker, Filter, terms, from, to),
             ArmTimer = Timers.Schedule,
             Now = () => Now,
             Log = Log,
@@ -675,7 +719,7 @@ internal sealed class QuestRunWorld : IDisposable
         ChaliceFlag => "Chalice", CellarFlag => "Cellar", GearFlag => "Great Gear", SkyFlag => "Sky Hall",
         TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge", LoftFlag => "Loft",
         WatchFlag => "Watch", DustFlag => "Dust", MistFlag => "Mist", PantryFlag => "Pantry",
-        PostFlag => "Post",
+        PostFlag => "Post", FangFlag => "Fang",
         _ => "Lost Note",
     };
 

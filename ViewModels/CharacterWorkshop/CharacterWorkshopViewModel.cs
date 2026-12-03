@@ -135,7 +135,8 @@ public sealed partial class CharacterWorkshopViewModel : ObservableObject, IDisp
             new LazyWorkshopSection(LevelProjectionSectionViewModel.SectionId, LevelProjectionSectionViewModel.SectionTitle,
                 () => new LevelProjectionSectionViewModel(playerStats, gameData, planState, inventory, questBonuses))));
 
-        Sections.Add(new QuestSectionViewModel(playerStats, gameData, profile, quests, questBonuses, inventory, AppServices.Current.CountItemHeld));
+        Sections.Add(new QuestSectionViewModel(playerStats, gameData, profile, quests, questBonuses, inventory, AppServices.Current.CountItemHeld,
+            flag => AppServices.Current.QuestFlags.Current(flag) is { IsKnown: true } server ? server.Stage : null));
 
         Sections.Add(new WorkshopGroupSectionViewModel(EquipmentGroupId, "My Equipment",
             new LazyWorkshopSection(EquipmentSectionViewModel.SectionId, EquipmentSectionViewModel.SectionTitle,

@@ -57,6 +57,10 @@ public sealed class QuestRunPorts
     // the walker's own reason it isn't (QuestRunWalkStart).
     public required Func<RoomKey, IReadOnlyCollection<(RoomKey From, RoomKey To)>, string?> WalkTo { get; init; }
     public required Func<RoomKey?> WalkDestination { get; init; }
+    // Where the journey the walker is on is going, across the legs it makes it in (a side
+    // trip to a giver or a summoning room, then the leg on): AutoWalkManager.Journey's
+    // destination. Null with no journey standing.
+    public Func<RoomKey?> WalkJourney { get; init; } = static () => null;
     // Stops the walker. Called only while the walk under way is the run's own.
     public required Action<string> StopWalk { get; init; }
     // Why movement belongs to something else right now (a loop, Auto-Lair, an errand), or null.
@@ -128,6 +132,26 @@ public sealed class QuestRunPorts
     // (item, copies, from, terms) → where its droppers are hunted from that room, as the
     // run's walks stand (QuestKeyHuntPlanner.PlanItem); null when nothing drops it.
     public Func<int, int, RoomKey, QuestRunWalkTerms, QuestKeyHunt?> ItemHunt { get; init; } = static (_, _, _, _) => null;
+
+    // ----- Farming on a loop -----------------------------------------------------
+    // The loops the game data holds for farming an item (QuestFarmLoop.Find), best first;
+    // empty when it has none.
+    public Func<int, IReadOnlyList<QuestFarmLoop>> FarmLoops { get; init; } = static _ => Array.Empty<QuestFarmLoop>();
+    // Starts a loop by name from where the character stands, on it: null when it is
+    // running, else why it isn't.
+    public Func<string, string?> StartLoop { get; init; } = static _ => "this client runs no loops";
+    // Stops the loop running.
+    public Action<string> StopLoop { get; init; } = static _ => { };
+    // The loop running now, by name; null when none is.
+    public Func<string?> LoopRunning { get; init; } = static () => null;
+    // How many characters a run's walk takes through an exit that lets across only those
+    // carrying its item: this one and the party following it (GAME_MECHANICS
+    // "Protective-item gates — exit-gated vs room-spell-gated"). 1 alone.
+    public Func<int> PartySize { get; init; } = static () => 1;
+    // The items among the gates of a walk that each character crossing has to carry (an
+    // `Item:` exit's), as against a door one key opens for all.
+    public Func<RoomKey, RoomKey, QuestRunWalkTerms, IReadOnlyCollection<int>> EachCarries { get; init; }
+        = static (_, _, _) => Array.Empty<int>();
 
     // ----- Time ------------------------------------------------------------------
     public required Action<TimeSpan, Action> ArmTimer { get; init; }

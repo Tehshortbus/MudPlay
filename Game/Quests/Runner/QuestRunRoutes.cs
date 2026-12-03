@@ -100,6 +100,38 @@ public static class QuestRunRoutes
             .Select(g => g.Requirement.ItemIds)
             .ToList();
 
+    // The items of the exits on the walk's way that each character crossing has to carry
+    // for itself (an `Item:` or `Ticket:` exit's), whether held or not: the copy in a
+    // leader's pack takes the leader across and nobody else. The way is the one the walk
+    // takes as things stand, or with none, the one it takes once its gates are opened.
+    public static IReadOnlyCollection<int> EachCarries(
+        BfsMapper bfs, RoomGraphManager graph, AutoWalkManager walker, MovementFilter movement, QuestRunWalkTerms terms,
+        RoomKey from, RoomKey to)
+    {
+        ArgumentNullException.ThrowIfNull(bfs);
+        ArgumentNullException.ThrowIfNull(graph);
+        IRoomFilter walk = WalkFilter(walker, movement, terms);
+        IReadOnlyList<Direction>? path = bfs.FindPath(from, to, walk);
+        if (path is null)
+            using (movement.SuspendAcquirableGatesButUncounteredHazards())
+                path = bfs.FindPath(from, to, walk);
+        if (path is null)
+            using (movement.SuspendAcquirableGatesButUnprotectableHazards())
+                path = bfs.FindPath(from, to, walk);
+        if (path is null) return Array.Empty<int>();
+
+        List<int> items = new();
+        RoomKey at = from;
+        foreach (Direction dir in path)
+        {
+            if (graph.GetRoom(at) is not { } room || !room.Exits.TryGetValue(dir, out RoomExit exit)) break;
+            if (exit.Hint is RoomExitHint.Item or RoomExitHint.Ticket && exit.KeyItemId > 0 && !items.Contains(exit.KeyItemId))
+                items.Add(exit.KeyItemId);
+            at = exit.Target;
+        }
+        return items;
+    }
+
     // The teleports that stand between the walk and a way there: as things stand it has
     // none, and the same walk free to take any teleport has one. One of the teleports on
     // that route may be enough alone (another way round can need only that one), so each

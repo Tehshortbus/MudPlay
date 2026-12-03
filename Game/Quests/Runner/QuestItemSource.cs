@@ -28,6 +28,8 @@ public sealed record QuestItemSource(
     public IReadOnlyList<(int Item, int Count)>? AlsoTakes { get; init; }
     public string? Summon { get; init; }
     public RoomKey? LandsIn { get; init; }
+    // The NPC asked for a hand-over: it has to stand in the room to be asked.
+    public int? Npc { get; init; }
 
     // Everything the hand-over takes, each with how many; empty for a free one.
     public IEnumerable<(int Item, int Count)> Takes =>

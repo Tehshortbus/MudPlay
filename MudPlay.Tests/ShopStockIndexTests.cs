@@ -44,6 +44,28 @@ public sealed class ShopStockIndexTests : IDisposable
         return index;
     }
 
+    // The Blue Tower's bracer shop lists the darkwood ring with a restock chance of 8: one
+    // comes back in about twelve tries, a try every 163 minutes. A slot at 100 always
+    // restocks; one with no cap, time or amount holds only what a player sold the shop.
+    [Fact]
+    public void ShopsRestocking_IsOnlyTheShopsWhoseSlotAlwaysRestocks_InARealmThatHasThem()
+    {
+        const string shops = """
+            [
+              { "Number": 171, "Name": "Bracers", "In Game": 1, "Item-0": 474, "Max-0": 10, "Time-0": 163, "Amount-0": 1, "%-0": 8 },
+              { "Number": 3, "Name": "General Store", "In Game": 1,
+                "Item-0": 191, "Max-0": 5, "Time-0": 60, "Amount-0": 1, "%-0": 100,
+                "Item-1": 474, "Max-1": 0, "Time-1": 0, "Amount-1": 0, "%-1": 0 },
+              { "Number": 9, "Name": "Closed Stall", "In Game": 0, "Item-0": 191, "Max-0": 5, "Time-0": 60, "Amount-0": 1, "%-0": 100 }
+            ]
+            """;
+        ShopStockIndex s = NewIndex(json: shops);
+
+        Assert.Equal(new[] { 3, 171 }, s.ShopsSelling(474).OrderBy(n => n).ToArray());
+        Assert.Empty(s.ShopsRestocking(474));
+        Assert.Equal(new[] { 3 }, s.ShopsRestocking(191));
+    }
+
     [Fact]
     public void ShopsSelling_SingleShopItem_ReturnsThatShop()
     {

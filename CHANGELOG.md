@@ -39,6 +39,15 @@
 - A quest run types the room command that brings a monster whose death hands over a step's item (`tip coffin` for the Death Mist of Ozrinom's black gem)
 - A quest run hunts a dropper only another monster's death brings where that monster stands (the Mayor of Arlysia, then the arachnigoth)
 - A pause for an item only another quest hands over names that quest and its step
+- A quest run farms an item on the loop the game data holds for it (the darkwood ring on the Elder Grove Darkwood Ring Loop) until it is in the pack, then goes on with the quest
+- A quest run buys only from a shop that always restocks the item; an item a shop only trickles in is hunted or farmed instead
+- A hunt or farm at a low drop chance runs to as many more kills and minutes (60 kills or 80 minutes at 5%)
+- Leading a party, a quest run gets one copy each of an item an exit wants in every pack
+- A quest run follows a walk through the walker's own side trip instead of pausing where the side trip ends
+- An item already in the pack when a run comes to fetch it (a boss the combat engine killed on the way in) is no longer a pause
+- A quest run waits out a bank or sell trip instead of pausing, and takes up again a walk the walker let go of
+- A quest not yet begun has its checklist ticked from the pack while the ability package is Active
+- A guide's lines for what opens the way (a key a boss drops, the ring for an arch) are ticked from the pack, and stay ticked once the item is spent
 
 ## 3.214.6
 

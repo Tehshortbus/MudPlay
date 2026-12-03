@@ -46,6 +46,9 @@ public sealed class QuestRunner
     // Temple on the way out with the chalice).
     public int MaxWalkRetries { get; set; } = 3;
     public TimeSpan WalkRetryWait { get; set; } = TimeSpan.FromSeconds(15);
+    // How long the walker may stand idle, with no journey to the run's room standing,
+    // before the run takes its walk to be over without a word it could go by.
+    public TimeSpan WalkIdleWindow { get; set; } = TimeSpan.FromSeconds(10);
     // A buy's or a give's item to arrive.
     public TimeSpan ItemWindow { get; set; } = TimeSpan.FromSeconds(6);
     public TimeSpan InventoryWindow { get; set; } = TimeSpan.FromSeconds(6);
@@ -54,9 +57,13 @@ public sealed class QuestRunner
     public int MaxReadTries { get; set; } = 2;
     // A hunt for a door key only monsters drop ends at whichever comes first: this many
     // kills of its droppers, or this long. At 20% a kill, 15 kills leave a run without the
-    // key about one time in 30.
+    // key about one time in 30. A drop at a lower chance gets as many more kills and as
+    // much longer (HuntScale), so a hunt at any chance comes up empty about as seldom.
     public int MaxKeyHuntKills { get; set; } = 15;
     public TimeSpan KeyHuntWindow { get; set; } = TimeSpan.FromMinutes(20);
+    // A farm's loop left standing still this long, with nothing else moving the character
+    // or keeping it busy, is started again by the run.
+    public TimeSpan FarmIdleWindow { get; set; } = TimeSpan.FromSeconds(30);
     // How long the hunt looks round a lair it has walked into before it goes on to the
     // next: the room's list of who is here can trail the arrival by a moment. A lair fills
     // as the character walks in, so what isn't here by then isn't coming for the waiting.
@@ -95,6 +102,9 @@ public sealed class QuestRunner
 
     private RoomKey? _walkTarget;
     private Action? _onArrive;
+    // The leg of the run's walk the walker is on: the walk's own room, or the place of a
+    // side trip the walker makes for it first (a giver's key, a summoned monster's).
+    private RoomKey? _walkLeg;
     // Walks given up part-way and taken up again since the run last arrived somewhere.
     private int _walkRetries;
     // Set while the run itself is starting or stopping a walk: the walker raises Stopped
@@ -116,9 +126,22 @@ public sealed class QuestRunner
     private DateTimeOffset _huntStarted;
     private string _huntFor = string.Empty;
     private Action? _afterHunt;
+    // The hunt's own bounds (KillBound, TimeBound), and the loop of the game data's it
+    // farms its item on when there is one (QuestFarmLoop): the run walks to it, hands
+    // the walking to the loop engine and watches. _farming while that loop is the run's
+    // to stop; _stoppingFarm while the run itself is stopping it.
+    private int _huntMaxKills;
+    private TimeSpan _huntWindow;
+    private QuestFarmLoop? _farm;
+    private bool _farming;
+    private bool _stoppingFarm;
     // Keys hunted this run: kept out of Auto-Sell / Auto-Discard while the run lasts, since
     // the way back through the door may want them again.
     private readonly HashSet<int> _huntedKeys = new();
+    // What the run got to open a gate on a walk's way, and how many (one each for a party):
+    // kept out of Auto-Sell / Auto-Discard while the run lasts, like a hunted key. A ring
+    // farmed for an arch is worth selling, and a sell trip on the way there would sell it.
+    private readonly Dictionary<int, int> _wayItems = new();
     // The teleports the player allowed this run's walks, as (room, landing) pairs, and the
     // ones a walk turned out to need since: the pause names them, and Resume agrees.
     private readonly HashSet<(RoomKey From, RoomKey To)> _allowedTeleports = new();
@@ -436,6 +459,7 @@ public sealed class QuestRunner
         if (!Active || _plan is null) return 0;
         if (_huntedKeys.Contains(itemId)) return 1;
         if (_hunt is { ForItem: true } hunt && hunt.KeyItemId == itemId) return hunt.Count;
+        if (_wayItems.TryGetValue(itemId, out int forTheWay)) return forTheWay;
         int stage = _stage ?? 0;
         int takes = 0;
         bool checks = false;
@@ -469,11 +493,13 @@ public sealed class QuestRunner
                 ? $"; killing {g.Label} ({g.Room}) for {ItemName(g.ItemId)} (fights {_gatherTries.GetValueOrDefault(g.ItemId)}/{MaxGatherTries})"
                 : $"; getting {ItemName(g.ItemId)} from {g.Label} ({g.Room})"
             : string.Empty;
+        string huntGround = _hunt is not { } onGround ? string.Empty
+            : _farm is null ? $"lairs {string.Join(" ", onGround.Lairs.Select(l => l.Room))}; {_huntDue.Count} looked at"
+            : $"loop {(_farming ? "running" : "not started")}";
         string hunting = _hunt is { } h
             ? string.Create(CultureInfo.InvariantCulture,
-                $"; hunting {Droppers(h)} for {ItemName(h.KeyItemId)} for {_huntFor} round {Ground(h)} "
-                + $"(lairs {string.Join(" ", h.Lairs.Select(l => l.Room))}; {_huntDue.Count} looked at; kills {_huntKills}/{MaxKeyHuntKills}, "
-                + $"{(_p.Now() - _huntStarted).TotalMinutes:0} of {KeyHuntWindow.TotalMinutes:0} min)")
+                $"; hunting {Droppers(h)} for {ItemName(h.KeyItemId)} for {_huntFor} {HuntPlace(h)} ({huntGround}; "
+                + $"kills {_huntKills}/{_huntMaxKills}, {(_p.Now() - _huntStarted).TotalMinutes:0} of {_huntWindow.TotalMinutes:0} min)")
             : string.Empty;
         string teleports = (_allowedTeleports.Count == 0 ? string.Empty
                 : $"; teleports allowed this run: {string.Join(", ", _allowedTeleports.Select(t => $"{t.From}>{t.To}"))}")
@@ -495,9 +521,25 @@ public sealed class QuestRunner
     public void OnWalkEvent(WalkEvent e)
     {
         if (_walkTarget is not RoomKey target || _onArrive is null) return;
-        bool ours = e.Destination is null || e.Destination == target;
+        // The walker makes a walk in legs when it fetches something on its way (a giver's
+        // key, a summoned monster's drop): a side trip, then the leg on. Each leg starts
+        // and arrives by itself, and the journey they belong to is the run's walk until
+        // a leg to its own end arrives, fails or is stopped.
+        bool journeyStands = _p.WalkJourney() == target;
+        if (e.Kind == WalkEventKind.Started)
+        {
+            if (journeyStands || e.Destination == target) _walkLeg = e.Destination;
+            return;
+        }
+        bool ours = e.Destination is null || e.Destination == target || (_walkLeg is not null && e.Destination == _walkLeg);
         switch (e.Kind)
         {
+            // An errand of the client's (a sell trip, a flee) stops the walk only to take
+            // it up again itself: the run waits for that, and WatchWalk sees to it that
+            // the walk does go on.
+            case WalkEventKind.Stopped when !_drivingWalker && ours && e.WillResume:
+                _p.Log?.Info(LogCategory, $"The walk to {target} was stopped for an errand that takes it up again ({e.Detail}): waiting for it.");
+                break;
             case WalkEventKind.Stopped when !_drivingWalker && ours:
                 // The walk is already over (often superseded by someone else's, which
                 // the walker may still be starting): forget it, so the pause stops nothing.
@@ -506,6 +548,12 @@ public sealed class QuestRunner
                 break;
             case WalkEventKind.Finished when _p.CurrentRoom() == target:
                 Arrived();
+                break;
+            // A side trip arrived or came to nothing with the journey still standing:
+            // the walker goes on to the leg that follows, and WatchWalk sees to it that
+            // it does.
+            case WalkEventKind.Finished or WalkEventKind.Failed when journeyStands && e.Destination != target:
+                _p.Log?.Debug(LogCategory, $"The walk to {target}: its side trip to {e.Destination} is over ({e.Detail}); the walker goes on.");
                 break;
             // A failure inside the run's own WalkTo call comes back as WalkTo's answer,
             // which TravelTo pauses with; pausing here as well would say it twice.
@@ -564,23 +612,37 @@ public sealed class QuestRunner
             _tick++;
             RestoreWarnings();
             DropOwnWalk("the hunted item is carried");
+            StopFarm("the hunted item is carried");
             HuntDone();
             return;
         }
-        if (_phase == QuestRunPhase.Gathering && _gathering is { } g && _walkTarget is null
-            && _p.CarriedCount(g.ItemId) > _gatherBaseline)
-        {
-            if (g.Kind == QuestItemSourceKind.Buy && _gatherSent) _spent += g.PriceCopper ?? 0;
-            _p.Log?.Info(LogCategory, $"Got {ItemName(g.ItemId)} from {g.Label}.");
-            _gathering = null;
-            // It came: the next copy, if the step takes more, starts with its own tries.
-            _gatherTries.Remove(g.ItemId);
-            _tick++;
-            // A kill's item is here: that fight is over, with its watch dropped above.
-            RestoreWarnings();
-            _p.ReserveCopper(0);
-            if (_step is { } step) Begin(step);
-        }
+        if (_phase == QuestRunPhase.Gathering) FetchIsOver();
+    }
+
+    // The item a fetch is out for is in the pack: more of it than when the fetch began
+    // (Gather). The source's own answer brings it, and so does anything else: the combat
+    // engine kills a monster as the character walks into its room, before that walk is
+    // over for the run, and what its death hands over is there first; a drop is picked up
+    // on the road. Whatever brought it, the fetch is over, its walk with it, and the step
+    // looks again at what it still needs. False when nothing came.
+    private bool FetchIsOver()
+    {
+        if (_gathering is not { } g || _p.CarriedCount(g.ItemId) <= _gatherBaseline) return false;
+        if (g.Kind == QuestItemSourceKind.Buy && _gatherSent) _spent += g.PriceCopper ?? 0;
+        string item = ItemName(g.ItemId);
+        _p.Log?.Info(LogCategory, _gatherSent ? $"Got {item} from {g.Label}."
+            : g.Kind == QuestItemSourceKind.Kill ? $"Got {item}: {g.Label} died before the fight was the run's to start, and {item} is in the pack."
+            : $"{item} is in the pack before the run asked {g.Label} for it.");
+        _gathering = null;
+        // It came: the next copy, if the step takes more, starts with its own tries.
+        _gatherTries.Remove(g.ItemId);
+        _tick++;
+        // A kill's item is here: that fight is over, with its watch dropped above.
+        RestoreWarnings();
+        _p.ReserveCopper(0);
+        DropOwnWalk($"{item} is carried");
+        if (_step is { } step) Begin(step);
+        return true;
     }
 
     // The room's floor was read again (`You notice … here.`). While a key is hunted it is
@@ -611,7 +673,7 @@ public sealed class QuestRunner
         _huntKills++;
         _lastHuntKill = _p.Now();
         _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
-            $"Killed a {dropper.ToLowerInvariant()} at {_p.CurrentRoom()}: kill {_huntKills} of at most {MaxKeyHuntKills} for {ItemName(hunt.KeyItemId)}."));
+            $"Killed a {dropper.ToLowerInvariant()} at {_p.CurrentRoom()}: kill {_huntKills} of at most {_huntMaxKills} for {ItemName(hunt.KeyItemId)}."));
     }
 
     private void PickUp(int itemId)
@@ -707,7 +769,7 @@ public sealed class QuestRunner
         if (_hunt is { } hunt)
         {
             Pause(string.Create(CultureInfo.InvariantCulture,
-                $"the character died hunting {Droppers(hunt)} for {ItemName(hunt.KeyItemId)} ({_huntKills} kill(s) of at most {MaxKeyHuntKills}): "
+                $"the character died hunting {Droppers(hunt)} for {ItemName(hunt.KeyItemId)} ({_huntKills} kill(s) of at most {_huntMaxKills}): "
                 + $"once back on your feet, Resume to read the flag and hunt again, or bring the key yourself"));
             return;
         }
@@ -887,6 +949,8 @@ public sealed class QuestRunner
             Gather(item, step.Need(item), 0);
             return;
         }
+        // Everything the step needs is held: the walk to it is no fetch.
+        _phase = QuestRunPhase.Traveling;
         TravelTo(step.Rooms, () => Act(step), to => $"{to} for \"{Doing(step)}\"");
     }
 
@@ -941,7 +1005,7 @@ public sealed class QuestRunner
                 Pause("the current room isn't known");
                 return;
             }
-            if (source.Hunt!.Lairs.Count == 0)
+            if (source.Hunt!.Lairs.Count == 0 && FarmLoopFor(source.Hunt, here, Terms) is null)
             {
                 // Nowhere its droppers are can be walked to yet: the walk to where they
                 // are opens the way (a teleport to allow, a gate's item to fetch), and
@@ -1019,10 +1083,13 @@ public sealed class QuestRunner
 
         QuestKeyHunt? hunt = here is RoomKey from ? _p.ItemHunt(item, count, from, Terms) : null;
         bool sure = hunt is { Lairs.Count: > 0 } && hunt.Lairs.All(l => l.Placed && l.Droppers >= 1.0);
-        // With no ground in reach the droppers' rooms stand in for it: the walk there
-        // says what is in the way, and the hunt is planned again from where it ends.
+        // A loop made for farming the item is a ground by itself. With no ground in
+        // reach the droppers' rooms stand in for it: the walk there says what is in the
+        // way, and the hunt is planned again from where it ends.
         QuestItemSource? Dropped() => hunt is { Lairs.Count: > 0 }
             ? new QuestItemSource(QuestItemSourceKind.Drop, item, hunt.Lairs[0].Room, string.Empty, Droppers(hunt), Hunt: hunt)
+            : hunt is not null && here is RoomKey on && FarmLoopFor(hunt, on, Terms) is { } loop
+                ? new QuestItemSource(QuestItemSourceKind.Drop, item, loop.Rooms[0], string.Empty, FarmDroppers(loop), Hunt: hunt)
             : hunt is { Beyond.Count: > 0 } && here is RoomKey stood && !hunt.Beyond.Contains(stood)
                 ? new QuestItemSource(QuestItemSourceKind.Drop, item, hunt.Beyond[0], string.Empty, Droppers(hunt), Hunt: hunt)
                 : null;
@@ -1081,9 +1148,10 @@ public sealed class QuestRunner
             return string.Create(CultureInfo.InvariantCulture,
                 $"{kill.Label}'s death hands over {item} only while flag {terms.Flag} is {when} (it is {stage})");
         }
-        return terms.StoppedBy(kill.ItemId, carried) is int blocker
-            ? $"{kill.Label}'s death hands over {item} only to a character not carrying {ItemName(blocker)} (its line stops there), and a run never drops anything"
-            : null;
+        return terms.StoppedBy(kill.ItemId, carried) is not int blocker ? null
+            : blocker == kill.ItemId
+                ? $"{kill.Label}'s death hands over {item} only to a character carrying none (its line stops there): another can't be had that way"
+                : $"{kill.Label}'s death hands over {item} only to a character not carrying {ItemName(blocker)} (its line stops there), and a run never drops anything";
     }
 
     // Why a buy may not go ahead: it must be one Start disclosed, at no more than the
@@ -1115,7 +1183,17 @@ public sealed class QuestRunner
         }
         WhenIdle(() =>
         {
-            if (_gathering is not { } g) return;
+            if (_gathering is not { } g || FetchIsOver()) return;
+            // The NPC who hands it over has to be in the room to be asked: one that isn't
+            // is waited for, and named, rather than asked twice into an empty room.
+            if (g.Npc is int npc && _p.MonsterHere(npc) is null)
+            {
+                QuestRunStep ask = new(_stage ?? 0, QuestRunStepKind.Ask, g.Command, g.Command, new[] { g.Room },
+                    new[] { npc }, Array.Empty<int>(), Array.Empty<int>(), new[] { g.ItemId });
+                WhenPresent(ask, _ => DoGather(), _p.Now(),
+                    () => Pause($"{g.Label} isn't here to hand over {ItemName(g.ItemId)} (not spawned yet, or killed) — {ComeBackIn}"));
+                return;
+            }
             if (g.Kind == QuestItemSourceKind.Buy)
             {
                 // Priced again where it is bought: the walk may have taken coin, or the price moved.
@@ -1156,10 +1234,13 @@ public sealed class QuestRunner
     }
 
     // A kill that hands the item over: the same fight a kill step has, ended by a fresh
-    // pack rather than a flag read, since the item is all the death changes. The flag and
-    // the pack are looked at again first: the walk there may have changed either.
+    // pack rather than a flag read, since the item is all the death changes. The pack and
+    // the flag are looked at again first, here and each time the run comes back to this:
+    // the combat engine kills the monster as the character walks into its room, and the
+    // walk there is over for the run only once that fight is.
     private void GatherByKill(QuestItemSource kill)
     {
+        if (FetchIsOver()) return;
         QuestRunStep fight = KillFight(kill);
         if (!_p.AutoCombatOn())
         {
@@ -1171,18 +1252,29 @@ public sealed class QuestRunner
             Pause(why);
             return;
         }
-        // The count to beat stays the one taken as the fetch began (Gather): the combat
-        // engine can kill the monster as the character walks into its room, and what its
-        // death hands over is then in the pack before this fight is the run's to start.
+        // The count to beat stays the one taken as the fetch began (Gather).
         if (Here(fight) is { } name)
         {
             FightOrWatch(fight, name);
             return;
         }
-        // Not here: gone to the combat engine on the way in, perhaps. A fresh pack says
-        // whether its item came before the run calls it missing.
-        WhenIdle(() =>
+        // Not in the room's list, and the character busy: a fight in this room, as likely
+        // as not with the very monster. Nothing is decided until it is over, and then the
+        // run looks again from the top.
+        if (_p.SurvivalBusy() is not null)
         {
+            WhenIdle(() =>
+            {
+                if (ReferenceEquals(_gathering, kill)) GatherByKill(kill);
+            }, _p.Now());
+            return;
+        }
+        // Not here, and nothing going on: gone to the combat engine on the way in,
+        // perhaps. A fresh pack says whether its item came, before the run brings the
+        // monster, waits for it or calls it missing.
+        FreshInventoryThen(() =>
+        {
+            if (!ReferenceEquals(_gathering, kill) || FetchIsOver()) return;
             // It stands nowhere until its words bring it: they are sent once a visit.
             if (kill.Summon is { Length: > 0 } words && !_stepSummoned && Here(fight) is null)
             {
@@ -1193,18 +1285,11 @@ public sealed class QuestRunner
             WhenPresent(fight, n => FightOrWatch(fight, n), _p.Now(),
                 () => FreshInventoryThen(() =>
                 {
-                    if (_p.CarriedCount(kill.ItemId) <= _gatherBaseline)
-                    {
-                        Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — "
-                            + (kill.Summon is null ? ComeBackIn : $"`{kill.Summon}` didn't bring it: see what the game answers, then Resume"));
-                        return;
-                    }
-                    _gathering = null;
-                    _gatherTries.Remove(kill.ItemId);
-                    _p.Log?.Info(LogCategory, $"{kill.Label} isn't here and {ItemName(kill.ItemId)} is in the pack: it died on the way in, before the run's own fight.");
-                    if (_step is { } step) Begin(step);
+                    if (!ReferenceEquals(_gathering, kill) || FetchIsOver()) return;
+                    Pause($"{kill.Label} isn't here (not spawned yet, or killed by someone else) — "
+                        + (kill.Summon is null ? ComeBackIn : $"`{kill.Summon}` didn't bring it: see what the game answers, then Resume"));
                 }, $"no fresh inventory to see whether {ItemName(kill.ItemId)} came"));
-        }, _p.Now());
+        }, $"no fresh inventory to see whether {ItemName(kill.ItemId)} came");
     }
 
     // The fight a kill source asks for, in the shape the kill step's fight code reads.
@@ -1246,7 +1331,8 @@ public sealed class QuestRunner
     private void StartHunt(QuestKeyHunt hunt, RoomKey here, string purpose, Action resume)
     {
         string key = ItemName(hunt.KeyItemId);
-        if (hunt.Lairs.Count == 0)
+        QuestFarmLoop? loop = FarmLoopFor(hunt, here, Terms);
+        if (hunt.Lairs.Count == 0 && loop is null)
         {
             Pause(NoHuntReason(hunt, here, purpose));
             return;
@@ -1265,12 +1351,172 @@ public sealed class QuestRunner
         _huntStarted = _p.Now();
         _huntFor = purpose;
         _afterHunt = resume;
+        _farm = loop;
+        _farming = false;
+        _huntMaxKills = KillBound(hunt, loop);
+        _huntWindow = TimeBound(hunt, loop);
         if (!hunt.ForItem) _huntedKeys.Add(hunt.KeyItemId);
         _phase = QuestRunPhase.Gathering;
+        string way = loop is null
+            ? $"hunting {Droppers(hunt)} for it round {Ground(hunt)} ({Odds(hunt)})"
+            : $"farming {FarmDroppers(loop)} for it on the loop '{loop.Name}' ({loop.DropPercent}% a kill)";
         _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
-            $"{HuntWhy(hunt, purpose)}: hunting {Droppers(hunt)} for it round {Ground(hunt)} ({Odds(hunt)}), "
-            + $"at most {MaxKeyHuntKills} kills or {KeyHuntWindow.TotalMinutes:0} minutes{(hunt.Count > 1 ? " for each" : string.Empty)}."));
+            $"{HuntWhy(hunt, purpose)}: {way}, "
+            + $"at most {_huntMaxKills} kills or {_huntWindow.TotalMinutes:0} minutes{(hunt.Count > 1 ? " for each" : string.Empty)}."));
         HuntNext();
+    }
+
+    // How many times the key hunt's own bounds a hunt may run to: they are for a drop at
+    // 20% a kill or better. A lower chance gets as many more kills and as much longer,
+    // eight times at most: 60 kills and 80 minutes at 5%.
+    private static int HuntScale(int dropPercent) =>
+        dropPercent <= 0 || dropPercent >= 20 ? 1 : Math.Min(8, (int)Math.Ceiling(20.0 / dropPercent));
+
+    // The chance a hunt goes by: that of the droppers its ground holds, or its loop meets.
+    private static int ChanceOf(QuestKeyHunt hunt, QuestFarmLoop? loop) => loop?.DropPercent ?? hunt.GroundDropPercent;
+
+    private int KillBound(QuestKeyHunt hunt, QuestFarmLoop? loop) => MaxKeyHuntKills * HuntScale(ChanceOf(hunt, loop));
+
+    private TimeSpan TimeBound(QuestKeyHunt hunt, QuestFarmLoop? loop) => KeyHuntWindow * HuntScale(ChanceOf(hunt, loop));
+
+    // The loop to farm a hunt's item on from a room: of the game data's loops for the
+    // item, the nearest whose every room a walk can reach as things stand. One that runs
+    // past the door its own key opens is no place to farm that key.
+    private QuestFarmLoop? FarmLoopFor(QuestKeyHunt hunt, RoomKey from, QuestRunWalkTerms terms)
+    {
+        QuestFarmLoop? best = null;
+        int bestSteps = int.MaxValue;
+        foreach (QuestFarmLoop loop in _p.FarmLoops(hunt.KeyItemId))
+        {
+            IReadOnlyDictionary<RoomKey, int> steps = _p.StepsToEach(from, loop.Rooms, terms);
+            if (loop.Rooms.Count == 0 || loop.Rooms.Any(r => r != from && !steps.ContainsKey(r))) continue;
+            int nearest = loop.Rooms.Min(r => r == from ? 0 : steps[r]);
+            if (nearest < bestSteps) (best, bestSteps) = (loop, nearest);
+        }
+        return best;
+    }
+
+    private static string FarmDroppers(QuestFarmLoop loop) =>
+        string.Join(" or ", loop.Droppers.Select(n => n.ToLowerInvariant()).Distinct());
+
+    // "round the 24 lairs nearest the door at 2/176", "on the loop 'Elder Grove Darkwood Ring Loop'".
+    private string HuntPlace(QuestKeyHunt hunt) => _farm is { } loop ? $"on the loop '{loop.Name}'" : $"round {Ground(hunt)}";
+
+    // The hunt's ground is a loop made for farming its item: the run walks to the loop,
+    // hands the walking to the loop engine, and watches the pack and the hunt's bounds
+    // while the combat engine fights what the loop meets. The drop is picked up as on
+    // any hunt (OnFloorSurveyed), and the loop is stopped the moment the item is held.
+    private void FarmOn(QuestKeyHunt hunt, QuestFarmLoop loop)
+    {
+        if (_farming)
+        {
+            WatchFarm(hunt, loop, null);
+            return;
+        }
+        TravelTo(loop.Rooms, () => StartFarm(hunt, loop),
+            to => $"{to} to farm {FarmDroppers(loop)} for {ItemName(hunt.KeyItemId)} on the loop '{loop.Name}'");
+        if (_hunt is not null && _walkTarget is not null)
+        {
+            _action = $"farming {FarmDroppers(loop)} for {Wanted(hunt)}: walking to the loop '{loop.Name}'";
+            Publish();
+        }
+    }
+
+    private void StartFarm(QuestKeyHunt hunt, QuestFarmLoop loop)
+    {
+        if (_hunt is null) return;
+        if (_p.StartLoop(loop.Name) is { } refused)
+        {
+            // The loop won't run from here: the patrol of the droppers' lairs is the
+            // hunt's other way, when it has any.
+            _farm = null;
+            _huntMaxKills = KillBound(hunt, null);
+            _huntWindow = TimeBound(hunt, null);
+            if (hunt.Lairs.Count == 0)
+            {
+                Pause($"the loop '{loop.Name}' didn't start ({refused}), and {Droppers(hunt)} has no lair in reach to hunt "
+                    + $"{ItemName(hunt.KeyItemId)} in: bring it yourself, then Resume");
+                return;
+            }
+            _p.Log?.Info(LogCategory, $"The loop '{loop.Name}' didn't start ({refused}): hunting round {Ground(hunt)} instead.");
+            HuntNext();
+            return;
+        }
+        _farming = true;
+        _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+            $"Farming {FarmDroppers(loop)} for {Wanted(hunt)} on the loop '{loop.Name}': it runs until {(hunt.Count > 1 ? "they are" : "it is")} in the pack."));
+        WatchFarm(hunt, loop, null);
+    }
+
+    // The farm's loop runs by itself; the run looks in on the pack and on the hunt's
+    // bounds. An errand of the client's (a bank or sell trip, a flee) stops the loop and
+    // starts it again when it is done. Should the loop be left standing still, with
+    // nothing else moving the character or keeping it busy for FarmIdleWindow, the run
+    // starts it again itself.
+    private void WatchFarm(QuestKeyHunt hunt, QuestFarmLoop loop, DateTimeOffset? idleSince)
+    {
+        if (_hunt is null || !_farming) return;
+        if (_p.CarriedCount(hunt.KeyItemId) >= hunt.Count)
+        {
+            StopFarm("the farmed item is carried");
+            HuntDone();
+            return;
+        }
+        NoteHuntProgress(hunt);
+        if (LastKillUnsettled(() => WatchFarm(hunt, loop, idleSince))) return;
+        if (HuntStop(hunt) is { } why)
+        {
+            Pause(why);
+            return;
+        }
+        DateTimeOffset now = _p.Now();
+        bool running = string.Equals(_p.LoopRunning(), loop.Name, StringComparison.OrdinalIgnoreCase);
+        if (running || _p.MovementBusy() is not null || _p.SurvivalBusy() is not null) idleSince = null;
+        else if (idleSince is not { } since) idleSince = now;
+        else if (now - since >= FarmIdleWindow)
+        {
+            _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+                $"The loop '{loop.Name}' has stood still for {FarmIdleWindow.TotalSeconds:0} s with nothing else under way: starting it again."));
+            _farming = false;
+            FarmOn(hunt, loop);
+            return;
+        }
+        string action = string.Create(CultureInfo.InvariantCulture,
+            $"farming {FarmDroppers(loop)} for {Wanted(hunt)} on the loop '{loop.Name}' ({_huntKills} of at most {_huntMaxKills} kills, "
+            + $"{(now - _huntStarted).TotalMinutes:0} of {_huntWindow.TotalMinutes:0} minutes)");
+        if (action != _action)
+        {
+            _action = action;
+            Publish();
+        }
+        Arm(PollInterval, () => WatchFarm(hunt, loop, idleSince));
+    }
+
+    // The loop engine's word that its loop is over (stopped or failed). The run's own
+    // stop of it is expected. A stop that says the loop is coming back (a bank or sell
+    // trip, a flee: the errand restarts it) leaves the farm standing. Any other ends it:
+    // the player's Stop, or a failure of the loop's.
+    public void OnLoopEnded(string detail, bool willResume)
+    {
+        if (!_farming || _stoppingFarm || _hunt is not { } hunt) return;
+        if (willResume)
+        {
+            _p.Log?.Debug(LogCategory, $"The farm's loop was stopped for an errand that restarts it ({detail}).");
+            return;
+        }
+        _farming = false;
+        Pause($"the loop '{_farm?.Name}' stopped while the run was farming {ItemName(hunt.KeyItemId)} on it ({detail}): "
+            + "Resume to farm on, or bring it yourself and Resume");
+    }
+
+    // Stops the loop the run started for a farm, while it is still the run's.
+    private void StopFarm(string reason)
+    {
+        if (!_farming) return;
+        _farming = false;
+        _stoppingFarm = true;
+        try { _p.StopLoop($"quest run: {reason}"); }
+        finally { _stoppingFarm = false; }
     }
 
     // "2/2577 for … is past a door that wants black serpent key", "… needs 10 elf-head".
@@ -1311,6 +1557,11 @@ public sealed class QuestRunner
             Pause(why);
             return;
         }
+        if (_farm is { } loop)
+        {
+            FarmOn(hunt, loop);
+            return;
+        }
         if (_p.CurrentRoom() is not RoomKey here)
         {
             Pause("the current room isn't known");
@@ -1331,13 +1582,13 @@ public sealed class QuestRunner
             }
             QuestHuntLair soonest = hunt.Lairs.MinBy(l => _huntDue[l.Room])!;
             // Never past the hunt's own end: the wait's tick is what finds the time spent.
-            TimeSpan left = _huntStarted + KeyHuntWindow - now;
+            TimeSpan left = _huntStarted + _huntWindow - now;
             TimeSpan wait = _huntDue[soonest.Room] - now;
             if (wait > left) wait = left;
             if (wait < PollInterval) wait = PollInterval;
             _action = string.Create(CultureInfo.InvariantCulture,
                 $"waiting for a lair to fill again ({soonest.Room} in {Math.Ceiling(wait.TotalSeconds):0} s; "
-                + $"{_huntKills} of at most {MaxKeyHuntKills} kills)");
+                + $"{_huntKills} of at most {_huntMaxKills} kills)");
             _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
                 $"Every lair of the ground has been looked at; waiting {wait.TotalSeconds:0} s for the first back, {soonest.Room}."));
             Publish();
@@ -1361,7 +1612,7 @@ public sealed class QuestRunner
         {
             _action = string.Create(CultureInfo.InvariantCulture,
                 $"hunting {Droppers(hunt)} for {ItemName(hunt.KeyItemId)}: walking to the lair at {next.Room} "
-                + $"({hunt.Lairs.Count - due.Count} of {hunt.Lairs.Count} lairs looked at and filling again; {_huntKills} of at most {MaxKeyHuntKills} kills)");
+                + $"({hunt.Lairs.Count - due.Count} of {hunt.Lairs.Count} lairs looked at and filling again; {_huntKills} of at most {_huntMaxKills} kills)");
             Publish();
         }
     }
@@ -1385,7 +1636,7 @@ public sealed class QuestRunner
         QuestRunStep fight = HuntFight(hunt);
         _phase = QuestRunPhase.Gathering;
         _action = string.Create(CultureInfo.InvariantCulture,
-            $"hunting {Droppers(hunt)} for {ItemName(hunt.KeyItemId)} at {_p.CurrentRoom()} ({_huntKills} of at most {MaxKeyHuntKills} kills)");
+            $"hunting {Droppers(hunt)} for {ItemName(hunt.KeyItemId)} at {_p.CurrentRoom()} ({_huntKills} of at most {_huntMaxKills} kills)");
         Publish();
         if (Here(fight) is { } name)
         {
@@ -1450,7 +1701,7 @@ public sealed class QuestRunner
             _huntDue[here] = back;
             _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
                 $"No {Droppers(hunt)} in the lair at {here}: left for {(back - now).TotalSeconds:0} s "
-                + $"({_huntDue.Count(d => d.Value > now)} of {hunt.Lairs.Count} lairs filling again; {_huntKills} of at most {MaxKeyHuntKills} kills)."));
+                + $"({_huntDue.Count(d => d.Value > now)} of {hunt.Lairs.Count} lairs filling again; {_huntKills} of at most {_huntMaxKills} kills)."));
         }
         HuntNext();
     }
@@ -1488,7 +1739,7 @@ public sealed class QuestRunner
                 }
                 if (_p.CarriedCount(now.KeyItemId) <= _huntHeld)
                     _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
-                        $"No {key} after the fight at {_p.CurrentRoom()} ({_huntKills} of at most {MaxKeyHuntKills} kills)."));
+                        $"No {key} after the fight at {_p.CurrentRoom()} ({_huntKills} of at most {_huntMaxKills} kills)."));
                 // Another dropper of the same lair may be standing here still.
                 HuntHere();
             }, $"no fresh inventory after the hunt's fight for {key}");
@@ -1545,10 +1796,28 @@ public sealed class QuestRunner
             ? $"{Wanted(hunt)} {carried} before the hunt's first kill — on to {_huntFor}."
             : string.Create(CultureInfo.InvariantCulture,
                 $"{Wanted(hunt)} {carried} after {_huntKills} kill(s) — on to {_huntFor}."));
+        QuestFarmLoop? farmed = _farm;
         _hunt = null;
         _afterHunt = null;
+        _farm = null;
         _huntDue.Clear();
-        resume?.Invoke();
+        if (farmed is null) resume?.Invoke();
+        else LeaveFarm(farmed, () => resume?.Invoke());
+    }
+
+    // The farm is over with its item held. An errand that had taken the loop meanwhile (a
+    // bank or sell trip) starts it again when it is done, as it found it: the loop is
+    // stopped once more before the run walks on, which itself waits the errand out.
+    private void LeaveFarm(QuestFarmLoop loop, Action then)
+    {
+        if (string.Equals(_p.LoopRunning(), loop.Name, StringComparison.OrdinalIgnoreCase))
+            _p.StopLoop("quest run: the farmed item is carried");
+        if (_p.MovementBusy() is null)
+        {
+            then();
+            return;
+        }
+        WaitForMovement(_p.Now(), () => LeaveFarm(loop, then));
     }
 
     // The last kill the bound allows has just been made: its drop is still to be looked
@@ -1557,7 +1826,7 @@ public sealed class QuestRunner
     private bool LastKillUnsettled(Action again)
     {
         TimeSpan since = _p.Now() - _lastHuntKill;
-        if (_huntKills < MaxKeyHuntKills || since >= ItemWindow) return false;
+        if (_huntKills < _huntMaxKills || since >= ItemWindow) return false;
         Arm(ItemWindow - since, again);
         return true;
     }
@@ -1567,14 +1836,14 @@ public sealed class QuestRunner
     private string? HuntStop(QuestKeyHunt hunt)
     {
         string key = ItemName(hunt.KeyItemId);
-        if (_huntKills >= MaxKeyHuntKills)
+        if (_huntKills >= _huntMaxKills)
             return string.Create(CultureInfo.InvariantCulture,
-                $"{_huntKills} kill(s) of {Droppers(hunt)} brought no {key} ({hunt.BestDropPercent}% a kill): "
-                + $"Resume to hunt up to {MaxKeyHuntKills} more, or bring {(hunt.ForItem ? "it" : "the key")} yourself and Resume");
+                $"{_huntKills} kill(s) of {Droppers(hunt)} brought no {key} ({ChanceOf(hunt, _farm)}% a kill): "
+                + $"Resume to hunt up to {_huntMaxKills} more, or bring {(hunt.ForItem ? "it" : "the key")} yourself and Resume");
         TimeSpan spent = _p.Now() - _huntStarted;
-        if (spent >= KeyHuntWindow)
+        if (spent >= _huntWindow)
             return string.Create(CultureInfo.InvariantCulture,
-                $"{spent.TotalMinutes:0} minute(s) hunting {Droppers(hunt)} for {key} round {Ground(hunt)} "
+                $"{spent.TotalMinutes:0} minute(s) hunting {Droppers(hunt)} for {key} {HuntPlace(hunt)} "
                 + $"({_huntKills} kill(s)) brought none: Resume to hunt again, or bring {(hunt.ForItem ? "it" : "the key")} yourself and Resume");
         return _p.AutoCombatOn() ? null : HuntNeedsCombat(hunt, _huntFor);
     }
@@ -1600,6 +1869,22 @@ public sealed class QuestRunner
         return hunt.Bringers.Count == 0 ? Names(hunt.Droppers.Select(d => d.MonsterName))
             : $"{Names(hunt.Droppers.Where(d => !hunt.Bringers.Contains(d.MonsterId)).Select(d => d.MonsterName))} (brought by the death of "
                 + $"{Names(hunt.Droppers.Where(d => hunt.Bringers.Contains(d.MonsterId)).Select(d => d.MonsterName))})";
+    }
+
+    // A hunt as the plan shows it before Start, with the bounds it runs to:
+    // "hunt dark monk or dark mystic for black serpent key round the 24 lairs nearest the
+    // door at 2/176 (3.0 a round, 20% a kill; at most 15 kills or 20 minutes)",
+    // "farm dark druid for darkwood ring on the loop 'Elder Grove Darkwood Ring Loop'
+    // (5% a kill; at most 60 kills or 80 minutes)".
+    private string HuntLine(QuestKeyHunt hunt, QuestFarmLoop? loop, string wanted, string words, bool each)
+    {
+        string bounds = string.Create(CultureInfo.InvariantCulture,
+            $"at most {KillBound(hunt, loop)} kills or {TimeBound(hunt, loop).TotalMinutes:0} minutes{(each ? " for each" : string.Empty)}");
+        return loop is null
+            ? string.Create(CultureInfo.InvariantCulture,
+                $"hunt {Droppers(hunt)} for {wanted} round {Ground(hunt)}{words} ({Odds(hunt)}, {ChanceOf(hunt, null)}% a kill; {bounds})")
+            : string.Create(CultureInfo.InvariantCulture,
+                $"farm {FarmDroppers(loop)} for {wanted} on the loop '{loop.Name}' ({loop.DropPercent}% a kill; {bounds})");
     }
 
     // "the 24 lairs nearest the door at 2/176", "the lair at 1/11 by the door at 1/9".
@@ -1641,13 +1926,15 @@ public sealed class QuestRunner
     // stopped walk is otherwise read as.
     private void DropOwnWalk(string reason)
     {
-        if (_walkTarget is RoomKey target && _p.WalkDestination() == target)
+        // On a side trip, or standing between two legs, the journey is still the run's.
+        if (_walkTarget is RoomKey target && (_p.WalkDestination() == target || _p.WalkJourney() == target))
         {
             _drivingWalker = true;
             try { _p.StopWalk($"quest run: {reason}"); }
             finally { _drivingWalker = false; }
         }
         _walkTarget = null;
+        _walkLeg = null;
         _onArrive = null;
     }
 
@@ -1672,9 +1959,12 @@ public sealed class QuestRunner
             onArrive();
             return;
         }
-        if (_p.MovementBusy() is { } busy)
+        if (_p.MovementBusy() is not null)
         {
-            Pause($"movement belongs to {busy}");
+            // An errand of the client's (a bank or sell trip, the spell shop's) ends by
+            // itself: the run waits for the character to be its own again, and walks
+            // from wherever the errand leaves it.
+            WaitForMovement(_p.Now(), () => TravelTo(rooms, onArrive, purpose, mayRide));
             return;
         }
 
@@ -1688,6 +1978,23 @@ public sealed class QuestRunner
             .FirstOrDefault();
         RoomKey to = reachable ?? rooms[0];
         string? shut = null;
+
+        // Leading a party through an exit that lets across only who carries its item:
+        // the copy in the leader's pack takes the leader alone, so one each is got
+        // before the walk, and the party's own count hands the spares out at its start.
+        if (reachable is not null && _hunt is null && _p.PartySize() is > 1 and int party)
+            foreach (int item in _p.EachCarries(here, to, Terms))
+            {
+                if (_p.CarriedCount(item) >= party || _gateItems.Contains(item)) continue;
+                if (ChooseSource(item, party, out _) is null) continue;
+                _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+                    $"The way to {purpose(to)} takes only who carries {ItemName(item)}: getting one each for the party of {party} first."));
+                _gateItems.Add(item);
+                _wayItems[item] = party;
+                try { Gather(item, party, 0, $"the way to {purpose(to)}"); }
+                finally { _gateItems.Remove(item); }
+                return;
+            }
 
         if (reachable is null)
         {
@@ -1731,9 +2038,14 @@ public sealed class QuestRunner
                 int? opens = gate.Where(i => !_gateItems.Contains(i)).Select(i => (int?)i).FirstOrDefault(i => Fetchable(i!.Value));
                 if (opens is int item)
                 {
-                    _p.Log?.Info(LogCategory, $"The way to {purpose(to)} needs {ItemName(item)}: getting it first.");
+                    int copies = GateCopies(here, to, item, Terms);
+                    _p.Log?.Info(LogCategory, copies == 1
+                        ? $"The way to {purpose(to)} needs {ItemName(item)}: getting it first."
+                        : string.Create(CultureInfo.InvariantCulture,
+                            $"The way to {purpose(to)} takes only who carries {ItemName(item)}: getting one each for the party of {copies} first."));
                     _gateItems.Add(item);
-                    try { Gather(item, 1, 0, $"the way to {purpose(to)}"); }
+                    _wayItems[item] = Math.Max(copies, _wayItems.GetValueOrDefault(item));
+                    try { Gather(item, copies, 0, $"the way to {purpose(to)}"); }
                     finally { _gateItems.Remove(item); }
                     return;
                 }
@@ -1785,6 +2097,7 @@ public sealed class QuestRunner
         if (_phase != QuestRunPhase.Gathering) _phase = QuestRunPhase.Traveling;
         _action = $"walking to {to}";
         _walkTarget = to;
+        _walkLeg = null;
         _onArrive = onArrive;
         string? refused;
         _drivingWalker = true;
@@ -1805,7 +2118,68 @@ public sealed class QuestRunner
         if (_walkTarget != to) return;
         _p.Log?.Info(LogCategory, $"Walking to {to}.");
         Publish();
-        Arm(TravelWindow, () => Pause($"the walk to {to} didn't finish in {TravelWindow.TotalMinutes:0} minutes"));
+        WatchWalk(to, _p.Now(), null);
+    }
+
+    // Movement belongs to something else as a walk is about to start: waited out for
+    // SurvivalWindow, then the pause says whose it is.
+    private void WaitForMovement(DateTimeOffset since, Action then)
+    {
+        if (_p.MovementBusy() is not { } still)
+        {
+            then();
+            return;
+        }
+        if (_p.Now() - since >= SurvivalWindow)
+        {
+            Pause($"movement belongs to {still}");
+            return;
+        }
+        string action = $"waiting: movement belongs to {still}";
+        if (_action != action)
+        {
+            _action = action;
+            _p.Log?.Info(LogCategory, $"Movement belongs to {still}: waiting for it before walking on.");
+            Publish();
+        }
+        Arm(PollInterval, () => WaitForMovement(since, then));
+    }
+
+    // How many copies of a gate's item the pack has to hold before the walk through it:
+    // one, or, leading a party through an exit that lets across only who carries it, one
+    // for each of them (GAME_MECHANICS "Protective-item gates — exit-gated vs
+    // room-spell-gated").
+    private int GateCopies(RoomKey from, RoomKey to, int item, QuestRunWalkTerms terms) =>
+        _p.PartySize() is > 1 and int party && _p.EachCarries(from, to, terms).Contains(item) ? party : 1;
+
+    // The walk under way ends by the walker's own word (OnWalkEvent) or by its window.
+    // The walker can also go quiet: a side trip it gives up on ends the journey with no
+    // event the run could go by. Standing idle with no journey to the run's room, and
+    // nothing else moving the character, for WalkIdleWindow is that.
+    private void WatchWalk(RoomKey to, DateTimeOffset started, DateTimeOffset? idleSince)
+    {
+        if (_walkTarget != to) return;
+        DateTimeOffset now = _p.Now();
+        if (now - started >= TravelWindow)
+        {
+            Pause($"the walk to {to} didn't finish in {TravelWindow.TotalMinutes:0} minutes");
+            return;
+        }
+        bool underWay = _p.WalkDestination() is not null || _p.WalkJourney() == to || _p.MovementBusy() is not null;
+        if (underWay) idleSince = null;
+        else if (idleSince is not { } since) idleSince = now;
+        else if (now - since >= WalkIdleWindow)
+        {
+            // Let go without a word (a side trip given up, an errand that took the walk
+            // and didn't bring it back): the run takes it up again itself, a few times.
+            _walkTarget = null;
+            _walkLeg = null;
+            if (RetryWalk(to, "the walker let it go without a word")) return;
+            Pause($"the walk to {to} ended at {_p.CurrentRoom()} with nothing more from the walker: go there yourself, then Resume");
+            return;
+        }
+        TimeSpan left = started + TravelWindow - now;
+        Arm(left < PollInterval ? left : PollInterval, () => WatchWalk(to, started, idleSince));
     }
 
     // The transport that gets a walk with no way of its own to one of some rooms: an NPC's
@@ -1860,6 +2234,7 @@ public sealed class QuestRunner
     {
         Action? then = _onArrive;
         _walkTarget = null;
+        _walkLeg = null;
         _onArrive = null;
         _walkRetries = 0;
         _tick++;
@@ -2324,10 +2699,12 @@ public sealed class QuestRunner
         _cts = new CancellationTokenSource();
         RestoreWarnings(gameGone);
         DropOwnWalk(reason);
+        StopFarm(reason);
         _onInventory = null;
         _gathering = null;
         _hunt = null;
         _afterHunt = null;
+        _farm = null;
         _huntDue.Clear();
         _gateItems.Clear();
         _p.ReserveCopper(0);
@@ -2357,6 +2734,7 @@ public sealed class QuestRunner
         _gatherByKill.Clear();
         _walkRetries = 0;
         _huntedKeys.Clear();
+        _wayItems.Clear();
         _allowedTeleports.Clear();
         _pendingTeleports.Clear();
         _disclosedBuys.Clear();
@@ -2445,9 +2823,7 @@ public sealed class QuestRunner
                 }
                 else if (_p.KeyHunt(from, rooms[0], paper) is { Lairs.Count: > 0 } hunt)
                 {
-                    hunted = string.Create(CultureInfo.InvariantCulture,
-                        $"hunt {Droppers(hunt)} for {ItemName(hunt.KeyItemId)} round {Ground(hunt)} "
-                        + $"({Odds(hunt)}, {hunt.BestDropPercent}% a kill; at most {MaxKeyHuntKills} kills or {KeyHuntWindow.TotalMinutes:0} minutes)");
+                    hunted = HuntLine(hunt, FarmLoopFor(hunt, from, paper), ItemName(hunt.KeyItemId), string.Empty, each: false);
                     huntedAt = actions.Count;
                     actions.Add(hunted);
                     paperItems.Add(hunt.KeyItemId);
@@ -2539,8 +2915,12 @@ public sealed class QuestRunner
                 HashSet<int> paperItemsWas = new(paperItems), huntedKeysWas = new(huntedKeys);
                 HashSet<(RoomKey From, RoomKey To)> paperTeleportsWas = new(paperTeleports);
                 (RoomKey? atWas, string? problemWas, long spendWas) = (at, firstProblem, spend);
-                if (Fetch(item, 1, $"the way to {walk}", 1))
+                int copies = GateCopies(from, to, item, paper);
+                if (Fetch(item, copies, $"the way to {walk}", 1))
                 {
+                    if (copies > 1 && actions.Count > a)
+                        actions[^1] += string.Create(CultureInfo.InvariantCulture,
+                            $" (one for each of your party of {copies}: the way takes only who carries one)");
                     paperItems.Add(item);
                     return true;
                 }
@@ -2584,18 +2964,28 @@ public sealed class QuestRunner
         // A hunt for copies of an item, where its droppers stand or lair.
         void Hunt(QuestKeyHunt hunt, int item, int need)
         {
+            // On the game data's loop for the item when it has one: the walk is to the loop.
+            if (at is RoomKey from && FarmLoopFor(hunt, from, paper) is { } loop)
+            {
+                Walk(loop.Rooms, $"the loop '{loop.Name}'");
+                actions.Add(HuntLine(hunt, loop, Copies(need, item), string.Empty, need > 1) + EvilAct(hunt.Droppers.Select(d => d.MonsterId)));
+                held[item] = need;
+                return;
+            }
             Walk(hunt.Lairs.Select(l => l.Room).ToList(), Droppers(hunt));
             QuestHuntLair first = hunt.Lairs.FirstOrDefault(l => l.Room == at) ?? hunt.Lairs[0];
             bool stands = hunt.Lairs.All(l => l.Placed);
             string words = first.Summon is { Length: > 0 } summon ? $", brought by `{summon}`" : string.Empty;
             string fight = stands && hunt.BestDropPercent >= 100
                 ? $"kill {Droppers(hunt)} for {Copies(need, item)} ({first.Room}{words}; it drops it every time)"
-                : string.Create(CultureInfo.InvariantCulture,
-                    $"hunt {Droppers(hunt)} for {Copies(need, item)} round {Ground(hunt)}{words} ({Odds(hunt)}, {hunt.BestDropPercent}% a kill; "
-                    + $"at most {MaxKeyHuntKills} kills or {KeyHuntWindow.TotalMinutes:0} minutes{(need > 1 ? " for each" : string.Empty)})");
+                : HuntLine(hunt, null, Copies(need, item), words, need > 1);
             actions.Add(fight + EvilAct(hunt.Droppers.Select(d => d.MonsterId)));
             held[item] = need;
         }
+
+        // A hunt has somewhere to go: lairs in reach, or a loop made for farming its item.
+        bool HasGround(QuestKeyHunt? hunt) =>
+            hunt is not null && (hunt.Lairs.Count > 0 || (at is RoomKey from && FarmLoopFor(hunt, from, paper) is not null));
 
         // A hand-over whose own line sends the character somewhere: the walks after it
         // start from where it lands.
@@ -2691,7 +3081,7 @@ public sealed class QuestRunner
                     held[item] = need;
                     continue;
                 }
-                if (hunt is { Lairs.Count: > 0 })
+                if (hunt is not null && HasGround(hunt))
                 {
                     Hunt(hunt, item, need);
                     continue;

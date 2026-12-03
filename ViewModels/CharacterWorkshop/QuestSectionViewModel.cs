@@ -43,6 +43,9 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // is shown done by what it has brought. Null in a client with no character's pack.
     private readonly Game.Inventory.InventoryManager? _inventory;
     private readonly Func<int, int>? _held;
+    // The server's own word on a flag now, when it has one that needs no asking (the
+    // ability package, where a flag it grants nothing for is at 0); null when it hasn't.
+    private readonly Func<int, int?>? _serverFlag;
     private Control? _view;
 
     // Re-entrancy guard: suppresses card/step callbacks while we hydrate or
@@ -62,6 +65,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // What the flag on record and the pack prove of each card's checklist (null with no
     // flag read to go by), asked at build time and again whenever the pack changes.
     private readonly Dictionary<(int Flag, int Step), Func<IReadOnlySet<int>?>> _proofs = new();
+    // The lines of each card that get what opens the way (QuestChecklistProofs.WayLines)
+    // and have been seen done, with the flag's value then. The pack shows such a line
+    // done and loses what showed it as the way is opened (a key a door takes), so a line
+    // seen done stays ticked while this character is loaded and the flag hasn't fallen back.
+    private readonly Dictionary<(int Flag, int Step), (int Stage, HashSet<int> Lines)> _waySeen = new();
 
     public override string Id => "queststatus";
     public override string Title => "Quest Status";
@@ -133,7 +141,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     public QuestSectionViewModel(PlayerStats stats, GameDataCache gameData,
                                  ProfileService profile, QuestStore quests, QuestBonusState bonusState,
-                                 Game.Inventory.InventoryManager? inventory = null, Func<int, int>? held = null)
+                                 Game.Inventory.InventoryManager? inventory = null, Func<int, int>? held = null,
+                                 Func<int, int?>? serverFlag = null)
     {
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(gameData);
@@ -147,6 +156,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         _bonusState = bonusState;
         _inventory = inventory;
         _held = held;
+        _serverFlag = serverFlag;
 
         Rebuild();
 
@@ -501,17 +511,26 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         int? ItemOf(string name) => questItems.TryGetValue(name, out int id) ? id : QuestTextFormatter.ItemNumber(_gameData, name);
         IReadOnlyList<QuestDraftLine> draft = QuestTextFormatter.DraftLines(_gameData, q, monsterRooms, itemSources, itemDrops, classId);
         bool written = !string.IsNullOrWhiteSpace(def.Steps);
-        QuestChecklistProofs proofs = written ? QuestChecklistProofs.OfWritten(def.Steps!, draft) : QuestChecklistProofs.OfDraft(draft);
+        QuestChecklistProofs proofs = written
+            ? QuestChecklistProofs.OfWritten(def.Steps!, draft,
+                name => GetInt(_gameData.FindRowByName("Items", name), "Number") is > 0 and int item ? item : null,
+                item => itemSources is null ? Array.Empty<int>() : itemSources.GiversOf(item)
+                    .SelectMany(g => (g.AlsoTaken ?? Array.Empty<(int Item, int Count)>()).Select(t => t.Item).Append(g.TakenItemId))
+                    .Where(taken => taken > 0).Distinct().ToList())
+            : QuestChecklistProofs.OfDraft(draft);
         int? complete = def.CompleteValueOverride ?? q.CompleteValue;
         IReadOnlySet<int>? Proven()
         {
-            // The value on record for the quest (or tier); else a read of 0 for a quest
-            // not begun, which proves no step but lets the pack show what is fetched.
+            // The value on record for the quest (or tier); else, for a quest not begun, a
+            // read of 0 or the server's own word that it is at 0. The ability package
+            // lists only what is granted, so a quest not begun is in no read of it: 0
+            // proves no step, but lets the pack show what is fetched.
             QuestProgress now = GetOrCreateProgress(q.Flag, q.Step);
-            if ((now.FlagValue ?? (q.BandOrdinal <= 1 && FlagRead(q.Flag) is { Value: 0 } ? 0 : null)) is not int stage) return null;
+            bool notBegun = q.BandOrdinal <= 1 && (FlagRead(q.Flag) is { Value: 0 } || _serverFlag?.Invoke(q.Flag) == 0);
+            if ((now.FlagValue ?? (notBegun ? 0 : null)) is not int stage) return null;
             return written && complete is > 0 && stage >= complete
                 ? Enumerable.Range(0, proofs.Count).ToHashSet()
-                : proofs.Proven(stage, _held);
+                : WithWaySeen((q.Flag, q.Step), stage, proofs, proofs.Proven(stage, _held));
         }
         _proofs[(q.Flag, q.Step)] = Proven;
 
@@ -527,6 +546,19 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         string? prior = QuestTextFormatter.PriorTierLine(_gameData, q, c => QuestTextFormatter.Title(_quests, c));
         AddStepRows(card, string.Join("\n", new[] { prior }.OfType<string>().Concat(draft.Select(e => e.Line))),
             prog, ItemOf, Proven());
+    }
+
+    // The lines proven now, and those that get what opens the way seen proven before.
+    private IReadOnlySet<int> WithWaySeen((int Flag, int Step) card, int stage, QuestChecklistProofs proofs, IReadOnlySet<int> proven)
+    {
+        IReadOnlyList<int> way = proofs.WayLines;
+        if (way.Count == 0) return proven;
+        if (!_waySeen.TryGetValue(card, out (int Stage, HashSet<int> Lines) seen) || stage < seen.Stage)
+            seen = (stage, new HashSet<int>());
+        seen.Lines.IntersectWith(way);
+        seen.Lines.UnionWith(way.Where(proven.Contains));
+        _waySeen[card] = (stage, seen.Lines);
+        return seen.Lines.IsSubsetOf(proven) ? proven : proven.Union(seen.Lines).ToHashSet();
     }
 
     // The pack changed: what it proves of each checklist is worked out again and shown
@@ -733,9 +765,12 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // only — plain label rows never count), and when every checkable step is ticked
     // force the card complete (one-way — unticking never auto-clears). A tick the flag
     // or the pack gave is not saved as the user's own: the pack takes its ticks back.
-    private void OnStepToggled(QuestCardViewModel card, QuestStepRowViewModel _)
+    private void OnStepToggled(QuestCardViewModel card, QuestStepRowViewModel row)
     {
         if (_suppress) return;
+        // Unticked by hand: a line only remembered as done is forgotten.
+        if (!row.IsChecked && _waySeen.TryGetValue((card.Flag, card.Step), out (int Stage, HashSet<int> Lines) seen))
+            seen.Lines.Remove(row.Order);
         QuestProgress prog = GetOrCreateProgress(card.Flag, card.Step);
         IReadOnlySet<int>? proven = _proofs.TryGetValue((card.Flag, card.Step), out Func<IReadOnlySet<int>?>? proofs) ? proofs() : null;
 
@@ -859,8 +894,17 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         if (e.PropertyName is nameof(PlayerStats.Class) or nameof(PlayerStats.Race) or nameof(PlayerStats.Level)) Rebuild();
     }
 
-    private void OnProfileLoaded(CharacterProfile _) => Rebuild();
-    private void OnActiveSetChanged(string? _) => Rebuild();
+    private void OnProfileLoaded(CharacterProfile _)
+    {
+        _waySeen.Clear();
+        Rebuild();
+    }
+
+    private void OnActiveSetChanged(string? _)
+    {
+        _waySeen.Clear();
+        Rebuild();
+    }
 
     // ----- Quest Flag Steps --------------------------------------------------
 

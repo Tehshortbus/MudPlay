@@ -221,4 +221,135 @@ public sealed class QuestSectionViewModelTests : IDisposable
         vm.QuestAlignGood = false;
         Assert.Equal(new[] { true, true, true, true, true }, Ticks());
     }
+
+    // The player's own Blood Champ and High Druid cards sat unticked through a whole run,
+    // the golden chalice in the pack. Two things were missing. With the ability package
+    // the client's to read, a quest not begun is in no read of it, so no flag value was on
+    // record and nothing was proven; the server's own word that the flag is at 0 now
+    // stands in. And the shipped guides open with what gets the character to the quest's
+    // step (a ring for the arch, a key a kill drops, a key a device makes of it), none of
+    // which the quest's own lines mention: such a line is ticked while the pack holds
+    // what it names, and stays ticked once a door or a device has taken that again.
+    [Fact]
+    public void AGuidesLinesForWhatOpensTheWay_AreTickedByThePack_AndStayTickedWhenItIsSpent()
+    {
+        string set = Path.Combine(_root, "way-set");
+        Directory.CreateDirectory(set);
+        File.WriteAllText(Path.Combine(set, "TBInfo.json"), JsonSerializer.Serialize(new[]
+        {
+            new Dictionary<string, object> { ["Number"] = 9100, ["Action"] = "touch gem:failability 320:giveability 320 2", ["Called From"] = "Room 1/3" },
+        }));
+        File.WriteAllText(Path.Combine(set, "Items.json"),
+            """[ { "Number": 9010, "Name": "thorn ring" }, { "Number": 9011, "Name": "cross key" }, { "Number": 9012, "Name": "temple key" } ]""");
+        var cache = new GameDataCache(_root);
+        cache.SwitchSet("way-set");
+        string seed = Path.Combine(_root, "way-seed.json");
+        File.WriteAllText(seed, JsonSerializer.Serialize(new[]
+        {
+            new QuestDefinition
+            {
+                Flag = 320,
+                Steps = "[] (1/1) or (1/2) obtain thorn ring{s} (1 per character or 2 rings for a group)\n"
+                    + "[] (1/2) kill warden (cross key)\n"
+                    + "[] (1/2) (must have the key) `put key in slot` (temple key)\n"
+                    + "[] (1/2) `use temple key e`\n"
+                    + "[] (1/3) `touch gem`",
+            },
+        }));
+        var quests = new QuestStore(seedPath: seed);
+
+        var router = new MessageRouter();
+        DefaultPatterns.Seed(router);
+        var server = new ServerFeed(router);
+        using var inventory = new InventoryManager();
+        inventory.AttachLineExtractor(server.Lines);
+        void Carry(string items)
+        {
+            server.Line($"You are carrying {items}5 copper farthings.");
+            server.Line("You have no keys.");
+            server.Line("Wealth:    5 copper farthings");
+            server.Line("Encumbrance:    36/2880  -  Light  [1%]");
+            server.Line("[HP=100/MA=50]:");
+        }
+        int Held(int item) => cache.FindNameByNumber("Items", item) is { } name ? inventory.Snapshot.PackCount(name) : 0;
+
+        CharacterProfile character = _profile.Current!;
+        character.QuestDraftRevision = QuestTickMigration.CurrentDraftRevision;
+        character.QuestLog = null;
+        character.QuestFlagReads = null;
+
+        // No value on record and no word from the server: nothing to go by.
+        Carry("thorn ring, ");
+        using (var unread = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(), inventory, Held))
+            Assert.All(unread.Quests.Single(c => c.Flag == 320).Steps.Where(r => r.IsCheckable), r => Assert.False(r.IsChecked));
+
+        Carry("");
+        using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(), inventory, Held,
+            serverFlag: _ => 0);
+        bool[] Ticks() => vm.Quests.Single(c => c.Flag == 320).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
+        Assert.Equal(new[] { false, false, false, false, false }, Ticks());
+
+        Carry("thorn ring, ");
+        Assert.Equal(new[] { true, false, false, false, false }, Ticks());
+
+        Carry("thorn ring, cross key, ");
+        Assert.Equal(new[] { true, true, false, false, false }, Ticks());
+
+        // The device takes the cross key for the temple key. Holding that key is not using it.
+        Carry("thorn ring, temple key, ");
+        Assert.Equal(new[] { true, true, true, false, false }, Ticks());
+
+        // The door takes the temple key: what was got stays got.
+        Carry("thorn ring, ");
+        Assert.Equal(new[] { true, true, true, false, false }, Ticks());
+        Assert.Null(character.QuestLog?.SingleOrDefault(p => p.Flag == 320)?.CheckedSteps);   // none of them the player's own tick
+
+        character.QuestLog = new List<QuestProgress> { new(320, 0) { FlagValue = 2 } };
+        vm.QuestAlignGood = true;                                            // a rebuild, as a flag read brings
+        Assert.Equal(new[] { true, true, true, true, true }, Ticks());
+    }
+
+    // Read with a fresh client (nothing seen before): the keys a device took for its one
+    // are shown got while that one is held, and a line that gets nothing is not read for
+    // an item.
+    [Fact]
+    public void AGuidesWayLines_ReadOnlyWhatALineYields_AndAHandOverMadeOfItStandsForIt()
+    {
+        QuestDraftLine[] draft = { new(2, "[] (1/3) `touch gem`") { Commands = new[] { "touch gem" } } };
+        var items = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["cross key"] = 1, ["runed key"] = 2, ["temple key"] = 3, ["black diamond"] = 4, ["altar"] = 5, ["lever"] = 6,
+        };
+        QuestChecklistProofs proofs = QuestChecklistProofs.OfWritten(
+            "[] (7/1227) kill dark bishop (cross key)\n"
+            + "[] (7/1258) kill dark wizard (runed key)\n"
+            + "[] (7/1281) (must have both keys) `put keys in slot` (temple key)\n"
+            + "[] (7/1272) `use temple key e`\n"
+            + "[] (7/1530) Collect 50 black diamonds\n"
+            + "[] (7/1400) `desecrate altar` (the pastor protects the altar)\n"
+            + "[] (7/1401) kill the pastor, then pull lever (if alive)\n"
+            + "[] (1/3) `touch gem`",
+            draft,
+            name => items.TryGetValue(name, out int id) ? id : null,
+            item => item == 3 ? new[] { 1, 2 } : Array.Empty<int>());
+
+        // The keys' lines, the device's and the diamonds'; not the door's, the altar's or the lever's.
+        Assert.Equal(new[] { 0, 1, 2, 4 }, proofs.WayLines);
+
+        Dictionary<int, int> pack = new();
+        int Held(int item) => pack.GetValueOrDefault(item);
+        Assert.Empty(proofs.Proven(0, Held));
+
+        pack[1] = 1;
+        Assert.Equal(new[] { 0 }, proofs.Proven(0, Held).Order());
+
+        pack.Clear();
+        pack[3] = 1;                                                         // both keys went into the device
+        Assert.Equal(new[] { 0, 1, 2 }, proofs.Proven(0, Held).Order());
+
+        pack[4] = 49;
+        Assert.Equal(new[] { 0, 1, 2 }, proofs.Proven(0, Held).Order());
+        pack[4] = 50;
+        Assert.Equal(new[] { 0, 1, 2, 4 }, proofs.Proven(0, Held).Order());
+    }
 }

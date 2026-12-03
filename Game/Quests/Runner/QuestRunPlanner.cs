@@ -666,10 +666,12 @@ public static partial class QuestRunPlanner
 
         IReadOnlyList<RoomKey> rooms;
         string label;
+        int? asked = null;
         if (MonsterRef(gather.Location) is int npc && command.StartsWith("ask ", StringComparison.OrdinalIgnoreCase))
         {
             rooms = monsterRooms(npc);
             label = cache.FindNameByNumber("Monsters", npc) ?? string.Create(CultureInfo.InvariantCulture, $"monster #{npc}");
+            asked = npc;
         }
         else
         {
@@ -681,7 +683,7 @@ public static partial class QuestRunPlanner
         foreach (int item in gather.GrantedItems)
             foreach (RoomKey room in rooms)
                 yield return new QuestItemSource(QuestItemSourceKind.QuestGive, item, room, command, label,
-                    TakesItemId: takes) { LandsIn = landing };
+                    TakesItemId: takes) { LandsIn = landing, Npc = asked };
     }
 
     // A line of the quest's own script that a monster's death runs and that hands over an

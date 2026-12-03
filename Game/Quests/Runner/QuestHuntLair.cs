@@ -12,8 +12,12 @@ namespace MudPlay.Game.Quests.Runner;
 // boss) rather than a lair: one comes back only on its own long timer, so a hunt with
 // nothing but such rooms doesn't wait about for it. Summon is a room command that brings
 // the dropper when it isn't there (`rub altar` for the dark naga).
+//
+// DropPercent is the best chance of the item among the droppers this room holds: a hunt's
+// bounds go by what its ground can drop, not by a dropper that stands somewhere else.
 public sealed record QuestHuntLair(RoomKey Room, int Slots, double Droppers, int Steps)
 {
     public bool Placed { get; init; }
     public string? Summon { get; init; }
+    public int DropPercent { get; init; }
 }

@@ -24,6 +24,11 @@ public sealed partial class AppServices
         // reason no setting changes.
         Router.Subscribe(Patterns.KnownPatterns.EvilWarningsRefusal, m => run.OnAttackRefused(m.Text));
         Router.Subscribe(Patterns.KnownPatterns.PlayerAttackRefused, m => run.OnAttackRefused(m.Text));
+        // The loop a run farms an item on, ended by anything but the run itself.
+        LoopRunner.Event += e =>
+        {
+            if (e.Kind is LoopEventKind.Stopped or LoopEventKind.Failed) run.OnLoopEnded(e.Detail, e.WillResume);
+        };
         return run;
     }
 
@@ -56,6 +61,7 @@ public sealed partial class AppServices
 
         WalkTo = QuestRunWalk,
         WalkDestination = () => Walker.Destination,
+        WalkJourney = () => Walker.Journey?.Destination,
         StopWalk = reason => Walker.Stop(reason),
         MovementBusy = QuestRunMovementBusy,
         RouteFetches = QuestRouteItems,
@@ -64,9 +70,15 @@ public sealed partial class AppServices
         KeyHunt = (from, to, terms) => QuestKeyHuntPlanner.Plan(
             QuestRunRoutes.Gates(Bfs, RoomGraph, Walker, Movement, terms, from, to),
             MonsterDrops, RoomGraph.GetRoom, from,
-            room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Movement, terms)), DoorKeyHasUntradedSource),
+            room => Bfs.ComputeDistancesFrom(room, QuestRunRoutes.WalkFilter(Walker, Movement, terms)), QuestKeyHasCertainSource),
         TeleportsNeeded = (from, to, terms) => QuestRunRoutes.TeleportsNeeded(Bfs, RoomGraph, Walker, Movement, terms, from, to),
         RouteGates = (from, to, terms) => QuestRunRoutes.GateItems(Bfs, RoomGraph, Walker, Movement, terms, from, to),
+        FarmLoops = QuestRunFarmLoops,
+        StartLoop = QuestRunStartLoop,
+        StopLoop = reason => LoopRunner.Stop(reason),
+        LoopRunning = () => LoopRunner.State != LoopState.Idle ? LoopRunner.CurrentLoop?.Name : null,
+        PartySize = QuestRunPartySize,
+        EachCarries = (from, to, terms) => QuestRunRoutes.EachCarries(Bfs, RoomGraph, Walker, Movement, terms, from, to),
         Transports = () => GameData.Derived("quest transports", () => QuestTransport.Find(GameData, QuestRunMonsterRooms)),
         LairReadyAt = room => LairTimers.NextReadyAt(room),
         OnFloor = IsItemOnFloor,
@@ -164,15 +176,75 @@ public sealed partial class AppServices
     {
         if (RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, to) is not { HasFreeRoute: false } route)
             return Array.Empty<int>();
-        return RouteChoicePlanner.SourceableGateItems(route.Requirements, DoorKeyHasUntradedSource)
-            .Where(DoorKeyHasUntradedSource).ToList();
+        return RouteChoicePlanner.SourceableGateItems(route.Requirements, QuestWalkerFetches)
+            .Where(QuestWalkerFetches).ToList();
     }
+
+    // A gate's item the walker goes and gets by itself on a run's walk: a room command
+    // summons a monster that always drops it, or an NPC hands it over for the asking. A
+    // shop's is the run's own to buy (QuestRunShopOffers): it buys only where the item is
+    // restocked for certain, at a price it showed before Start.
+    private bool QuestWalkerFetches(int itemId)
+        => SummonSourcesForItem(itemId).Count > 0 || DeterministicGiveExists(itemId);
+
+    // Nothing to hunt for: the walker fetches it, or a shop that restocks it sells it.
+    private bool QuestKeyHasCertainSource(int itemId)
+        => QuestWalkerFetches(itemId) || ShopStock.ShopsRestocking(itemId).Count > 0;
+
+    // The loops of the game data's library made for farming an item: named for it, and
+    // passing through rooms its droppers turn up in (QuestFarmLoop.Find). A loop's rooms
+    // are its waypoints and the rooms its circuit runs through between them.
+    private IReadOnlyList<QuestFarmLoop> QuestRunFarmLoops(int itemId)
+    {
+        if (ItemNames.GetName(itemId) is not { Length: > 0 } name) return Array.Empty<QuestFarmLoop>();
+        List<Loop> named = Loops.Loops.Where(l => QuestFarmLoop.NamedFor(l.Name, name)).ToList();
+        if (named.Count == 0) return Array.Empty<QuestFarmLoop>();
+        List<(string Name, int Percent, IReadOnlyCollection<RoomKey> Rooms)> droppers = MonsterDrops.DroppersOf(itemId)
+            .Where(d => d.DropPercent > 0)
+            .Select(d => (d.MonsterName, d.DropPercent, (IReadOnlyCollection<RoomKey>)MonsterDrops.SpawnRoomsOf(d.MonsterId)))
+            .ToList();
+        return QuestFarmLoop.Find(name, named.Select(l => (l.Name, (IReadOnlyList<RoomKey>)LoopExpander
+            .ResolveCycleRoomKeys(l.Waypoints, Bfs, RoomGraph, Movement, LoopLegMemo.Of(RoomGraph))
+            .Concat(l.Waypoints.Select(w => w.Key)).Distinct().ToList())), droppers);
+    }
+
+    // Starts a loop of the library's for a run's farm: null once the loop engine has
+    // taken it, else its own reason it didn't (the reason a start fails with is in the
+    // Failed event it raises on the way out).
+    private string? QuestRunStartLoop(string name)
+    {
+        if (Loops.Loops.FirstOrDefault(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)) is not { } loop)
+            return $"no loop named '{name}' is loaded";
+        if (LoopRunner.RefusalFor(loop) is { } refusal) return refusal;
+        string? failure = null;
+        void NoteFailure(LoopEvent e)
+        {
+            if (e.Kind == LoopEventKind.Failed) failure ??= e.Detail;
+        }
+        LoopRunner.Event += NoteFailure;
+        bool started;
+        try { started = LoopRunner.Start(loop); }
+        finally { LoopRunner.Event -= NoteFailure; }
+        return started ? null : failure ?? "it has fewer than two rooms";
+    }
+
+    // This character and the members following it, when it leads a party; 1 otherwise.
+    // A member invited and not yet joined follows nobody.
+    private int QuestRunPartySize() => PartyState.IsInParty && PartyState.SelfIsLeader
+        ? 1 + PartyState.Members.Count(m => !m.IsSelf && !m.IsInvited)
+        : 1;
 
     // Null when the walk is under way, else the walker's own reason it isn't.
     private string? QuestRunWalk(RoomKey to, IReadOnlyCollection<(RoomKey From, RoomKey To)> allowed)
     {
         if (RoomTracker.State.CurrentRoom?.Key is not { } here) return "the current room isn't known";
         IReadOnlyList<int> items = QuestRouteItems(here, to);
+        // Leading a party, the items each member has to carry across go on the journey's
+        // order as well: that is what has the party counted and the leader's spare
+        // copies handed out before the exit (PartyPathItemGate).
+        if (QuestRunPartySize() > 1)
+            items = items.Concat(QuestRunRoutes.EachCarries(Bfs, RoomGraph, Walker, Movement,
+                new QuestRunWalkTerms(allowed, Array.Empty<int>()), here, to)).Distinct().ToList();
         if (items.Count == 0) return QuestRunWalkStart.Start(Walker, to, () => Walker.WalkTo(to, alsoAllowTeleports: allowed));
         Log.Info(QuestRunner.LogCategory, $"walk {here} -> {to} fetches item(s) {string.Join(", ", items)} on the way");
         return QuestRunWalkStart.Start(Walker, to,
@@ -209,8 +281,12 @@ public sealed partial class AppServices
         string? name = ItemNames.GetName(itemId);
         if (string.IsNullOrWhiteSpace(name)) return Array.Empty<QuestItemSource>();
         List<QuestItemSource> offers = new();
+        // Only a shop that restocks the item for certain: one that trickles it, or sells
+        // it only when a player has sold it one, has it now and then at best.
+        IReadOnlyCollection<int> restocking = ShopStock.ShopsRestocking(itemId);
         foreach (RoomKey room in ShopRoomsSellingItem(itemId))
         {
+            if (RoomGraph.GetRoom(room) is not { } at || !restocking.Contains(at.Shop)) continue;
             string shop = RoomGraph.GetRoom(room)?.Name ?? $"the shop at {room}";
             offers.Add(new QuestItemSource(QuestItemSourceKind.Buy, itemId, room, $"buy {name}", shop,
                 PathItemBuyCost(itemId, room)));

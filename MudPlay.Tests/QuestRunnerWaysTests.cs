@@ -198,6 +198,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Equal(new[] { "search nest" }, _w.Sent);
 
         Assert.Equal(Cellar, _w.Walker.Destination);
+        Assert.Equal(1, _w.Runner.KeepCountFor(CellarPass));   // not sold or discarded on the way to its gate
         _w.WalkThere();
         Assert.Equal(new[] { "search nest", "taste wine" }, _w.Sent);
         _w.Wait(Settle);
@@ -461,6 +462,10 @@ public sealed class QuestRunnerWaysTests : IDisposable
         await _w.Runner.StartAsync(MistFlag, 0);
         Assert.Equal(Mire, _w.Walker.Destination);
         _w.WalkThere();
+        // Nobody there: the pack is read first (the pearl isn't in it), then the words.
+        Assert.Equal(1, _w.InventoryRefreshes);
+        Assert.Empty(_w.Sent);
+        _w.Carry();
         Assert.Equal(new[] { "stir mire" }, _w.Sent);
         Assert.Equal(new[] { "bog mist" }, _w.Engaged);
     }
@@ -472,8 +477,9 @@ public sealed class QuestRunnerWaysTests : IDisposable
         _w.ServerFlags[MistFlag] = 1;
         await _w.Runner.StartAsync(MistFlag, 0);
         _w.WalkThere();
-        // The wait for it to show runs out, and a fresh pack shows no pearl.
-        for (int i = 0; i < 40 && _w.InventoryRefreshes == 0; i++) _w.Wait(Settle);
+        _w.Carry();
+        // The wait for it to show runs out, and a fresh pack still shows no pearl.
+        for (int i = 0; i < 40 && _w.InventoryRefreshes == 1; i++) _w.Wait(Settle);
         _w.Carry();
 
         Assert.Equal(new[] { "stir mire" }, _w.Sent);

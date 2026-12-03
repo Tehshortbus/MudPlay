@@ -37,7 +37,11 @@ public static class QuestItemSources
             {
                 if (sources.Exists(s => s.Room == room && s.Command == command)) continue;
                 sources.Add(new QuestItemSource(QuestItemSourceKind.Give, item, room, command, giver.Name,
-                    TakesItemId: giver.TakenItemId, TakesCount: Math.Max(1, giver.TakenCount)) { AlsoTakes = giver.AlsoTaken });
+                    TakesItemId: giver.TakenItemId, TakesCount: Math.Max(1, giver.TakenCount))
+                {
+                    AlsoTakes = giver.AlsoTaken,
+                    Npc = giver.Kind == ItemGiverKind.Monster ? giver.Number : null,
+                });
             }
         }
         return sources;
