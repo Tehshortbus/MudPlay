@@ -3688,8 +3688,8 @@ How to keep it current:
 
 ### RoomTooltipBuilderTests.cs
 - Covers: Game/Map/RoomTooltipBuilder
-- Checks: Lair tag parsing and max-regen text by realm; the map tooltip's lines (shop, room spell with teleport class, lair/placed/assigned monsters minus unobtainable ones, floor items, light, exits); exit hints (items, traps with disarm odds, doors with pick chance, keys including unresolvable ids, an "any picklocks" figure and the bare `(Key: N)` lock's alternative by what is known of it, level and race gates, multi-action unlocks with TBInfo and NPC-ask fallbacks); room commands (teleports, prices, summons, casts, effects, deduplication); light summaries; the exit-row label.
-- Why: Reports `paradigm-20260911-010954`, `paradigm-20261007-194642`; user, 2026-09-30 (pick chance). The map tooltip and the Room Info panel both build from this.
+- Checks: Lair tag parsing and max-regen text by realm; the map tooltip's lines (shop, room spell with teleport class, lair/placed/assigned monsters minus unobtainable ones, floor items, light, exits); exit hints (items, traps with disarm odds, doors with pick chance, keys including unresolvable ids, an "any picklocks" figure and the bare `(Key: N)` lock's alternative by what is known of it, level and race gates, multi-action unlocks with TBInfo and NPC-ask fallbacks); room commands (teleports, prices, summons, casts, effects, deduplication); light summaries; the exit-row label. A class-only NPC transport names the class (`(Bard only)`), not its number.
+- Why: Reports `paradigm-20260911-010954`, `paradigm-20261007-194642`; user, 2026-09-30 (pick chance); user, 2026-12-03 (a class-only NPC transport names the class). The map tooltip and the Room Info panel both build from this.
 
 ### RoomTrackerTests.cs
 - Covers: Game/Map/RoomTracker

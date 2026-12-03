@@ -1,5 +1,9 @@
 # Version history
 
+## 3.214.6
+
+- A class-only NPC transport names the class instead of its number
+
 ## 3.214.5
 
 - Anomaly's griffon flights aren't routed as sure trips while a dragon alive can divert them

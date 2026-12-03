@@ -171,12 +171,12 @@ public static class RoomTooltipBuilder
     }
 
     // "ask Seher'Sahham activate → Damp Cavern, Wellspring (16/637) — 1 runic"
-    public static string FormatNpcTransport(NpcTransport t, RoomGraphManager graph)
+    public static string FormatNpcTransport(NpcTransport t, RoomGraphManager graph, GameDataCache? data)
     {
         Room? dest = graph.GetRoom(t.Destination);
         string label = $"{t.Command} → {(dest is not null ? dest.DisplayName : "?")} ({t.Destination})";
         if (t.MinLevel > 0) label += $" (Level {t.MinLevel}+)";
-        if (t.RequiredClass > 0) label += $" (class {t.RequiredClass} only)";
+        if (t.RequiredClass > 0) label += $" ({ClassOnly(data, t.RequiredClass)})";
         if (t.CostText.Length > 0) label += $" — {t.CostText}";
         return label;
     }
@@ -187,7 +187,7 @@ public static class RoomTooltipBuilder
         IReadOnlyList<NpcTransport> transports = ResolveNpcTransports(room, data, spawnIndex, tbinfo);
         if (transports.Count == 0) return string.Empty;
         StringBuilder sb = new("NPC transports:");
-        foreach (NpcTransport t in transports) sb.Append("\n  ").Append(FormatNpcTransport(t, graph));
+        foreach (NpcTransport t in transports) sb.Append("\n  ").Append(FormatNpcTransport(t, graph, data));
         return sb.ToString();
     }
 
@@ -733,14 +733,7 @@ public static class RoomTooltipBuilder
                 if (exit.HasLevelGate)
                     return RoomExit.FormatLevelGate(exit.MinLevel, exit.MaxLevel);
                 if (exit.HasClassGate)
-                {
-                    // "(Class: 13 OK, 0 NO)" → "Druid only". Fall back to the
-                    // raw class Number when the Classes table isn't loaded.
-                    string? className = LookupName(data, "Classes", exit.ClassGate);
-                    return className is { Length: > 0 }
-                        ? $"{className} only"
-                        : $"Class #{exit.ClassGate} only";
-                }
+                    return ClassOnly(data, exit.ClassGate);   // "(Class: 13 OK, 0 NO)" → "Druid only"
                 if (exit.HasRaceGate)
                 {
                     // "(Race: 13 OK, 0 NO)" → "Gaunt One only", the class gate's twin.
@@ -1291,4 +1284,10 @@ public static class RoomTooltipBuilder
 
     private static string? LookupName(GameDataCache? data, string table, int id)
         => data?.FindNameByNumber(table, id);
+
+    // "Druid only"; the class Number stands in when the Classes table isn't loaded.
+    private static string ClassOnly(GameDataCache? data, int classNumber)
+        => LookupName(data, "Classes", classNumber) is { Length: > 0 } name
+            ? $"{name} only"
+            : $"Class #{classNumber} only";
 }
