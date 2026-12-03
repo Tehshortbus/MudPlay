@@ -192,6 +192,9 @@ internal static partial class QuestTextFormatter
         }
         else if (killTargets.Count > 0)
         {
+            // A target a room command summons says what to type there (`lift latch`).
+            foreach (string summon in killTargets.Select(m => QuestSummons.CommandFor(gameData, m)).OfType<string>().Distinct())
+                segments.Add($"`{summon.Trim()}`");
             string name = string.Join(" or ", killTargets.Select(m => MonsterName(gameData, m)).Distinct());
             segments.Add(granted.Length > 0 ? $"kill {name} (get {granted})" : $"kill {name}");
         }

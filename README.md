@@ -1,11 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.210.15**
+> **Version 3.210.16**
 >
 > - Quest steps reached by asking an NPC now name the ask and the NPC's room (naga tail hand-in)
 > - Drafted quests no longer drop steps an NPC's keyword leads straight to (Archmage's Release)
 > - Anomaly quest kills that hand over an item read as kills, with where the monster is (Corwick's Job)
+> - A kill line says the room command that summons its monster (`lift latch`, `enter portal`)
 > - Item chips on quest steps open the item's record; kill drops and source chests are chips too
 > - A quest whose only reward is exp no longer lists its quest flag as the reward
 <!-- current-version:end -->

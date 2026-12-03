@@ -3387,7 +3387,7 @@ How to keep it current:
 
 ### QuestTextFormatterTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter
-- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an Anomaly monster's own script other than its dialogue drafts as its kill, and a guide naming a kill's drop has it marked as given; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's.
+- Checks: fallback titles; checkbox parse; link and command splitting (backtick and quote forms); seed guides use backticks; step rendering (kill, obtain, items, rooms); a step's needed and given items, and the chest an item comes from, split out as chips; an Anomaly monster's own script other than its dialogue drafts as its kill, and a guide naming a kill's drop has it marked as given; a kill target a room command summons, through another monster's script too, leads with that command; an item chip names the quest's own item where two share the name, else the one in the game; a guide step takes what its matching drafted step hands over, as the character's class's own, and one that already says is left alone; a guide ask matches by its keyword and the NPC words it uses, never another NPC's.
 - Why: report paradigm-20261011-230844; user, 2026-12-02 (the Quest Status redesign; item chips open the item's record).
 
 ### QuestTickMigrationTests.cs

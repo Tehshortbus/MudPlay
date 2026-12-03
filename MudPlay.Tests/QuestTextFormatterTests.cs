@@ -599,4 +599,31 @@ public sealed class QuestTextFormatterTests
         Assert.Equal("[] kill orc warleader (if alive) (get worn parchment)",
             QuestTextFormatter.WithRewards(cache, q, "[] kill orc warleader (if alive)"));
     }
+
+    // A kill target a room command summons, through another monster's script, says what
+    // to type: Anomaly's `lift latch` at 108/11 calls the hooded go-between, whose script
+    // calls Margrave Ostric.
+    [Fact]
+    public void AKillTargetARoomCommandSummons_SaysTheCommand()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-questtext-tests-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "alpha");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "Monsters.json"), """
+            [ { "Number": 3360, "Name": "hooded go-between", "Summoned By": "Textblock #11994" },
+              { "Number": 3361, "Name": "Margrave Ostric", "Summoned By": "Textblock #11995" } ]
+            """);
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), """
+            [ { "Number": 1, "Called From": "Room 1/1", "Action": "agree:failability 210:giveability 210 1" },
+              { "Number": 11994, "Called From": "Room 108/11", "Action": "peer latch:checkability 210 2:message 1\nlift latch:nomonsters 12821:summon 3360:text 11968" },
+              { "Number": 11995, "Called From": "Monster #3360", "Action": "checkability 210 1:summon 3361:text 11969" },
+              { "Number": 11996, "Called From": "Monster #3361", "Action": "checkability 210 1:failitem 41:giveability 210 2:giveitem 41" } ]
+            """);
+        File.WriteAllText(Path.Combine(dir, "Items.json"), """[ { "Number": 41, "Name": "leather folio" } ]""");
+        GameDataCache cache = new(root);
+        cache.SwitchSet("alpha");
+        CrawledQuest q = QuestCrawler.Crawl(cache, null).First(c => c.Flag == 210);
+
+        Assert.Equal("[] `lift latch` kill Margrave Ostric (get leather folio)", QuestTextFormatter.StepLines(cache, q)[1]);
+    }
 }
