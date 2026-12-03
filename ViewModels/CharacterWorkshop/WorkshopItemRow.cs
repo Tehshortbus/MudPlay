@@ -14,6 +14,7 @@ public sealed class WorkshopItemRow
     public string Slot { get; }
     public bool CanOpen { get; }
     public ICommand Open { get; }
+    public MudPlay.ViewModels.GameData.Edit.ItemStatsTip? StatsTip { get; }
 
     // Charge readout for a limited-use item, e.g. "5 Charges" — shown after the name
     // in the panel. Empty for items with no known charge count (unlimited, not looked,
@@ -35,6 +36,7 @@ public sealed class WorkshopItemRow
         Charges = charges;
         IsContainer = isContainer;
         CanOpen = itemNumber > 0;
+        StatsTip = MudPlay.ViewModels.GameData.Edit.ItemStatsTip.For(itemNumber);
         Open = new RelayCommand(
             () => { if (itemNumber > 0) _ = AppServices.Current.ItemRecord.OpenAsync(itemNumber); },
             () => CanOpen);

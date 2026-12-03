@@ -60,7 +60,7 @@
         <DataTemplate x:Key="RecordLinkTemplate" x:DataType="vm:GameDataRecordLink">
           <StackPanel Orientation="Horizontal">
             <Button Classes="MdbLink" Content="{Binding Name}" Command="{Binding Open}"
-                    IsVisible="{Binding IsLinked}" ToolTip.Tip="Open this record"/>
+                    IsVisible="{Binding IsLinked}" ToolTip.Tip="{Binding HoverTip}"/>
             <TextBlock Text="{Binding Name}" IsVisible="{Binding !IsLinked}"
                        Foreground="{StaticResource ChromeFgBrush}"
                        FontFamily="{StaticResource FontMono}" FontSize="11" VerticalAlignment="Center"/>

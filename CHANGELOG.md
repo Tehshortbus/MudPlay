@@ -1,5 +1,9 @@
 # Version history
 
+## 3.214.0
+
+- Hovering an item link shows the item's stats (shop lists, floor items, drops, chests, Workshop items, quest chips)
+
 ## 3.213.0
 
 - The BBS's own messages show in the Conversation window (SERVER): sysop broadcasts, shutdown and time-limit warnings, pages

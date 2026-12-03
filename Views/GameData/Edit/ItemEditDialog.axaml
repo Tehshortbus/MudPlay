@@ -370,7 +370,7 @@
                                                         Content="{Binding Name}"
                                                         Command="{Binding Open}"
                                                         HorizontalAlignment="Left"
-                                                        ToolTip.Tip="Open this container in the Game Data browser"/>
+                                                        ToolTip.Tip="{Binding StatsTip}"/>
                                                 <Border Grid.Column="1" Width="1"
                                                         Background="{StaticResource ChromeBorderBrush}"
                                                         VerticalAlignment="Stretch"
@@ -529,7 +529,7 @@
                                                         Content="{Binding Name}"
                                                         Command="{Binding Open}"
                                                         HorizontalAlignment="Left"
-                                                        ToolTip.Tip="Open this item in the Game Data browser"/>
+                                                        ToolTip.Tip="{Binding StatsTip}"/>
                                                 <Border Grid.Column="1" Width="1"
                                                         Background="{StaticResource ChromeBorderBrush}"
                                                         VerticalAlignment="Stretch"

@@ -14,9 +14,11 @@ public sealed class ShopStockRow
     public string Buy { get; }
     public string Sell { get; }
     public ICommand Open { get; }
+    public ItemStatsTip? StatsTip { get; }
 
-    public ShopStockRow(string name, string max, string regen, string buy, string sell, ICommand open)
+    public ShopStockRow(string name, string max, string regen, string buy, string sell, ICommand open, int itemId = 0)
     {
+        StatsTip = ItemStatsTip.For(itemId);
         Name = name;
         Max = max;
         Regen = regen;

@@ -11,10 +11,12 @@ public sealed class ItemLink
 {
     public string Label { get; }
     public ICommand Open { get; }
+    public ItemStatsTip? StatsTip { get; }
 
     public ItemLink(string label, int itemNumber)
     {
         Label = label;
+        StatsTip = ItemStatsTip.For(itemNumber);
         Open = new RelayCommand(() => AppServices.Current.OpenItemGameData(itemNumber));
     }
 }

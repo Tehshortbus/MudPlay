@@ -179,7 +179,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="gd:RoomDetailLink">
-                                                <Button Classes="ItemLink"
+                                                <Button ToolTip.Tip="{Binding StatsTip}" Classes="ItemLink"
                                                         Content="{Binding Text}"
                                                         Command="{Binding Open}"
                                                         Margin="0,0,10,0"/>
@@ -226,7 +226,7 @@
                                                            VerticalAlignment="Center"
                                                            Margin="0,0,4,0"
                                                            ToolTip.Tip="See-hidden — this monster defeats sneak"/>
-                                                <Button Classes="MonsterLink"
+                                                <Button ToolTip.Tip="{Binding StatsTip}" Classes="MonsterLink"
                                                         Content="{Binding Text}"
                                                         Command="{Binding Open}"
                                                         Foreground="{Binding Accent}"

@@ -177,6 +177,7 @@ public static class RouteDetailsLauncher
     {
         string itemName = services.ItemNames.GetName(itemId) ?? $"item #{itemId}";
         return new RoomDetailLink(itemName, null,
-            new RelayCommand(() => services.OpenItemGameData(itemId)));
+            new RelayCommand(() => services.OpenItemGameData(itemId)))
+            { StatsTip = ItemStatsTip.For(itemId) };
     }
 }
