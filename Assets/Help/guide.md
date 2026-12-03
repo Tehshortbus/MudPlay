@@ -6025,7 +6025,8 @@ The **Combat profile** chips at the top switch profiles from here. **Spell type 
 
 - **It only changes what you see.** The client still reads every hidden line, so auto-combat, round totals, triggers, kill and experience tracking and everything else work exactly the same.
 - **A hidden line isn't in the terminal or Backscroll.** The **Wire Inspector** and a **Bug Report**'s wire sections still have it, and a report lists what was hidden.
-- **Unknown lines** are lines during your fight that the client doesn't recognize, such as a monster's death message. The output of a command you just typed stays visible, even if the client doesn't recognize it.
+- **Unknown lines** are lines during your fight that the client doesn't recognize. The output of a command you just typed stays visible, even if the client doesn't recognize it.
+- **A monster's death message always shows**, even one the client doesn't know: an unknown line stays on screen until the next line arrives, and if that is your `You gain N experience.` it was the kill's death message and stays. Any other next line takes it away.
 - **Never hidden:** your prompt, what you type, chat, room displays and MudPlay's own `[…]` messages.
 
 ### Spell type priority

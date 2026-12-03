@@ -65,18 +65,40 @@ public sealed class CombatLineDisplayFilter : IDisposable
     }
 
     // Asked by the emulator as a row is finished; answers for that row only.
-    public bool TakeRowHidden()
+    public RowFate TakeRowFate()
     {
         CombatLineCategory? category = _rowCategory;
         bool hasPrompt = _rowHasPrompt;
         _rowCategory = null;
         _rowHasPrompt = false;
         // The statline and what was typed after it are never a fight's output.
-        if (ClientIsWriting || hasPrompt || category is not { } read || !_hidden.Contains(read)) return false;
-        if (read == CombatLineCategory.Unknown && !_lastLineUnrecognized()) return false;
-        _hiddenCounts[read] = _hiddenCounts.GetValueOrDefault(read) + 1;
-        return true;
+        if (ClientIsWriting || hasPrompt || category is not { } read || !_hidden.Contains(read)) return RowFate.Show;
+        if (read == CombatLineCategory.Unknown)
+            // A death text the realm's data doesn't carry reads as unknown until our exp
+            // line follows it (GAME_MECHANICS "Kill detection and monster-kill message
+            // order"), so the next line decides it.
+            return _lastLineUnrecognized() ? RowFate.Hold : RowFate.Show;
+        Count(read);
+        return RowFate.Hide;
     }
+
+    // Asked about a held unknown line as the next row finishes, before that row's own
+    // fate. Our exp line makes it a kill's death text, which stays; any other line
+    // takes it back. A blank row or the client's own notice settles nothing.
+    public bool? HeldRowHidden()
+    {
+        if (_rowHasPrompt) return Hid(true);
+        if (ClientIsWriting || _rowCategory is not { } read) return null;
+        return Hid(read != CombatLineCategory.Experience);
+    }
+
+    private bool Hid(bool hidden)
+    {
+        if (hidden) Count(CombatLineCategory.Unknown);
+        return hidden;
+    }
+
+    private void Count(CombatLineCategory read) => _hiddenCounts[read] = _hiddenCounts.GetValueOrDefault(read) + 1;
 
     // For the bug report, whose scrollback is missing whatever this hid.
     public string Summary()

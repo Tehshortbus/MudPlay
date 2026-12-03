@@ -757,9 +757,9 @@ How to keep it current:
 - Why: report paradigm-20261010-215619 (room title read as a miss).
 
 ### CombatLineDisplayFilterTests.cs
-- Covers: Game/Combat/CombatLineDisplayFilter, TerminalEmulator.HideFinishedRow, TerminalScreen.EraseRows, RankingCharacter's settings hash
-- Checks: every kind of fight line is hidden by its own box and no other, and shown with none ticked; a hidden line still reaches every reader; markers and window; damage outside a fight vs a colour alone; unknown lines; the prompt, typed echo, chat and client notices never hide; the next line takes its place, wrapped lines go whole, nothing scrolls or enters history; a painted row stays; a ticked box leaves kept rankings valid.
-- Why: hiding must change the display and nothing the client reads.
+- Covers: Game/Combat/CombatLineDisplayFilter, TerminalEmulator.FinishedRowFate / HeldRowHidden, TerminalScreen.EraseRows / ScrollUp, RankingCharacter's settings hash
+- Checks: every kind of fight line is hidden by its own box and no other, and shown with none ticked; a hidden line still reaches every reader; markers and window; damage outside a fight vs a colour alone; unknown lines; an unknown line our exp line follows stays as a death text (exp shown or hidden), any other next line takes it back with the rest closing up, no history from the bottom or the top row, and a screen redrawn under a held line loses nothing; the prompt, typed echo, chat and client notices never hide; the next line takes its place, wrapped lines go whole, nothing scrolls or enters history; a painted row stays; a ticked box leaves kept rankings valid.
+- Why: hiding must change the display and nothing the client reads; an unknown death text was hidden (user, 2026-12-03, Anomaly acid slime).
 
 ### CombatManagerBreakHoldTests.cs
 - Covers: Game/Combat/CombatManager (user-break hold) + CombatStateTracker, OutboundBreakObserver, HealthManager

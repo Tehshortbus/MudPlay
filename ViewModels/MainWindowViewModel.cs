@@ -833,7 +833,8 @@ public partial class MainWindowViewModel : ObservableObject
         StatusBar.Apply(Models.Settings.StatusBarSettings.Read(AppServices.Current.Settings.Current));
 
         Lines = new LineExtractor(Emulator);
-        Emulator.HideFinishedRow = AppServices.Current.CombatLineDisplay.TakeRowHidden;
+        Emulator.FinishedRowFate = AppServices.Current.CombatLineDisplay.TakeRowFate;
+        Emulator.HeldRowHidden = AppServices.Current.CombatLineDisplay.HeldRowHidden;
         Capture = new CaptureSession(Emulator.Screen.Scrollback);
 
         // The control API's transcript endpoints need the live screen, and we own
