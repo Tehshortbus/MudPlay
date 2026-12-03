@@ -14940,7 +14940,7 @@ public sealed partial class AppServices
     // the following keys:" trailer (InventorySnapshot.Keys), not the pack, so
     // CountItemCarried alone under-reads them — which let the auto-get MaxToGet
     // cap collect past its limit. Backs AutoGetItemsManager's held-count seam.
-    private int CountItemHeld(int itemId) =>
+    public int CountItemHeld(int itemId) =>
         CountItemCarried(itemId) + CountOnKeyRing(Inventory.Snapshot, itemId);
 
     // Copies in the pack or on the key ring, worn ones left out: what there is to

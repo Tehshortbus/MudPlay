@@ -3593,7 +3593,24 @@ Alignment quests are gated separately: the three **Evil / Neutral / Good** check
 
 **Each quest shows its flag as last read**, after its name: *flag 126 = 8* (hover it for when it was read). Its **Quest Flags** button opens the **Quest Flag Steps** window on that quest's flag, the same window a double-click in **Game Data → Quest Flags** opens: everything the game data's scripts do with the flag, step by step. One window serves every card; another card's button turns it to that quest's flag, and the same card's button again closes it when it's in front. Any read updates it: the login check, `@quest update`, `@quest <name|flag>`, or an `abil <flag>` you type yourself on Paradigm or Anomaly (on Stock, a `sys god <your name> abil`, with sys-god powers). On Anomaly, with the server's ability package (**Anomaly.Char.Abilities**) set to **Active**, the server's own values update it as they change, with nothing sent (see *Live server data (GMCP)*). A quest no read has reached yet shows no flag.
 
-A live flag read — that login check, `@quest update`, `@quest <name|flag>`, or an `abil` you type — also records how far you are through a quest you haven't finished: each quest step sets the flag to that step's number, so the checklist ticks every step up to the value read (a flag read of 7 ticks every step up to step 7). A written checklist is ticked the same way: the guides shipped with MudPlay (every alignment quest has one) and one you've rewritten in **Edit Quests…**. Its lines carry no step numbers, so a line is matched to the step it names: the same backticked command, as the game data words it or shortened the way you'd type it (`ask annora head` for `ask chancellor annora head`), or a kill of the same monster. A line that names no step (a place to go, an item to collect) is ticked with the next line that does, and a kill that fetches a hand-in's items is ticked with the hand-in, since the kill itself moves no flag. Once the flag is at the quest's complete value every line is ticked. A line whose command the game data words another way is ticked late, with a later line or at completion, never early. Your own ticks are kept either way.
+A live flag read — that login check, `@quest update`, `@quest <name|flag>`, or an `abil` you type — also records how far you are through a quest you haven't finished: each quest step sets the flag to that step's number, so the checklist ticks every step up to the value read (a flag read of 7 ticks every step up to step 7).
+
+**A line that fetches something is ticked from your pack.** The kill that drops what a hand-in takes, a purchase, a trade: none of them moves the flag, so the line is ticked while you hold what it brings, as many as the hand-in takes (ten elf-heads tick *collect 10 elf-heads*; nine don't).
+
+- Hand the items in and the flag keeps the line ticked. Lose them first and the tick goes.
+- An item traded on for the next one (ore for a blade) stays ticked while you hold what it was traded for.
+- Where a trade takes several of an item and the game data doesn't say how many (fifty orc-heads for Aldreth's token), the line is ticked when the trade's own item arrives.
+- The pack's ticks appear on the card as it stands. A flag read rebuilds the list, and a card you had open stays open.
+
+So a line is ticked as soon as you, or an automatic quest run, move on from it.
+
+**A written checklist is ticked the same way**: the guides shipped with MudPlay (every alignment quest has one) and one you've rewritten in **Edit Quests…**. Its lines carry no step numbers, so each line is matched to the step it names:
+
+- **a backticked command** the game data lists for the step, in any of its wordings (`harvest mushrooms`, where the checklist MudPlay drafts says `cut mushrooms`; an NPC's `ingredients` for `ingredient`) or shortened the way you'd type it (`ask annora head` for `ask chancellor annora head`);
+- **a kill** of the same monster;
+- with neither, **an item the line names** (*obtain dwarven ale*), ticked while you hold it wherever the line stands in the guide.
+
+A line that names none of these (a place to go, something to get ready) is ticked with the next line that does. Once the flag is at the quest's complete value every line is ticked. Your own ticks are kept either way, and a tick the flag or your pack gave is never saved as one of yours.
 
 - **Multi-tier alignment quests** complete each tier after its reward hand-in, the last line of its checklist (Evil tiers at `128(3)`, `(4)`, `(12)`, `(14)`) — so `128(17)` reads tiers 1–4 done and tier 5 still in progress, and `128(11)` leaves tier 3 open until its hand-in.
 - **It only queries quests you can complete at your current level** (not every quest in the realm), and alignment "check" helper flags — internal turn-in markers nested inside an alignment quest — are never treated as quests. It only ever *marks* complete; it never un-ticks a quest, so your manual state is safe.
@@ -3624,7 +3641,7 @@ On an Anomaly server, MudPlay can carry **one quest you pick** through its steps
 - Only from the server, read fresh before the first action and again before the run goes past any step.
 - With the server's ability package (**Anomaly.Char.Abilities**) set to **Active** for the BBS, the run reads the package's *granted* value of the quest's flag. Otherwise it sends an `abil <flag>` and reads the reply's `granted:` row. The strip names which: *server ability package* or *abil text read*.
 - It never goes by the **Complete** box, a step tick, a death line, experience gained, or what is in your pack. On Anomaly a quest monster's death gives credit to the characters the server finds eligible in the room, so only the flag says whether a kill counted for you.
-- The quest's card follows the same reads: its checklist is ticked as the server confirms each step, and **Complete** when the flag reaches the quest's last value. The run ticks nothing itself. A kill that only fetches a hand-in's items (Commander Markus) is ticked with the hand-in.
+- The quest's card follows the run line by line: a step is ticked when the server confirms it, a fetch (Commander Markus's head and the locked box) as soon as your pack holds what it brings, and **Complete** when the flag reaches the quest's last value. The run ticks nothing itself. The card goes by the same flag reads and the same pack, so it is ticked the same way when you play the quest by hand (see *Quest Status*, above).
 
 **What a run does by itself**
 

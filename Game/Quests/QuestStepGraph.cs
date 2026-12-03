@@ -337,12 +337,14 @@ public static class QuestStepGraph
         var hit = ResolveAskSource(block, parent, tbinfo);
         if (hit is null) return step;
 
-        (int monster, string keyword) = hit.Value;
+        (int monster, IReadOnlyList<string> keywords) = hit.Value;
         string npc = cache.FindNameByNumber("Monsters", monster)
             ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"monster #{monster}");
+        string Ask(string keyword) => $"ask {npc.ToLowerInvariant()} {keyword}";
         return step with
         {
-            Command = $"ask {npc.ToLowerInvariant()} {keyword}",
+            Command = Ask(keywords[0]),
+            OtherCommands = keywords.Count > 1 ? keywords.Skip(1).Select(Ask).ToArray() : null,
             Location = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Monster #{monster}"),
             StraightAskFrom = ParseTextblockRef(ReadStringProp(tbinfo.FindByNumber(parent), "Called From")) is null
                 ? step.Location : null,
@@ -350,13 +352,14 @@ public static class QuestStepGraph
     }
 
     // Walk a step's Called-From textblock chain up to the NPC that dispatches into it,
-    // returning that NPC's monster number and the ask-keyword whose branch reaches the
-    // step. Null when the chain doesn't root at an askable NPC keyword — an auto-shown
+    // returning that NPC's monster number and the ask-keywords whose branch reaches the
+    // step (the first is the one a draft shows; an NPC often answers several words the
+    // same). Null when the chain doesn't root at an askable NPC keyword — an auto-shown
     // greeting textblock, a spell/room root, or an unresolvable ref.
     //
     // A block is looked up by its textblock number in the table's own index (first
     // row wins — a number is unique in practice), which every quest's draft shares.
-    private static (int Monster, string Keyword)? ResolveAskSource(int stepBlock, int parent, GameTable tbinfo)
+    private static (int Monster, IReadOnlyList<string> Keywords)? ResolveAskSource(int stepBlock, int parent, GameTable tbinfo)
     {
         int? cur = parent;
         int child = stepBlock;
@@ -370,9 +373,9 @@ public static class QuestStepGraph
             if (ParseMonsterRef(calledFrom) is int monster)
             {
                 if (child <= 0) return null;
-                string? kw = FindDispatchKeywords(ReadStringProp(block, "Action"), child).FirstOrDefault();
-                if (kw is null || IsAutoShownKeyword(kw)) return null;
-                return (monster, kw);
+                List<string> keywords = FindDispatchKeywords(ReadStringProp(block, "Action"), child);
+                if (keywords.Count == 0 || IsAutoShownKeyword(keywords[0])) return null;
+                return (monster, keywords.Where(kw => !IsAutoShownKeyword(kw)).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
             }
 
             int? parentTb = ParseTextblockRef(calledFrom);

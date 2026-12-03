@@ -87,7 +87,8 @@ public sealed class QuestItemGatheringTests : IDisposable
           { "Number": 79, "Name": "ethereal figure", "DeathSpell": 0 },
           { "Number": 80, "Name": "trina", "DeathSpell": 0 },
           { "Number": 82, "Name": "Cinder Marshal", "DeathSpell": 0, "DropItem-0": 705, "DropItem%-0": 100 },
-          { "Number": 83, "Name": "Pit Warden", "DeathSpell": 0 }
+          { "Number": 83, "Name": "Pit Warden", "DeathSpell": 0 },
+          { "Number": 84, "Name": "master trader Tolgard", "DeathSpell": 0 }
         ]
         """;
 
@@ -181,7 +182,12 @@ public sealed class QuestItemGatheringTests : IDisposable
           { "Number": 3095, "Action": "checkability 150 1:testability 150 1:giveability 150 2\n", "Called From": "Monster #83" },
           { "Number": 3100, "Action": "polish:checkability 150 2:giveability 150 3\n", "Called From": "Room 9/71" },
           { "Number": 3105, "Action": "checkability 150 3:testability 150 3:giveability 150 4\n", "Called From": "Monster #82" },
-          { "Number": 3110, "Action": "crest:checkability 150 4:takeitem 705:giveability 150 5\n", "Called From": "Room 1/1500" }
+          { "Number": 3110, "Action": "crest:checkability 150 4:takeitem 705:giveability 150 5\n", "Called From": "Room 1/1500" },
+
+          { "Number": 3200, "Action": "favour:3201\nfavor:3201\n", "Called From": "Monster #84" },
+          { "Number": 3201, "Action": "", "Called From": "Textblock #3200" },
+          { "Number": 3202, "Action": "minlevel 10:failability 151:giveability 151 1\n", "Called From": "Textblock #3201" },
+          { "Number": 3210, "Action": "cut mushrooms:checkability 151 1:giveability 151 2\nharvest mushrooms:checkability 151 1:giveability 151 2\n", "Called From": "Room 6/1102" }
         ]
         """;
 
@@ -246,6 +252,7 @@ public sealed class QuestItemGatheringTests : IDisposable
         [79] = new[] { new RoomKey(3, 812) },
         [82] = new[] { new RoomKey(9, 80) },
         [83] = new[] { new RoomKey(9, 81) },
+        [84] = new[] { new RoomKey(12, 1191) },
     };
 
     private static CrawledQuest Quest(GameDataCache cache, int flag) =>
@@ -543,13 +550,43 @@ public sealed class QuestItemGatheringTests : IDisposable
         var target = new QuestFlagCompletion.Target(good2.Flag, good2.Step, good2.CompleteValue);
         Assert.Empty(QuestFlagCompletion.ResolveNewlyComplete(new[] { target }, observed, new HashSet<QuestFlagCompletion.QuestKey>()));
 
-        IReadOnlyList<(int Order, string Line)> entries = QuestTextFormatter.StepEntries(cache, good2, Placement, givers, drops);
-        (int Order, string Line) handIn = entries.Last();
+        QuestDraftLine handIn = QuestTextFormatter.DraftLines(cache, good2, Placement, givers, drops).Last();
         Assert.Contains("`ask chancellor annora head`", handIn.Line, StringComparison.Ordinal);
         Assert.True(handIn.Order > observed[141]);   // the Quest tab ticks lines up to the read value
 
         observed[141] = 2;
         Assert.Single(QuestFlagCompletion.ResolveNewlyComplete(new[] { target }, observed, new HashSet<QuestFlagCompletion.QuestKey>()));
+    }
+
+    // The data words one step several ways: an NPC answers `favour` and `favor` with the
+    // same reply, and a room takes `cut mushrooms` or `harvest mushrooms`. The draft shows
+    // one of each; a guide written with the other has to find the same line (the Quest
+    // tab ticks a written line by the drafted step it names), so the line carries them all.
+    [Fact]
+    public void ADraftedLine_CarriesEveryWordingTheDataListsForItsStep()
+    {
+        GameDataCache cache = NewCache();
+        IReadOnlyList<QuestDraftLine> draft = QuestTextFormatter.DraftLines(cache, Quest(cache, 151), Placement);
+
+        Assert.Equal(new[] { "[] (12/1191) `ask master trader tolgard favour`", "[] (6/1102) `cut mushrooms`" }, draft.Select(d => d.Line));
+        Assert.Equal(new[] { "ask master trader tolgard favour", "ask master trader tolgard favor" }, draft[0].Commands);
+        Assert.Equal(new[] { "cut mushrooms", "harvest mushrooms" }, draft[1].Commands);
+    }
+
+    // Aldreth's token costs fifty orc-heads, and the set's index of who gives what names
+    // the item a give takes, not how many. One orc-head in the pack must not tick "obtain
+    // 50 orc-heads": the fetch says its count isn't known (the token shows it done), where
+    // a fetch for a hand-in knows it from the hand-in's own script.
+    [Fact]
+    public void AFetchForATradeFromTheIndexes_DoesNotSayHowManyTheTradeTakes()
+    {
+        GameDataCache cache = NewCache();
+        (ItemSourceIndex givers, MonsterDropIndex drops) = Indexes(cache);
+        IReadOnlyList<QuestDraftLine> draft = QuestTextFormatter.DraftLines(cache, Quest(cache, 300), Placement, givers, drops);
+
+        Assert.Equal((700, "orc-head", 0), draft[0].Fetches.Single());
+        Assert.Equal(new[] { 700 }, draft[1].Takes);
+        Assert.Equal((701, "quest token", 1), draft[1].Fetches.Single());
     }
 
     // The Mandos shape (Paradigm flag 200): the crystal comes off a monster one time in

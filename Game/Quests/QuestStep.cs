@@ -64,4 +64,9 @@ public sealed record QuestStep(
     int? EvilAtLeast = null,
     int? EvilAtMost = null,
     IReadOnlyList<int>? KillHooks = null,
-    string? Script = null);
+    string? Script = null)
+{
+    // The other ways the data words Command, null when it has one: an NPC answers
+    // `favour` and `favor` with the same reply, so either asks the step.
+    internal IReadOnlyList<string>? OtherCommands { get; init; }
+}

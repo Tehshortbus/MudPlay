@@ -4,9 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using MudPlay.Game;
+using MudPlay.Game.Inventory;
 using MudPlay.Game.Quests;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
+using MudPlay.Services.Patterns;
 using MudPlay.ViewModels.CharacterWorkshop;
 using Xunit;
 
@@ -134,21 +136,26 @@ public sealed class QuestSectionViewModelTests : IDisposable
     // The shipped guides are written by hand (every alignment quest has one), so their
     // lines carry no flag values, and a flag read ticked only drafted checklists: the
     // Evil 1st Alignment Quest's card sat unticked with its flag at 2. A read now ticks
-    // the written lines that name a step it has reached, the line before one of those
-    // with it, and every line once the flag is at the quest's complete value.
+    // the written lines that name a step it has reached. A fetch that moves no flag is
+    // ticked as soon as the pack holds what it brings, as many as the hand-in takes, on
+    // the card as it stands (the picked quest stays picked); and every line is ticked once
+    // the flag is at the quest's complete value. The player's own tick is saved without
+    // the pack's, and saving it loses no flag value the ticks are read from.
     [Fact]
-    public void AWrittenChecklist_IsTickedByAFlagRead_AndWholeAtTheCompleteValue()
+    public void AWrittenChecklist_IsTickedByTheFlag_ItsFetchByThePack_AndWholeAtTheCompleteValue()
     {
         string set = Path.Combine(_root, "guide-set");
         Directory.CreateDirectory(set);
         string[] actions =
         {
             "take oath:giveability 310 1",
-            "light candle:checkability 310 1:giveability 310 2",
+            "cut reeds:checkability 310 1:testability 310 1:giveitem 9001",
+            "weave mat:checkability 310 1:checkitem 9001:takeitem 9001:takeitem 9001:giveability 310 2",
             "ring bell:checkability 310 2:giveability 310 3",
         };
         File.WriteAllText(Path.Combine(set, "TBInfo.json"), JsonSerializer.Serialize(actions.Select((a, i) =>
             new Dictionary<string, object> { ["Number"] = 9000 + i, ["Action"] = a, ["Called From"] = "Room 1/1" })));
+        File.WriteAllText(Path.Combine(set, "Items.json"), """[ { "Number": 9001, "Name": "river reed" } ]""");
         var cache = new GameDataCache(_root);
         cache.SwitchSet("guide-set");
         string seed = Path.Combine(_root, "guide-seed.json");
@@ -157,20 +164,61 @@ public sealed class QuestSectionViewModelTests : IDisposable
             new QuestDefinition
             {
                 Flag = 310,
-                Steps = "Written by hand.\n[](1/1) `take oath`\n[](1/2) fetch a candle\n[](1/1) `light candle`\n[](1/1) `ring bell`\n[] go home",
+                Steps = "Written by hand.\n[](1/1) `take oath`\n[](1/2) gather 2 river reeds\n[](1/1) `weave mat`\n[](1/1) `ring bell`\n[] go home",
             },
         }));
         var quests = new QuestStore(seedPath: seed);
-        _profile.Current!.QuestDraftRevision = QuestTickMigration.CurrentDraftRevision;
 
-        bool[] Ticks(int flagValue)
+        // The pack as the game reports it, through the client's own inventory reader.
+        var router = new MessageRouter();
+        DefaultPatterns.Seed(router);
+        var server = new ServerFeed(router);
+        using var inventory = new InventoryManager();
+        inventory.AttachLineExtractor(server.Lines);
+        void Carry(string items)
         {
-            _profile.Current!.QuestLog = new List<QuestProgress> { new(310, 0) { FlagValue = flagValue } };
-            using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState());
-            return vm.Quests.Single(c => c.Flag == 310).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
+            server.Line($"You are carrying {items}5 copper farthings.");
+            server.Line("You have no keys.");
+            server.Line("Wealth:    5 copper farthings");
+            server.Line("Encumbrance:    36/2880  -  Light  [1%]");
+            server.Line("[HP=100/MA=50]:");
         }
 
-        Assert.Equal(new[] { true, true, true, false, false }, Ticks(2));
-        Assert.Equal(new[] { true, true, true, true, true }, Ticks(3));
+        CharacterProfile character = _profile.Current!;
+        character.QuestDraftRevision = QuestTickMigration.CurrentDraftRevision;
+        character.QuestLog = new List<QuestProgress> { new(310, 0) { FlagValue = 1 } };
+        using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(),
+            inventory, item => cache.FindNameByNumber("Items", item) is { } name ? inventory.Snapshot.PackCount(name) : 0);
+        QuestCardViewModel card = vm.Quests.Single(c => c.Flag == 310);
+        vm.SelectQuestCommand.Execute(card);
+        bool[] Ticks() => vm.Quests.Single(c => c.Flag == 310).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
+
+        Assert.Equal(new[] { true, false, false, false, false }, Ticks());
+
+        Carry("river reed, ");
+        Assert.Equal(new[] { true, false, false, false, false }, Ticks());   // the mat takes two
+
+        Carry("2 river reed, ");
+        Assert.Equal(new[] { true, true, false, false, false }, Ticks());
+        Assert.Same(card, vm.Quests.Single(c => c.Flag == 310));             // ticked where it stands
+        Assert.Null(character.QuestLog!.Single().CheckedSteps);              // the pack's tick, not the player's
+
+        QuestStepRowViewModel home = card.Steps.Last(r => r.IsCheckable);
+        home.IsChecked = true;                                               // the player's own
+        Assert.Equal(new[] { 4 }, character.QuestLog!.Single().CheckedSteps);
+        home.IsChecked = false;
+        Assert.Equal(1, character.QuestLog!.Single().FlagValue);             // the read outlives the save
+
+        Carry("");
+        Assert.Equal(new[] { true, false, false, false, false }, Ticks());   // dropped again
+
+        character.QuestLog = new List<QuestProgress> { new(310, 0) { FlagValue = 2 } };
+        vm.QuestAlignGood = true;                                            // a rebuild, as a flag read brings
+        Assert.Equal(new[] { true, true, true, false, false }, Ticks());
+        Assert.Equal(310, vm.SelectedQuest?.Flag);
+
+        character.QuestLog = new List<QuestProgress> { new(310, 0) { FlagValue = 3 } };
+        vm.QuestAlignGood = false;
+        Assert.Equal(new[] { true, true, true, true, true }, Ticks());
     }
 }

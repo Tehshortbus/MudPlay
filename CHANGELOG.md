@@ -20,6 +20,9 @@
 - A quest run's preview names a teleport its walks need and offers it for that run only; left unticked, the run pauses before that walk and asks
 - A quest run switches evil warnings off itself for a fight the game refuses because of them, and back on after it; the preview marks such a kill before Start
 - A flag read ticks the shipped guides' checklists too (every alignment quest has one), by the step each line names; before, only drafted checklists were ticked
+- A checklist line that fetches something is ticked as soon as the pack holds what it brings, as many as the hand-in takes, so each line is ticked as a run moves on from it
+- A written checklist line is matched by any wording the game data lists for its step (`harvest mushrooms` for `cut mushrooms`) or by the item it names
+- Ticking a step by hand no longer drops the flag values other quests' ticks are read from
 
 ## 3.214.6
 
