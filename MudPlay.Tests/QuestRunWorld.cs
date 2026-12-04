@@ -123,6 +123,14 @@ namespace MudPlay.Tests;
 // Flag 931, "Wolf Bounty" (complete at 6): `sign bounty` in the Square (to 1), a grey
 // wolf's death for each of 2, 3 and 4 (the wolf turns up in five rooms), a marsh adder's
 // for 5, then `cash bounty` in the Square.
+// Flag 932, "Feather" (complete at 2), the shape of Anomaly's Phoenix Feather from the
+// magical rod to the necromancer: `ask annora rod` (to 1) hands over the quartz rod, and
+// `dig vein` (to 2) is in the Amethyst Cave, whose only way in from the Square crosses
+// three item gates: the Alchemist Hut (1/36, SW of the Square, the gnome alchemist #24)
+// south to the Waterfall (1/37), down to the Cave Mouth (1/38) with the levitation potion,
+// east to the Ruin (1/39) with the tin fork, east to the Amethyst Cave (1/40) with the
+// rod. The alchemist's `potion` hands a potion over for 100 copper once the flag is at 1
+// or more, a line no step takes the potion from; a test says where the fork comes from.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -164,6 +172,13 @@ internal sealed class QuestRunWorld : IDisposable
     public const int FangFlag = 929;
     public const int KeyFlag = 930;
     public const int BountyFlag = 931;
+    public const int FeatherFlag = 932;
+    public const int Fork = 325;
+    public const int Potion = 326;
+    public const int Rod = 327;
+    public const int Alchemist = 24;
+    public static readonly RoomKey AlchemistHut = new(1, 36);
+    public static readonly RoomKey AmethystCave = new(1, 40);
     public const int GreyWolf = 23;
     public const int Husk = 19;
     public const int Wraith = 20;
@@ -218,7 +233,7 @@ internal sealed class QuestRunWorld : IDisposable
     private const string Rooms = """
         [
           { "Map Number": 1, "Room Number": 1, "Name": "Square", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "1/15", "NW": "1/28", "SE": "1/3 (Item: 315)", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "1/15", "NW": "1/28", "SE": "1/3 (Item: 315)", "SW": "1/36", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 2, "Name": "Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 5,
             "N": "1/20 (Alignment: Saint to Seedy)", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
@@ -282,6 +297,16 @@ internal sealed class QuestRunWorld : IDisposable
             "N": "0", "S": "1/33", "E": "1/29", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 33, "Name": "Mire", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "1/32", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 36, "Name": "Alchemist Hut", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 24,
+            "N": "0", "S": "1/37", "E": "0", "W": "0", "NE": "1/1", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 37, "Name": "Waterfall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/36", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "1/38 (Item: 326)" },
+          { "Map Number": 1, "Room Number": 38, "Name": "Cave Mouth", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/39 (Item: 325)", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "1/37", "D": "0" },
+          { "Map Number": 1, "Room Number": 39, "Name": "Ruin", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/40 (Item: 327)", "W": "1/38", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 40, "Name": "Amethyst Cave", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/39", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 34, "Name": "Pantry", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "1/8", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
@@ -310,7 +335,8 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 22, "Name": "marsh adder", "DeathSpell": 0, "DropItem-0": 324, "DropItem%-0": 5,
             "Summoned By": "Group(lair): 1/35" },
           { "Number": 23, "Name": "grey wolf", "DeathSpell": 0,
-            "Summoned By": "Group: 1/2,Group: 1/3,Group: 1/4,Group: 1/8,Group: 1/5" } ]
+            "Summoned By": "Group: 1/2,Group: 1/3,Group: 1/4,Group: 1/8,Group: 1/5" },
+          { "Number": 24, "Name": "gnome alchemist", "DeathSpell": 0, "Summoned By": "Room 1/36" } ]
         """;
 
     private const string Spells = """
@@ -345,13 +371,16 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 321, "Name": "wraith dust" },
           { "Number": 322, "Name": "mist pearl" },
           { "Number": 323, "Name": "pantry salt" },
-          { "Number": 324, "Name": "adder fang" } ]
+          { "Number": 324, "Name": "adder fang" },
+          { "Number": 325, "Name": "tin fork" },
+          { "Number": 326, "Name": "levitation potion" },
+          { "Number": 327, "Name": "quartz rod" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
     private static readonly (int Number, string Action, string CalledFrom)[] TextBlocks =
     {
-        (7000, "quest:7001\nreturn:7003\ngift:7041", "Monster #5"),
+        (7000, "quest:7001\nreturn:7003\ngift:7041\nrod:7461", "Monster #5"),
         (7001, "text 7002", "Textblock #7000"),
         (7002, "failability 900:giveability 900 1:giveitem 301", "Textblock #7001"),
         (7003, "text 7004", "Textblock #7000"),
@@ -424,6 +453,12 @@ internal sealed class QuestRunWorld : IDisposable
         (7451, "checkability 931 1:testability 931 1:giveability 931 2\n"
             + "checkability 931 2:testability 931 2:giveability 931 3\n"
             + "checkability 931 3:testability 931 3:giveability 931 4", "Monster #23"),
+        (7461, "text 7462", "Textblock #7000"),
+        (7462, "failability 932:giveability 932 1:giveitem 327", "Textblock #7461"),
+        (7470, "potion:7471", "Monster #24"),
+        (7471, "text 7472", "Textblock #7470"),
+        (7472, "checkability 932 1:message 7473:price 100 7474:giveitem 326", "Textblock #7471"),
+        (7480, "dig vein:checkability 932 1:giveability 932 2", "Room 1/40"),
         // The Hill's hole and the Tunnel's way back up: room commands that teleport.
         (7200, "go hole:teleport 16 1", "Room 1/15"),
         (7201, "go hole:teleport 15 1", "Room 1/16"),
@@ -495,8 +530,12 @@ internal sealed class QuestRunWorld : IDisposable
         [VaultCoin] = new() { (Vault, "Vault Shop", 5) },
         [313] = new() { (RingShop, "Ring Shop", 10) },
     };
-    // What the run's walks asked the path-item engines for on their way: (item, copies).
+    // What the run's walks asked the path-item engines for on their way: (item, copies),
+    // and the walks planned through the gates those items open.
     public List<(int Item, int Copies)> WalkFetches { get; } = new();
+    public List<RoomKey> WalksThroughGates { get; } = new();
+    // A quest's written guide (Quest Status' checklist), by flag.
+    public Dictionary<int, string> Guides { get; } = new();
     // The farms the run started (a loop's, or Auto-Lair's over lairs), why each ended, and
     // a refusal to start one. The engines themselves are stood in for, as the combat
     // engine is.
@@ -615,10 +654,11 @@ internal sealed class QuestRunWorld : IDisposable
                 ? (jump.Location.Name, jump.LandHops) : null,
             // The walk AppServices makes; what it asks the path-item engines for on its way
             // is recorded, and a test hands it over (or not) itself.
-            WalkTo = (key, fetch) =>
+            WalkTo = (key, fetch, throughGates) =>
             {
                 foreach ((int item, int copies) in fetch) WalkFetches.Add((item, copies));
-                return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key));
+                if (throughGates) WalksThroughGates.Add(key);
+                return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key, planThroughAcquirableGates: throughGates));
             },
             WalkDestination = () => Walker.Destination,
             WalkJourney = () => Walker.Journey?.Destination,
@@ -633,10 +673,17 @@ internal sealed class QuestRunWorld : IDisposable
                     .FirstOrDefault()?.Name
                 : null,
             DropperLairs = DropperLairs,
-            GateItemsToFarm = (from, to) => RouteChoicePlanner.Evaluate(Bfs, Filter, Graph, from, to) is { HasFreeRoute: false } route
-                ? route.Requirements.Where(r => r.Kind != RouteRequirementKind.HazardProtection && !r.Carried)
-                    .SelectMany(r => r.ItemIds).Where(id => !Shops.ContainsKey(id)).Distinct().ToList()
+            GateItems = (from, to) => RouteChoicePlanner.Evaluate(Bfs, Filter, Graph, from, to) is { HasFreeRoute: false } route
+                && !route.Requirements.Any(r => r.Kind == RouteRequirementKind.HazardProtection && !r.Carried)
+                ? route.Requirements.Where(r => r.Kind != RouteRequirementKind.HazardProtection)
+                    .SelectMany(r => r.ItemIds).Where(id => id > 0).Distinct().ToList()
                 : Array.Empty<int>(),
+            NoRouteReason = Walker.RefusedTeleportReason,
+            // The quest's written guide, read for its waits as AppServices reads it.
+            GuideWaits = q => Guides.TryGetValue(q.Flag, out string? guide)
+                ? ViewModels.CharacterWorkshop.QuestChecklistProofs.OfWritten(guide,
+                    ViewModels.CharacterWorkshop.QuestTextFormatter.DraftLines(Cache, q, RoomSearch.QuestKillRooms(), Givers, Drops)).Waits
+                : new Dictionary<int, TimeSpan>(),
             PartyCopies = () => Party,
             StartHunt = hunt =>
             {
@@ -741,6 +788,7 @@ internal sealed class QuestRunWorld : IDisposable
         TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge", LoftFlag => "Loft",
         WatchFlag => "Watch", DustFlag => "Dust", MistFlag => "Mist", PantryFlag => "Pantry",
         PostFlag => "Post", FangFlag => "Fang", KeyFlag => "Serpent Key", BountyFlag => "Wolf Bounty",
+        FeatherFlag => "Feather",
         _ => "Lost Note",
     };
 

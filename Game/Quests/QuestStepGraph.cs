@@ -41,17 +41,34 @@ public static class QuestStepGraph
     public static IReadOnlyList<QuestStep> Build(GameDataCache cache, int flag, bool byAbilityValue = false)
     {
         ArgumentNullException.ThrowIfNull(cache);
-        return cache.Derived(
-            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"quest steps {flag} {byAbilityValue}"),
-            () => BuildSteps(cache, flag, byAbilityValue));
+        return Drafted(cache, flag, byAbilityValue).Steps;
     }
 
-    private static IReadOnlyList<QuestStep> BuildSteps(GameDataCache cache, int flag, bool byAbilityValue)
+    // The quest's own hand-overs that no step of it takes or checks for: gather lines
+    // (QuestStep.Gathers) left out of the draft. What they hand over opens the way to a
+    // step instead, which only the room graph knows (the alchemist's potion of
+    // levitation at flag 3 or more, for the teleport to the necromancer's caves). Order
+    // is the value the line's check asks for.
+    public static IReadOnlyList<QuestStep> WayGives(GameDataCache cache, int flag)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        return Drafted(cache, flag, byAbilityValue: false).WayGives;
+    }
+
+    private static Draft Drafted(GameDataCache cache, int flag, bool byAbilityValue) =>
+        cache.Derived(
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"quest steps {flag} {byAbilityValue}"),
+            () => BuildSteps(cache, flag, byAbilityValue));
+
+    private sealed record Draft(IReadOnlyList<QuestStep> Steps, IReadOnlyList<QuestStep> WayGives);
+
+    private static Draft BuildSteps(GameDataCache cache, int flag, bool byAbilityValue)
     {
         GameTable? tbinfo = cache.GetTable("TBInfo");
-        if (tbinfo is null) return Array.Empty<QuestStep>();
+        if (tbinfo is null) return new Draft(Array.Empty<QuestStep>(), Array.Empty<QuestStep>());
 
         var steps = new List<QuestStep>();
+        var wayGives = new List<QuestStep>();
         var gathers = new List<QuestStep>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
@@ -105,17 +122,21 @@ public static class QuestStepGraph
                 .Where(s => s.Order > gather.Order && gather.GrantedItems.Any(i => s.TurnInItems.Contains(i) || s.RequiredItems.Contains(i)))
                 .OrderBy(s => s.Order)
                 .FirstOrDefault();
-            if (consumer is null) continue;
+            if (consumer is null)
+            {
+                if (seen.Add("way|" + CanonicalKey(gather, cache))) wayGives.Add(gather);
+                continue;
+            }
             QuestStep placed = gather with { Order = consumer.Order };
             if (seen.Add(CanonicalKey(placed, cache))) steps.Add(placed);
         }
 
-        return steps
+        return new Draft(steps
             .OrderBy(s => s.Order)
             .ThenBy(s => s.Gathers ? 0 : 1)
             .ThenBy(s => s.Location, StringComparer.OrdinalIgnoreCase)
             .ThenBy(s => s.Command, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+            .ToArray(), wayGives.OrderBy(s => s.Order).ToArray());
     }
 
     // Parse one chain into a step when a giveability of it sets `flag`; else null. The

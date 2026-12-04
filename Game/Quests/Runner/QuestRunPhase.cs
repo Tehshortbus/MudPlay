@@ -14,4 +14,6 @@ public enum QuestRunPhase
     Acting,
     // Reading the flag after the step to see whether it moved.
     Confirming,
+    // Holding off the next step for as long as the quest's guide says to wait.
+    Waiting,
 }

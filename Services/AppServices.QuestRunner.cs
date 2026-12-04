@@ -85,6 +85,8 @@ public sealed partial class AppServices
         // is a `sys goto rhudaur` for a character with the goto power.
         SysGotoWay = (a, b) => Walker.SysGotoCardPlan(a, b, stepsToBeat: null) is { } jump
             ? (jump.Location.Name, jump.LandHops) : null,
+        NoRouteReason = Walker.RefusedTeleportReason,
+        GuideWaits = QuestRunGuideWaits,
 
         WalkTo = QuestRunWalk,
         WalkDestination = () => Walker.Destination,
@@ -95,7 +97,7 @@ public sealed partial class AppServices
         HasCertainSource = QuestRunHasCertainSource,
         FarmLoop = id => QuestRunFarmLoops(id).FirstOrDefault()?.Name,
         DropperLairs = QuestRunDropperLairs,
-        GateItemsToFarm = QuestRunGateItemsToFarm,
+        GateItems = QuestRunGateItems,
         PartyCopies = QuestRunPartySize,
         StartHunt = QuestRunStartHunt,
         StopHunt = QuestRunStopHunt,
@@ -168,14 +170,19 @@ public sealed partial class AppServices
     // fetches what any automatic walk fetches for its own gates (LoopApproachFetch) and
     // the items the run asked for, through the path-item engines: the journey's fetch
     // order is their consent, and each item is posted as a need for its copies.
-    private string? QuestRunWalk(RoomKey to, IReadOnlyDictionary<int, int> fetch)
+    // throughGates: the run has seen to every item the only way there wants (its fetch
+    // order carries them), so the walk is planned through those gates. Quest items such
+    // as the titanium fork are never fetched by a walk on its own (GAME_MECHANICS "Route
+    // gate items — crossing vs acquiring, required vs optional, reliable vs unreliable");
+    // a run's Start is the player's word for its quest's (user, 2026-12-04).
+    private string? QuestRunWalk(RoomKey to, IReadOnlyDictionary<int, int> fetch, bool throughGates)
     {
         if (RoomTracker.State.CurrentRoom?.Key is not { } here) return "the current room isn't known";
         JourneyFetch? gates = LoopApproachFetch(here, to, "quest run walk");
         List<int> items = (gates?.Items ?? Array.Empty<int>()).Concat(fetch.Keys).Distinct().ToList();
         if (items.Count == 0) return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(to));
         string? refused = QuestRunWalkStart.Start(Walker,
-            () => Walker.WalkTo(to, planThroughAcquirableGates: gates is not null, fetch: NewJourneyFetch(items)));
+            () => Walker.WalkTo(to, planThroughAcquirableGates: gates is not null || throughGates, fetch: NewJourneyFetch(items)));
         if (refused is null)
             foreach ((int item, int copies) in fetch) PathItemDemand.OnPathItemsRequired(new[] { item }, copies);
         return refused;
@@ -209,18 +216,32 @@ public sealed partial class AppServices
         return rooms.Where(found.ContainsKey).Distinct().ToDictionary(r => r, r => found[r]);
     }
 
-    // The items gating the walk from one room to another, with no free way round them,
-    // that nothing certain supplies (QuestRunHasCertainSource): a quest run farms them
-    // before it walks. Hazard counters are the walk's own to fetch.
-    private IReadOnlyList<int> QuestRunGateItemsToFarm(RoomKey from, RoomKey to)
+    // The items gating the walk from one room to another with no free way round them,
+    // carried or not: a quest run gets each before it walks. None when the way also
+    // crosses a room hazard: its counter is the walk's own to see to (LoopApproachFetch),
+    // and a walk planned through every gate would walk into it without one.
+    private IReadOnlyList<int> QuestRunGateItems(RoomKey from, RoomKey to)
     {
-        if (RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, to) is not { HasFreeRoute: false } route)
+        if (RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, to) is not { HasFreeRoute: false } route
+            || route.Requirements.Any(r => r.Kind == RouteRequirementKind.HazardProtection && !r.Carried))
             return Array.Empty<int>();
         return route.Requirements
-            .Where(r => r.Kind != RouteRequirementKind.HazardProtection && !r.Carried)
+            .Where(r => r.Kind != RouteRequirementKind.HazardProtection)
             .SelectMany(r => r.ItemIds)
-            .Where(id => id > 0 && !QuestRunHasCertainSource(id))
+            .Where(id => id > 0)
             .Distinct().ToList();
+    }
+
+    // The waits the quest's written guide puts ahead of its steps (QuestChecklistProofs
+    // reads which step each guide line names, as Quest Status does), by step value.
+    private IReadOnlyDictionary<int, TimeSpan> QuestRunGuideWaits(CrawledQuest quest)
+    {
+        Models.Profile.QuestDefinition def = Quests.Resolve(quest.Flag, quest.Step);
+        if (string.IsNullOrWhiteSpace(def.Steps)) return new Dictionary<int, TimeSpan>();
+        int? classId = CompletedQuestBonuses.ResolveClassId(GameData, PlayerStats.Class);
+        IReadOnlyList<ViewModels.CharacterWorkshop.QuestDraftLine> draft = ViewModels.CharacterWorkshop.QuestTextFormatter
+            .DraftLines(GameData, quest, RoomSearch.QuestKillRooms(), ItemSources, MonsterDrops, classId);
+        return ViewModels.CharacterWorkshop.QuestChecklistProofs.OfWritten(def.Steps, draft).Waits;
     }
 
     // The loops of the game data's library made for farming an item: named for it, and

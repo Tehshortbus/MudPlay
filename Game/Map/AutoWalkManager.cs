@@ -1119,6 +1119,12 @@ public sealed class AutoWalkManager : IRecoverableEngine
         return _sysGotoFire is not null && _sysGotoPlanner?.TryPlan(from, to, filter) is not null;
     }
 
+    // Why an automatic walk from one room to another has no route when a teleport the
+    // Settings → Teleports list doesn't allow would give it one, naming the line to tick;
+    // null otherwise. Asked by a quest run's preview, which walks nothing.
+    public string? RefusedTeleportReason(RoomKey from, RoomKey to) =>
+        AutomaticWalkFilter() is AutomaticWalkTeleportFilter teleports ? DescribeRefusedTeleport(from, to, teleports) : null;
+
     private IReadOnlySet<(RoomKey From, RoomKey To)>? _deferredWalkAutomaticTeleports;
     private IReadOnlySet<(RoomKey From, RoomKey To)>? _activeAutomaticTeleports;
 
