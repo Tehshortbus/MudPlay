@@ -77,6 +77,28 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Assert.Equal(new[] { GiantRat }, hunt.Monsters);
     }
 
+    // A daily done earlier today and taken again (all five slots may go to one) is done
+    // only when a read after this turn-in no longer shows it.
+    [Fact]
+    public void ARepeatedDaily_IsDoneOnlyWhenAReadAfterItsTurnInDropsIt()
+    {
+        _w.Answers(Ledger("Vermin Control", 4, ("giant rats killed", 25, 25), ("Greater Rat defeated", 1, 1)));
+        _w.Type("quest");
+        _w.Tracker.Ledger()!.DoneToday.Add("Vermin Control");
+
+        _w.Runner.Start(Daily("Vermin Control"));
+        _w.Wait(Poll);
+        Assert.Equal("turn in", _w.Sent[^1]);
+        _w.Wait(Poll);
+        Assert.Equal(QuestTaskRunState.Running, _w.Status.State);
+
+        _w.Answers(Ledger(null, 3));
+        _w.Type("quest");
+        _w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Done, _w.Status.State);
+    }
+
     // A task already under way is carried on: no ask, no accept.
     [Fact]
     public void ATaskUnderWay_IsCarriedOn_WithoutTakingItAgain()

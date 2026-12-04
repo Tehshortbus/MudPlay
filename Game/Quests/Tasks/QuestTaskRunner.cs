@@ -266,7 +266,9 @@ public sealed class QuestTaskRunner
                 Publish();
                 break;
             case Stage.TurningIn:
-                if (TurnedIn(task, ledger)) End(QuestTaskRunState.Done, null);
+                // A read after the turn-in that no longer shows the task: a daily may be done
+                // again the same day, so its name on the day's list proves nothing alone.
+                if (ledger?.ReadAt >= _sentAt && !taken && TurnedIn(task, ledger)) End(QuestTaskRunState.Done, null);
                 else if (_p.Now() - _sentAt > LedgerWait)
                     Pause($"`quest` still shows {task.Name} after `turn in`; turn it in yourself");
                 break;
@@ -276,7 +278,7 @@ public sealed class QuestTaskRunner
     // The ledger is read: take the task, carry on with it, or end the run for a spent slot.
     private void Begin(QuestTask task, QuestTaskLedger ledger, QuestTaskProgress? under, bool taken)
     {
-        if (_turnInSent && TurnedIn(task, ledger))
+        if (_turnInSent && !taken && TurnedIn(task, ledger))
         {
             End(QuestTaskRunState.Done, null);
             return;
