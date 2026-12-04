@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using MudPlay.Game.Quests;
 using MudPlay.Game.Quests.Tasks;
 using MudPlay.ViewModels.CharacterWorkshop;
 using Xunit;
@@ -32,11 +33,12 @@ public sealed class QuestTasksViewModelTests : IDisposable
         _w.Type("quest");
     }
 
-    // The list shows quests until a task chip is picked; each chip lists its kind.
+    // Both kinds are listed beside the quests until a kind is picked; each kind chip lists
+    // its own, and the Standard chip (Listed off) none.
     [Fact]
     public void TheChips_ListTheTasksOfTheirKind()
     {
-        Assert.Empty(_vm.Cards);
+        Assert.Equal(5, _vm.Cards.Count);
         Assert.Equal((4, 1), (_vm.DailyCount, _vm.WeeklyCount));
 
         _vm.Kind = QuestTaskKind.Daily;
@@ -46,6 +48,35 @@ public sealed class QuestTasksViewModelTests : IDisposable
 
         _vm.Kind = QuestTaskKind.Weekly;
         Assert.Equal("Champion of the Labyrinth", Assert.Single(_vm.Cards).Name);
+
+        _vm.Listed = false;
+        Assert.Empty(_vm.Cards);
+    }
+
+    // On the shelves beside the quests: a task taken or open to take is Available; with the
+    // day's five spent, the dailies not under way are Locked out, still listed and read but
+    // offering no Auto-run, and the header's count turns red; done is Done
+    // (paradigm-20261204-060805).
+    [Fact]
+    public void TasksGoOnTheShelves_AndTheSpentKindCantBeRun()
+    {
+        Read(Ledger("Road Patrol", 0, ("monsters killed on the Darkwood Forest main road", 7, 25)));
+        _w.Tracker.Ledger()!.DoneToday.Add("Vermin Control");
+        _vm.Rebuild();
+
+        _vm.Kind = QuestTaskKind.Daily;
+        QuestTaskCardViewModel Card(string name) => _vm.Cards.Single(c => c.Name == name);
+        Assert.Equal((QuestShelf.Available, "Under way"), (Card("Road Patrol").Shelf, Card("Road Patrol").Status));
+        Assert.Equal((QuestShelf.Done, false), (Card("Vermin Control").Shelf, Card("Vermin Control").CanRun));
+        QuestTaskCardViewModel spent = Card("Smuggler Investigation");
+        Assert.Equal((QuestShelf.LockedOut, "✕ No dailies left", true, false), (spent.Shelf, spent.Status, spent.IsSpent, spent.CanRun));
+        Assert.True(_vm.NoDailiesLeft);
+        Assert.Equal(("1 of 1 weekly left", false), (_vm.WeeklyLeftText, _vm.NoWeeklyLeft));
+
+        _vm.Kind = null;
+        _vm.Shelf = QuestShelf.Available;
+        Assert.Equal(new[] { "Road Patrol", "Champion of the Labyrinth" }, _vm.Cards.Select(c => c.Name));
+        Assert.Equal(2, _vm.CountOn(QuestShelf.LockedOut));
     }
 
     // The header under a task chip: the slots spent, the tasks by where they stand, and
@@ -104,7 +135,6 @@ public sealed class QuestTasksViewModelTests : IDisposable
         _vm.Rebuild();
         _vm.Kind = QuestTaskKind.Daily;
         Assert.Empty(_vm.Cards);
-        Assert.True(_vm.HasNoMatches);
 
         _vm.ShowAllGivers = true;
 
@@ -123,7 +153,6 @@ public sealed class QuestTasksViewModelTests : IDisposable
 
         Assert.True(_vm.RunActive);
         Assert.Equal(("Currently running:", "Vermin Control"), (_vm.RunLabel, _vm.RunName));
-        Assert.False(_vm.RunningNotPicked);
         Assert.All(_vm.Cards, c => Assert.False(c.CanRun));
     }
 }

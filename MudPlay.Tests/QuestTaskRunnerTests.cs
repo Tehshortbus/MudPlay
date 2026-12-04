@@ -41,7 +41,8 @@ public sealed class QuestTaskRunnerTests : IDisposable
         _w.Wait(TimeSpan.FromSeconds(4));
         _w.Wait(Poll);
 
-        AssertHunting(Sewer, SewerBend, DeadEnd);
+        // The lap through the sewer's three lairs: out to the dead end and back.
+        AssertHunting(Sewer, DeadEnd, SewerBend);
         _w.Feed.Line("giant rats killed: 25 of 25.");
         _w.Wait(Poll);
         Assert.Single(_w.HuntsStopped);
@@ -67,6 +68,71 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Assert.Equal(QuestTaskRunState.Done, _w.Status.State);
         Assert.Equal(new[] { "quest", "ask noble paladin winterhawk daily", "accept 1", "quest", "call rat", "quest", "turn in", "quest" }, _w.Sent);
         Assert.Equal(new[] { "Vermin Control" }, _w.Tracker.Ledger()!.DoneToday);
+    }
+
+    // Up to the Greater Rat's call: the daily taken, the 25 rats counted, the walk to the
+    // dead end and `call rat`.
+    private void RunToTheBossCall()
+    {
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger(null, 5));
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
+        _w.Wait(Poll);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1)));
+        _w.Wait(TimeSpan.FromSeconds(4));
+        _w.Wait(Poll);
+        _w.Feed.Line("giant rats killed: 25 of 25. That part of your task is done.");
+        _w.Wait(Poll);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Assert.Equal("call rat", _w.Sent[^1]);
+    }
+
+    // The fight over before the run saw the boss in the room, the game's own lines end the
+    // task: its count with "That part of your task is done." and the task's "is done"
+    // line. The run walks to turn it in with no second call (paradigm-20261204-062632).
+    [Fact]
+    public void ABossKilledUnseen_IsReadFromTheGamesLines_AndTheRunTurnsIn()
+    {
+        RunToTheBossCall();
+        _w.Sent.Clear();
+
+        _w.Feed.Line("Greater Rat defeated: 1 of 1. That part of your task is done.");
+        _w.Feed.Line("Vermin Control is done. Return to Noble Paladin Winterhawk at Silver Street, Western End (1/254) and type TURN IN.");
+        _w.Wait(Poll);
+
+        Assert.Equal(Giver, _w.Walker.Destination);
+        Assert.DoesNotContain("call rat", _w.Sent);
+    }
+
+    // Each counted kill prints its count, so a hunt reads the ledger only after a long
+    // spell with none (paradigm-20261204-060526).
+    [Fact]
+    public void AHunt_ReadsTheLedgerOnlyWhenNoCountHasComeForAWhile()
+    {
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger(null, 5));
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
+        _w.Wait(Poll);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1)));
+        _w.Wait(TimeSpan.FromSeconds(4));
+        _w.Wait(Poll);
+        _w.Sent.Clear();
+
+        for (int kill = 1; kill <= 4; kill++)
+        {
+            _w.Wait(TimeSpan.FromMinutes(2));
+            _w.Feed.Line($"giant rats killed: {kill} of 25.");
+        }
+        Assert.DoesNotContain("quest", _w.Sent);
+
+        _w.Wait(_w.Runner.HuntReadInterval);
+        _w.Wait(Poll);
+        Assert.Equal(new[] { "quest" }, _w.Sent);
     }
 
     // The one hunt started: a loop through these rooms, counting giant rats.

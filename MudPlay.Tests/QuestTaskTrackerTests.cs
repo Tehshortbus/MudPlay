@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using MudPlay.Game.Quests.Tasks;
+using MudPlay.Terminal;
 using MudPlay.Models.Profile;
 using Xunit;
 using static MudPlay.Tests.QuestTaskWorld;
@@ -54,6 +57,41 @@ public sealed class QuestTaskTrackerTests : IDisposable
         _w.Feed.Line("giant rats killed: 19 of 25.");
 
         Assert.Equal(19, Ledger.Daily!.Goals[0].Done);
+    }
+
+    // The count that finishes a step carries a sentence after it, and the task's last
+    // goal ends with a line of its own (paradigm-20261204-062632).
+    [Fact]
+    public void AFinishingCount_AndTheTasksDoneLine_MeetTheGoals()
+    {
+        _w.Type("quest");
+        _w.Reply(VerminReply);
+
+        _w.Feed.Line("giant rats killed: 25 of 25. That part of your task is done.");
+        Assert.Equal((25, 0), (Ledger.Daily!.Goals[0].Done, Ledger.Daily.Goals[1].Done));
+
+        _w.Feed.Line("Vermin Control is done. Return to Noble Paladin Winterhawk at Silver Street, Western End (1/254) and type TURN IN.");
+        Assert.All(Ledger.Daily!.Goals, g => Assert.Equal(g.Wanted, g.Done));
+    }
+
+    // The game's task text is told by its bright green, so its lines aren't staged as
+    // unknown messages; the same words in another colour aren't, and the refused call is
+    // told by its words (paradigm-20261204-06* reports; user, 2026-12-04).
+    [Fact]
+    public void TheGamesTaskText_IsKnownByItsBrightGreen()
+    {
+        ServerFeed feed = new();
+        List<LineExtractor.EmittedLine> rows = new();
+        feed.Lines.LineEmitted += rows.Add;
+
+        feed.Coloured(new[] { ("     Goal: 25 giant rats killed, then Greater Rat defeated.", 2, true) });
+        feed.Coloured(new[] { ("Daily tasks reset in 17 hours; weekly tasks in 4 days, 17 hours.", 2, true) });
+        feed.Coloured(new[] { ("Goal: 25 giant rats killed, then Greater Rat defeated.", 2, false) });
+        feed.Coloured(new[] { ("Goal: 25 giant rats killed, then Greater Rat defeated.", 3, true) });
+        feed.Coloured(new[] { ("Nothing answers your call. The greater rat comes only to those on Noble", 2, false) });
+        feed.Coloured(new[] { ("Paladin Winterhawk's Vermin Control, once the rest of the task is done.", 2, false) });
+
+        Assert.Equal(new[] { true, true, false, false, true, true }, rows.Select(QuestTaskReplyParser.IsTaskText));
     }
 
     [Fact]

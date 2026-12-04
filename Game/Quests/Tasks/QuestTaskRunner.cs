@@ -27,8 +27,10 @@ public sealed class QuestTaskRunner
     public TimeSpan LedgerWait { get; set; } = TimeSpan.FromSeconds(15);
     // How long a boss has to turn up after a call, or, one that can't be called, at all.
     public TimeSpan BossWait { get; set; } = TimeSpan.FromSeconds(30);
-    // How often a hunt reads the ledger with no count seen: a party member's kill.
-    public TimeSpan HuntReadInterval { get; set; } = TimeSpan.FromMinutes(2);
+    // How long a hunt goes with no count line before it reads the ledger. Each counted
+    // kill prints its count, so a read while they come only spams `quest`
+    // (paradigm-20261204-060526).
+    public TimeSpan HuntReadInterval { get; set; } = TimeSpan.FromMinutes(5);
     public int MaxCalls { get; set; } = 3;
     public int MaxWalkTries { get; set; } = 2;
 
@@ -75,8 +77,15 @@ public sealed class QuestTaskRunner
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _level = level ?? throw new ArgumentNullException(nameof(level));
         _otherRun = otherRun ?? throw new ArgumentNullException(nameof(otherRun));
-        _tracker.Changed += () => Guarded(Kick, "reading the ledger");
+        _tracker.Changed += () => Guarded(OnLedgerChanged, "reading the ledger");
         _tracker.Refused += line => Guarded(() => OnRefused(line), "reading a refusal");
+    }
+
+    // A count line or a read: the hunt's fallback read waits its full interval again.
+    private void OnLedgerChanged()
+    {
+        if (_hunting is not null) _huntReadAt = _p.Now() + HuntReadInterval;
+        Kick();
     }
 
     public QuestTaskRunStatus Status { get; private set; } = QuestTaskRunStatus.Idle;
@@ -397,9 +406,11 @@ public sealed class QuestTaskRunner
             return;
         }
         List<RoomKey> rooms = plan.Rooms.Count > 0 ? plan.Rooms.ToList() : plan.Monsters.SelectMany(_p.MonsterRooms).Distinct().ToList();
-        IReadOnlyList<RoomKey> circuit = _p.CurrentRoom() is { } here
-            ? QuestKillLoop.Tour(here, rooms, QuestKillLoop.Rooms, _p.Distances)
-            : Array.Empty<RoomKey>();
+        List<RoomKey> lairs = Lairs(plan, rooms);
+        RoomKey? here = _p.CurrentRoom();
+        IReadOnlyList<RoomKey> circuit = here is null ? Array.Empty<RoomKey>()
+            : QuestKillLoop.LairLoop(here.Value, lairs, _p.Distances) is { Count: > 0 } lap ? lap
+            : QuestKillLoop.Tour(here.Value, rooms, QuestKillLoop.Rooms, _p.Distances);
         if (circuit.Count == 0)
         {
             Pause($"no rooms to hunt in for {_goal} that a walk reaches; {plan.Goal.How}");
@@ -414,9 +425,24 @@ public sealed class QuestTaskRunner
         _hunting = hunt;
         _huntReadAt = _p.Now() + HuntReadInterval;
         _doing = $"hunting for {_goal} ({count})";
+        int lairsOnIt = circuit.Count(lairs.Contains);
         _p.Log?.Info(QuestTaskTracker.LogCategory,
-            $"Task run: hunting for {_goal} on a loop through {circuit.Count} room(s) ({string.Join(", ", circuit)}).");
+            $"Task run: hunting for {_goal} on a loop through {circuit.Count} room(s), {lairsOnIt} of {lairs.Count} lair(s) ({string.Join(", ", circuit)}).");
         Publish();
+    }
+
+    // The lairs a kill goal's loop runs through: those of its monsters, kept to the area the
+    // note names; for "any monsters" in an area, every lair in it.
+    private List<RoomKey> Lairs(QuestTaskGoalPlan plan, List<RoomKey> rooms)
+    {
+        if (plan.Monsters.Count == 0) return rooms.Where(_p.HasLair).ToList();
+        IEnumerable<RoomKey> lairs = plan.Monsters.SelectMany(_p.LairRooms).Distinct();
+        if (plan.Rooms.Count > 0)
+        {
+            HashSet<RoomKey> area = plan.Rooms.ToHashSet();
+            lairs = lairs.Where(area.Contains);
+        }
+        return lairs.ToList();
     }
 
     private void EndHunt(string reason)

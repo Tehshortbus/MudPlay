@@ -129,7 +129,7 @@ internal sealed class QuestTaskWorld : IDisposable
         Dictionary<string, object> row = new()
         {
             ["Map Number"] = r.Key.Map, ["Room Number"] = r.Key.Room, ["Name"] = r.Name, ["Light"] = 0, ["Shop"] = 0,
-            ["Lair"] = "", ["Delay"] = 0, ["NPC"] = 0,
+            ["Lair"] = r.Name.StartsWith("Sewer Tunnel", StringComparison.Ordinal) ? "(Max 1): 1" : "", ["Delay"] = 0, ["NPC"] = 0,
         };
         foreach (string dir in new[] { "N", "S", "E", "W", "NE", "NW", "SE", "SW", "U", "D" })
             row[dir] = r.Exits.FirstOrDefault(e => e.Dir == dir) is { Dir: not null } exit ? exit.To.ToString() : "0";
@@ -182,6 +182,9 @@ internal sealed class QuestTaskWorld : IDisposable
                 IReadOnlyDictionary<RoomKey, int> found = Bfs.ComputeDistancesTo(from, rooms, Walker.AutomaticWalkFilter());
                 return rooms.Where(found.ContainsKey).Distinct().ToDictionary(r => r, r => found[r]);
             },
+            // As AppServices finds lairs: the giant rat's in each sewer room.
+            LairRooms = search.LairRooms,
+            HasLair = key => Graph.GetRoom(key) is { RawLairTag: { Length: > 0 } },
             // As AppServices finds an area's rooms.
             RoomsNamed = area => Graph.Rooms
                 .Where(r => r.Name.Equals(area, StringComparison.OrdinalIgnoreCase)

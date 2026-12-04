@@ -5630,6 +5630,7 @@ public sealed partial class AppServices
             // ChatRouter uses to file these under the SAY channel.
             isRecognizedLine: line =>
                 Chat.LastLineWasBbsMessage
+                || QuestTasks is { HasTasks: true } && Game.Quests.Tasks.QuestTaskReplyParser.IsTaskText(line)
                 || Game.ActionEmoteClassifier.IsAllGreen(line)
                 && Game.ActionEmoteClassifier.Classify(line.Text, IsKnownRoomPlayer, out _)
                    != Game.ActionEmoteClassifier.Kind.None,

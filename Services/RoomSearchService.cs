@@ -509,6 +509,10 @@ public sealed class RoomSearchService
         return best;
     }
 
+    // The rooms whose lair spawns a monster (and its Summoned By rooms); none when it has none.
+    public IReadOnlyList<RoomKey> LairRooms(int monster) =>
+        RoomsByMonsterId().TryGetValue(monster, out List<RoomKey>? rooms) ? rooms : Array.Empty<RoomKey>();
+
     private Dictionary<int, List<RoomKey>> RoomsByMonsterId()
     {
         if (_roomsByMonsterIdCache is not null) return _roomsByMonsterIdCache;
