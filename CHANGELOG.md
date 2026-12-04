@@ -1,5 +1,11 @@
 # Version history
 
+## 3.217.0
+
+- Quest Status shows Anomaly's daily and weekly tasks: each giver's tasks, the one under way with its counts, and what's done today and this week
+- The task ledger is read from the game's `quest` on entering the game, opening Quest Status, and after accepting, turning in or giving up a task
+- The `quest` reply's last line no longer shows in Conversation as something you said
+
 ## 3.216.0
 
 - Auto-run: a quest's card runs that quest start to finish on Stock, Paradigm and Anomaly, ticking its steps as they're done

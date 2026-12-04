@@ -25,7 +25,7 @@ How to keep it current:
 
 ### ActionEmoteClassifierTests.cs
 - Covers: Game/ActionEmoteClassifier
-- Checks: the all-green colour gate; own-POV `You <verb>` actions vs non-action `You …` lines; known-player actions vs unknown actors; movement, party and chat lines from a known player are excluded.
+- Checks: the all-green colour gate; own-POV `You <verb>` actions vs non-action `You …` lines; known-player actions vs unknown actors; movement, party and chat lines from a known player are excluded. A green line opening with the modal `You may` (Anomaly's `quest` reply: `You may finish 2 more daily tasks today.`) is no emote.
 - Why: ChatRouter and AppServices route green action/emote lines to chat. Uses real PlayPen captures.
 
 ### AddBuffDialogViewModelTests.cs
@@ -3466,6 +3466,22 @@ How to keep it current:
 - Covers: Services/QuestStore
 - Checks: resolve precedence (overlay > seed > blank); delta-only save; manual and blocked quests; class restrict; realm-file migration.
 - Why: the user's quest guides persist correctly.
+
+### QuestTaskCatalogTests.cs
+- Covers: Game/Quests/Tasks/QuestTaskCatalog on QuestTaskWorld
+- Checks: a giver's dialogue, list and task notes are its tasks, numbered in the order the list gives them (the number `accept` takes), each with its goals and counts, turn-in room and reward, and its weekly; its level band; data with no givers has no tasks, and the tracker sends nothing for it.
+- Why: Anomaly's daily and weekly tasks in Quest Status come from the givers' notes in the game data (user, 2026-12-03).
+
+### QuestTaskTrackerTests.cs
+- Covers: Game/Quests/Tasks/QuestTaskTracker and QuestTaskReplyParser on QuestTaskWorld
+- Checks: the `quest` reply (the user's screenshot, its wrapped line included) is the ledger: the daily under way with its goals' counts, no weekly, the dailies left and both resets; the same lines unasked for are no reply, the user's own `quest` is; a step's count line moves its goal; a turn-in is read 2 s after and the daily it ended is done today; one gone with no turn-in and no fewer left is not; an abandoned daily is given up, not done; the daily reset clears the day, leaves five and rolls on a day, with the client off at the reset; a reply without its last line is read when it goes quiet; entering the game reads the ledger, and nothing is sent out of the game.
+- Why: tracking done-today and done-this-week from the server's own ledger (user, 2026-12-03); the client may send `quest` by itself (user, 2026-12-03).
+
+### QuestTaskWorld.cs
+- Covers: test infrastructure (the shared world for the task tracker's tests)
+- Checks: n/a. A game-data set with Winterhawk's v1.0.4 dialogue, list and task notes (two dailies and the weekly); a loaded profile, its ledger cleared at the start; the server's lines through ServerFeed; the commands the tracker sends (Sent) and the outbound fan-out it sees (Type); the tracker's timers on ManualTimers; the screenshot's `quest` reply as VerminReply.
+- Why: every task test drives the real catalogue, reply parser and line extractor.
+- Named seam: the tracker's schedule (DispatcherTicks.Once in the client), ManualTimers here.
 
 ### QuestTextFormatterTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTextFormatter

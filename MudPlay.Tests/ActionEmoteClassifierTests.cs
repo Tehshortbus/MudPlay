@@ -67,6 +67,8 @@ public sealed class ActionEmoteClassifierTests
     [InlineData("You notice wooden chair here.")]
     [InlineData("You gain 100 experience.")]
     [InlineData("You invoke the way of the tiger.")]
+    [InlineData("You may finish 2 more daily tasks today.")]          // Anomaly's `quest`, all green
+    [InlineData("You may finish 1 more daily task today.")]
     public void Classify_OwnNonAction_None(string text)
         => Assert.Equal(ActionEmoteClassifier.Kind.None,
             ActionEmoteClassifier.Classify(text, _ => false, out _));

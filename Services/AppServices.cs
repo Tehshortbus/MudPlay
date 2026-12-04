@@ -1155,6 +1155,10 @@ public sealed partial class AppServices
     // without sys-god powers nothing else reads a Stock quest flag.
     public Game.Quests.StockQuestResponseWatcher StockQuestResponses { get; private set; } = null!;
 
+    // Anomaly's daily and weekly tasks, kept from the server's `quest` reply for Quest
+    // Status. Idle on game data with no task givers.
+    public Game.Quests.Tasks.QuestTaskTracker QuestTasks { get; private set; } = null!;
+
     // The automatic quest run: one quest the player picked and started from the Quest
     // Status tab, carried through its steps on the client's own walker, buy path and
     // combat engine. Idle until Start is pressed there.
@@ -10432,6 +10436,12 @@ public sealed partial class AppServices
         Game.Quests.QuestResponseTable stockResponses = Game.Quests.QuestResponseTable.Load(AppPaths.BundledStockQuestResponsesFile);
         // An empty table (the seed missing or unreadable) leaves Stock runs to the player's ticks.
         Log.Info("QuestFlags", $"{stockResponses.Count} Stock quest response(s) loaded.");
+        QuestTasks = new Game.Quests.Tasks.QuestTaskTracker(GameData, Profile, cmd => SendGameCommand(cmd),
+            () => InGameCapture.InGame, () => DateTimeOffset.Now, log: Log);
+        InGameCapture.InGameChanged += inGame =>
+        {
+            if (inGame) QuestTasks.OnEnteredGame();
+        };
         StockQuestResponses = new Game.Quests.StockQuestResponseWatcher(
             stockResponses,
             onStock: () => GameData.ActiveRealm == Game.RealmType.Stock,
