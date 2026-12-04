@@ -52,8 +52,13 @@ internal static class Program
         if (args.Contains(InstalledFontCatalog.ProbeArgument))
             Environment.Exit(InstalledFontCatalog.RunProbe());
 
+        // A run that dies where no handler runs (native code, a stack overflow) is
+        // reported by the next start (SessionMarker).
+        SessionMarker.Start();
+
         CrashReporter.Guard(() =>
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args));
+        SessionMarker.End();
     }
 
     // Spawn another copy of this executable bound to a single profile. Best-effort:

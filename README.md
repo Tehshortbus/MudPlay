@@ -1,9 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.219.8**
+> **Version 3.219.9**
 >
-> - Pull requests are checked by CI: zero-warning build, tests, version history, test checklist and code rules
+> - A run that dies with no crash report (a native crash, a stack overflow, a forced close) is reported by the next start
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
