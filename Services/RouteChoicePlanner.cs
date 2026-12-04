@@ -474,13 +474,14 @@ public static class RouteChoicePlanner
     // Compares the shortest route (teleport hops allowed — BFS treats an item /
     // CMD-cast teleport exit as a normal short edge) against the pure-walking
     // route (teleports refused). Returns a Teleport RouteChoice whenever the shortest
-    // route takes a teleport and a route with none exists, however few rooms the
-    // teleport saves (user, 2026-12-03: "if there is a route where we take no
-    // teleports available, it should always show as a route card"), so the user can
-    // weigh the shortcut against its danger — a teleport can drop the crosser on a
-    // damaging plane or across water with no boat, a call only the user can make.
-    // Null when the shortest route already walks the whole way (no teleport to weigh)
-    // or no walking route exists (the teleport is the only way there, so no fork).
+    // route takes a teleport that saves at least a room and a route with none exists
+    // (user, 2026-12-03: "if there is a route where we take no teleports available, it
+    // should always show as a route card", and no card when the teleport saves nothing),
+    // so the user can weigh the shortcut against its danger — a teleport can drop the
+    // crosser on a damaging plane or across water with no boat, a call only the user can
+    // make. Null when the shortest route already walks the whole way (no teleport to
+    // weigh), the teleport saves no room, or no walking route exists (the teleport is the
+    // only way there, so no fork).
     public static RouteChoice? EvaluateTeleport(
         BfsMapper bfs,
         MovementFilter filter,
@@ -507,6 +508,9 @@ public static class RouteChoicePlanner
         IReadOnlyList<Direction>? walk =
             bfs.FindPath(source, destination, filter, refuseTeleports: true);
         if (walk is null || walk.Count == 0) return null;
+
+        // A teleport that saves nothing is no shortcut to weigh (user, 2026-12-03).
+        if (walk.Count <= tele.Count) return null;
 
         // ...but if OBTAINING an acquirable gate item opens a WALKING route shorter than
         // the teleport itself, that route is the better answer — defer to Evaluate, which

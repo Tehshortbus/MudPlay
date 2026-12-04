@@ -1376,8 +1376,30 @@ public sealed class RouteChoicePlannerTests
         });
     }
 
-    // A route with no teleport is always a card beside the teleport route, however
-    // little the teleport saves (user, 2026-12-03).
+    // A teleport no shorter than the walk saves nothing: no card (user, 2026-12-03).
+    // Teleport: 1/1 ──N(teleport)── 1/9 (1 hop); walk: 1/1 ──E── 1/9 (1 hop).
+    private const string TeleportSavesNothingJson = """
+        [
+          { "Map Number": 1, "Room Number": 1, "Name": "Start", "CMD": 5,
+            "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+            "N": "1/9 (Item: 5)", "S": "0", "E": "1/9", "W": "0",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 9, "Name": "Vault",
+            "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/1",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+        ]
+        """;
+
+    [Fact]
+    public void NoTeleportChoice_WhenTheTeleportSavesNothing()
+    {
+        WithTeleportGraph(TeleportSavesNothingJson, (bfs, graph, filter) =>
+            Assert.Null(RouteChoicePlanner.EvaluateTeleport(bfs, filter, graph, new RoomKey(1, 1), new RoomKey(1, 9))));
+    }
+
+    // A route with no teleport is a card beside the teleport route even when the
+    // teleport saves a single room (user, 2026-12-03).
     [Fact]
     public void OffersTeleportChoice_WhenTeleportSavesOnlyOneStep()
     {

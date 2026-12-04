@@ -10,7 +10,7 @@
 - Quest flag reads (login sync, `@quest`, a run) wait their turn instead of spoiling each other
 - Opening the Navigation window no longer adds redraw handlers that pile up for the session
 - Start asks before a run attacks a good monster, and puts evil warnings back when it ends
-- A walking route is always offered as a card beside a teleport route, however few rooms the teleport saves
+- A walking route is offered as a card beside a teleport route whenever the teleport saves a room
 
 ## 3.215.2
 

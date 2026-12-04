@@ -11,7 +11,7 @@
 > - Quest flag reads (login sync, `@quest`, a run) wait their turn instead of spoiling each other
 > - Opening the Navigation window no longer adds redraw handlers that pile up for the session
 > - Start asks before a run attacks a good monster, and puts evil warnings back when it ends
-> - A walking route is always offered as a card beside a teleport route, however few rooms the teleport saves
+> - A walking route is offered as a card beside a teleport route whenever the teleport saves a room
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
