@@ -71,6 +71,27 @@ internal sealed partial class QuestChecklistProofs
     // How many checkbox lines the checklist has.
     public int Count => _lines.Count;
 
+    // The waits a written guide puts ahead of a step ("-----wait 10 minutes or go die in
+    // arena-----" before `ask morukai return`), by the value of the step the next line
+    // naming one stands for. Something the game data doesn't show holds that step back
+    // (Morukai's unseen spell), and only the guide says how long.
+    public IReadOnlyDictionary<int, TimeSpan> Waits => _waits;
+    private readonly Dictionary<int, TimeSpan> _waits = new();
+
+    // "wait 10 minutes", "wait 1 hour", "wait 30 secs": a wait the guide asks for.
+    private static TimeSpan? WaitOf(string text)
+    {
+        Match m = Wait().Match(text);
+        if (!m.Success || !int.TryParse(m.Groups["n"].Value, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out int n) || n <= 0) return null;
+        return char.ToLowerInvariant(m.Groups["unit"].Value[0]) switch
+        {
+            'h' => TimeSpan.FromHours(n),
+            's' => TimeSpan.FromSeconds(n),
+            _ => TimeSpan.FromMinutes(n),
+        };
+    }
+
     // The auto-draft itself: each line is its own proof.
     public static QuestChecklistProofs OfDraft(IReadOnlyList<QuestDraftLine> draft)
     {
@@ -124,11 +145,15 @@ internal sealed partial class QuestChecklistProofs
         int reached = int.MinValue;
         // Per checkbox line, the give-step it names that way (null: a fetch, or nothing).
         var steps = new List<int?>();
+        // A wait the guide wrote and no step named since has taken up.
+        TimeSpan? waiting = null;
         foreach ((bool checkable, string text) in QuestTextFormatter.ParseStepLines(written))
         {
+            List<string> quoted = QuestTextFormatter.SplitStepLinks(text).Select(s => s.Command).OfType<string>().Select(Squeeze).ToList();
+            if (quoted.Count == 0 && WaitOf(text) is { } wait)
+                waiting = waiting is { } before && before > wait ? before : wait;
             if (!checkable) continue;
             string label = Squeeze(text);
-            List<string> quoted = QuestTextFormatter.SplitStepLinks(text).Select(s => s.Command).OfType<string>().Select(Squeeze).ToList();
             List<string> keys = quoted.SelectMany(c => named.ContainsKey(c) ? new[] { c } : commands.Where(d => Shortens(c, d))).ToList();
             if (KillWord().IsMatch(label)) keys.AddRange(monsters.Where(m => HasWords(label, m[KillOf.Length..], plural: false)));
             bool byItem = keys.Count == 0 && quoted.Count == 0;
@@ -151,6 +176,11 @@ internal sealed partial class QuestChecklistProofs
             int? step = claims.Where(c => c.Want < 0 && draft[c.Line].Fetches.Count == 0).Select(c => (int?)draft[c.Line].Order).Max();
             steps.Add(step);
             if (step is int given && given > reached) reached = given;
+            if (step is int held && waiting is { } pending)
+            {
+                proofs._waits[held] = pending;
+                waiting = null;
+            }
         }
 
         int? next = null, nextStep = null;
@@ -346,4 +376,7 @@ internal sealed partial class QuestChecklistProofs
 
     [GeneratedRegex(@"[A-Za-z0-9'\-]+")]
     private static partial Regex Word();
+
+    [GeneratedRegex(@"\bwait\s+(?:for\s+)?(?:about\s+)?(?<n>\d+)\s*(?<unit>minutes?|mins?|hours?|hrs?|seconds?|secs?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Wait();
 }

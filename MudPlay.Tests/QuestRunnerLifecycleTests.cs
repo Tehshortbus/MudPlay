@@ -81,7 +81,7 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         await _w.Runner.StartAsync(VaultFlag, 0);
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.StartsWith("can't reach 1/6 for \"open chest\": ", _w.Status.Reason);   // and then the walker's own reason
+        Assert.Equal("the way to 1/6 needs vault key, and nothing the run knows of gives it: bring it, then Resume", _w.Status.Reason);
         Assert.Null(_w.Walker.Destination);
         Assert.Empty(_w.Sent);
         _w.AssertNothingMoreHappens();

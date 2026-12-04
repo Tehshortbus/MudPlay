@@ -1,5 +1,13 @@
 # Version history
 
+## 3.218.12
+
+- Auto-run gets the items a walk's only way needs before it walks: the quest's own hand-over, a farm, or a give or shop on the way
+- Phoenix Feather: the run buys a levitation potion per party member, picks up the titanium fork and walks to the necromancer
+- An item an earlier step made (the magical rod) that isn't carried pauses the run before it pays for anything
+- Auto-run waits as long as the quest's guide says (Morukai's 10 minutes before the rod)
+- Auto-run's preview names the Settings → Teleports line to tick for a room only an unticked teleport reaches
+
 ## 3.218.8
 
 - Daily and weekly tasks list under Daily and Weekly chips in Quest Status, with cards and a detail pane like quests

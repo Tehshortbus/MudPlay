@@ -79,7 +79,9 @@ public static partial class QuestRunPlanner
         // A monster's death line is a source in each of its rooms, and one can stand in a
         // thousand: a set, not a list search, keeps each source once.
         HashSet<QuestItemSource> seen = new();
-        foreach (QuestStep gather in drafted.Where(s => s.Gathers))
+        // The quest's own hand-overs of what opens the way to a step (QuestStepGraph.WayGives)
+        // are sources too: a walk shut by such an item gets it from them (QuestRunner.TravelTo).
+        foreach (QuestStep gather in drafted.Where(s => s.Gathers).Concat(QuestStepGraph.WayGives(cache, quest.Flag)))
             foreach (QuestItemSource source in GiveSources(cache, gather, monsterRooms)
                          .Concat(KillSources(cache, gather, quest.Flag, monsterRooms, classId, raceId)))
             {
@@ -705,11 +707,16 @@ public static partial class QuestRunPlanner
         }
 
         RoomKey? landing = LandingOf(cache, gather);
+        long price = PriceOf(gather);
         foreach (int item in gather.GrantedItems)
             foreach (RoomKey room in rooms)
                 yield return new QuestItemSource(QuestItemSourceKind.QuestGive, item, room, command, label,
-                    TakesItemId: takes) { LandsIn = landing, Npc = asked };
+                    TakesItemId: takes) { LandsIn = landing, Npc = asked, Price = price };
     }
+
+    // What a line charges, in copper: its `price` steps added up.
+    private static long PriceOf(QuestStep s) => s.Script is not { Length: > 0 } script ? 0
+        : QuestScriptLine.Parse(script).Steps.Where(st => st.Verb == "price").Sum(st => (long)Math.Max(0, st.Int(0) ?? 0));
 
     // A line of the quest's own script that a monster's death runs and that hands over an
     // item (QuestDeathSpells.KilledAt), as a source

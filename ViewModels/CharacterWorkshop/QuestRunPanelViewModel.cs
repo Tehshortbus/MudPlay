@@ -240,6 +240,7 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         QuestRunPhase.Traveling => "travelling to the step",
         QuestRunPhase.Acting => "doing the step",
         QuestRunPhase.Confirming => "confirming with the server",
+        QuestRunPhase.Waiting => "waiting before the next step, as the guide says",
         _ => "working",
     };
 

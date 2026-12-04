@@ -187,7 +187,7 @@ internal sealed class QuestTaskWorld : IDisposable
                 .Where(r => r.Name.Equals(area, StringComparison.OrdinalIgnoreCase)
                     || r.Name.StartsWith(area + ",", StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.Key).ToList(),
-            WalkTo = (key, _) => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key)),
+            WalkTo = (key, _, _) => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key)),
             WalkDestination = () => Walker.Destination,
             WalkJourney = () => Walker.Journey?.Destination,
             StopWalk = reason => Walker.Stop(reason),

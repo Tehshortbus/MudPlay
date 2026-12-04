@@ -18,6 +18,10 @@ public sealed class QuestRunPorts
     public required Func<CrawledQuest, string?> Ineligible { get; init; }
     // monster → the rooms quests place it in (RoomSearchService.QuestKillRooms).
     public required Func<int, IReadOnlyList<RoomKey>> MonsterRooms { get; init; }
+    // The waits the quest's written guide puts ahead of a step, by the value the step
+    // sets (QuestChecklistProofs.Waits): none for a quest with no guide.
+    public Func<CrawledQuest, IReadOnlyDictionary<int, TimeSpan>> GuideWaits { get; init; } =
+        static _ => new Dictionary<int, TimeSpan>();
 
     // Where the character's evil points can lie (AlignmentTracker.SelfEvilPoints), null
     // while not known: a line an alignment check shuts isn't this character's way.
@@ -59,12 +63,18 @@ public sealed class QuestRunPorts
     // there (the walker's own planner, AutoWalkManager.SysGotoCardPlan): the goto's name
     // and the steps walked on from its landing. Null with no such jump, or no goto power.
     public Func<RoomKey, RoomKey, (string Name, int Steps)?> SysGotoWay { get; init; } = static (_, _) => null;
+    // Why an automatic walk has no way from one room to another when a teleport Settings
+    // → Teleports doesn't allow would give it one, naming the line to tick
+    // (AutoWalkManager.RefusedTeleportReason); null otherwise.
+    public Func<RoomKey, RoomKey, string?> NoRouteReason { get; init; } = static (_, _) => null;
 
     // ----- Movement ------------------------------------------------------------
     // Starts a walk that gets the given items on its way (item → copies) through the
     // client's path-item engines, as well as what its own gates need: null when it is
-    // under way, else the walker's own reason it isn't (QuestRunWalkStart).
-    public required Func<RoomKey, IReadOnlyDictionary<int, int>, string?> WalkTo { get; init; }
+    // under way, else the walker's own reason it isn't (QuestRunWalkStart). throughGates:
+    // the walk is planned through the gates whose items the fetch carries, the run having
+    // seen to every one of them (QuestRunner.TravelTo).
+    public required Func<RoomKey, IReadOnlyDictionary<int, int>, bool, string?> WalkTo { get; init; }
     public required Func<RoomKey?> WalkDestination { get; init; }
     // Where the journey the walker is on is going, across the legs it makes it in (a side
     // trip to a giver or a shop, then the leg on): AutoWalkManager.Journey's destination.
@@ -84,9 +94,11 @@ public sealed class QuestRunPorts
     public Func<int, string?> FarmLoop { get; init; } = static _ => null;
     // The lairs the item's droppers spawn in that a walk reaches, nearest first.
     public Func<int, IReadOnlyList<RoomKey>> DropperLairs { get; init; } = static _ => Array.Empty<RoomKey>();
-    // The items gating the walk from one room to another that nothing certain supplies:
-    // the run farms them before it walks.
-    public Func<RoomKey, RoomKey, IReadOnlyList<int>> GateItemsToFarm { get; init; } = static (_, _) => Array.Empty<int>();
+    // The items gating the only way from one room to another (a door's key, an `(Item:
+    // N)` exit's, the potion an item-use teleport is used with), carried or not; empty
+    // when a way is open without them, or when the way also crosses a room hazard,
+    // which the walk sees to itself. The run gets each before it walks.
+    public Func<RoomKey, RoomKey, IReadOnlyList<int>> GateItems { get; init; } = static (_, _) => Array.Empty<int>();
     // The copies a gate item is wanted in: one for each member of the party this
     // character leads, 1 alone.
     public Func<int> PartyCopies { get; init; } = static () => 1;
