@@ -1,5 +1,9 @@
 # Version history
 
+## 3.219.15
+
+- Auto-run does Healer's Supplies: buys a ladder on the way, picks apples tree by tree, turns in at ten
+
 ## 3.219.14
 
 - A task boss whose directions name no room is found where the game data places it (Hearts of the Dragons' sand dragon)

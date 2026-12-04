@@ -21,6 +21,8 @@ namespace MudPlay.Tests;
 // of the rooms the notes name, bound as AppServices binds it; the loop engine and the
 // combat engine are stood in for, as the quest run's tests stand them in.
 //
+//                                1/2448 Woodard's Orchards ─E─ 1/2449 Woodard's Orchards, Fenced Edge
+//                                  |S
 //   9/218 Sleeping Quarters ─W─ 9/200 Smugglers' Den ─E─ 9/223 Large Office
 //                                  |N
 //   1/750 Sewer Tunnel ─U─ 1/254 Silver Street, Western End ─E─ 1/300 Darkwood Forest, Main Road
@@ -98,6 +100,11 @@ internal sealed class QuestTaskWorld : IDisposable
     public static readonly RoomKey Den = new(9, 200);
     public static readonly RoomKey Office = new(9, 223);
     public static readonly RoomKey Quarters = new(9, 218);
+    public static readonly RoomKey Orchard = new(1, 2448);
+    public static readonly RoomKey OrchardEdge = new(1, 2449);
+    public const int Apple = 2038;
+    public const int BruisedApple = 2039;
+    public const int Ladder = 2040;
     public const int GiantRat = 1;
     public const int GreaterRat = 2;
     public const int MinotaurChampion = 3;
@@ -110,7 +117,7 @@ internal sealed class QuestTaskWorld : IDisposable
 
     private static readonly (RoomKey Key, string Name, (string Dir, RoomKey To)[] Exits)[] Map =
     {
-        (Giver, "Silver Street, Western End", new[] { ("D", Sewer), ("E", Road), ("S", Den) }),
+        (Giver, "Silver Street, Western End", new[] { ("D", Sewer), ("E", Road), ("S", Den), ("N", Orchard) }),
         (Sewer, "Sewer Tunnel", new[] { ("U", Giver), ("E", SewerBend) }),
         (SewerBend, "Sewer Tunnel", new[] { ("W", Sewer), ("E", DeadEnd) }),
         (DeadEnd, "Sewer Tunnel, Dead End", new[] { ("W", SewerBend) }),
@@ -120,6 +127,17 @@ internal sealed class QuestTaskWorld : IDisposable
         (Den, "Smugglers' Den", new[] { ("N", Giver), ("E", Office), ("W", Quarters) }),
         (Office, "Large Office", new[] { ("W", Den) }),
         (Quarters, "Sleeping Quarters", new[] { ("E", Den) }),
+        (Orchard, "Woodard's Orchards", new[] { ("S", Giver), ("E", OrchardEdge) }),
+        (OrchardEdge, "Woodard's Orchards, Fenced Edge", new[] { ("W", Orchard) }),
+    };
+
+    // The apple trees' gives as v1.0.4's Items table writes them, cut to the two orchard
+    // rooms, and the ladder the climb asks for.
+    private static readonly (int Number, string Name, string ObtainedFrom)[] Items =
+    {
+        (Apple, "apple", "Textblock #4409(50%), Room(climb apple tree|climb tree) 1/2448-2449(50%)"),
+        (BruisedApple, "bruised apple", "Textblock #4409(50%), Room(climb apple tree|climb tree) 1/2448-2449(50%)"),
+        (Ladder, "wooden ladder", "Shop #3"),
     };
 
     private static readonly (int Number, string Name)[] Monsters =
@@ -146,7 +164,8 @@ internal sealed class QuestTaskWorld : IDisposable
 
     private readonly string _root;
 
-    public QuestTaskWorld(bool withTasks = true)
+    // withOrchard: the Items table, whose entries place the apple climbs.
+    public QuestTaskWorld(bool withTasks = true, bool withOrchard = true)
     {
         _root = Path.Combine(Path.GetTempPath(), "mudplay-tasks-" + Path.GetRandomFileName());
         string set = Path.Combine(_root, "alpha");
@@ -160,6 +179,9 @@ internal sealed class QuestTaskWorld : IDisposable
                 ["Number"] = m.Number, ["Name"] = m.Name, ["DeathSpell"] = 0,
                 ["Summoned By"] = m.Number == WokenChampion ? $"Room {Cavern}" : m.Number == StrayChampion ? $"Room {RoadEast}" : "",
             })));
+        if (withOrchard)
+            File.WriteAllText(Path.Combine(set, "Items.json"), JsonSerializer.Serialize(Items.Select(i =>
+                new Dictionary<string, object> { ["Number"] = i.Number, ["Name"] = i.Name, ["Obtained From"] = i.ObtainedFrom })));
         Cache = new GameDataCache(_root);
         Cache.SwitchSet("alpha");
         // The profile is saved as the ledger changes: each world starts from none.
@@ -202,7 +224,11 @@ internal sealed class QuestTaskWorld : IDisposable
                 .Where(r => r.Name.Equals(area, StringComparison.OrdinalIgnoreCase)
                     || r.Name.StartsWith(area + ",", StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.Key).ToList(),
-            WalkTo = (key, _, _) => QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key)),
+            WalkTo = (key, fetch, _) =>
+            {
+                if (fetch.Count > 0) Fetches.Add(fetch.ToDictionary(kv => kv.Key, kv => kv.Value));
+                return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key));
+            },
             WalkDestination = () => Walker.Destination,
             WalkJourney = () => Walker.Journey?.Destination,
             StopWalk = reason => Walker.Stop(reason),
@@ -220,10 +246,11 @@ internal sealed class QuestTaskWorld : IDisposable
             MonsterHere = id => Present.Contains(id) ? Cache.FindNameByNumber("Monsters", id) : null,
             Engage = name => Engaged.Add(name),
             Send = Send,
-            CarriedCount = _ => 0,
+            HasCertainSource = CertainSources.Contains,
+            CarriedCount = id => Carried.GetValueOrDefault(id),
             InventoryLoaded = () => true,
             RefreshInventory = () => { },
-            ItemName = _ => null,
+            ItemName = id => Cache.FindNameByNumber("Items", id),
             ArmTimer = Timers.Schedule,
             Now = () => Now,
         }, Tracker, () => Level, () => OtherRun);
@@ -250,6 +277,10 @@ internal sealed class QuestTaskWorld : IDisposable
     public List<QuestRunHunt> Hunts { get; } = new();
     public List<string> HuntsStopped { get; } = new();
     public string? HuntRefusal { get; set; }
+    // What the pack holds, the items a shop always has, and what each walk was to get on its way.
+    public Dictionary<int, int> Carried { get; } = new();
+    public HashSet<int> CertainSources { get; } = new();
+    public List<Dictionary<int, int>> Fetches { get; } = new();
 
     // The game shows the room: the step into it lands.
     public void Arrive(RoomKey key)

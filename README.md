@@ -1,9 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.219.14**
+> **Version 3.219.15**
 >
-> - A task boss whose directions name no room is found where the game data places it (Hearts of the Dragons' sand dragon)
+> - Auto-run does Healer's Supplies: buys a ladder on the way, picks apples tree by tree, turns in at ten
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
