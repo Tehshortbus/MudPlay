@@ -203,6 +203,7 @@ public sealed class QuestSectionViewModelTests : IDisposable
         var server = new ServerFeed(router);
         using var inventory = new InventoryManager();
         inventory.AttachLineExtractor(server.Lines);
+        ManualTimers? sweep = null;
         void Carry(string items)
         {
             server.Line($"You are carrying {items}5 copper farthings.");
@@ -210,13 +211,17 @@ public sealed class QuestSectionViewModelTests : IDisposable
             server.Line("Wealth:    5 copper farthings");
             server.Line("Encumbrance:    36/2880  -  Light  [1%]");
             server.Line("[HP=100/MA=50]:");
+            sweep?.RunAll();
         }
 
         CharacterProfile character = _profile.Current!;
         character.QuestDraftRevision = QuestTickMigration.CurrentDraftRevision;
         character.QuestLog = new List<QuestProgress> { new(310, 0) { FlagValue = 1 } };
+        // The pack's sweep runs a moment after the last change of a burst (ManualTimers).
+        ManualTimers timers = new();
+        sweep = timers;
         using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(),
-            inventory, item => cache.FindNameByNumber("Items", item) is { } name ? inventory.Snapshot.PackCount(name) : 0);
+            inventory, item => cache.FindNameByNumber("Items", item) is { } name ? inventory.Snapshot.PackCount(name) : 0, timers.Arm);
         QuestCardViewModel card = vm.Quests.Single(c => c.Flag == 310);
         vm.SelectQuestCommand.Execute(card);
         bool[] Ticks() => vm.Quests.Single(c => c.Flag == 310).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
@@ -239,6 +244,15 @@ public sealed class QuestSectionViewModelTests : IDisposable
 
         Carry("");
         Assert.Equal(new[] { true, false, false, false, false }, Ticks());   // dropped again
+
+        sweep = null;                                                        // a burst: one sweep after it
+        Carry("river reed, ");
+        Carry("2 river reed, ");
+        Assert.Equal(1, timers.Pending);
+        timers.RunAll();
+        Assert.Equal(new[] { true, true, false, false, false }, Ticks());
+        sweep = timers;
+        Carry("");
 
         character.QuestLog = new List<QuestProgress> { new(310, 0) { FlagValue = 2 } };
         vm.QuestAlignGood = true;                                            // a rebuild, as a flag read brings
@@ -289,6 +303,7 @@ public sealed class QuestSectionViewModelTests : IDisposable
         var server = new ServerFeed(router);
         using var inventory = new InventoryManager();
         inventory.AttachLineExtractor(server.Lines);
+        ManualTimers? sweep = null;
         void Carry(string items)
         {
             server.Line($"You are carrying {items}5 copper farthings.");
@@ -296,6 +311,7 @@ public sealed class QuestSectionViewModelTests : IDisposable
             server.Line("Wealth:    5 copper farthings");
             server.Line("Encumbrance:    36/2880  -  Light  [1%]");
             server.Line("[HP=100/MA=50]:");
+            sweep?.RunAll();
         }
         int Held(int item) => cache.FindNameByNumber("Items", item) is { } name ? inventory.Snapshot.PackCount(name) : 0;
 
@@ -314,7 +330,9 @@ public sealed class QuestSectionViewModelTests : IDisposable
         {
             [320] = new() { Value = 0, At = new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero) },
         };
-        using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(), inventory, Held);
+        ManualTimers timers = new();
+        sweep = timers;
+        using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(), inventory, Held, timers.Arm);
         bool[] Ticks() => vm.Quests.Single(c => c.Flag == 320).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
         Assert.Equal(new[] { false, false, false, false, false }, Ticks());
 

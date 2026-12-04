@@ -46,7 +46,7 @@ public sealed class QuestResponseTable
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
-                                       or KeyNotFoundException or InvalidOperationException)
+                                       or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             // The responses read before the fault stand; a missing seed is an empty table.
         }

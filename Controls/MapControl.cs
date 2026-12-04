@@ -1026,27 +1026,10 @@ public sealed class MapControl : Control
 
     // ----- lifecycle -------------------------------------------------
 
-    public MapControl()
+    // What redraws the map and the class handlers, registered once for the type: in the
+    // instance constructor every map opened added another copy of each, for good.
+    static MapControl()
     {
-        Focusable = true;
-        ClipToBounds = true;
-        _hoverTimer = new(TimeSpan.FromMilliseconds(HoverDelayMs),
-            Avalonia.Threading.DispatcherPriority.Background,
-            (_, _) =>
-            {
-                _hoverTimer!.Stop();
-                if (_hoverRoom is { } k) RoomHovered?.Invoke(k, _hoverPos);
-            });
-        _hoverTimer.Stop();
-        _staticLayer = new MapLayer(DrawStaticLayer)
-        {
-            CacheMode = new BitmapCache(),
-            RenderTransformOrigin = RelativePoint.TopLeft,
-        };
-        _dynamicLayer = new MapLayer(DrawDynamicLayer);
-        VisualChildren.Add(_staticLayer);
-        VisualChildren.Add(_dynamicLayer);
-        InvalidateStatic("first draw");
         AffectsRender<MapControl>(LayoutProperty, CurrentRoomKeyProperty, DestinationRoomKeyProperty, GraphProperty,
             LairModeProperty, LairRespawnSecondsProperty, LairMaxRespawnSecondsProperty, LairMonsterCountsProperty,
             HighlightShopsProperty, SpellModeProperty, SpellTeleportClassesProperty,
@@ -1121,6 +1104,29 @@ public sealed class MapControl : Control
                 && (e.OldValue is not IReadOnlySet<RoomKey> before || !flashed.IsSubsetOf(before)))
                 c.CenterOnMostOf(flashed);
         });
+    }
+
+    public MapControl()
+    {
+        Focusable = true;
+        ClipToBounds = true;
+        _hoverTimer = new(TimeSpan.FromMilliseconds(HoverDelayMs),
+            Avalonia.Threading.DispatcherPriority.Background,
+            (_, _) =>
+            {
+                _hoverTimer!.Stop();
+                if (_hoverRoom is { } k) RoomHovered?.Invoke(k, _hoverPos);
+            });
+        _hoverTimer.Stop();
+        _staticLayer = new MapLayer(DrawStaticLayer)
+        {
+            CacheMode = new BitmapCache(),
+            RenderTransformOrigin = RelativePoint.TopLeft,
+        };
+        _dynamicLayer = new MapLayer(DrawDynamicLayer);
+        VisualChildren.Add(_staticLayer);
+        VisualChildren.Add(_dynamicLayer);
+        InvalidateStatic("first draw");
     }
 
     // Centres on the room of rooms with the most of the others inside the view around it

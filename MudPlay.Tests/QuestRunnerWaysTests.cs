@@ -455,4 +455,29 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Empty(few.Hunts);                         // five rooms: no loop at 30
         Assert.NotNull(few.Walker.Destination);
     }
+
+    // Kills faster than a read come back: one read is out at a time, and the kills seen
+    // meanwhile are read for once it is in, never a read sent for each.
+    [Fact]
+    public async Task KillsWhileAReadIsOut_AreReadForOnce_AfterIt()
+    {
+        _w.Runner.KillLoopRooms = 3;
+        _w.ServerFlags[BountyFlag] = 1;
+        await _w.Runner.StartAsync(BountyFlag, 0);
+        _w.HoldReads = true;
+
+        _w.Kill(GreyWolf);
+        _w.Wait(Settle);
+        Assert.Equal(1, _w.HeldReads);
+        _w.Kill(GreyWolf);
+        _w.Kill(GreyWolf);
+        _w.Wait(Settle);
+        Assert.Equal(1, _w.HeldReads);                   // no read sent for each
+
+        _w.ServerFlags[BountyFlag] = 3;
+        await _w.ReleaseRead();
+        Assert.Equal("931 = 3", _w.Status.Progress);
+        _w.Wait(Settle);
+        Assert.Equal(1, _w.HeldReads);                   // the kills seen meanwhile, read for
+    }
 }

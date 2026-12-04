@@ -49,9 +49,9 @@ public sealed class StockQuestResponseWatcher
 
     public void OnLine(string text)
     {
-        if (!_onStock()) return;
+        // The table first: it misses on nearly every line, and the realm check is the dearer.
         IReadOnlyList<(int Flag, int Value)> steps = _table.StepsFor(text);
-        if (steps.Count == 0) return;
+        if (steps.Count == 0 || !_onStock()) return;
         (int Flag, int Value)? step = steps.Count == 1 ? steps[0]
             : _expected is { } expected && steps.Contains(expected) ? expected
             : null;

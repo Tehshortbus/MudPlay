@@ -29,7 +29,9 @@ public sealed partial class AppServices
         };
         LoopRunner.Event += e =>
         {
-            if (e.Kind is LoopEventKind.Stopped or LoopEventKind.Failed && !e.WillResume) run.OnHuntEnded(e.Detail);
+            // A start that fails is answered by QuestRunStartHunt's own return.
+            if (e.Kind is LoopEventKind.Stopped or LoopEventKind.Failed && !e.WillResume && !_questFarmStarting)
+                run.OnHuntEnded(e.Detail);
         };
         return run;
     }
@@ -233,12 +235,15 @@ public sealed partial class AppServices
     // The farm a quest run has under way, and the player's own Auto-Lair marks it set
     // aside, put back when it ends; null with no farm.
     private (QuestRunHunt Hunt, IReadOnlyDictionary<RoomKey, int?> Marks, string? MarkedOn)? _questFarm;
+    private bool _questFarmStarting;
 
     // A library loop, or the run's own through a hunt's circuit, goes to the loop engine;
     // lairs to Auto-Lair, over the player's own marks, which are set aside.
     private string? QuestRunStartHunt(QuestRunHunt hunt)
     {
         if (AutoLair.IsActive) return "Auto-Lair is already running";
+        // Starting a loop stops one under way, and that stop would read as the farm's own.
+        if (LoopRunner.State != LoopState.Idle) return "a loop is already running";
         Loop? circuit = hunt.Circuit is { } rooms
             ? new Loop { Name = hunt.Label, Waypoints = rooms.Select(r => new LoopWaypoint { Room = r.ToString() }).ToList() }
             : null;
@@ -255,8 +260,13 @@ public sealed partial class AppServices
             _questFarm = (hunt, AutoLair.Overrides, AutoLair.MarksGameData);
             LoopRunner.Event += NoteFailure;
             bool started;
+            _questFarmStarting = true;
             try { started = LoopRunner.Start(loop); }
-            finally { LoopRunner.Event -= NoteFailure; }
+            finally
+            {
+                _questFarmStarting = false;
+                LoopRunner.Event -= NoteFailure;
+            }
             if (started) return null;
             _questFarm = null;
             return failure ?? "it has fewer than two rooms";

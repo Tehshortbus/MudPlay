@@ -304,6 +304,9 @@ internal sealed partial class QuestChecklistProofs
     // may have an s after it ("elf-heads").
     private static bool HasWords(string label, string name, bool plural)
     {
+        // An item or monster the data names with nothing is in no label (and an empty
+        // search would walk off the label's end).
+        if (name.Length == 0) return false;
         for (int at = label.IndexOf(name, StringComparison.OrdinalIgnoreCase); at >= 0;
              at = label.IndexOf(name, at + 1, StringComparison.OrdinalIgnoreCase))
         {

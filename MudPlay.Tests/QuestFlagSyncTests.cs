@@ -177,6 +177,26 @@ public sealed class QuestFlagSyncTests
         Assert.Empty(values);
     }
 
+    // Two reads at once (a quest run's and the login sync's, or `@quest`'s): the second
+    // waits for the first, so neither clears the other's replies nor cuts its gathering short.
+    [Fact]
+    public async Task TwoReadsAtOnce_EachGetsItsOwnReplies()
+    {
+        var feed = new ServerFeed();
+        using QuestFlagProbe probe = new(command => feed.Line(command == "abil 32"
+            ? "granted: Smash(32)             0001"
+            : "granted: SeeHidden(57)         0003"));
+        probe.AttachLineExtractor(feed.Lines);
+        probe.PerFlagPace = TimeSpan.Zero;
+        probe.SettleWindow = TimeSpan.FromMilliseconds(50);
+
+        Task<IReadOnlyDictionary<int, int>> first = probe.ReadParadigmAsync(new[] { 32 });
+        Task<IReadOnlyDictionary<int, int>> second = probe.ReadParadigmAsync(new[] { 57 });
+
+        Assert.Equal(new Dictionary<int, int> { [32] = 1 }, await first);
+        Assert.Equal(new Dictionary<int, int> { [57] = 3 }, await second);
+    }
+
     [Fact]
     public async Task AnomalyAbilityListing_DuringProbeCollectUsesOnlyCharacterOwnedSections()
     {

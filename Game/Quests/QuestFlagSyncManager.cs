@@ -35,8 +35,6 @@ public sealed class QuestFlagSyncManager
     private readonly LogService? _log;
     private readonly Func<DateTimeOffset> _now;
     private bool _running;
-    // One read of one flag at a time (ReadAsync): the probe collects one reply window.
-    private readonly SemaphoreSlim _reading = new(1, 1);
 
     // Raised after a sync that marked at least one quest complete, so an open Quest tab
     // reloads its cards from the freshly-saved log.
@@ -353,23 +351,18 @@ public sealed class QuestFlagSyncManager
     {
         if (flag <= 0 || CannotRead() is not null) return QuestFlagReading.Unknown(flag, _now());
         if (_realm() != RealmType.ParaMud && !_hasSysopPowers()) return FromGuide(flag);
-        try { await _reading.WaitAsync(ct).ConfigureAwait(true); }
-        catch (OperationCanceledException) { return QuestFlagReading.Unknown(flag, _now()); }
-        try
-        {
-            int epoch = Epoch;
-            bool stock = _realm() != RealmType.ParaMud;
-            IReadOnlyDictionary<int, int>? read = await ReadFlagsAsync([flag], ct).ConfigureAwait(true);
-            DateTimeOffset at = _now();
-            if (read is null || epoch != Epoch || ct.IsCancellationRequested) return QuestFlagReading.Unknown(flag, at);
-            QuestFlagReadSource source = stock ? QuestFlagReadSource.SysGodRead : QuestFlagReadSource.AbilRead;
-            if (read.TryGetValue(flag, out int value))
-                return new QuestFlagReading(flag, QuestFlagReadKind.Granted, value, source, at);
-            return stock && read.Count > 0
-                ? new QuestFlagReading(flag, QuestFlagReadKind.NotGranted, 0, source, at)
-                : QuestFlagReading.Unknown(flag, at);
-        }
-        finally { _reading.Release(); }
+        int epoch = Epoch;
+        bool stock = _realm() != RealmType.ParaMud;
+        // The probe reads one at a time (QuestFlagProbe), the login sync's and @quest's included.
+        IReadOnlyDictionary<int, int>? read = await ReadFlagsAsync([flag], ct).ConfigureAwait(true);
+        DateTimeOffset at = _now();
+        if (read is null || epoch != Epoch || ct.IsCancellationRequested) return QuestFlagReading.Unknown(flag, at);
+        QuestFlagReadSource source = stock ? QuestFlagReadSource.SysGodRead : QuestFlagReadSource.AbilRead;
+        if (read.TryGetValue(flag, out int value))
+            return new QuestFlagReading(flag, QuestFlagReadKind.Granted, value, source, at);
+        return stock && read.Count > 0
+            ? new QuestFlagReading(flag, QuestFlagReadKind.NotGranted, 0, source, at)
+            : QuestFlagReading.Unknown(flag, at);
     }
 
     private QuestFlagReading FromGuide(int flag)

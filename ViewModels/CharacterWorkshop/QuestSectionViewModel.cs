@@ -42,7 +42,10 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // The pack, and how many of an item the character holds: a fetch that moves no flag
     // is shown done by what it has brought. Null in a client with no character's pack.
     private readonly Game.Inventory.InventoryManager? _inventory;
-    private readonly Func<int, int>? _held;
+    private readonly Func<int, int>? _heldCount;
+    // What the proofs count with: _heldCount, or within a sweep the same counts taken once
+    // an item (counting reads the whole pack and key ring each time).
+    private Func<int, int>? _held;
     private Control? _view;
 
     // Re-entrancy guard: suppresses card/step callbacks while we hydrate or
@@ -141,8 +144,10 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     public QuestSectionViewModel(PlayerStats stats, GameDataCache gameData,
                                  ProfileService profile, QuestStore quests, QuestBonusState bonusState,
-                                 Game.Inventory.InventoryManager? inventory = null, Func<int, int>? held = null)
+                                 Game.Inventory.InventoryManager? inventory = null, Func<int, int>? held = null,
+                                 Func<TimeSpan, Action, IDisposable>? schedule = null)
     {
+        _schedule = schedule ?? DispatcherTicks.Once;
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(gameData);
         ArgumentNullException.ThrowIfNull(profile);
@@ -154,7 +159,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         _quests = quests;
         _bonusState = bonusState;
         _inventory = inventory;
-        _held = held;
+        _heldCount = _held = held;
 
         Rebuild();
 
@@ -208,7 +213,25 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         return stage;
     }
 
-    private void OnQuestFlagsSynced() => Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild);
+    // A burst of synced values (a Stock run's responses, each confirmed step) is one
+    // rebuild, not one each: the whole list is crawled and drafted again.
+    private void OnQuestFlagsSynced()
+    {
+        if (_rebuildPending) return;
+        _rebuildPending = true;
+        _schedule(SyncedRebuildDelay, () =>
+        {
+            _rebuildPending = false;
+            if (!_disposed) Rebuild();
+        });
+    }
+
+    private readonly Func<TimeSpan, Action, IDisposable> _schedule;
+    private bool _disposed;
+    private bool _rebuildPending;
+    private bool _packSweepPending;
+    private static readonly TimeSpan SyncedRebuildDelay = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan PackSweepDelay = TimeSpan.FromMilliseconds(250);
 
     // ----- build ----------------------------------------------------------
 
@@ -585,11 +608,29 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     }
 
     // The pack changed: what it proves of each checklist is worked out again and shown
-    // where it moved. The cards stay as they are, open or shut; only the ticks change,
-    // and a tick the pack gives or takes back is not the user's own.
+    // where it moved, once for a burst of changes (looting a pile raises several a
+    // second, and the sweep goes over every card). The cards stay as they are, open or
+    // shut; only the ticks change, and a tick the pack gives or takes back is not the
+    // user's own.
     private void OnPackChanged()
     {
+        if (_packSweepPending) return;
+        _packSweepPending = true;
+        _schedule(PackSweepDelay, () =>
+        {
+            _packSweepPending = false;
+            if (!_disposed) SweepPackTicks();
+        });
+    }
+
+    private void SweepPackTicks()
+    {
         _suppress = true;
+        if (_heldCount is { } count)
+        {
+            Dictionary<int, int> counted = new();
+            _held = item => counted.TryGetValue(item, out int n) ? n : counted[item] = count(item);
+        }
         try
         {
             foreach (QuestCardViewModel card in _allCards)
@@ -606,6 +647,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                     (done ? gained : lost).Add(row.Order + 1);
                     row.IsChecked = done;
                 }
+                // The card's "n of m" and next-step line read the ticks.
+                if (gained.Count > 0 || lost.Count > 0) card.RefreshProgress();
                 if (gained.Count > 0)
                     AppServices.CurrentOrNull?.Log.Info("Quests",
                         $"{card.Title} (flag {card.Flag}): checklist line(s) {string.Join(", ", gained)} ticked by what is carried.");
@@ -614,7 +657,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                         $"{card.Title} (flag {card.Flag}): checklist line(s) {string.Join(", ", lost)} unticked, what they fetch is no longer carried.");
             }
         }
-        finally { _suppress = false; }
+        finally
+        {
+            _suppress = false;
+            _held = _heldCount;
+        }
     }
 
     // Materialize a quest's step markdown into tickable/label rows on the card. Shared by
@@ -985,5 +1032,6 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         _quests.Reloaded -= Rebuild;
         if (_inventory is not null) _inventory.Changed -= OnPackChanged;
         if (AppServices.CurrentOrNull?.QuestFlagSync is { } sync) sync.Synced -= OnQuestFlagsSynced;
+        _disposed = true;
     }
 }

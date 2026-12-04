@@ -142,8 +142,21 @@ public sealed class QuestRunner
 
     // What a run of the quest would do from the flag's value read now. Nothing is sent
     // but the read itself.
+    // A fault laying it out (bad game data, a bug) is a preview that can't start, never a
+    // throw into the button that asked.
     public async Task<QuestRunPreview> PreviewAsync(int flag, int step, CancellationToken ct = default,
         IReadOnlyDictionary<int, string>? choices = null, int guideStage = 0)
+    {
+        try { return await LayOutAsync(flag, step, ct, choices, guideStage).ConfigureAwait(true); }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            _p.Log?.Error(LogCategory, $"Quest run preview fault for flag {flag} step {step}: {ex}");
+            return new(flag, step, string.Empty, false, $"the run couldn't be laid out ({ex.GetType().Name}: {ex.Message}); see the program log", [], [], []);
+        }
+    }
+
+    private async Task<QuestRunPreview> LayOutAsync(int flag, int step, CancellationToken ct,
+        IReadOnlyDictionary<int, string>? choices, int guideStage)
     {
         await LearnAlignmentAsync().ConfigureAwait(true);
         (QuestRunTarget? target, QuestRunPlan? plan, string? cannot) = Prepare(flag, step);
@@ -160,10 +173,18 @@ public sealed class QuestRunner
     // as the player picks a way for a step that is theirs to choose. Sends nothing.
     public QuestRunPreview PreviewAt(int flag, int step, int stage, IReadOnlyDictionary<int, string>? choices = null)
     {
-        (QuestRunTarget? target, QuestRunPlan? plan, string? cannot) = Prepare(flag, step);
-        return cannot is not null || plan is null
-            ? new(flag, step, target?.Name ?? string.Empty, false, cannot, [], [], [])
-            : Disclose(plan, stage, choices ?? NoChoices).Preview;
+        try
+        {
+            (QuestRunTarget? target, QuestRunPlan? plan, string? cannot) = Prepare(flag, step);
+            return cannot is not null || plan is null
+                ? new(flag, step, target?.Name ?? string.Empty, false, cannot, [], [], [])
+                : Disclose(plan, stage, choices ?? NoChoices).Preview;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _p.Log?.Error(LogCategory, $"Quest run preview fault for flag {flag} step {step}: {ex}");
+            return new(flag, step, string.Empty, false, $"the run couldn't be laid out ({ex.GetType().Name}: {ex.Message}); see the program log", [], [], []);
+        }
     }
 
     // The character's alignment says which lines are theirs (`evilaligned 40`), which
@@ -198,8 +219,12 @@ public sealed class QuestRunner
     // choices are the ways the player picked on the preview for the steps that are theirs
     // to choose (QuestRunChoice), by step value. The run's walks use the teleports
     // Settings → Teleports allows automatic walks, and no others.
-    public async Task StartAsync(int flag, int step,
-        IReadOnlyDictionary<int, string>? choices = null, bool evilActsAgreed = false, int guideStage = 0)
+    public Task StartAsync(int flag, int step,
+        IReadOnlyDictionary<int, string>? choices = null, bool evilActsAgreed = false, int guideStage = 0) =>
+        Guarded(() => BeginRunAsync(flag, step, choices, evilActsAgreed, guideStage), "starting the run");
+
+    private async Task BeginRunAsync(int flag, int step,
+        IReadOnlyDictionary<int, string>? choices, bool evilActsAgreed, int guideStage)
     {
         await LearnAlignmentAsync().ConfigureAwait(true);
         if (Active)
@@ -316,7 +341,7 @@ public sealed class QuestRunner
 
     // After a reconnect: same character, a known room, a loaded pack and a fresh flag read
     // before Resume is allowed again.
-    public void RevalidateAfterReconnect() => _ = RevalidateAsync();
+    public void RevalidateAfterReconnect() => _ = Guarded(RevalidateAsync, "revalidating");
 
     // True from a reconnect until that check has passed: Resume is refused meanwhile.
     public bool NeedsRevalidation => _needsRevalidation;
@@ -420,7 +445,9 @@ public sealed class QuestRunner
 
     // ----- Lifecycle inputs (UI thread) -----------------------------------------------
 
-    public void OnWalkEvent(WalkEvent e)
+    public void OnWalkEvent(WalkEvent e) => Guarded(() => OnWalkEventCore(e), "following the walk");
+
+    private void OnWalkEventCore(WalkEvent e)
     {
         if (_walkTarget is not RoomKey target || _onArrive is null) return;
         // The walker makes a walk in legs when it fetches something on its way (a giver's
@@ -474,7 +501,9 @@ public sealed class QuestRunner
     }
 
     // A whole `i` was read: the only pack a decision about a hand-in may rest on.
-    public void OnFullInventoryParsed()
+    public void OnFullInventoryParsed() => Guarded(() => OnFullInventoryParsedCore(), "reading the pack");
+
+    private void OnFullInventoryParsedCore()
     {
         if (!Active || _onInventory is not { } then) return;
         _onInventory = null;
@@ -482,7 +511,9 @@ public sealed class QuestRunner
         then();
     }
 
-    public void OnInventoryChanged()
+    public void OnInventoryChanged() => Guarded(() => OnInventoryChangedCore(), "reading the pack");
+
+    private void OnInventoryChangedCore()
     {
         if (!Active || _onInventory is not null) return;
         // The hunted item came: Auto-Lair's hunt is over, and the step looks again at what
@@ -527,7 +558,9 @@ public sealed class QuestRunner
     // asks for the same fight again; the refusal is what shows they were on, so the run
     // switches them back on when it ends (RestoreWarnings). Without it, or refused again,
     // or for a reason no setting changes, it pauses with the game's own line.
-    public void OnAttackRefused(string line)
+    public void OnAttackRefused(string line) => Guarded(() => OnAttackRefusedCore(line), "answering a refused attack");
+
+    private void OnAttackRefusedCore(string line)
     {
         if (_state != QuestRunState.Running || !_fightEngaged || _fighting.Length == 0) return;
         if (_p.Now() - _fightStarted > QuietFightWindow) return;
@@ -575,20 +608,26 @@ public sealed class QuestRunner
         _p.Send("set warning on");
     }
 
-    public void OnPlayerDied()
+    public void OnPlayerDied() => Guarded(() => OnPlayerDiedCore(), "handling a death");
+
+    private void OnPlayerDiedCore()
     {
         if (!Active) return;
         StopRun("the character died");
     }
 
-    public void OnDisconnected()
+    public void OnDisconnected() => Guarded(() => OnDisconnectedCore(), "handling a disconnect");
+
+    private void OnDisconnectedCore()
     {
         if (Active) NeedRevalidation("disconnected — reconnect, revalidate, then Resume");
     }
 
     // A profile load, realm or game-data change. The same character loaded again (a
     // reconnect does that) is no change; the flag authority's reset holds the run then.
-    public void OnIdentityChanged()
+    public void OnIdentityChanged() => Guarded(() => OnIdentityChangedCore(), "handling a character change");
+
+    private void OnIdentityChangedCore()
     {
         if (Active && _p.Identity() != _identity) StopRun("the character or realm changed");
     }
@@ -610,7 +649,7 @@ public sealed class QuestRunner
         return plan.Unsupported is { } unsupported ? (target, plan, unsupported) : (target, plan, null);
     }
 
-    private void ReadThenAdvance() => _ = ReadThenAdvanceAsync();
+    private void ReadThenAdvance() => _ = Guarded(ReadThenAdvanceAsync, "reading the flag");
 
     private async Task ReadThenAdvanceAsync()
     {
@@ -713,8 +752,7 @@ public sealed class QuestRunner
         }
         RoomKey? here = _p.CurrentRoom();
         return ways
-            .Select(w => (Way: w, Steps: here is RoomKey h
-                ? w.Rooms.Select(r => r == h ? 0 : StepsTo(h, r)).Where(n => n is not null).Min() : null))
+            .Select(w => (Way: w, Steps: here is RoomKey h ? Nearest(h, w.Rooms)?.Steps : null))
             .OrderBy(w => w.Steps ?? int.MaxValue)
             .First().Way;
     }
@@ -726,7 +764,7 @@ public sealed class QuestRunner
     private IReadOnlyList<QuestRunStep> WaysWithAWay(IReadOnlyList<QuestRunStep> ways, RoomKey? from)
     {
         if (from is not RoomKey here) return ways;
-        List<QuestRunStep> open = ways.Where(w => w.Rooms.Count == 0 || w.Rooms.Any(r => r == here || StepsTo(here, r) is not null)).ToList();
+        List<QuestRunStep> open = ways.Where(w => w.Rooms.Count == 0 || Nearest(here, w.Rooms) is not null).ToList();
         return open.Count > 0 ? open : ways;
     }
 
@@ -856,12 +894,10 @@ public sealed class QuestRunner
         IReadOnlyList<QuestItemSource> gives = _plan!.QuestGives.TryGetValue(item, out IReadOnlyList<QuestItemSource>? listed)
             ? listed : Array.Empty<QuestItemSource>();
         RoomKey? here = _p.CurrentRoom();
-        QuestItemSource Nearest(List<QuestItemSource> of) => of
-            .Select(c => (Source: c, Steps: here is RoomKey h ? (c.Room == h ? 0 : StepsTo(h, c.Room)) : null))
-            .Where(c => c.Steps is not null)
-            .OrderBy(c => c.Steps)
-            .Select(c => c.Source)
-            .FirstOrDefault() ?? of[0];
+        QuestItemSource Nearest(List<QuestItemSource> of) =>
+            here is RoomKey h && this.Nearest(h, of.Select(c => c.Room).Distinct().ToList()) is { } near
+                ? of.First(c => c.Room == near.Room)
+                : of[0];
 
         List<QuestItemSource> own = gives.Where(g => g.Kind == QuestItemSourceKind.QuestGive
             && (!g.Takes.Any() || g.Takes.All(t => _disclosedHandIns.Contains(t.Item)))).ToList();
@@ -1131,24 +1167,40 @@ public sealed class QuestRunner
         return circuit;
     }
 
-    // A kill of the farm's monsters, wherever it fell: the flag is read once it settles.
-    public void OnMonsterKilled(IReadOnlyCollection<int> monsters)
+    // Whether a kill farm is under way: only then is a death worth naming for the run.
+    public bool CountsKills => Active && _hunting is { UntilStage: not null };
+
+    // A kill of the farm's monsters, wherever it fell: the flag is read once it settles. A
+    // kill while a read is out is read for when that one is in, so kills faster than a
+    // read neither cut it short nor send a read each.
+    public void OnMonsterKilled(IReadOnlyCollection<int> monsters) => Guarded(() => OnMonsterKilledCore(monsters), "counting a kill");
+
+    private void OnMonsterKilledCore(IReadOnlyCollection<int> monsters)
     {
         if (!Active || _hunting is not { UntilStage: not null } hunt || !monsters.Any(hunt.Monsters.Contains)) return;
-        Arm(SettleWindow, ReadKillFarm);
+        if (_farmReading) _farmReadAgain = true;
+        else Arm(SettleWindow, ReadKillFarm);
     }
 
-    private void ReadKillFarm() => _ = ReadKillFarmAsync();
+    private bool _farmReading;
+    private bool _farmReadAgain;
+
+    private void ReadKillFarm() => _ = Guarded(ReadKillFarmAsync, "reading the flag for the kill farm");
 
     private async Task ReadKillFarmAsync()
     {
-        if (_hunting is not { UntilStage: not null } || _plan is not { } plan) return;
-        int tick = ++_tick;
-        QuestFlagReading reading = await ReadAsync(plan.Flag).ConfigureAwait(true);
+        if (_hunting is not { UntilStage: not null } || _plan is not { } plan || _farmReading) return;
+        int tick = _tick;
+        _farmReading = true;
+        _farmReadAgain = false;
+        QuestFlagReading reading;
+        try { reading = await ReadAsync(plan.Flag).ConfigureAwait(true); }
+        finally { _farmReading = false; }
         if (tick != _tick || _hunting is not { UntilStage: int until } hunt || !EpochHolds()) return;
+        TimeSpan next = _farmReadAgain ? SettleWindow : KillFarmReadInterval;
         if (!reading.IsKnown)
         {
-            Arm(KillFarmReadInterval, ReadKillFarm);
+            Arm(next, ReadKillFarm);
             return;
         }
         if (_stage is int prior && reading.Stage < prior)
@@ -1166,7 +1218,7 @@ public sealed class QuestRunner
         }
         _action = string.Create(CultureInfo.InvariantCulture, $"farming {HuntWhat(hunt)} {HuntPlace(hunt)} (now {reading.Stage})");
         Publish();
-        Arm(KillFarmReadInterval, ReadKillFarm);
+        Arm(next, ReadKillFarm);
     }
 
     // An item the run is farming: the post-kill floor check looks for it whatever Auto-Get
@@ -1175,7 +1227,9 @@ public sealed class QuestRunner
 
     // The loop or Auto-Lair stopped while the run was farming with it, and not because the
     // farm was done: the player's marks go back, and the run pauses.
-    public void OnHuntEnded(string detail)
+    public void OnHuntEnded(string detail) => Guarded(() => OnHuntEndedCore(detail), "ending a farm");
+
+    private void OnHuntEndedCore(string detail)
     {
         if (_hunting is not { } hunt) return;
         EndHunt(detail);
@@ -1192,11 +1246,26 @@ public sealed class QuestRunner
 
     // ----- Travel ----------------------------------------------------------------------------
 
-    // Steps to a room the way the run's walk gets there: on foot by the walker's own rules,
-    // else by the sys goto the walker jumps with when no walking route leads there
-    // (counted as one step plus the walk on from its landing). Null when neither does.
-    private int? StepsTo(RoomKey from, RoomKey to) =>
-        _p.Distance(from, to) ?? (_p.SysGotoWay(from, to) is { } jump ? jump.Steps + 1 : null);
+    // The nearest of rooms the run's walk gets to, with its steps, or null when none: one
+    // search for the rooms on foot (a step's monster or NPC can stand in hundreds of rooms,
+    // and a search a room on the UI thread froze the client), and a sys goto's way only
+    // when none is on foot, for the first rooms listed.
+    private (RoomKey Room, int Steps)? Nearest(RoomKey from, IReadOnlyList<RoomKey> rooms)
+    {
+        if (rooms.Count == 0) return null;
+        if (rooms.Contains(from)) return (from, 0);
+        IReadOnlyDictionary<RoomKey, int> walked = _p.Distances(from, rooms);
+        if (rooms.Where(walked.ContainsKey).OrderBy(r => walked[r]).ThenBy(r => r.Map).ThenBy(r => r.Room)
+                .Select(r => ((RoomKey, int)?)(r, walked[r])).FirstOrDefault() is { } onFoot)
+            return onFoot;
+        return rooms.Take(MaxJumpChecks)
+            .Select(r => _p.SysGotoWay(from, r) is { } jump ? ((RoomKey, int)?)(r, jump.Steps + 1) : null)
+            .Where(r => r is not null)
+            .OrderBy(r => r!.Value.Item2)
+            .FirstOrDefault();
+    }
+
+    private const int MaxJumpChecks = 30;
 
     // Ends the run's own walk, while the walker is still on it, without the pause a
     // stopped walk is otherwise read as.
@@ -1243,20 +1312,18 @@ public sealed class QuestRunner
 
         // The nearest room there is a way to; with none, the first listed, so the walker
         // itself says what is in the way.
-        RoomKey to = rooms
-            .Select(r => (Room: r, Steps: StepsTo(here, r)))
-            .Where(r => r.Steps is not null)
-            .OrderBy(r => r.Steps)
-            .Select(r => (RoomKey?)r.Room)
-            .FirstOrDefault() ?? rooms[0];
+        (RoomKey Room, int Steps)? reachable = Nearest(here, rooms);
+        RoomKey to = reachable?.Room ?? rooms[0];
 
         // A gate on the way that wants an item nothing certain supplies, and that isn't
         // carried (the Elder Grove arch's darkwood ring, a door's key only monsters drop),
         // is farmed first, a copy for each member of the party (user, 2026-12-03); the step
         // starts again once they are carried, and the walk's own fetch order hands the
         // spares out.
+        // Only when no room is reached as things stand: a way there means no gate to open,
+        // and the gate search is a heavy one.
         int copies = Math.Max(1, _p.PartyCopies());
-        foreach (int gate in _p.GateItemsToFarm(here, to))
+        foreach (int gate in reachable is null ? _p.GateItemsToFarm(here, to) : Array.Empty<int>())
         {
             if (HuntFor(gate, copies) is not { } hunt) continue;
             _farmedGates[gate] = copies;
@@ -1478,7 +1545,7 @@ public sealed class QuestRunner
 
     // A read for a kill step that may already be done: moved is true when the flag went
     // up, and the run has gone on from it. Unknown or a fall ends here, as any read does.
-    private void ReadThen(Action<bool> then) => _ = ReadThenAsync(then);
+    private void ReadThen(Action<bool> then) => _ = Guarded(() => ReadThenAsync(then), "reading the flag");
 
     private async Task ReadThenAsync(Action<bool> then)
     {
@@ -1560,7 +1627,7 @@ public sealed class QuestRunner
         Arm(SettleWindow, ConfirmRead);
     }
 
-    private void ConfirmRead() => _ = ConfirmReadAsync();
+    private void ConfirmRead() => _ = Guarded(ConfirmReadAsync, "confirming the step");
 
     private async Task ConfirmReadAsync()
     {
@@ -1725,8 +1792,40 @@ public sealed class QuestRunner
         int tick = ++_tick;
         _p.ArmTimer(delay, () =>
         {
-            if (tick == _tick) then();
+            if (tick != _tick) return;
+            try { then(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { Faulted("a timed step", ex); }
         });
+    }
+
+    // Work the run sets going and nobody awaits. A fault in it fails the run, logged,
+    // rather than leaving it standing "running" with nothing driving it.
+    private async Task Guarded(Func<Task> work, string what)
+    {
+        try { await work().ConfigureAwait(true); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Faulted(what, ex); }
+    }
+
+    // A fault in the run's own logic (bad game data, a bug): the run ends with it, and the
+    // client goes on. Off the timer it would have taken the client down.
+    private void Faulted(string what, Exception ex)
+    {
+        _p.Log?.Error(LogCategory, $"Quest run fault while {what}: {ex}");
+        string reason = $"{what} failed ({ex.GetType().Name}: {ex.Message}); see the program log";
+        if (Active) Fail(reason);
+        else
+        {
+            _reason = reason;
+            Publish();
+        }
+    }
+
+    // The same for what the client tells the run (a walk's event, the pack, a death): a
+    // fault there would otherwise land in the engine that raised it.
+    private void Guarded(Action work, string what)
+    {
+        try { work(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Faulted(what, ex); }
     }
 
     // ----- Ending ------------------------------------------------------------------------------
@@ -1882,18 +1981,13 @@ public sealed class QuestRunner
         void Walk(IReadOnlyList<RoomKey> rooms, string place)
         {
             if (at is not RoomKey from || rooms.Count == 0 || rooms.Contains(from)) return;
-            RoomKey? nearest = rooms
-                .Select(r => (Room: r, Steps: StepsTo(from, r)))
-                .Where(r => r.Steps is not null)
-                .OrderBy(r => r.Steps)
-                .Select(r => (RoomKey?)r.Room)
-                .FirstOrDefault();
+            RoomKey? nearest = Nearest(from, rooms)?.Room;
             RoomKey to = nearest ?? rooms[0];
             // A gate on the way that wants an item only monsters drop is farmed first
             // (TravelTo), and the way is open once it is.
             int copies = Math.Max(1, _p.PartyCopies());
             bool farmed = false;
-            foreach (int gate in _p.GateItemsToFarm(from, to))
+            foreach (int gate in nearest is null ? _p.GateItemsToFarm(from, to) : Array.Empty<int>())
                 if (Held(gate) < copies && HuntFor(gate, copies) is { } hunt)
                 {
                     actions.Add($"farm {Copies(copies - Held(gate), gate)} {HuntPlace(hunt)} for the way to {to} ({place})");
@@ -2011,7 +2105,7 @@ public sealed class QuestRunner
                 }
                 else
                     way = at is RoomKey here
-                        ? ways.MinBy(w => w.Rooms.Select(r => r == here ? 0 : StepsTo(here, r) ?? int.MaxValue).DefaultIfEmpty(int.MaxValue).Min())!
+                        ? ways.MinBy(w => Nearest(here, w.Rooms)?.Steps ?? int.MaxValue)!
                         : ways[0];
                 step = way;
             }

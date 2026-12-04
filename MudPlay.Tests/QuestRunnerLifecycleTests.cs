@@ -946,4 +946,20 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         _w.Wait(Settle);                          // and reads the floor, then the pack
     }
 
+
+    // A fault in the run's own work (here the game side throwing as the step is sent)
+    // fails the run and is logged; it never escapes into the engine that raised the event.
+    [Fact]
+    public async Task AFaultInAStep_FailsTheRun_AndNothingEscapes()
+    {
+        _w.Present.Add(Annora);
+        _w.Respond["ask annora quest"] = () => throw new InvalidOperationException("boom");
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();                                  // the walker's arrival sends the step
+
+        Assert.Equal(QuestRunState.Failed, _w.Status.State);
+        Assert.Contains("InvalidOperationException: boom", _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+    }
 }

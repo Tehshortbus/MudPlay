@@ -76,13 +76,17 @@ public static partial class QuestRunPlanner
             .ToList();
 
         Dictionary<int, IReadOnlyList<QuestItemSource>> gives = new();
+        // A monster's death line is a source in each of its rooms, and one can stand in a
+        // thousand: a set, not a list search, keeps each source once.
+        HashSet<QuestItemSource> seen = new();
         foreach (QuestStep gather in drafted.Where(s => s.Gathers))
             foreach (QuestItemSource source in GiveSources(cache, gather, monsterRooms)
                          .Concat(KillSources(cache, gather, quest.Flag, monsterRooms, classId, raceId)))
             {
+                if (!seen.Add(source)) continue;
                 if (!gives.TryGetValue(source.ItemId, out IReadOnlyList<QuestItemSource>? list))
                     gives[source.ItemId] = list = new List<QuestItemSource>();
-                if (!list.Contains(source)) ((List<QuestItemSource>)list).Add(source);
+                ((List<QuestItemSource>)list).Add(source);
             }
 
         return new(quest.Flag, quest.Step, questName, complete, floor, steps, gives,
@@ -280,25 +284,50 @@ public static partial class QuestRunPlanner
     private static (IReadOnlyList<RoomKey> Rooms, string? Command)? Brought(GameDataCache cache, IReadOnlyList<int> monsters,
         Func<int, IReadOnlyList<RoomKey>> monsterRooms)
     {
-        if (cache.GetTable("TBInfo") is not { } tbinfo) return null;
-        foreach (GameRow block in tbinfo.Rows)
+        IReadOnlyDictionary<int, List<SummonLine>> lines = SummonLines(cache);
+        foreach (SummonLine line in monsters.SelectMany(m => lines.TryGetValue(m, out List<SummonLine>? of) ? of : new List<SummonLine>())
+                     .OrderBy(l => l.Order))
         {
-            if (!block.TryGetProperty("Action", out GameValue actionEl) || actionEl.ValueKind != System.Text.Json.JsonValueKind.String
-                || actionEl.GetString() is not { Length: > 0 } action
-                || !action.Contains("summon ", StringComparison.OrdinalIgnoreCase)) continue;
-            string? from = block.TryGetProperty("Called From", out GameValue cf) && cf.ValueKind == System.Text.Json.JsonValueKind.String
-                ? cf.GetString() : null;
-            foreach (string raw in action.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                QuestScriptLine line = QuestScriptLine.Parse(raw);
-                if (!line.Steps.Any(st => st.Verb == "summon" && st.Int(0) is int id && monsters.Contains(id))) continue;
-                IReadOnlyList<RoomKey> rooms = RoomRefs(from);
-                if (rooms.Count > 0 && line.Command is { Length: > 0 } typed) return (rooms, typed);
-                if (MonsterRef(from) is int host && monsterRooms(host) is { Count: > 0 } stands) return (stands, null);
-            }
+            if (line.Rooms.Count > 0 && line.Command is { Length: > 0 } typed) return (line.Rooms, typed);
+            if (line.Host is int host && monsterRooms(host) is { Count: > 0 } stands) return (stands, null);
         }
         return null;
     }
+
+    // A line with `summon <monster>`: its place in the table (block, then line), the rooms
+    // its block hangs off and the words typed there, or the monster whose script it is.
+    private sealed record SummonLine(int Order, IReadOnlyList<RoomKey> Rooms, string? Command, int? Host);
+
+    // Every summon line, by the monster it brings, read once per game-data set: a plan
+    // asks for each command-less kill line, and TBInfo is thousands of blocks.
+    private static IReadOnlyDictionary<int, List<SummonLine>> SummonLines(GameDataCache cache) =>
+        cache.Derived("quest run summon lines", () =>
+        {
+            Dictionary<int, List<SummonLine>> byMonster = new();
+            if (cache.GetTable("TBInfo") is not { } tbinfo) return byMonster;
+            int order = 0;
+            foreach (GameRow block in tbinfo.Rows)
+            {
+                if (!block.TryGetProperty("Action", out GameValue actionEl) || actionEl.ValueKind != System.Text.Json.JsonValueKind.String
+                    || actionEl.GetString() is not { Length: > 0 } action
+                    || !action.Contains("summon ", StringComparison.OrdinalIgnoreCase)) continue;
+                string? from = block.TryGetProperty("Called From", out GameValue cf) && cf.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? cf.GetString() : null;
+                IReadOnlyList<RoomKey> rooms = RoomRefs(from);
+                int? host = MonsterRef(from);
+                foreach (string raw in action.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    QuestScriptLine line = QuestScriptLine.Parse(raw);
+                    order++;
+                    foreach (int id in line.Steps.Where(st => st.Verb == "summon").Select(st => st.Int(0)).OfType<int>().Distinct())
+                    {
+                        if (!byMonster.TryGetValue(id, out List<SummonLine>? of)) byMonster[id] = of = new List<SummonLine>();
+                        of.Add(new SummonLine(order, rooms, line.Command, host));
+                    }
+                }
+            }
+            return byMonster;
+        });
 
     // The lines landing on one value that are this character's way there. A line with no
     // script (an older data shape) is always kept; if the gates would leave none, all
@@ -436,10 +465,15 @@ public static partial class QuestRunPlanner
         (int from, int to) = FlagWindow(line.Steps, flag, untilGive: true);
         List<QuestScriptLine> above = LinesAbove(cache, s, line);
         HashSet<int> open = new();
-        for (int stage = Math.Max(0, from); stage < s.Order && stage <= to; stage++)
+        // Bounded however large a value the data writes: no quest climbs this far a step.
+        int start = Math.Max(0, from);
+        int end = Math.Min(Math.Min(s.Order - 1, to), start + MaxStageSpan);
+        for (int stage = start; stage <= end; stage++)
             if (!above.Any(a => RunsInstead(a, flag, stage, classId, raceId))) open.Add(stage);
         return open;
     }
+
+    private const int MaxStageSpan = 1000;
 
     // The lines ahead of the step's own in its textblock that the same words set off.
     private static List<QuestScriptLine> LinesAbove(GameDataCache cache, QuestStep s, QuestScriptLine line)

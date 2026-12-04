@@ -59,6 +59,17 @@ public sealed class QuestChecklistProofsTests
         Assert.Equal(new[] { 0, 1 }, proofs.Proven(2, null).Order());
     }
 
+    // An item the data names with nothing matches no line of a written guide; it used to
+    // send the name search off the end of the line and crash the Quest Status rebuild.
+    [Fact]
+    public void AFetchOfAnItemWithNoName_MatchesNothing_AndDoesNotThrow()
+    {
+        QuestChecklistProofs proofs = QuestChecklistProofs.OfWritten("[] Speak to the guard",
+            new[] { Fetch(1, "kill guard", new[] { (900, "", 1) }) });
+
+        Assert.Empty(proofs.Proven(1, Pack()));
+    }
+
     // The kill moves no flag: with the head in the pack and the run walking back, its line
     // stayed unticked until the reward. A run moves on from a fetch when the pack holds
     // what it brings, and skips one whose items are already held, so the line is done

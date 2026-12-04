@@ -28,6 +28,10 @@ public sealed partial class QuestFlagProbe : IDisposable
     private readonly ReplyContext _replyContext = new();
     private bool _collecting;
     private bool _disposed;
+    // One read gathers at a time: the login sync, `@quest`, `@quest update` and a quest
+    // run all read through here, and a second read's start cleared the first's replies
+    // while the first's end stopped the second's gathering.
+    private readonly SemaphoreSlim _oneRead = new(1, 1);
 
     // True while a read of its own is gathering replies: QuestFlagReadout leaves those
     // lines to it.
@@ -101,32 +105,56 @@ public sealed partial class QuestFlagProbe : IDisposable
     // returns an empty map (→ no auto-marks).
     public async Task<IReadOnlyDictionary<int, int>> ReadStockAsync(string characterName, CancellationToken ct = default)
     {
-        if (_disposed || string.IsNullOrWhiteSpace(characterName)) return Snapshot();
-        BeginCollect();
-        _send($"sys god {characterName} abil");
-        try { await Task.Delay(SettleWindow, ct).ConfigureAwait(true); }
-        catch (OperationCanceledException) { /* return whatever arrived */ }
-        return EndCollect();
+        if (_disposed || string.IsNullOrWhiteSpace(characterName)) return new Dictionary<int, int>();
+        if (!await WaitForTurnAsync(ct).ConfigureAwait(true)) return new Dictionary<int, int>();
+        try
+        {
+            BeginCollect();
+            _send($"sys god {characterName} abil");
+            try { await Task.Delay(SettleWindow, ct).ConfigureAwait(true); }
+            catch (OperationCanceledException) { /* return whatever arrived */ }
+            return EndCollect();
+        }
+        finally { _oneRead.Release(); }
     }
 
     // Paradigm per-flag read: `abil <flag>` for each target flag, paced, then a settle window.
     public async Task<IReadOnlyDictionary<int, int>> ReadParadigmAsync(IReadOnlyList<int> flags, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(flags);
-        if (_disposed || flags.Count == 0) return Snapshot();
-        BeginCollect();
+        if (_disposed || flags.Count == 0) return new Dictionary<int, int>();
+        if (!await WaitForTurnAsync(ct).ConfigureAwait(true)) return new Dictionary<int, int>();
         try
         {
-            foreach (int flag in flags)
+            BeginCollect();
+            try
             {
-                if (ct.IsCancellationRequested) break;
-                _send($"abil {flag}");
-                await Task.Delay(PerFlagPace, ct).ConfigureAwait(true);
+                foreach (int flag in flags)
+                {
+                    if (ct.IsCancellationRequested) break;
+                    _send($"abil {flag}");
+                    await Task.Delay(PerFlagPace, ct).ConfigureAwait(true);
+                }
+                await Task.Delay(SettleWindow, ct).ConfigureAwait(true);
             }
-            await Task.Delay(SettleWindow, ct).ConfigureAwait(true);
+            catch (OperationCanceledException) { /* return whatever arrived */ }
+            return EndCollect();
         }
-        catch (OperationCanceledException) { /* return whatever arrived */ }
-        return EndCollect();
+        finally { _oneRead.Release(); }
+    }
+
+    // False when the read was cancelled while waiting for the one before it.
+    private async Task<bool> WaitForTurnAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _oneRead.WaitAsync(ct).ConfigureAwait(true);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     // ----- pure parsers -----
@@ -165,6 +193,7 @@ public sealed partial class QuestFlagProbe : IDisposable
         if (_disposed) return;
         _disposed = true;
         if (_lines is not null) _lines.LineEmitted -= OnLine;
+        _oneRead.Dispose();
     }
 
     private void OnLine(LineExtractor.EmittedLine emitted)
