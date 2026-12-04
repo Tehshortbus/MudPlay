@@ -4461,6 +4461,7 @@ A monster's `Summoned By` field lists the rooms it appears in, each token tagged
 - **Client use:**
   - The nav tooltip / Room Info panel split these into Placed / Assigned / Lair.
   - `MonsterSpawnIndex` parses the token kinds, while the combat resolver keeps a permissive union of all of them.
+  - `RoomSearchService.LairRooms` (a task hunt's lairs) takes only the rooms whose own `Lair` tag lists the monster, never its `Group:` rooms: Anomaly v1.0.4's giant rat has 104 lairs in the Sewer Tunnel rooms and `Group:` tokens on nearly all the rest (373 of 375 counted together), so a Vermin Control lap chose among plain corridors and passed 14 lairs in 50 steps; with lairs alone it passes 18 in 47 (user, 2026-12-04).
   - `StrayMonsterRule` applies the unobtainable policy. It's used by the Monsters and Unobtainable tables (Reason: "Only listed under a room that spawns a different NPC") and by `MonsterCatalog.InPlay` (Monster Intel). Room tooltips and room panels leave out every monster on the Unobtainable list (`MonsterSpawnIndex.OutOfPlay` → `MonsterCatalog.IsOutOfPlay`, checked in `RoomTooltipBuilder`).
 
 ### Random spawns in assigned rooms
@@ -10269,7 +10270,7 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
   - **The turn-in's coin and box lines** come after the giver's thanks; the box line only on the one turn-in in five that pays one.
   - **The server's period clock is America/Phoenix**, the weekly reset Wednesday 00:00 on it (matching the user's rule above). The client goes by the countdown `quest` prints, so it never needs the zone.
 - **Client policy** *(user, 2026-12-03)*: the client may send `quest` by itself to read the ledger.
-- **Client policy** *(user, 2026-12-04, report `paradigm-20261204-060210`)*: a kill goal's hunt loops through the lairs of its monsters (kept to the area the note names) that lie within about 30 rooms of the start, on a lap of about 30 to 50 rooms that passes as many of them as it can; passing a lair twice on a lap is fine. **Client use:** `QuestKillLoop.LairLoop` (cheapest insertion seeded from three-room rings, so a ring of corridors is walked round), from `QuestTaskRunner`.
+- **Client policy** *(user, 2026-12-04, report `paradigm-20261204-060210`)*: a kill goal's hunt loops through the lairs of its monsters (kept to the area the note names) that lie within about 30 rooms of the start, on a lap of about 30 to 50 rooms that passes as many of them as it can; passing a lair twice on a lap is fine. **Client use:** `QuestKillLoop.LairLoop` (cheapest insertion seeded from three-room rings, so a ring of corridors is walked round), from `QuestTaskRunner`, over the monsters' lair rooms alone (`RoomSearchService.LairRooms`; *Monsters, lairs & spawns → `Summoned By` spawn tokens*).
 - **The same daily can be taken again the same day, in every one of the five slots** *([CONFIRMED] 2026-12-04, user)*. (An earlier note asked whether a daily could be done twice in a day; superseded 2026-12-04.)
 - `[NEEDS CONFIRMATION]` The wording of the box line.
 - **Client use:**

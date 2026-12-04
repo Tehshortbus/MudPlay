@@ -65,6 +65,8 @@ public sealed class RoomSearchService
 
     private List<(int Id, string Name, string Tag)>? _searchableMonsterCache;
     private Dictionary<int, List<RoomKey>>? _roomsByMonsterIdCache;
+    // The rooms whose own lair tag spawns each monster: RoomsByMonsterId's first source.
+    private Dictionary<int, List<RoomKey>>? _lairRoomsByMonsterIdCache;
     private Dictionary<int, IReadOnlyList<RoomKey>>? _questKillRoomsCache;
     // Single-source distance cache. Each Search call reuses it when
     // source is unchanged → one BFS per current-room change, O(1)
@@ -402,6 +404,7 @@ public sealed class RoomSearchService
     {
         _searchableMonsterCache = null;
         _roomsByMonsterIdCache = null;
+        _lairRoomsByMonsterIdCache = null;
         _questKillRoomsCache = null;
         InvalidateDistanceCache();
         _log?.Debug("RoomSearch", "caches invalidated (graph or game-data swap).");
@@ -509,9 +512,15 @@ public sealed class RoomSearchService
         return best;
     }
 
-    // The rooms whose lair spawns a monster (and its Summoned By rooms); none when it has none.
-    public IReadOnlyList<RoomKey> LairRooms(int monster) =>
-        RoomsByMonsterId().TryGetValue(monster, out List<RoomKey>? rooms) ? rooms : Array.Empty<RoomKey>();
+    // The rooms whose lair spawns a monster; none when it has none. Its Summoned By rooms
+    // are left out: their `Group:` entries are rooms it roams to, not lairs, and for the
+    // giant rat they are nearly every Sewer Tunnel room (373 of 375 against its 104
+    // lairs), which left a task hunt's lap no lairs to choose by (user, 2026-12-04).
+    public IReadOnlyList<RoomKey> LairRooms(int monster)
+    {
+        RoomsByMonsterId();
+        return _lairRoomsByMonsterIdCache!.TryGetValue(monster, out List<RoomKey>? rooms) ? rooms : Array.Empty<RoomKey>();
+    }
 
     private Dictionary<int, List<RoomKey>> RoomsByMonsterId()
     {
@@ -527,6 +536,8 @@ public sealed class RoomSearchService
             RoomTooltipBuilder.ParseLairTag(room.RawLairTag, out _, out IReadOnlyList<int> ids);
             foreach (int id in ids) AddMonsterRoom(map, seen, id, room.Key);
         }
+
+        _lairRoomsByMonsterIdCache = map.ToDictionary(kv => kv.Key, kv => new List<RoomKey>(kv.Value));
 
         // Source 2: Monsters.json "Summoned By" — boss / script spawns
         // whose room placement lives on the monster record.

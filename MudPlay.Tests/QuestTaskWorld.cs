@@ -28,6 +28,8 @@ namespace MudPlay.Tests;
 //   1/750 Sewer Tunnel ─U─ 1/254 Silver Street, Western End ─E─ 1/300 Darkwood Forest, Main Road
 //    |E                                                            |E
 //   1/751 Sewer Tunnel ─E─ 1/756 Sewer Tunnel, Dead End           1/301 Darkwood Forest, Main Road ─E─ 1/2124 Crystal-Studded Cavern, Southern End
+//    |S
+//   1/752 Sewer Tunnel, Drain (no lair)
 internal sealed class QuestTaskWorld : IDisposable
 {
     private static readonly (int Number, string Action, string CalledFrom)[] TextBlocks =
@@ -93,6 +95,8 @@ internal sealed class QuestTaskWorld : IDisposable
     public static readonly RoomKey Giver = new(1, 254);
     public static readonly RoomKey Sewer = new(1, 750);
     public static readonly RoomKey SewerBend = new(1, 751);
+    // A sewer room the giant rat roams to and has no lair in.
+    public static readonly RoomKey SewerDrain = new(1, 752);
     public static readonly RoomKey DeadEnd = new(1, 756);
     public static readonly RoomKey Road = new(1, 300);
     public static readonly RoomKey RoadEast = new(1, 301);
@@ -119,7 +123,8 @@ internal sealed class QuestTaskWorld : IDisposable
     {
         (Giver, "Silver Street, Western End", new[] { ("D", Sewer), ("E", Road), ("S", Den), ("N", Orchard) }),
         (Sewer, "Sewer Tunnel", new[] { ("U", Giver), ("E", SewerBend) }),
-        (SewerBend, "Sewer Tunnel", new[] { ("W", Sewer), ("E", DeadEnd) }),
+        (SewerBend, "Sewer Tunnel", new[] { ("W", Sewer), ("E", DeadEnd), ("S", SewerDrain) }),
+        (SewerDrain, "Sewer Tunnel, Drain", new[] { ("N", SewerBend) }),
         (DeadEnd, "Sewer Tunnel, Dead End", new[] { ("W", SewerBend) }),
         (Road, "Darkwood Forest, Main Road", new[] { ("W", Giver), ("E", RoadEast) }),
         (RoadEast, "Darkwood Forest, Main Road", new[] { ("W", Road), ("E", Cavern) }),
@@ -152,7 +157,7 @@ internal sealed class QuestTaskWorld : IDisposable
         Dictionary<string, object> row = new()
         {
             ["Map Number"] = r.Key.Map, ["Room Number"] = r.Key.Room, ["Name"] = r.Name, ["Light"] = 0, ["Shop"] = 0,
-            ["Lair"] = r.Name.StartsWith("Sewer Tunnel", StringComparison.Ordinal) ? "(Max 1): 1" : "", ["Delay"] = 0,
+            ["Lair"] = r.Name.StartsWith("Sewer Tunnel", StringComparison.Ordinal) && r.Key != SewerDrain ? "(Max 1): 1" : "", ["Delay"] = 0,
             // The weekly's minotaur champion is placed in its cavern, as the data places
             // Morukai's sleeping sand dragon; its note names no room.
             ["NPC"] = r.Key == Cavern ? MinotaurChampion : 0,
@@ -177,7 +182,11 @@ internal sealed class QuestTaskWorld : IDisposable
             new Dictionary<string, object>
             {
                 ["Number"] = m.Number, ["Name"] = m.Name, ["DeathSpell"] = 0,
-                ["Summoned By"] = m.Number == WokenChampion ? $"Room {Cavern}" : m.Number == StrayChampion ? $"Room {RoadEast}" : "",
+                // The giant rat's record lists rooms it roams to beside its lairs, as v1.0.4
+                // writes it ("Group: 1/600, …, [6-0-5][1]Group(lair): 1/766"): the drain is
+                // one of those, and no lair.
+                ["Summoned By"] = m.Number == WokenChampion ? $"Room {Cavern}" : m.Number == StrayChampion ? $"Room {RoadEast}"
+                    : m.Number == GiantRat ? $"Group: {SewerDrain}" : "",
             })));
         if (withOrchard)
             File.WriteAllText(Path.Combine(set, "Items.json"), JsonSerializer.Serialize(Items.Select(i =>

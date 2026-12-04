@@ -43,7 +43,7 @@ public sealed class QuestTaskGoalPlannerTests : System.IDisposable
             "Kill any monsters on the main road through the Darkwood Forest, east of Silvermere's town gates; every Darkwood Forest, Main Road room counts.");
 
         Assert.Equal(new[] { GiantRat }, rats.Monsters);
-        Assert.Equal(new[] { Sewer, SewerBend, DeadEnd }, rats.Rooms.OrderBy(r => r.Room));
+        Assert.Equal(new[] { Sewer, SewerBend, SewerDrain, DeadEnd }, rats.Rooms.OrderBy(r => r.Room));
         Assert.Equal(QuestTaskGoalKind.Kill, road.Kind);
         Assert.Empty(road.Monsters);
         Assert.Equal(new[] { Road, RoadEast }, road.Rooms.OrderBy(r => r.Room));
@@ -81,7 +81,7 @@ public sealed class QuestTaskGoalPlannerTests : System.IDisposable
         Assert.Equal((QuestTaskGoalKind.Interact, "search desk"), (desk.Kind, desk.Command));
         Assert.Equal(new[] { Office }, desk.Rooms);
         Assert.Equal(new[] { Office, Quarters }, crates.Rooms);
-        Assert.Equal(("scrape fungus", 3), (scrape.Command, scrape.Rooms.Count));
+        Assert.Equal(("scrape fungus", 4), (scrape.Command, scrape.Rooms.Count));
     }
 
     // A count of what is carried: the command is typed in the rooms the Items table says
