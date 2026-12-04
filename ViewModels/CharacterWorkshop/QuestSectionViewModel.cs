@@ -201,11 +201,13 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         }
     }
 
-    // The exp of the character's current level, as `exp` states it, else from the exp
-    // table for its class and race; 0 while neither is known. A task pays a share of it.
+    // The exp the character's current level spans, from the exp table for its class and
+    // race: the next level's total less this one's. 0 while either isn't known. A task pays
+    // a share of it. The `exp` line's figure in brackets is the next level's total, not the
+    // span (GAME_MECHANICS "Replies of the small housekeeping commands"): taken as the span,
+    // a level-10 daily read as 44,171 instead of 15,775 (paradigm-20261204-062806).
     private long LevelExpSpan()
     {
-        if (_stats.LevelExpSpan > 0) return _stats.LevelExpSpan;
         if (_stats.Level <= 0
             || _gameData.FindRowByName("Classes", _stats.Class) is not { } classRow
             || _gameData.FindRowByName("Races", _stats.Race) is not { } raceRow)

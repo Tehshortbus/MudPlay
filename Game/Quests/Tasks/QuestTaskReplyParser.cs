@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MudPlay.Models.Profile;
+using MudPlay.Terminal;
 
 namespace MudPlay.Game.Quests.Tasks;
 
@@ -78,6 +79,39 @@ public static partial class QuestTaskReplyParser
         return m.Success;
     }
 
+    // The line that ends the last goal of a task: "Vermin Control is done. Return to Noble
+    // Paladin Winterhawk at Silver Street, Western End (1/254) and type TURN IN."
+    public static bool TryParseTaskDone(string line, out string name)
+    {
+        Match m = TaskDoneLine().Match(line.TrimEnd());
+        name = m.Success ? m.Groups["name"].Value : string.Empty;
+        return m.Success;
+    }
+
+    // A line of the game's task text, so it isn't staged as an unknown message. The
+    // server prints all of it in bright green (user, 2026-12-04); the call refused before
+    // the rest of a task is done is plain green and wraps onto a second line.
+    public static bool IsTaskText(LineExtractor.EmittedLine line) =>
+        IsAllBrightGreen(line)
+        || line.Text.StartsWith("Nothing answers your call. ", StringComparison.Ordinal)
+        || line.Text.TrimEnd().EndsWith(", once the rest of the task is done.", StringComparison.Ordinal);
+
+    private static bool IsAllBrightGreen(LineExtractor.EmittedLine line)
+    {
+        int len = Math.Min(line.Text.Length, line.Attributes.Length);
+        bool any = false;
+        for (int i = 0; i < len; i++)
+        {
+            if (char.IsWhiteSpace(line.Text[i])) continue;
+            CellAttributes attr = line.Attributes[i];
+            if (attr.Foreground.Kind != ColorKind.Indexed) return false;
+            uint idx = attr.Foreground.Value;
+            if (!(idx == 10 || idx == 2 && (attr.Flags & CellFlags.Bold) != 0)) return false;
+            any = true;
+        }
+        return any;
+    }
+
     // "5 hours, 17 minutes", "5 days, 5 hours"; null when no unit is read.
     private static TimeSpan? Span(string text)
     {
@@ -107,8 +141,13 @@ public static partial class QuestTaskReplyParser
     [GeneratedRegex(@"^\s+(?<label>[^:]+): (?<done>\d{1,9}) of (?<wanted>\d{1,9})$")]
     private static partial Regex GoalLine();
 
-    [GeneratedRegex(@"^(?<label>\S[^:]*): (?<done>\d{1,9}) of (?<wanted>\d{1,9})\.$")]
+    // The count that finishes a step adds " That part of your task is done."
+    // (paradigm-20261204-062632).
+    [GeneratedRegex(@"^(?<label>\S[^:]*): (?<done>\d{1,9}) of (?<wanted>\d{1,9})\.(?: That part of your task is done\.)?$")]
     private static partial Regex ProgressLine();
+
+    [GeneratedRegex(@"^(?<name>.+) is done\. Return to (?<giver>.+?) at .+ and type TURN IN\.$")]
+    private static partial Regex TaskDoneLine();
 
     [GeneratedRegex(@"^Daily tasks reset in (?<daily>.+?); weekly tasks in (?<weekly>.+?)\.$")]
     private static partial Regex ResetLine();

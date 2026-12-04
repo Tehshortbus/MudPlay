@@ -140,6 +140,7 @@ public sealed class QuestTaskTracker
             return;
         }
         if (QuestTaskReplyParser.TryParseProgress(line, out string label, out int done, out int wanted)) Count(label, done, wanted);
+        else if (QuestTaskReplyParser.TryParseTaskDone(line, out string name)) Completed(name);
         else if (QuestTaskReplyParser.IsRefusal(line))
         {
             _log?.Info(LogCategory, $"A giver refused: {line}");
@@ -220,6 +221,20 @@ public sealed class QuestTaskTracker
                 Changed?.Invoke();
                 return;
             }
+    }
+
+    // Every goal of the task under way is met (`Vermin Control is done. Return to … and
+    // type TURN IN.`): the run goes to turn it in without waiting on a read.
+    private void Completed(string name)
+    {
+        if (_profile.Current?.QuestTasks is not { } ledger) return;
+        if (new[] { ledger.Daily, ledger.Weekly }.OfType<QuestTaskProgress>()
+                .FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } task)
+            return;
+        foreach (QuestTaskGoal goal in task.Goals) goal.Done = Math.Max(goal.Done, goal.Wanted);
+        _log?.Info(LogCategory, $"{task.Name}: every goal done; it's to be turned in.");
+        Save();
+        Changed?.Invoke();
     }
 
     // The resets that have come since the ledger was read: the dailies done are cleared
