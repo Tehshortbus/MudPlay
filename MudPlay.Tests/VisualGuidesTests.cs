@@ -39,7 +39,6 @@ public sealed class VisualGuidesTests
         GuideViewModel vm = Runner(s);
         vm.Start("sample");
         Assert.Equal("Act", vm.CurrentTitle);
-        Assert.Equal(GuideActions.MacrosShown, vm.CurrentActionKey);
 
         vm.NotifyActionDone(GuideActions.MacroAdded);   // a later step's key: no move yet
         Assert.Equal("Act", vm.CurrentTitle);
@@ -72,7 +71,6 @@ public sealed class VisualGuidesTests
         Assert.Equal("Read", vm.CurrentTitle);
         Assert.True(vm.CurrentLines[0].IsInfo);
         Assert.False(vm.CurrentIsDone);
-        Assert.Null(vm.CurrentActionKey);
 
         vm.Refresh();
         Assert.Equal("Read", vm.CurrentTitle);            // no auto-advance off an explanation
@@ -244,5 +242,106 @@ public sealed class VisualGuidesTests
             .Where(k => !Regex.IsMatch(code, $@"GuideActions\.{nameOf[k]}\b"))
             .ToList();
         Assert.Empty(neverRaised);
+    }
+
+    // Repo root, for the tests that read the app's sources.
+    private static string RepoRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MudPlay.csproj")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return dir!.FullName;
+    }
+
+    private static IEnumerable<string> AppSources(string root, string pattern) => Directory
+        .EnumerateFiles(root, pattern, SearchOption.AllDirectories)
+        .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                    && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                    && !p.Contains("MudPlay.Tests", StringComparison.Ordinal));
+
+    // A target no control carries rings nothing, and the user is left hunting for
+    // the button the step names.
+    [Fact]
+    public void Catalogue_TargetsAreDeclared_AndTaggedOnAControl()
+    {
+        Dictionary<string, string> nameOf = typeof(GuideTargets)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string) && !f.Name.EndsWith("Prefix", StringComparison.Ordinal))
+            .ToDictionary(f => (string)f.GetRawConstantValue()!, f => f.Name, StringComparer.Ordinal);
+        string[] prefixes = { GuideTargets.SettingsSectionPrefix, GuideTargets.WorkshopTabPrefix, GuideTargets.GearSetPrefix };
+
+        IReadOnlyList<GuideDefinition> all = GuideCatalogue.Build(SetupGuideTests.Probes(new SetupGuideTests.Flags()));
+        List<string> used = all.SelectMany(g => g.Steps).SelectMany(st => st.Lines)
+            .SelectMany(l => l.Targets ?? Array.Empty<string>()).Distinct().ToList();
+
+        string root = RepoRoot();
+        string tags = string.Join("\n", AppSources(root, "*.axaml").Concat(AppSources(root, "*.cs"))
+            .Where(p => !p.EndsWith("GuideTargets.cs", StringComparison.Ordinal)
+                        && !p.EndsWith("GuideCatalogue.cs", StringComparison.Ordinal))
+            .Select(File.ReadAllText));
+
+        List<string> untagged = new();
+        foreach (string target in used)
+        {
+            string? prefix = prefixes.FirstOrDefault(p => target.StartsWith(p, StringComparison.Ordinal));
+            bool tagged = prefix is not null
+                ? tags.Contains($"StringFormat='{prefix}{{0}}'", StringComparison.Ordinal)
+                : nameOf.TryGetValue(target, out string? name) && Regex.IsMatch(tags, $@"GuideTargets\.{name}\b");
+            if (!tagged) untagged.Add(target);
+        }
+        Assert.Empty(untagged);
+    }
+
+    // Every line the guide waits on rings what to click. The .mdb pick happens in
+    // the system's file dialog, which MudPlay can't mark.
+    [Fact]
+    public void Catalogue_EveryActionLine_NamesWhatToClick()
+    {
+        IReadOnlyList<GuideDefinition> all = GuideCatalogue.Build(SetupGuideTests.Probes(new SetupGuideTests.Flags()));
+        List<string> bare = all.SelectMany(g => g.Steps).SelectMany(st => st.Lines)
+            .Where(l => l.ActionKey is not null && l.ActionKey != GuideActions.GameDataImported
+                        && (l.Targets is null || l.Targets.Count == 0))
+            .Select(l => l.Text).ToList();
+        Assert.Empty(bare);
+    }
+
+    // The ring covers the next line to do and the explanation lines leading up to
+    // it; a step with nothing to tick rings all it names.
+    [Fact]
+    public void CurrentTargets_AreTheNextLineAndTheNotesLeadingToIt()
+    {
+        Store s = new();
+        GuideDefinition guide = new("rings", "Area", "Rings", "For tests.", new[]
+        {
+            new GuideStep("Act", new[]
+            {
+                new GuideLine("Open the menu", Targets: new[] { "Menu" }),
+                new GuideLine("Open it", GuideActions.MacrosShown, Targets: new[] { "Item" }),
+                new GuideLine("Then the box", Targets: new[] { "Box" }),
+                new GuideLine("Save it", GuideActions.MacroAdded, Targets: new[] { "Save" }),
+                new GuideLine("Afterwards", Targets: new[] { "After" }),
+            }),
+            new GuideStep("Read", new[]
+            {
+                new GuideLine("One", Targets: new[] { "A" }),
+                new GuideLine("Two", Targets: new[] { "B" }),
+            }),
+        });
+        GuideViewModel vm = new(new[] { guide }, () => s.Progress, () => s.Saves++, () => s.Dismissed = true);
+        Assert.Empty(vm.CurrentTargets);
+
+        vm.Start("rings");
+        Assert.Equal(new[] { "Menu", "Item" }, vm.CurrentTargets);
+
+        vm.NotifyActionDone(GuideActions.MacrosShown);
+        Assert.Equal(new[] { "Box", "Save" }, vm.CurrentTargets);
+
+        vm.NotifyActionDone(GuideActions.MacroAdded);
+        Assert.Equal("Read", vm.CurrentTitle);
+        Assert.Equal(new[] { "A", "B" }, vm.CurrentTargets);
+
+        vm.CloseCommand.Execute(null);
+        Assert.Empty(vm.CurrentTargets);
     }
 }

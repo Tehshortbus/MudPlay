@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.Navigation"
         xmlns:ctl="using:MudPlay.Controls"
         x:Class="MudPlay.Views.Navigation.MpImportReviewWindow"
@@ -148,7 +150,7 @@
                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Loop name" VerticalAlignment="Center"/>
                         <TextBox Grid.Row="0" Grid.Column="1" FontSize="11"
-                                 Text="{Binding LoopName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                 gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MpLoopNameBox}" Text="{Binding LoopName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                         <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Start room" VerticalAlignment="Center"
                                    IsVisible="{Binding HasAnchorChoice}"/>
                         <ComboBox Grid.Row="1" Grid.Column="1" FontSize="11" HorizontalAlignment="Stretch"
@@ -212,7 +214,7 @@
                             <TextBlock Grid.Column="7" Classes="Cell" Text="{Binding StatusText}"
                                        ToolTip.Tip="{Binding StatusTip}"/>
                             <TextBox Grid.Column="8" Classes="CellEdit"
-                                     Text="{Binding RoomText, Mode=TwoWay}"
+                                     gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MpSetRoomBox}" Text="{Binding RoomText, Mode=TwoWay}"
                                      PlaceholderText="map/room"
                                      ToolTip.Tip="Type a map/room to put a different room on this step (clear it to go back to the translation), then press Verify."/>
                             <TextBlock Grid.Column="9" Classes="Cell"
@@ -275,7 +277,7 @@
             </Panel>
 
             <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
-                <Button Grid.Column="0" Content="Verify loop in MudPlay" Command="{Binding VerifyCommand}"
+                <Button Grid.Column="0" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MpVerifyButton}" Content="Verify loop in MudPlay" Command="{Binding VerifyCommand}"
                         ToolTip.Tip="Put in any rooms you typed, translate the steps after them again, and check MudPlay's navigation can walk the whole loop, every leg back round to the start, the way it would run it."/>
                 <!-- Map comparison: the colours match MapControl's Comparison pens. -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -296,7 +298,7 @@
                            Foreground="{StaticResource ChromeFgMutedBrush}"
                            Text="✓ matches · ≈ room differs from the recording · ↺ found again · ✎ set by you · + added by you · ✗ untranslated (left out unless you set a room) · greyed: left out · ⚠ no route onward · ⓘ what isn't carried over"/>
                 <Button Grid.Column="3" Content="Reject" Command="{Binding RejectCommand}" MinWidth="90" IsCancel="True"/>
-                <Button Grid.Column="4" Content="Accept" Command="{Binding AcceptCommand}" MinWidth="90"
+                <Button Grid.Column="4" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MpAcceptButton}" Content="Accept" Command="{Binding AcceptCommand}" MinWidth="90"
                         Classes="accent" IsEnabled="{Binding CanAccept}"/>
             </Grid>
         </Grid>

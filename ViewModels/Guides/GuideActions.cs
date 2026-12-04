@@ -53,6 +53,12 @@ public static class GuideActions
     public const string GearFinderRun = "GearFinderRun";
     public const string EquipmentManagerShown = "EquipmentManagerShown";
     public const string GearSetEdited = "GearSetEdited";
+    public const string DefaultSetPicked = "DefaultSetPicked";
+    public const string DefaultSetEdited = "DefaultSetEdited";
+    public const string BackstabSetPicked = "BackstabSetPicked";
+    public const string BackstabSetEdited = "BackstabSetEdited";
+    public const string BackstabSetEnabled = "BackstabSetEnabled";
+    public const string BackstabTurnedOn = "BackstabTurnedOn";
     public const string GameDataBrowserOpened = "GameDataBrowserOpened";
     public const string BrowserSectionPicked = "BrowserSectionPicked";
     public const string BrowserFiltered = "BrowserFiltered";

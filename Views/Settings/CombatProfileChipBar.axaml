@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
+             xmlns:gh="using:MudPlay.Controls"
              xmlns:vm="using:MudPlay.ViewModels.Settings"
              xmlns:vmroot="using:MudPlay.ViewModels"
              x:Class="MudPlay.Views.Settings.CombatProfileChipBar"
@@ -34,7 +36,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button Content="+" Command="{Binding AddProfileCommand}"
+        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.CombatProfileAddButton}" Content="+" Command="{Binding AddProfileCommand}"
                 ToolTip.Tip="Add a new (empty) profile and switch to it"/>
         <Button Content="✕" Command="{Binding RemoveActiveProfileCommand}"
                 ToolTip.Tip="Remove the active profile (keeps at least one)"/>

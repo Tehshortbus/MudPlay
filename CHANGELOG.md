@@ -1,5 +1,10 @@
 # Version history
 
+## 3.216.2
+
+- Visual Guides ring what each step wants clicked, in whichever window it's in
+- New Visual Guide: backstab gear for the opening stab, back to your fighting weapon when it fails
+
 ## 3.216.0
 
 - Auto-run: a quest's card runs that quest start to finish on Stock, Paradigm and Anomaly, ticking its steps as they're done

@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -273,7 +275,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <Button Grid.Row="1" Content="Reset filters" Command="{Binding ResetCommand}"
+                <Button Grid.Row="1" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.ItemFinderResetButton}" Content="Reset filters" Command="{Binding ResetCommand}"
                         MinWidth="100" Margin="0,8,0,0" HorizontalAlignment="Left"/>
             </Grid>
 
@@ -286,10 +288,10 @@
                                FontSize="{StaticResource FontSizeSm}"
                                VerticalAlignment="Center"/>
                     <TextBox Grid.Column="1" Classes="clearable" Text="{Binding NameFilter, Mode=TwoWay}"
-                             PlaceholderText="Filter by name…" Width="240" HorizontalAlignment="Left"
+                             gh:GuideHighlight.Key="{x:Static gt:GuideTargets.ItemFinderNameBox}" PlaceholderText="Filter by name…" Width="240" HorizontalAlignment="Left"
                              VerticalAlignment="Center"
                              ToolTip.Tip="Show only items whose name contains this text."/>
-                    <Button Grid.Column="2" Content="Gear Finder ▸"
+                    <Button Grid.Column="2" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GearFinderButton}" Content="Gear Finder ▸"
                             Command="{Binding ToggleTrialPanelCommand}"
                             ToolTip.Tip="Show / hide the Gear Finder panel — plan a loadout and see its stats + encumbrance."/>
                 </Grid>
@@ -411,7 +413,7 @@
                                       SelectedItem="{Binding SelectedTrialFilter, Mode=TwoWay}"
                                       HorizontalAlignment="Stretch"/>
                             <Button Grid.Row="0" Grid.Column="2"
-                                    Content="Find Best" Command="{Binding FindBestCommand}"
+                                    gh:GuideHighlight.Key="{x:Static gt:GuideTargets.FindBestButton}" Content="Find Best" Command="{Binding FindBestCommand}"
                                     ToolTip.Tip="Fill each non-held slot with the best equippable item for the selected stat (or, with a search order below, in that priority order)."/>
                             <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Target weight"/>
                             <ComboBox Grid.Row="1" Grid.Column="1"
@@ -421,7 +423,7 @@
                                       ToolTip.Tip="Cap Find Best's picks so the projected trial set stays within this encumbrance band."/>
                         </Grid>
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Button Content="+ Add to search order" Command="{Binding AddToChainCommand}"
+                            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GearFinderAddButton}" Content="+ Add to search order" Command="{Binding AddToChainCommand}"
                                     ToolTip.Tip="Append the criterion above to a priority-ordered multi-stat search — e.g. VileWard, then Armour Class, then Spellcasting. Each slot goes to the highest-priority criterion that finds anything for it; lower ones only get a turn at what's left. Leave empty to just search by the single criterion above."/>
                             <Button Content="Clear order" Command="{Binding ClearChainCommand}"
                                     IsVisible="{Binding HasChain}"/>

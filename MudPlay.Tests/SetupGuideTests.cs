@@ -176,7 +176,7 @@ public sealed class SetupGuideTests
         var before = vm.CurrentLines;
         Assert.False(before[0].IsDone);
         Assert.True(before[0].IsCurrent);             // first line highlighted
-        Assert.True(vm.HighlightProfileManagement);   // and the menu item glows
+        Assert.Equal(new[] { GuideTargets.ProfileManagementMenu }, vm.CurrentTargets);   // and the menu item glows
 
         vm.NotifyActionDone(GuideActions.ProfileManagement);
 
@@ -184,7 +184,7 @@ public sealed class SetupGuideTests
         Assert.True(after[0].IsDone);                 // "File → Profile Management" ticked
         Assert.False(after[0].IsCurrent);
         Assert.True(after[1].IsCurrent);              // highlight moved to the next line
-        Assert.False(vm.HighlightProfileManagement);  // menu-item highlight cleared
+        Assert.Equal(new[] { GuideTargets.AddBbsButton }, vm.CurrentTargets);  // the ring moved to Add
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.GameData.Edit"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -68,7 +70,7 @@
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0" Classes="SectionHeader" Text="Allowed Remote Control"/>
                             <Button Grid.Column="1"
-                                    Content="All"
+                                    gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PlayerAllButton}" Content="All"
                                     Command="{Binding ToggleAllCommand}"
                                     Padding="8,2" Margin="0,2,0,4"
                                     ToolTip.Tip="Toggle every category at once."/>
@@ -79,7 +81,7 @@
                         <ScrollViewer Grid.Row="1"
                                       HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="Auto">
-                            <StackPanel Spacing="2">
+                            <StackPanel gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PlayerPermissionBoxes}" Spacing="2">
                                 <CheckBox Content="Query version"        IsChecked="{Binding RcQueryVersion, Mode=TwoWay}"
                                           ToolTip.Tip="{Binding RcQueryVersionTip}"/>
                                 <CheckBox Content="Query experience"     IsChecked="{Binding RcQueryExperience, Mode=TwoWay}"
@@ -208,7 +210,7 @@
 
             <!-- ===== Buttons ===== -->
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button Content="Save"   Command="{Binding SaveCommand}"   IsDefault="True" MinWidth="80"/>
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PlayerSaveButton}" Content="Save"   Command="{Binding SaveCommand}"   IsDefault="True" MinWidth="80"/>
                 <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True"  MinWidth="80"/>
             </StackPanel>
         </Grid>

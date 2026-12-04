@@ -1069,20 +1069,9 @@ public sealed partial class AppServices
     // The guide runner lives on MainWindowViewModel, but guide steps play out in
     // other windows (Profile Management, Settings, Navigation, the Game Data
     // Browser, …). Those report progress by calling NotifyTourAction with a
-    // GuideActions key, and glow the right control by reading CurrentTourAction
-    // (the action the guide wants next) and subscribing to TourActionChanged.
-    // String keys only — no view-model coupling.
+    // GuideActions key; the control a step wants clicked is ringed by
+    // Controls.GuideHighlight. String keys only — no view-model coupling.
     public Action<string>? NotifyTourAction { get; set; }
-
-    public string? CurrentTourAction { get; private set; }
-    public event Action? TourActionChanged;
-
-    public void SetCurrentTourAction(string? key)
-    {
-        if (string.Equals(CurrentTourAction, key, StringComparison.Ordinal)) return;
-        CurrentTourAction = key;
-        TourActionChanged?.Invoke();
-    }
 
     private void ApplyLocalApiFromGlobalSettings()
         => LocalApi.ApplySettings(Settings.Current.LocalApiEnabled, Settings.Current.LocalApiPort);

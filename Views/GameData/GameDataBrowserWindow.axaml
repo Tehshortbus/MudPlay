@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.GameData"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -48,7 +50,7 @@
                         <TextBox  Grid.Row="1"
                                   Classes="clearable"
                                   Margin="8,0,8,6"
-                                  PlaceholderText="Search…"
+                                  gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GameDataSearchBox}" PlaceholderText="Search…"
                                   Text="{Binding SearchText, Mode=TwoWay}"/>
 
                         <!-- Engine-backed sections (user-defined / observation). -->
@@ -74,7 +76,7 @@
 
                         <!-- MDB-derived JSON tables. -->
                         <ListBox  Grid.Row="5"
-                                  ItemsSource="{Binding TableSections}"
+                                  gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GameDataTableList}" ItemsSource="{Binding TableSections}"
                                   SelectedItem="{Binding SelectedSection, Mode=TwoWay}"
                                   Background="Transparent"
                                   BorderThickness="0">

@@ -2,6 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MudPlay.ViewModels"
         xmlns:vmp="using:MudPlay.ViewModels.Profile"
+        xmlns:gh="using:MudPlay.Controls"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="920" d:DesignHeight="480"
@@ -28,10 +30,6 @@
         <Style Selector="Grid.PaneActions > Button">
             <Setter Property="Padding" Value="4,5"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        </Style>
-        <!-- First-run tour: glow the button the current step points at. -->
-        <Style Selector="Button.tutTarget">
-            <Setter Property="Background" Value="{StaticResource AccentAmberSoftBrush}"/>
         </Style>
     </Window.Styles>
 
@@ -69,7 +67,7 @@
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" Spacing="4">
                     <Grid Classes="PaneActions" ColumnDefinitions="*,*,*" ColumnSpacing="4">
                         <Button Grid.Column="0" Content="Add" HorizontalAlignment="Stretch"
-                                Classes.tutTarget="{Binding HighlightAddBbs}"
+                                gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AddBbsButton}"
                                 Command="{Binding AddBbsCommand}"/>
                         <Button Grid.Column="1" Content="Rename" HorizontalAlignment="Stretch"
                                 Command="{Binding RenameBbsCommand}" IsEnabled="{Binding HasBbsSelection}"/>
@@ -136,7 +134,7 @@
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" Spacing="4">
                     <Grid Classes="PaneActions" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="4">
                         <Button Grid.Column="0" Content="Add" HorizontalAlignment="Stretch"
-                                Classes.tutTarget="{Binding HighlightAddCharacter}"
+                                gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AddCharacterButton}"
                                 Command="{Binding AddProfileCommand}" IsEnabled="{Binding HasBbsSelection}"
                                 ToolTip.Tip="Create a character on this BBS, playing the selected realm. On the unnamed default profile, what is loaded becomes that character and this window closes."/>
                         <Button Grid.Column="1" Content="Rename" HorizontalAlignment="Stretch"

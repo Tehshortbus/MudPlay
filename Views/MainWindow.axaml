@@ -4,6 +4,8 @@
         xmlns:ctl="using:MudPlay.Controls"
         xmlns:svc="using:MudPlay.Services"
         xmlns:views="using:MudPlay.Views"
+        xmlns:gh="using:MudPlay.Controls"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
         xmlns:conv="using:Avalonia.Data.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -18,10 +20,6 @@
     </Design.DataContext>
 
     <Window.Styles>
-        <!-- Visual Guides: glow the menu item the current step points at. -->
-        <Style Selector="MenuItem.tutTarget">
-            <Setter Property="Background" Value="{StaticResource AccentAmberSoftBrush}"/>
-        </Style>
 
     </Window.Styles>
 
@@ -41,7 +39,7 @@
 
             <MenuItem x:Name="FileMenu" Header="_File">
                 <MenuItem Header="{Binding ConnectionLabel}"
-                          Command="{Binding ToggleConnectionCommand}"
+                          gh:GuideHighlight.Key="{x:Static gt:GuideTargets.ConnectMenu}" Command="{Binding ToggleConnectionCommand}"
                           InputGesture="{Binding ToggleConnectionGesture}"/>
                 <MenuItem Header="_Quick Connect…" Command="{Binding OpenQuickConnectCommand}"/>
                 <MenuItem Header="Disable hangups"
@@ -55,7 +53,7 @@
                 <MenuItem Header="_Profile Management…"
                           InputGesture="{Binding ProfileManagerGesture}"
                           Command="{Binding OpenProfileManagerCommand}"
-                          Classes.tutTarget="{Binding Guide.HighlightProfileManagement}"/>
+                          gh:GuideHighlight.Key="{x:Static gt:GuideTargets.ProfileManagementMenu}"/>
                 <Separator/>
                 <MenuItem Header="Auto-load last profile on startup"
                           ToggleType="CheckBox"
@@ -112,28 +110,28 @@
             </MenuItem>
 
             <MenuItem x:Name="ViewMenu" Header="_View">
-                <MenuItem Header="Settings…"     InputGesture="{Binding SettingsGesture}" Command="{Binding OpenSettingsCommand}"/>
+                <MenuItem Header="Settings…"     InputGesture="{Binding SettingsGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SettingsMenu}" Command="{Binding OpenSettingsCommand}"/>
                 <MenuItem Header="Backscroll"    InputGesture="{Binding BackscrollGesture}" Command="{Binding OpenBackscrollCommand}"/>
                 <Separator/>
                 <MenuItem Header="Conversation"  InputGesture="{Binding ConversationGesture}"  Command="{Binding OpenConversationCommand}"/>
                 <MenuItem Header="Party"         InputGesture="{Binding PartyGesture}"  Command="{Binding OpenPartyCommand}"/>
-                <MenuItem Header="Buff Watchdog" InputGesture="{Binding BuffWatchdogGesture}" Command="{Binding OpenBuffWatchdogCommand}"/>
+                <MenuItem Header="Buff Watchdog" InputGesture="{Binding BuffWatchdogGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BuffWatchdogMenu}" Command="{Binding OpenBuffWatchdogCommand}"/>
                 <MenuItem Header="Profile Management" InputGesture="{Binding ProfileManagerGesture}" Command="{Binding OpenProfileManagerCommand}"/>
-                <MenuItem Header="Player Workshop" InputGesture="{Binding WorkshopGesture}" Command="{Binding OpenWorkshopCommand}"/>
-                <MenuItem Header="Navigation"      InputGesture="{Binding NavigationGesture}" Command="{Binding OpenNavigationCommand}"/>
+                <MenuItem Header="Player Workshop" InputGesture="{Binding WorkshopGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.WorkshopMenu}" Command="{Binding OpenWorkshopCommand}"/>
+                <MenuItem Header="Navigation"      InputGesture="{Binding NavigationGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavigationMenu}" Command="{Binding OpenNavigationCommand}"/>
                 <MenuItem Header="Spell Book"    InputGesture="{Binding SpellBookGesture}"  Command="{Binding OpenSpellBookCommand}"/>
-                <MenuItem Header="Monster Intel" InputGesture="{Binding MonsterIntelGesture}" Command="{Binding OpenMonsterIntelCommand}"/>
+                <MenuItem Header="Monster Intel" InputGesture="{Binding MonsterIntelGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MonsterIntelMenu}" Command="{Binding OpenMonsterIntelCommand}"/>
                 <MenuItem Header="Session Stats" InputGesture="{Binding SessionStatsGesture}" Command="{Binding OpenSessionStatsCommand}"/>
                 <MenuItem Header="Round Totals"  InputGesture="{Binding RoundTotalsGesture}" Command="{Binding OpenRoundTotalsCommand}"/>
                 <Separator/>
-                <MenuItem Header="Players"  Command="{Binding OpenGameDataPlayersCommand}"/>
-                <MenuItem Header="Macros"   Command="{Binding OpenGameDataMacrosCommand}"/>
-                <MenuItem Header="Triggers" Command="{Binding OpenGameDataTriggersCommand}"/>
-                <MenuItem Header="Aliases"  Command="{Binding OpenGameDataAliasesCommand}"/>
-                <MenuItem Header="Events"   Command="{Binding OpenEventsCommand}"/>
+                <MenuItem Header="Players"  gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PlayersMenu}" Command="{Binding OpenGameDataPlayersCommand}"/>
+                <MenuItem Header="Macros"   gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MacrosMenu}" Command="{Binding OpenGameDataMacrosCommand}"/>
+                <MenuItem Header="Triggers" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TriggersMenu}" Command="{Binding OpenGameDataTriggersCommand}"/>
+                <MenuItem Header="Aliases"  gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AliasesMenu}" Command="{Binding OpenGameDataAliasesCommand}"/>
+                <MenuItem Header="Events"   gh:GuideHighlight.Key="{x:Static gt:GuideTargets.EventsMenu}" Command="{Binding OpenEventsCommand}"/>
             </MenuItem>
 
-            <MenuItem Header="_Action">
+            <MenuItem x:Name="ActionMenu" Header="_Action">
                 <!-- Recovery escape hatch — clear my own stuck ailments and the
                      movement holds / party-wait signals they drive, returning me
                      to an idle, unafflicted state. -->
@@ -145,7 +143,7 @@
                      profile ("N) name"), the active one checked. Populated in
                      code-behind from CombatProfileItems (a bound ItemsSource can't
                      coexist with future static items), rebuilt on any change. -->
-                <MenuItem x:Name="ProfilesMenu" Header="Combat Profiles"
+                <MenuItem x:Name="ProfilesMenu" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.CombatProfilesMenu}" Header="Combat Profiles"
                           ToolTip.Tip="Switch the active casting spell profile"/>
                 <Separator/>
 
@@ -166,7 +164,7 @@
                     <MenuItem Header="Coins"              Command="{Binding HideCoinsCommand}"      ToolTip.Tip="Hide every coin you're carrying in the room"/>
                     <MenuItem Header="Keys"               Command="{Binding HideKeysCommand}"       ToolTip.Tip="Hide every key on your key ring in the room"/>
                 </MenuItem>
-                <MenuItem Header="Equip">
+                <MenuItem gh:GuideHighlight.Key="{x:Static gt:GuideTargets.EquipMenu}" Header="Equip">
                     <MenuItem Header="Default set"       Command="{Binding EquipAllCommand}"                                  ToolTip.Tip="Wear the Default gear set"/>
                     <!-- Any set but Default is a hold: it stays on, ticked here, with
                          automatic gear swaps off until it's picked again or Default is. -->
@@ -218,7 +216,7 @@
                 <MenuItem Header="Auto Light"       ToggleType="CheckBox" IsChecked="{Binding IsAutoLightActive,    Mode=TwoWay}"/>
                 <MenuItem Header="Auto Get Items"   ToggleType="CheckBox" IsChecked="{Binding IsAutoGetItemsActive, Mode=TwoWay}"/>
                 <MenuItem Header="Auto Get Cash"    ToggleType="CheckBox" IsChecked="{Binding IsAutoGetCashActive,  Mode=TwoWay}"/>
-                <MenuItem Header="Auto Sneak"       ToggleType="CheckBox" IsChecked="{Binding IsAutoSneakActive,    Mode=TwoWay}"/>
+                <MenuItem gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AutoSneakMenu}" Header="Auto Sneak"       ToggleType="CheckBox" IsChecked="{Binding IsAutoSneakActive,    Mode=TwoWay}"/>
                 <MenuItem Header="Auto Hide"        ToggleType="CheckBox" IsChecked="{Binding IsAutoHideActive,     Mode=TwoWay}"/>
                 <MenuItem Header="Auto Search"      ToggleType="CheckBox" IsChecked="{Binding IsAutoSearchActive,   Mode=TwoWay}"/>
                 <!-- Auto-train is toggled from Player Workshop → CP Allocation and
@@ -256,7 +254,7 @@
             <!-- Standalone action, no dropdown — clicking fires the capture
                  directly (freeze client state + recent output into a Markdown
                  report on the Desktop). -->
-            <MenuItem x:Name="BugReportMenu" Header="Bug Report" Command="{Binding ReportBugCommand}"
+            <MenuItem x:Name="BugReportMenu" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BugReportMenu}" Header="Bug Report" Command="{Binding ReportBugCommand}"
                       ToolTip.Tip="Capture current client state and recent output to a report file on your Desktop"/>
         </Menu>
 

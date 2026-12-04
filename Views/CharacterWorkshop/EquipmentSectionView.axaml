@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
+             xmlns:gh="using:MudPlay.Controls"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -69,7 +71,7 @@
 
             <!-- Enable / Disable act on the selected set. -->
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
-                <Button Content="Enable" Command="{Binding EnableCommand}"
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.EnableSetButton}" Content="Enable" Command="{Binding EnableCommand}"
                         ToolTip.Tip="Enable the selected set so automation may equip it at its trigger."/>
                 <Button Content="Disable" Command="{Binding DisableCommand}"
                         ToolTip.Tip="Disable the selected set — automation leaves it alone."/>
@@ -86,7 +88,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="vm:EquipmentSetRowViewModel">
                             <Grid ColumnDefinitions="*,Auto" Margin="2,3">
-                                <TextBlock Grid.Column="0" Text="{Binding Name}"
+                                <TextBlock Grid.Column="0" gh:GuideHighlight.Key="{Binding Set.Trigger, StringFormat='GearSet.{0}'}" Text="{Binding Name}"
                                            Foreground="{StaticResource ChromeFgBrush}"
                                            FontSize="{StaticResource FontSizeMd}"
                                            VerticalAlignment="Center"/>
@@ -161,11 +163,11 @@
                  loadout; Equip Now hands the set to the equip engine. -->
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6"
                         Margin="0,0,0,8" IsVisible="{Binding HasSet}">
-                <Button Content="Update from live" Command="{Binding SnapshotCurrentCommand}"
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.UpdateFromLiveButton}" Content="Update from live" Command="{Binding SnapshotCurrentCommand}"
                         ToolTip.Tip="Fill the slots from the items you're wearing right now."/>
                 <Button Content="Clear all" Command="{Binding ClearAllCommand}"
                         ToolTip.Tip="Empty every slot in this set (weapons and alternates too), back to {no change}."/>
-                <Button Content="Equip Now" Command="{Binding ApplyNowCommand}"
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.EquipNowButton}" Content="Equip Now" Command="{Binding ApplyNowCommand}"
                         ToolTip.Tip="Wear this set now; blank ({no change}) slots are left untouched."/>
                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="12,0,0,0"
                             ToolTip.Tip="The last gear set the client equipped this session (via Equip Now or an auto-fire trigger).">
@@ -223,7 +225,7 @@
                                                            Text="{Binding Label}"/>
                                                 <!-- Blank = {no change}: the slot is skipped on apply. -->
                                                 <AutoCompleteBox Grid.Column="1"
-                                                                 ItemsSource="{Binding AvailableItems}"
+                                                                 gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SlotItemBox}" ItemsSource="{Binding AvailableItems}"
                                                                  FilterMode="ContainsOrdinal"
                                                                  MinimumPrefixLength="1"
                                                                  PlaceholderText="{}{no change}"

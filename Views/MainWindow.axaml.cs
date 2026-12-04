@@ -71,21 +71,6 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
         _guideCard.Position = new PixelPoint(Position.X - w - gap, Position.Y);
     }
 
-    // The dynamic Game Data → Import .mdb item, tracked so the tour can glow it
-    // (its action line ticks from the ImportMdb command; the static Profile
-    // Management item is highlighted via a XAML class binding).
-    private MenuItem? _importMdbMenuItem;
-
-    private void ApplyImportMdbHighlight(MainWindowViewModel mvm)
-    {
-        if (_importMdbMenuItem is null) return;
-        bool on = mvm.Guide.HighlightImportMdb;
-        if (on && !_importMdbMenuItem.Classes.Contains("tutTarget"))
-            _importMdbMenuItem.Classes.Add("tutTarget");
-        else if (!on)
-            _importMdbMenuItem.Classes.Remove("tutTarget");
-    }
-
     // A key at the terminal that types toward the game. Not a modifier on its own,
     // an Alt chord or bare F10 (they reach the menu bar: File → a recent profile is
     // the usual way off the draft), nor a client hotkey (KeybindingStore, bound on
@@ -227,15 +212,10 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
                 {
                     if (ev.PropertyName == nameof(GuideViewModel.IsActive))
                         UpdateGuideCard(mvm);
+                    // Ring the controls the step wants clicked, in whichever window.
                     if (ev.PropertyName is nameof(GuideViewModel.IsActive)
-                        or nameof(GuideViewModel.HighlightImportMdb))
-                        ApplyImportMdbHighlight(mvm);
-                    // Publish the action the guide wants next so other windows
-                    // can glow the right control.
-                    if (ev.PropertyName is nameof(GuideViewModel.IsActive)
-                        or nameof(GuideViewModel.CurrentActionKey))
-                        AppServices.Current.SetCurrentTourAction(
-                            mvm.Guide.IsActive ? mvm.Guide.CurrentActionKey : null);
+                        or nameof(GuideViewModel.CurrentTargets))
+                        Controls.GuideHighlight.Show(mvm.Guide.CurrentTargets);
                 };
                 PositionChanged += (_, _) => PositionGuideCard();
 
@@ -422,11 +402,13 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
         HelpMenu.Items.Add(bbsSite);
 
         HelpMenu.Items.Add(new Separator());
-        HelpMenu.Items.Add(new MenuItem
+        MenuItem reportIssue = new()
         {
             Header  = "Report an issue…",
             Command = vm.ReportIssueCommand,
-        });
+        };
+        Controls.GuideHighlight.SetKey(reportIssue, ViewModels.Guides.GuideTargets.ReportIssueMenu);
+        HelpMenu.Items.Add(reportIssue);
         HelpMenu.Items.Add(new Separator());
         HelpMenu.Items.Add(new MenuItem
         {
@@ -729,6 +711,7 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
         };
         openBrowser.Bind(MenuItem.InputGestureProperty,
             new Binding(nameof(MainWindowViewModel.GameDataBrowserGesture)) { Source = vm });
+        Controls.GuideHighlight.SetKey(openBrowser, ViewModels.Guides.GuideTargets.OpenBrowserMenu);
         GameDataMenu.Items.Add(openBrowser);
         GameDataMenu.Items.Add(new Separator());
         MenuItem importMdb = new()
@@ -736,14 +719,15 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
             Header  = "Import .mdb…",
             Command = vm.ImportMdbCommand,
         };
-        _importMdbMenuItem = importMdb;
-        ApplyImportMdbHighlight(vm);   // re-assert the glow after a menu rebuild
+        Controls.GuideHighlight.SetKey(importMdb, ViewModels.Guides.GuideTargets.ImportMdbMenu);
         GameDataMenu.Items.Add(importMdb);
-        GameDataMenu.Items.Add(new MenuItem
+        MenuItem importMp = new()
         {
             Header  = "Import loops (MegaMUD .mp)…",
             Command = vm.ImportMegaMudLoopsCommand,
-        });
+        };
+        Controls.GuideHighlight.SetKey(importMp, ViewModels.Guides.GuideTargets.ImportMpMenu);
+        GameDataMenu.Items.Add(importMp);
         GameDataMenu.Items.Add(new MenuItem
         {
             Header  = "Manage Game Data…",
