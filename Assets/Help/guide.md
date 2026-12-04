@@ -3563,7 +3563,7 @@ A journal of the realm's quests. The list on the left has one card per quest: it
 - **Locked out** — you can never do it. You started a quest that shuts this one: each alignment path's opening line refuses anyone on another path, so once a read of your quest flags (the login check, `@quest`, or an `abil` you type) shows you on the Good path, Neutral and Evil read *GoodQuest started*. A quest not for your class, race or ticked path that you chose to list (below) is here too.
 - **Done** — finished.
 
-The header counts them: the ring is how many are done out of all those listed, the bar splits them by shelf, and **Available quest exp** adds up what the Available shelf pays. The chips over the list (**All**, **Available**, **Not yet**, **Locked out**, **Done**) narrow it to one shelf, and the search box to quests whose name holds what you type.
+The header counts them: the ring is how many are done out of all those listed, the bar splits them by shelf, and **Available quest exp** adds up what the Available shelf pays. The chips over the list (**All**, **Available**, **Not yet**, **Locked out**, **Done**) narrow it to one shelf (the tab opens on **Available**), and the search box to quests whose name holds what you type.
 
 **On each shelf the cards run by required level, lowest first;** quests of the same level go by name, A to Z (cards that share a name keep one fixed order).
 
