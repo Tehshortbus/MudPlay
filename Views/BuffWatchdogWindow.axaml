@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -258,10 +260,10 @@
                     <StackPanel HorizontalAlignment="Stretch"
                                 DataContext="{Binding Buffs}" x:DataType="vm:BuffPanelViewModel">
                         <StackPanel Orientation="Horizontal" Margin="8,8,8,4" Spacing="6">
-                            <Button Content="＋ Add buff" Padding="8,2"
+                            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AddBuffButton}" Content="＋ Add buff" Padding="8,2"
                                     IsEnabled="{Binding CanAddBuff}"
                                     Command="{Binding AddBuffCommand}"/>
-                            <Button Content="Add all blesses" Padding="8,2"
+                            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AddAllBlessesButton}" Content="Add all blesses" Padding="8,2"
                                     IsEnabled="{Binding CanAddAllBlesses}"
                                     Command="{Binding AddAllBlessesCommand}"
                                     ToolTip.Tip="List every buff you or the party can cast, regardless of level. Where two self buffs would strip each other off (e.g. greater zeal / zeal), both are listed but only the higher-level one comes checked — checking the other unchecks it, and vice versa. Whole-party buffs are listed too but never pre-checked — tick the row's Party toggle yourself to turn one on."/>
@@ -411,7 +413,7 @@
                                Foreground="{StaticResource ChromeFgSecBrush}"
                                FontSize="12"
                                TextWrapping="Wrap"/>
-                    <Button Content="Read my spell list" Padding="8,2" HorizontalAlignment="Left"
+                    <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.ReadSpellListButton}" Content="Read my spell list" Padding="8,2" HorizontalAlignment="Left"
                             IsVisible="{Binding Buffs.CanReadSpellList}"
                             Command="{Binding Buffs.ReadSpellListCommand}"
                             ToolTip.Tip="Asks the game for the spells you have learned, so the ones that are buffs can be added here."/>

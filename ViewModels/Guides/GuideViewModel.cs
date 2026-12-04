@@ -174,22 +174,31 @@ public sealed partial class GuideViewModel : ObservableObject
     public string NextButtonText => IsLastStep ? "Finish" : "Next";
     public string CloseButtonText => IsSetup ? "Skip — don't show this again" : "Close — your place is kept";
 
-    // The action the current (next-to-do) line wants the user to take, or null when
-    // that line is ticked or isn't an action — drives which control glows.
-    public string? CurrentActionKey
+    // The controls to ring: the next line still to do, with the explanation lines
+    // before it that lead up to it ("click Save — Create Loop opens", then "Name it
+    // and Save"). A step with nothing left to tick rings everything it names.
+    public IReadOnlyList<string> CurrentTargets
     {
         get
         {
-            if (CurrentStep is not { } step) return null;
-            int i = FirstNotDoneLine(step);
-            if (i < 0) return null;
-            GuideLine line = step.Lines[i];
-            return LineDone(line) ? null : line.ActionKey;
+            if (!IsActive || CurrentStep is not { } step) return Array.Empty<string>();
+            int next = -1;
+            for (int i = 0; i < step.Lines.Count && next < 0; i++)
+                if (step.Lines[i].IsTracked && !LineDone(step.Lines[i])) next = i;
+            int from = 0, to = step.Lines.Count - 1;
+            if (next >= 0)
+            {
+                to = next;
+                for (int i = next - 1; i >= 0; i--)
+                    if (step.Lines[i].IsTracked) { from = i + 1; break; }
+            }
+            List<string> targets = new();
+            for (int i = from; i <= to; i++)
+                foreach (string t in step.Lines[i].Targets ?? Array.Empty<string>())
+                    if (!targets.Contains(t)) targets.Add(t);
+            return targets;
         }
     }
-
-    public bool HighlightProfileManagement => IsActive && CurrentActionKey == GuideActions.ProfileManagement;
-    public bool HighlightImportMdb => IsActive && CurrentActionKey == GuideActions.ImportMdb;
 
     // The current step's checklist, with the first not-done tracked line flagged.
     public IReadOnlyList<GuideLineView> CurrentLines
@@ -283,9 +292,7 @@ public sealed partial class GuideViewModel : ObservableObject
         OnPropertyChanged(nameof(CurrentTargetName));
         OnPropertyChanged(nameof(CurrentLines));
         OnPropertyChanged(nameof(CurrentIsDone));
-        OnPropertyChanged(nameof(CurrentActionKey));
-        OnPropertyChanged(nameof(HighlightProfileManagement));
-        OnPropertyChanged(nameof(HighlightImportMdb));
+        OnPropertyChanged(nameof(CurrentTargets));
         OnPropertyChanged(nameof(StepCounterText));
         OnPropertyChanged(nameof(CanPrev));
         OnPropertyChanged(nameof(IsLastStep));

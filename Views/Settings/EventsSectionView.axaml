@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
+             xmlns:gh="using:MudPlay.Controls"
              xmlns:vm="using:MudPlay.ViewModels.Settings"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -82,7 +84,7 @@
             <!-- Toolbar: New / Modify / Remove above the table. -->
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6"
                         Margin="0,0,0,8">
-                <Button Content="New…" Command="{Binding NewCommand}" Width="92"/>
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.EventNewButton}" Content="New…" Command="{Binding NewCommand}" Width="92"/>
                 <Button Content="Modify…" Command="{Binding ModifyCommand}" Width="92"/>
                 <Button Content="Remove" Command="{Binding RemoveCommand}" Width="92"/>
             </StackPanel>

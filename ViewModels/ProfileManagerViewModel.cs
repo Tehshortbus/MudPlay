@@ -88,10 +88,6 @@ public sealed partial class ProfileManagerViewModel : ObservableObject, IDisposa
     [ObservableProperty] private bool _isProfilesEmpty = true;
     [ObservableProperty] private string _currentProfileLabel = "No character loaded";
 
-    // First-run tour: glow the Add buttons when the tour points at them.
-    [ObservableProperty] private bool _highlightAddBbs;
-    [ObservableProperty] private bool _highlightAddCharacter;
-
     public bool HasBbsSelection => SelectedBbs is not null;
     public bool HasProfileSelection => SelectedProfile is not null;
 
@@ -136,8 +132,6 @@ public sealed partial class ProfileManagerViewModel : ObservableObject, IDisposa
         // naming) or removed there.
         _profile.BbsRenamed += OnBbsRenamed;
         _profile.BbsDeleted += OnBbsDeleted;
-        AppServices.Current.TourActionChanged += OnTourActionChanged;
-        OnTourActionChanged();
 
         ReloadBbses();
         // Land on the loaded character's BBS so its record is selected on open.
@@ -159,14 +153,6 @@ public sealed partial class ProfileManagerViewModel : ObservableObject, IDisposa
         _profile.BbsPinApplied -= OnProfileChanged;
         _profile.BbsRenamed -= OnBbsRenamed;
         _profile.BbsDeleted -= OnBbsDeleted;
-        AppServices.Current.TourActionChanged -= OnTourActionChanged;
-    }
-
-    private void OnTourActionChanged()
-    {
-        string? a = AppServices.Current.CurrentTourAction;
-        HighlightAddBbs = a == GuideActions.AddBbs;
-        HighlightAddCharacter = a == GuideActions.AddCharacter;
     }
 
     private void OnProfileChanged(CharacterProfile _) { RefreshCurrentLabel(); ReloadRealms(keep: SelectedRealm); }

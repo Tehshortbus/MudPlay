@@ -4,7 +4,7 @@ New to MudPlay? Here's the short path from launch to playing — and where the r
 
 ## First-time setup tour
 
-On a brand-new install — no BBS, no character, or no game data imported yet — a **guided setup tour** appears in a small **floating card just left of the main window** (it never covers or shrinks the terminal). It walks you through each step click-by-click: it **glows the exact control to use next** — the menu item, the **Add** button, the **host/port** fields — and as you do each one (clicking **OK** or **Apply** for the last) it **ticks that line (☑)** and moves the glow to the next. When a step's checklist is complete the tour **advances to the next step on its own**. **Back / Next** move between steps manually. Only the steps you're missing show (plus a final **Connect**). The usual order:
+On a brand-new install — no BBS, no character, or no game data imported yet — a **guided setup tour** appears in a small **floating card just left of the main window** (it never covers or shrinks the terminal). It walks you through each step click-by-click: it **rings the exact control to use next** in yellow — the menu item, the **Add** button, the **host/port** fields, **OK** — and as you do each one it **ticks that line (☑)** and moves the ring to the next. When a step's checklist is complete the tour **advances to the next step on its own**. **Back / Next** move between steps manually. Only the steps you're missing show (plus a final **Connect**). The usual order:
 
 1. **Add a BBS** — File → Profile Management → **Add** (under **BBSes**). That opens Settings; fill in the host/IP + port and click **OK**. **Anomaly Mud** and **Paradigm** are already in the list on a new install, so on those boards there is nothing to add.
 2. **Add a character** — back in Profile Management, add a character under your BBS, name it, and **Save**. On a new install you are on the unnamed default profile, so the character you add **is loaded** and Profile Management **closes**: what you set up from here is kept on it.
@@ -14,7 +14,7 @@ Don't want it? Click **Skip — don't show this again** and it won't return on l
 
 ## Visual Guides
 
-**Help → Visual Guides…** lists step-by-step guides to the rest of the client, grouped by area. Each shows how far you got: **✓ Done**, **Step N of M**, or how many steps it has. Click **Open** and the guide runs in the same floating card as the setup tour: each step is a short checklist, a line **ticks (☑)** as you really do that thing (open the window, click Save, start the loop…), and the guide moves on by itself once a step's checklist is done. Lines marked **•** are explanations; read them and press **Next**. The menu a step starts from glows on the main window.
+**Help → Visual Guides…** lists step-by-step guides to the rest of the client, grouped by area. Each shows how far you got: **✓ Done**, **Step N of M**, or how many steps it has. Click **Open** and the guide runs in the same floating card as the setup tour: each step is a short checklist, a line **ticks (☑)** as you really do that thing (open the window, click Save, start the loop…), and the guide moves on by itself once a step's checklist is done. Lines marked **•** are explanations; read them and press **Next**. A yellow ring marks what to click, in whichever window it is in: the menu the step starts from on the main window, and the button, box, tab or list the next line names, along with the explanation lines just before it. A ring on a menu item shows when you open that menu; one in a window shows once the window is open.
 
 - **Close — your place is kept** puts the card away; **Open** brings you back to the same step. **Restart** in the list starts a guide over from step 1.
 - Pressing **Help → Visual Guides…** again while the list is in front closes it.
@@ -22,7 +22,7 @@ Don't want it? Click **Skip — don't show this again** and it won't return on l
   - **Getting started** — First-time setup.
   - **Navigation** — build, save and run a loop; run Auto-Lair; walk to a room; loop settings (Entire Loop Settings and each room's command, delay, rest and attack options); import MegaMUD loops.
   - **Automation** — macros, aliases, triggers, scheduled events.
-  - **Character & game data** — Monster Intel, a Player Workshop tour, Item Finder, the Game Data Browser, player permissions for @-commands, the Buff Watchdog, gear sets and combat profiles.
+  - **Character & game data** — Monster Intel, a Player Workshop tour, Item Finder, the Game Data Browser, player permissions for @-commands, the Buff Watchdog, gear sets and combat profiles, and backstab gear (the Backstab set for the opening stab, back to the Default set's weapon when it fails).
   - **Settings & help** — the Settings window, and sending a bug report.
 - Progress is kept for the whole install, not per character.
 

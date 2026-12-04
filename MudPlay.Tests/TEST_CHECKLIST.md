@@ -3997,7 +3997,7 @@ How to keep it current:
 
 ### SetupGuideTests.cs
 - Covers: ViewModels/Guides/GuideViewModel, GuideCatalogue, GuideProbes
-- Checks: Setup-tour steps are built from missing prerequisites, with Prev/Next, finish and dismiss persisted. The demo mode starts at the first missing step and doesn't persist. Action lines tick and move the highlight; Refresh auto-advances; the character step ends when the character is loaded.
+- Checks: Setup-tour steps are built from missing prerequisites, with Prev/Next, finish and dismiss persisted. The demo mode starts at the first missing step and doesn't persist. Action lines tick and move the ring from the Profile Management menu item to the Add button; Refresh auto-advances; the character step ends when the character is loaded.
 - Why: First-run guide; the user, 2026-10-14 (a new player kept playing on the unnamed default profile).
 
 ### SharedRealmFilesTests.cs
@@ -4770,8 +4770,8 @@ How to keep it current:
 
 ### VisualGuidesTests.cs
 - Covers: ViewModels/Guides (GuideViewModel, GuidePickerViewModel, GuidePageActions, GuideCatalogue)
-- Checks: how guide lines tick (action key, probe, Next), saved progress and finishing, the picker's rows, and that every catalogue action key is one the code actually raises.
-- Why: a key nothing raises would strand a guide on that step for good.
+- Checks: how guide lines tick (action key, probe, Next), saved progress and finishing, the picker's rows, and that every catalogue action key is one the code actually raises. Which controls are ringed: the next line to do with the explanation lines leading up to it, every target on a step with nothing to tick, none once closed; every target a guide names is declared in GuideTargets and tagged on a control; every action line names what to click.
+- Why: a key nothing raises would strand a guide on that step for good; a step with no ring left the user hunting for the button it names (user, 2026-12-03).
 
 ### WalkReachTests.cs
 - Covers: Game/Map/WalkReach, RoomGraphManager.IsExitCommandSomewhere

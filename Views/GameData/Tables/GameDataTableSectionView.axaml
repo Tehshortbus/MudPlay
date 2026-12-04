@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
+             xmlns:gh="using:MudPlay.Controls"
              xmlns:vm="using:MudPlay.ViewModels.GameData.Tables"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -79,7 +81,7 @@
                      The pool is every column the table materialises (visible + the
                      filter-only facets like monster resists). Choices persist per
                      character. Docked far right so it sits at the tab's top-right. -->
-                <Button x:Name="ColumnsButton" DockPanel.Dock="Right"
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GameDataColumnsButton}" x:Name="ColumnsButton" DockPanel.Dock="Right"
                         Content="Columns ▾"
                         IsVisible="{Binding ShowColumnPicker}"
                         ToolTip.Tip="Choose which columns this table shows">
@@ -109,7 +111,7 @@
                 <!-- Batch edit: applies chosen fields to every selected row. Sits just
                      left of the Columns picker (between the filter box and column
                      selector); shown + wired in code-behind, enabled on a 2+ selection. -->
-                <Button x:Name="BatchEditButton" DockPanel.Dock="Right" Margin="0,0,6,0"
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BatchEditButton}" x:Name="BatchEditButton" DockPanel.Dock="Right" Margin="0,0,6,0"
                         Content="Batch edit" IsVisible="False" IsEnabled="False"/>
                 <Button x:Name="ExportButton" DockPanel.Dock="Right" IsVisible="False"/>
                 <!-- Test-only "Simulate entry" (Unrecognized Lines tab); visibility
@@ -118,15 +120,15 @@
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
                     <!-- Searches on Enter, not per keystroke; clearing it re-shows every row. -->
                     <TextBox Classes="clearable" Text="{Binding SearchText, Mode=TwoWay}"
-                             PlaceholderText="Filter… (Enter)"
+                             gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GameDataFilterBox}" PlaceholderText="Filter… (Enter)"
                              ToolTip.Tip="{Binding FilterHint}"
                              Width="320">
                         <TextBox.KeyBindings>
                             <KeyBinding Gesture="Enter" Command="{Binding ApplySearchCommand}"/>
                         </TextBox.KeyBindings>
                     </TextBox>
-                    <Button x:Name="AddButton"    Content="Add"    IsVisible="False"/>
-                    <Button x:Name="RemoveButton" Content="Remove" IsVisible="False"/>
+                    <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GameDataAddButton}" x:Name="AddButton"    Content="Add"    IsVisible="False"/>
+                    <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GameDataRemoveButton}" x:Name="RemoveButton" Content="Remove" IsVisible="False"/>
                     <!-- Optional "Wildcards" viewer (Triggers tab only); wired in code-behind. -->
                     <Button x:Name="WildcardsButton" Content="Wildcards" IsVisible="False"/>
                     <!-- Optional "Compare with seed…" (Spells tab); wired in code-behind. -->
@@ -142,7 +144,7 @@
                  headers. Header drag-to-reorder is switched on per section in
                  code-behind (AllowColumnReorder). -->
             <DataGrid Grid.Row="3"
-                      x:Name="RowsGrid"
+                      gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GameDataRows}" x:Name="RowsGrid"
                       ItemsSource="{Binding FilteredRows}"
                       SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
                       SelectionMode="Extended"

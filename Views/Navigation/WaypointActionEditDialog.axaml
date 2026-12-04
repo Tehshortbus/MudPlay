@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.Navigation"
         xmlns:ctl="using:MudPlay.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -25,7 +27,7 @@
                            Foreground="{StaticResource ChromeFgMutedBrush}"
                            VerticalAlignment="Center"/>
                 <TextBox   Grid.Column="1"
-                           Text="{Binding Command, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                           gh:GuideHighlight.Key="{x:Static gt:GuideTargets.WaypointCommandBox}" Text="{Binding Command, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                            PlaceholderText="e.g. rest  ·  chain with ; or ^M: get all;drop coins"
                            FontSize="11"
                            ToolTip.Tip="Sent when the loop reaches this waypoint. Chain several commands with ; or ^M — each is sent as its own line (e.g. 'get all;drop coins')."/>
@@ -70,7 +72,7 @@
                                    Foreground="{StaticResource ChromeFgMutedBrush}"
                                    VerticalAlignment="Center"/>
                         <ctl:LoopDelayEditor Grid.Row="1" Grid.Column="1"
-                                             DelayMs="{Binding DelayMs, Mode=TwoWay}"
+                                             gh:GuideHighlight.Key="{x:Static gt:GuideTargets.WaypointDelay}" DelayMs="{Binding DelayMs, Mode=TwoWay}"
                                              FontSize="11"
                                              ToolTip.Tip="A flat wait: after the command, the loop waits this long before moving on, every time it comes through, counted in real time from the command (sent once the room is clear). A fight during the wait doesn't stop the clock; the loop still moves only when the room is clear. Needs a command."/>
                         <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="0,0,0,4"
@@ -96,7 +98,7 @@
                         HorizontalAlignment="Right" Spacing="8">
                 <Button Content="Cancel" Command="{Binding CancelCommand}"
                         IsCancel="True" MinWidth="80"/>
-                <Button Content="Save" Command="{Binding SaveCommand}"
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.WaypointSaveButton}" Content="Save" Command="{Binding SaveCommand}"
                         IsDefault="True" MinWidth="80"
                         Classes="accent"/>
             </StackPanel>

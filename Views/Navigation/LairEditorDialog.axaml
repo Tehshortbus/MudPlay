@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.Navigation"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -34,7 +36,7 @@
                            Foreground="{StaticResource ChromeFgMutedBrush}"
                            VerticalAlignment="Center"/>
                 <TextBox   Grid.Column="1"
-                           Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                           gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LairNameBox}" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                            FontSize="11"
                            Classes.error="{Binding HasNameError}"/>
             </Grid>
@@ -50,7 +52,7 @@
                                Height="48"
                                TextWrapping="Wrap"/>
                     <CheckBox  Content="★  Set as favorite (shows in the right-click Favorites menu)"
-                               IsChecked="{Binding Favorite, Mode=TwoWay}"
+                               gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LairFavoriteBox}" IsChecked="{Binding Favorite, Mode=TwoWay}"
                                FontSize="11"/>
                 </StackPanel>
             </Grid>
@@ -191,7 +193,7 @@
                         Content="Cancel"
                         Command="{Binding CancelCommand}"/>
                 <Button Grid.Column="2"
-                        Content="Save"
+                        gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LairSaveButton}" Content="Save"
                         IsDefault="True"
                         Classes="accent"
                         IsEnabled="{Binding CanSave}"

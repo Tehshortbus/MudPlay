@@ -6,7 +6,10 @@ namespace MudPlay.ViewModels.Guides;
 //   - ActionKey only: ticked once the code reports that action (GuideActions);
 //   - neither: an explanation line, never ticked — the step it sits in moves on
 //     with Next.
-internal sealed record GuideLine(string Text, string? ActionKey = null, Func<bool>? Probe = null)
+// Targets name the controls the line asks the user to click (GuideTargets), ringed
+// in whatever window they are in while the line is one the step is waiting on.
+internal sealed record GuideLine(
+    string Text, string? ActionKey = null, Func<bool>? Probe = null, IReadOnlyList<string>? Targets = null)
 {
     public bool IsTracked => ActionKey is not null || Probe is not null;
 }

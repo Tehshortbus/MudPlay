@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game.Inventory;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
+using MudPlay.ViewModels.Guides;
 using MudPlay.Views.Settings;
 
 namespace MudPlay.ViewModels.Settings;
@@ -1029,7 +1030,11 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     partial void OnCycleStartOnSpellChanged(bool value)           => MarkDirty();
 
     // BS options
-    partial void OnDoBackstabChanged(bool value)                    => MarkDirty();
+    partial void OnDoBackstabChanged(bool value)
+    {
+        MarkDirty();
+        if (value) GuideActions.Report(GuideActions.BackstabTurnedOn);
+    }
     partial void OnSkipBackstabIfMultiAttackChanged(bool value)     => MarkDirty();
     partial void OnRunIfBackstabFailsChanged(bool value)            => MarkDirty();
     partial void OnHitAndRunTacticsChanged(bool value)    => MarkDirty();

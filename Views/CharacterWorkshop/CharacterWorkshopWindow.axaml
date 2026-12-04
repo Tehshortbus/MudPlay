@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -25,7 +27,7 @@
                 Padding="0">
         <TabControl.ItemTemplate>
             <DataTemplate x:DataType="vm:WorkshopSectionViewModel">
-                <TextBlock Text="{Binding Title}"
+                <TextBlock gh:GuideHighlight.Key="{Binding Id, StringFormat='WorkshopTab.{0}'}" Text="{Binding Title}"
                            FontSize="{StaticResource FontSizeMd}"/>
             </DataTemplate>
         </TabControl.ItemTemplate>

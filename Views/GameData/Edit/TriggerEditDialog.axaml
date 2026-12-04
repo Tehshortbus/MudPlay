@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.GameData.Edit"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -35,8 +37,8 @@
             <!-- ===== Name + Enabled ===== -->
             <Grid Grid.Row="0" ColumnDefinitions="100,*,Auto" ColumnSpacing="8">
                 <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Name"/>
-                <TextBox   Grid.Column="1" Text="{Binding Name, Mode=TwoWay}"/>
-                <CheckBox  Grid.Column="2" Content="Enabled"
+                <TextBox   Grid.Column="1" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TriggerNameBox}" Text="{Binding Name, Mode=TwoWay}"/>
+                <CheckBox  Grid.Column="2" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TriggerEnabledBox}" Content="Enabled"
                            IsChecked="{Binding Enabled, Mode=TwoWay}"
                            Margin="12,0,0,0"/>
             </Grid>
@@ -57,7 +59,7 @@
             <Grid Grid.Row="2" ColumnDefinitions="100,*,100,180" ColumnSpacing="8">
                 <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Scope"/>
                 <ComboBox  Grid.Column="1"
-                           ItemsSource="{Binding ScopeOptions}"
+                           gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TriggerScopeBox}" ItemsSource="{Binding ScopeOptions}"
                            SelectedValue="{Binding Scope, Mode=TwoWay}"
                            SelectedValueBinding="{Binding Value}"
                            DisplayMemberBinding="{Binding Label}"
@@ -65,7 +67,7 @@
                 <TextBlock Grid.Column="2" Classes="FieldLabel" Text="Match type"
                            HorizontalAlignment="Right" Margin="8,0,0,0"/>
                 <ComboBox  Grid.Column="3"
-                           ItemsSource="{Binding MatchOptions}"
+                           gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TriggerMatchTypeBox}" ItemsSource="{Binding MatchOptions}"
                            SelectedValue="{Binding MatchType, Mode=TwoWay}"
                            SelectedValueBinding="{Binding Value}"
                            DisplayMemberBinding="{Binding Label}"
@@ -77,7 +79,7 @@
                 <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Pattern"
                            VerticalAlignment="Top" Margin="0,6,0,0"/>
                 <TextBox   Grid.Column="1"
-                           Text="{Binding Pattern, Mode=TwoWay}"
+                           gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TriggerPatternBox}" Text="{Binding Pattern, Mode=TwoWay}"
                            FontFamily="{StaticResource FontMono}"
                            FontSize="12"/>
             </Grid>
@@ -114,7 +116,7 @@
             <Grid Grid.Row="5" RowDefinitions="Auto,*,Auto" RowSpacing="3">
                 <TextBlock Grid.Row="0" Classes="SectionHeader" Text="Response"/>
                 <TextBox   Grid.Row="1"
-                           Text="{Binding Response, Mode=TwoWay}"
+                           gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TriggerResponseBox}" Text="{Binding Response, Mode=TwoWay}"
                            AcceptsReturn="True" TextWrapping="Wrap"
                            FontFamily="{StaticResource FontMono}"
                            FontSize="12"
@@ -141,7 +143,7 @@
 
             <!-- ===== Buttons ===== -->
             <StackPanel Grid.Row="8" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
-                <Button Content="Save"   Command="{Binding SaveCommand}"
+                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TriggerSaveButton}" Content="Save"   Command="{Binding SaveCommand}"
                         IsEnabled="{Binding CanSave}"
                         IsDefault="True" MinWidth="80"/>
                 <Button Content="Cancel" Command="{Binding CancelCommand}"

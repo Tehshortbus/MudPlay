@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.Navigation"
         xmlns:gd="using:MudPlay.ViewModels.GameData.Edit"
         xmlns:conv="using:Avalonia.Data.Converters"
@@ -540,7 +542,7 @@
                      map is collapsed (search has no target rail to show results
                      against in that mode). -->
                 <TextBox Grid.Column="4" Classes="clearable"
-                         Name="SearchBox"
+                         gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavSearchBox}" Name="SearchBox"
                          IsVisible="{Binding MapExpanded}"
                          Text="{Binding SearchQuery, Mode=TwoWay}"
                          KeyDown="OnSearchBoxKeyDown"
@@ -718,7 +720,7 @@
                          mode with markers, AutoLair running with
                          markers. -->
                     <Button Classes="ActionChip"
-                            Content="Save"
+                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SaveChip}" Content="Save"
                             ToolTip.Tip="Save the current loop / lair setup."
                             IsVisible="{Binding !EngineActionIsWalking}"
                             Command="{Binding SaveCurrentCommand}"
@@ -743,7 +745,7 @@
                     <Button Classes="ActionChip"
                             Classes.Run="{Binding RunChipIsGo}"
                             Classes.Pause="{Binding !RunChipIsGo}"
-                            Content="{Binding RunStopLabel}"
+                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GoChip}" Content="{Binding RunStopLabel}"
                             Command="{Binding RunStopCommand}"
                             IsEnabled="{Binding CanRun}"/>
                     <!-- Go ▾ — the same start with Auto-Combat off (Run) or in Sprint
@@ -773,14 +775,14 @@
                     <Button Classes="ActionChip"
                             Classes.Active="{Binding IsLoopMode}"
                             Classes.Stop="{Binding LoopModeButtonIsStop}"
-                            Content="{Binding LoopModeButtonLabel}"
+                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopModeChip}" Content="{Binding LoopModeButtonLabel}"
                             Command="{Binding LoopModeButtonCommand}"/>
 
                     <!-- Lair mode -->
                     <Button Classes="ActionChip"
                             Classes.Active="{Binding IsLairMode}"
                             Classes.Stop="{Binding LairModeButtonIsStop}"
-                            Content="{Binding LairModeButtonLabel}"
+                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LairModeChip}" Content="{Binding LairModeButtonLabel}"
                             Command="{Binding LairModeButtonCommand}"/>
                 </StackPanel>
             </Grid>
@@ -792,7 +794,7 @@
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
 
             <controls:MapControl Grid.Column="0"
-                                 Name="MapHost"
+                                 gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavMap}" Name="MapHost"
                                  Layout="{Binding Layout}"
                                  CurrentRoomKey="{Binding CurrentRoomKey}"
                                  DestinationRoomKey="{Binding DestinationRoomKey}"
@@ -1527,7 +1529,7 @@
                                  loop being built (mirrors the running loop's rail entry + the
                                  Edit Loop window). First thing in the current-nav area while
                                  building, above the per-room click list. -->
-                            <Button IsVisible="{Binding IsLoopBuilding}"
+                            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopSettingsButton}" IsVisible="{Binding IsLoopBuilding}"
                                     HorizontalAlignment="Center"
                                     HorizontalContentAlignment="Center"
                                     Background="Transparent"
@@ -1566,7 +1568,7 @@
                                  Click a row to attach a command to that waypoint (opens the
                                  same Waypoint action editor the loop editor uses); ✕ removes,
                                  ↑ / ↓ reorder. -->
-                            <ListBox Name="BuilderClicksList"
+                            <ListBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopRoomList}" Name="BuilderClicksList"
                                      ItemsSource="{Binding LoopBuilder.Clicks}"
                                      IsVisible="{Binding IsLoopBuilding}"
                                      MaxHeight="240"
@@ -1667,7 +1669,7 @@
                             <!-- Running-loop Entire Loop Settings — the same loop-wide toggle
                                  as the builder's, shown while the loop runs so it can be
                                  changed live (mirrors OnlyAttackInLairRooms binding). -->
-                            <Button IsVisible="{Binding IsRunningLoopEditable}"
+                            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopSettingsButton}" IsVisible="{Binding IsRunningLoopEditable}"
                                     HorizontalAlignment="Center"
                                     HorizontalContentAlignment="Center"
                                     Background="Transparent"
@@ -1708,7 +1710,7 @@
                                  do-not-rest / do-not-attack; the current room is tinted. Rooms
                                  can't be added / removed / reordered mid-run, so there are no
                                  ↑ / ↓ / ✕ buttons. -->
-                            <ListBox Name="RunningLoopEditList"
+                            <ListBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopRoomList}" Name="RunningLoopEditList"
                                      ItemsSource="{Binding RunningLoopRows}"
                                      IsVisible="{Binding IsRunningLoopEditable}"
                                      MaxHeight="240"
@@ -1873,7 +1875,7 @@
 
                                               <!-- Synthetic first entry: opens a flyout of loop-wide
                                                    settings (the extensible home for whole-loop toggles). -->
-                                              <Button IsVisible="{Binding IsLoopSettingsEntry}"
+                                              <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopSettingsButton}" IsVisible="{Binding IsLoopSettingsEntry}"
                                                       HorizontalAlignment="Stretch"
                                                       HorizontalContentAlignment="Center"
                                                       Background="Transparent"
@@ -2292,7 +2294,7 @@
                                                             Content="Go" FontSize="10"
                                                             Padding="8,2"
                                                             Classes="accent"
-                                                            ToolTip.Tip="Go: start this Auto-Lair setup. Right-click for Run (Auto-Combat off) or Sprint."
+                                                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LairSetupGoButton}" ToolTip.Tip="Go: start this Auto-Lair setup. Right-click for Run (Auto-Combat off) or Sprint."
                                                             Command="{Binding $parent[ListBox].((vm:NavigationViewModel)DataContext).RunSetupCommand}"
                                                             CommandParameter="{Binding}"/>
                                                     <Grid.ContextMenu>
@@ -2352,7 +2354,7 @@
                                                     <Button Grid.Column="2"
                                                             Content="Go" FontSize="10"
                                                             Padding="8,2"
-                                                            ToolTip.Tip="Go: start this loop. Right-click for Run (Auto-Combat off) or Sprint."
+                                                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopGoButton}" ToolTip.Tip="Go: start this loop. Right-click for Run (Auto-Combat off) or Sprint."
                                                             Command="{Binding $parent[ListBox].((vm:NavigationViewModel)DataContext).RunLoopCommand}"
                                                             CommandParameter="{Binding}"/>
                                                     <Grid.ContextMenu>
