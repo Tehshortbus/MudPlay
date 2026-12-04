@@ -59,7 +59,7 @@ internal sealed class QuestTaskWorld : IDisposable
             + "Reward 50 gold, 20% of a level in experience, a 20% chance of a wooden box.\ngivecoins 50 g:giveitem 906\n", "Textblock #22067"),
         (22067, "", "Textblock #22072"),
         (22070, "Champion of the Labyrinth (weekly, levels 1 to 14) from Noble Paladin Winterhawk\n"
-            + "- minotaur champion defeated. Go to Crystal-Studded Cavern, Southern End (1/2124); if it is not there, type CALL CHAMPION. Defeat the minotaur champion.\n"
+            + "- minotaur champion defeated. Defeat the minotaur champion. It sleeps in the Crystal-Studded Cavern - attack it to wake it. It cannot be called.\n"
             + "Then go back to Noble Paladin Winterhawk at Silver Street, Western End (1/254) and type TURN IN.\n"
             + "Reward 100% of a level in experience, an alder chest.\ngiveitem 974\n", "Textblock #22071"),
         (22071, "", "Textblock #22072"),
@@ -101,6 +101,10 @@ internal sealed class QuestTaskWorld : IDisposable
     public const int GiantRat = 1;
     public const int GreaterRat = 2;
     public const int MinotaurChampion = 3;
+    // Two more records named "minotaur champion": its woken form, summoned in the cavern,
+    // and an unrelated one summoned on the road, as the data's sand dragons are.
+    public const int WokenChampion = 6;
+    public const int StrayChampion = 7;
     public const int Thief = 4;
     public const int Wolfman = 5;
 
@@ -121,6 +125,7 @@ internal sealed class QuestTaskWorld : IDisposable
     private static readonly (int Number, string Name)[] Monsters =
     {
         (GiantRat, "giant rat"), (GreaterRat, "Greater Rat"), (MinotaurChampion, "minotaur champion"),
+        (WokenChampion, "minotaur champion"), (StrayChampion, "minotaur champion"),
         (Thief, "thief"), (Wolfman, "wolfman"), (3160, "Noble Paladin Winterhawk"),
     };
 
@@ -129,7 +134,10 @@ internal sealed class QuestTaskWorld : IDisposable
         Dictionary<string, object> row = new()
         {
             ["Map Number"] = r.Key.Map, ["Room Number"] = r.Key.Room, ["Name"] = r.Name, ["Light"] = 0, ["Shop"] = 0,
-            ["Lair"] = r.Name.StartsWith("Sewer Tunnel", StringComparison.Ordinal) ? "(Max 1): 1" : "", ["Delay"] = 0, ["NPC"] = 0,
+            ["Lair"] = r.Name.StartsWith("Sewer Tunnel", StringComparison.Ordinal) ? "(Max 1): 1" : "", ["Delay"] = 0,
+            // The weekly's minotaur champion is placed in its cavern, as the data places
+            // Morukai's sleeping sand dragon; its note names no room.
+            ["NPC"] = r.Key == Cavern ? MinotaurChampion : 0,
         };
         foreach (string dir in new[] { "N", "S", "E", "W", "NE", "NW", "SE", "SW", "U", "D" })
             row[dir] = r.Exits.FirstOrDefault(e => e.Dir == dir) is { Dir: not null } exit ? exit.To.ToString() : "0";
@@ -147,7 +155,11 @@ internal sealed class QuestTaskWorld : IDisposable
             new Dictionary<string, object> { ["Number"] = b.Number, ["Action"] = b.Action, ["Called From"] = b.CalledFrom })));
         File.WriteAllText(Path.Combine(set, "Rooms.json"), RoomsJson());
         File.WriteAllText(Path.Combine(set, "Monsters.json"), JsonSerializer.Serialize(Monsters.Select(m =>
-            new Dictionary<string, object> { ["Number"] = m.Number, ["Name"] = m.Name, ["DeathSpell"] = 0 })));
+            new Dictionary<string, object>
+            {
+                ["Number"] = m.Number, ["Name"] = m.Name, ["DeathSpell"] = 0,
+                ["Summoned By"] = m.Number == WokenChampion ? $"Room {Cavern}" : m.Number == StrayChampion ? $"Room {RoadEast}" : "",
+            })));
         Cache = new GameDataCache(_root);
         Cache.SwitchSet("alpha");
         // The profile is saved as the ledger changes: each world starts from none.

@@ -34,7 +34,9 @@ public static partial class QuestTaskGoalPlanner
         if (goal.Label.EndsWith(" defeated", StringComparison.OrdinalIgnoreCase))
         {
             List<int> boss = MonstersNamed(gameData, goal.Label[..^" defeated".Length]);
-            if (boss.Count == 0 || listed.Count == 0) return Unsupported();
+            // A note may name no room ("It sleeps in the Sandy Mountain Cave"): the run finds
+            // the boss where the data places it.
+            if (boss.Count == 0) return Unsupported();
             string? call = CallOf().Match(how) is { Success: true } c ? "call " + c.Groups["call"].Value.ToLowerInvariant() : null;
             return new QuestTaskGoalPlan(goal, QuestTaskGoalKind.Boss, boss, listed, call, null);
         }

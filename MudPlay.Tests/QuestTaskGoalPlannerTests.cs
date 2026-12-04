@@ -49,7 +49,8 @@ public sealed class QuestTaskGoalPlannerTests : System.IDisposable
         Assert.Equal(new[] { Road, RoadEast }, road.Rooms.OrderBy(r => r.Room));
     }
 
-    // A boss: its room from the note, the call when there is one; no room, no run.
+    // A boss: its room from the note, the call when there is one; a note naming no room
+    // leaves the room to the data's placement of the boss, and no call.
     [Fact]
     public void ABoss_GoesToItsRoom_AndCallsItWhenTheNoteSaysHow()
     {
@@ -63,7 +64,9 @@ public sealed class QuestTaskGoalPlannerTests : System.IDisposable
         Assert.Equal(new[] { DeadEnd }, rat.Rooms);
         Assert.Equal((QuestTaskGoalKind.Boss, (string?)null), (champion.Kind, champion.Call));
         Assert.Equal(new[] { Cavern }, champion.Rooms);
-        Assert.Equal(QuestTaskGoalKind.Unsupported, nowhere.Kind);
+        Assert.Equal((QuestTaskGoalKind.Boss, (string?)null), (nowhere.Kind, nowhere.Call));
+        Assert.Equal(new[] { GreaterRat }, nowhere.Monsters);
+        Assert.Empty(nowhere.Rooms);
     }
 
     // A command: the words in capitals, typed in the rooms listed, or in the area's.
