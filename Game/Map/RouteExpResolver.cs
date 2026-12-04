@@ -47,7 +47,7 @@ public sealed class RouteExpResolver : IDisposable
     // HasRegenWait is the raw RegenTime > 0 (RegenHours is floored at 1 for the
     // amortising maths and so can't tell a regen of 0). A shopkeeper
     // (BossCatalog.ShopMonsters) is no boss, and its shop room brings it back only on
-    // the room reset (GAME_MECHANICS "Monster roaming and following", room type 1),
+    // the room reset on Stock and Paradigm (GAME_MECHANICS "Monster roaming and following", room type 1),
     // so it is no every-pass fixture either: it is left out of the estimate.
     private readonly record struct MonsterInfo(
         int Exp, bool IsBoss, int RegenHours, string Name, int DeathSpell, bool HasRegenWait, bool Shopkeeper = false);
