@@ -680,6 +680,36 @@ public sealed class ProfileService
         public string? Realm { get; set; }
     }
 
+    // The saved characters on bbs, the loaded one aside, that log on with the board's
+    // logon steps, having none of their own. Their logins alone are read, as RealmOf
+    // reads the realm alone; one that can't be read is left out.
+    public IReadOnlyList<string> OthersOnBoardLogonSteps(string bbs)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(bbs);
+        List<string> names = [];
+        foreach (ProfileRef reference in ListAll())
+        {
+            if (!string.Equals(reference.Bbs, bbs, StringComparison.OrdinalIgnoreCase) || IsCurrent(reference)) continue;
+            string path = AppPaths.CharacterProfileFile(reference.Bbs, reference.Name);
+            try
+            {
+                if (JsonStore.Load<LoginsOnly>(path)?.BbsCredentials?.GetValueOrDefault(reference.Bbs)?.LogonSteps is null)
+                    names.Add(reference.Name);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                Log?.Warn(LogCategory, $"Couldn't read the logon steps of '{reference.Name}' on '{reference.Bbs}': {ex.Message}");
+            }
+        }
+        names.Sort(StringComparer.OrdinalIgnoreCase);
+        return names;
+    }
+
+    private sealed class LoginsOnly
+    {
+        public Dictionary<string, BbsCredentials>? BbsCredentials { get; set; }
+    }
+
     // Assign a saved character to a realm of its BBS. The loaded character is
     // updated in memory and saved (callers re-pin so the realm's data follows).
     public void AssignRealm(ProfileRef reference, string? realm)

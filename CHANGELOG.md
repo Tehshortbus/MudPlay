@@ -1,5 +1,10 @@
 # Version history
 
+## 3.216.3
+
+- Saving a change to a board's shared logon steps first names the other characters who log on with them
+- bug reports addressed: paradigm-20261203-190345
+
 ## 3.216.2
 
 - Visual Guides ring what each step wants clicked, in whichever window it's in

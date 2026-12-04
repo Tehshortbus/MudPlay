@@ -70,6 +70,39 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     public override string Title => "BBS + Status Bar";
     public override bool IsDirty => _dirty;
 
+    // A board's logon steps are walked by every character on it without steps of its
+    // own, so a step meant for one of them (its character slot) is sent for the rest
+    // too (report paradigm-20261203-190345). Asked before the save, naming them.
+    // Steps the client filled in itself aren't the player's edit, and aren't asked about.
+    public override string? SaveWarning
+    {
+        get
+        {
+            List<string> warnings = [];
+            foreach (BbsProfile board in _loaded.Values)
+            {
+                if (BuiltInBbses.AutoFilled(board) is not null || SameSteps(board.LogonSteps, _bbsStore.Peek(board.Name)?.LogonSteps))
+                    continue;
+                IReadOnlyList<string> others = _profile.OthersOnBoardLogonSteps(board.Name);
+                if (others.Count == 0) continue;
+                warnings.Add($"The logon steps you changed on {board.Name} are the board's, so {NameList(others)} "
+                    + $"will log on with them too. To change one character's logon only, go back, tick "
+                    + "\"Only for this character\" with it loaded, and edit its own steps.");
+            }
+            return warnings.Count == 0 ? null : string.Join("\n\n", warnings);
+        }
+    }
+
+    private static bool SameSteps(IReadOnlyList<MenuStep>? a, IReadOnlyList<MenuStep>? b) =>
+        (a ?? []).Select(s => (s.WaitForPattern, s.Send)).SequenceEqual((b ?? []).Select(s => (s.WaitForPattern, s.Send)));
+
+    private static string NameList(IReadOnlyList<string> names)
+    {
+        const int shown = 6;
+        if (names.Count > shown) return $"{string.Join(", ", names.Take(shown))} and {names.Count - shown} more";
+        return names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+    }
+
     public override IEnumerable<string> SearchableLabels => new[]
     {
         "GMCP", "Server data", "Shadow", "BBS", "Host", "Port", "Telnet", "Redial", "Cleanup", "Reconnect",

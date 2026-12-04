@@ -1,10 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.216.2**
+> **Version 3.216.3**
 >
-> - Visual Guides ring what each step wants clicked, in whichever window it's in
-> - New Visual Guide: backstab gear for the opening stab, back to your fighting weapon when it fails
+> - Saving a change to a board's shared logon steps first names the other characters who log on with them
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
