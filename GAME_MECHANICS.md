@@ -10012,7 +10012,6 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
     Type ACCEPT and a number to take one.
     ```
   - **`ask <giver>` with no topic is the giver's greeting**, which names both topics *([OBSERVED] 2026-12-04, same screenshot)*: `The paladin turns from the street and inclines his head. "Well met. I keep watch for the city, and the city has work for honest hands. ASK me for a DAILY task, or for this WEEK's."`
-  - `[NEEDS CONFIRMATION]` Whether the apostrophes in `Silvermere's` and `Healer's` are straight (`'`) or curly (`’`) on the wire.
 - **`quest` prints the character's task ledger** *([OBSERVED] 2026-12-03, user's screenshot, with Vermin Control under way)*:
   ```
   Daily: Vermin Control, for Noble Paladin Winterhawk.
