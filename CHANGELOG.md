@@ -1,10 +1,11 @@
 # Version history
 
-## 3.217.3
+## 3.217.4
 
 - `spells` typed mid-fight shows its whole table with combat lines hidden; listing rows are never read as fight lines
 - Map tooltip and Room Info list one wording per teleport, the shortest; a monster's Game Data page lists every keyword per destination
 - A room spell that sets a quest flag reads as that, with the rooms the flag opens, instead of "nothing"
+- A spell's effect tree shows every step: items given and taken, coins, experience, prices, flags and every roll of a chest
 
 ## 3.217.0
 

@@ -40,7 +40,8 @@ public sealed class SpellEffectTreeDecoderTests : IDisposable
         [
           { "Number": 1000, "Name": "Sea Crossing", "Abil-0": 148, "AbilVal-0": 5000 },
           { "Number": 1001, "Name": "Ordered Summon", "Abil-0": 148, "AbilVal-0": 6000 },
-          { "Number": 1002, "Name": "roost mark", "Abil-0": 148, "AbilVal-0": 7000 }
+          { "Number": 1002, "Name": "roost mark", "Abil-0": 148, "AbilVal-0": 7000 },
+          { "Number": 1003, "Name": "wooden box", "Abil-0": 148, "AbilVal-0": 7100 }
         ]
         """;
 
@@ -53,7 +54,10 @@ public sealed class SpellEffectTreeDecoderTests : IDisposable
           { "Number": 6000, "Action": "100:summon 904:nomonsters:summon 880:summon 880:summon 880\n" },
           { "Number": 7000, "Action": "failability 241:giveability 241 1" },
           { "Number": 7001, "Action": "checkability 241 1 22004:price 200000 22003:text 12244:delay 1:teleport 1 112" },
-          { "Number": 7002, "Action": "checkability 242 1 22004:price 200000 22003:teleport 3567 135" }
+          { "Number": 7002, "Action": "checkability 242 1 22004:price 200000 22003:teleport 3567 135" },
+          { "Number": 7100, "Action": "message 1421:message 1422:random 7101:random 7101:random 7102\n\n" },
+          { "Number": 7101, "Action": "50:message 1423:giveitem 690\n100:message 1423:giveitem 691\n" },
+          { "Number": 7102, "Action": "60:givecoins 50 g:addexp 20\n100:roomitem 690:price 1800:learnspell 1000:frobnicate 3:\u0000\n" }
         ]
         """;
 
@@ -103,6 +107,24 @@ public sealed class SpellEffectTreeDecoderTests : IDisposable
         SpellEffectNode effect = Assert.Single(branch.Children);
         Assert.Equal("sets quest flag 241 to 1, which opens the way → Stormwatch Outpost 112/1", Flatten(effect));
         Assert.Contains(effect.Runs, r => r.IsLink);
+    }
+
+    // A chest's spell (Stock's wooden box, 460 → textblock 868) rolls three tables of
+    // items: every roll shows, and each outcome names what it gives. It read "nothing"
+    // for each item, and only the last roll showed (2026-12-04 audit).
+    [Fact]
+    public void Decode_AChest_ShowsEveryRoll_AndWhatEachOutcomeGives()
+    {
+        SpellEffectNode root = Assert.Single(new SpellInfoRowsBuilder(NewCache()).BuildEffectTree(1003));
+        SpellEffectNode line = Assert.Single(root.Children);
+
+        Assert.Equal(new[] { "one roll of:", "one roll of:", "one roll of:" }, line.Children.Select(Flatten));
+        Assert.Equal(new[] { "gives log raft", "gives wooden skiff" }, line.Children[0].Children.Select(Flatten));
+        Assert.Equal(new[]
+        {
+            "gives 50 gold, +20 experience",
+            "if log raft in the room — costs 18 Gold, teaches Sea Crossing, frobnicate 3",
+        }, line.Children[2].Children.Select(Flatten));
     }
 
     [Fact]

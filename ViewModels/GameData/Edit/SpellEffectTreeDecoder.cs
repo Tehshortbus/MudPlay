@@ -148,14 +148,17 @@ public static class SpellEffectTreeDecoder
         while (i < cmds.Count && TryGate(ctx, cmds[i], out string phrase)) { gates.Add(phrase); i++; }
 
         var effectCmds = new List<string>();
-        int random = 0;
+        var randoms = new List<int>();
         for (; i < cmds.Count; i++)
         {
             if (TryGate(ctx, cmds[i], out _)) break;   // a gate after effects → nested tail child
             (string verb, string[] args) = Parse(cmds[i]);
-            if (verb == "random") random = ArgInt(args, 0);
+            if (verb == "random") randoms.Add(ArgInt(args, 0));
             else effectCmds.Add(cmds[i]);
         }
+        // A line that rolls several tables (a chest: `random 871:random 871:random 874`)
+        // gets every roll, each as its own node; one roll stays inline as before.
+        int random = randoms.Count == 1 ? randoms[0] : 0;
         int tailStart = i;
 
         IReadOnlyList<MdbInline> effectRuns = BuildEffectRuns(ctx, effectCmds);
@@ -178,6 +181,19 @@ public static class SpellEffectTreeDecoder
             }
             else children.AddRange(DecodeBlock(ctx, random, depth + 1, ancestors));
         }
+        if (randoms.Count > 1)
+            foreach (int table in randoms)
+            {
+                IReadOnlyList<SpellEffectNode> outcomes = TryCollapseTeleports(ctx, table) is { } t
+                    ? new[] { new SpellEffectNode { Runs = t.Summary, Children = t.Rooms, IsExpanded = false } }
+                    : DecodeBlock(ctx, table, depth + 1, ancestors);
+                children.Add(new SpellEffectNode
+                {
+                    Runs = new[] { new MdbInline("one roll of:") },
+                    Children = outcomes,
+                    IsExpanded = depth < 1,
+                });
+            }
         if (tailStart < cmds.Count)
             children.Add(BuildSequenceNode(ctx, null, cmds.GetRange(tailStart, cmds.Count - tailStart), depth, ancestors));
 
@@ -209,6 +225,18 @@ public static class SpellEffectTreeDecoder
             case "failability": phrase = $"quest flag {Arg(args, 0)} not held yet"; return true;
             case "checkability": phrase = $"quest flag {Arg(args, 0)} ≥ {Arg(args, 1)}"; return true;
             case "testability": phrase = $"quest flag {Arg(args, 0)} ≤ {Arg(args, 1)}"; return true;
+            case "roomitem": phrase = ItemName(ctx, Arg(args, 0)) + " in the room"; return true;
+            case "failroomitem": phrase = ItemName(ctx, Arg(args, 0)) + " not in the room"; return true;
+            case "checkitems": phrase = $"carrying {Arg(args, 1)} {ItemName(ctx, Arg(args, 0))}"; return true;
+            case "evilaligned": phrase = $"evil points ≥ {Arg(args, 0)}"; return true;
+            case "goodaligned": phrase = $"evil points ≤ {Arg(args, 0)}"; return true;
+            case "checkspell": phrase = "under " + SpellName(ctx, ArgInt(args, 0)); return true;
+            case "failspell": phrase = "not under " + SpellName(ctx, ArgInt(args, 0)); return true;
+            case "testskill": phrase = $"{Arg(args, 0)} check against {Arg(args, 1)}"; return true;
+            case "monsters": phrase = "monsters in the room"; return true;
+            case "needmonster": phrase = MonsterName(ctx, ArgInt(args, 0)) + " in the room"; return true;
+            case "monsteralive": phrase = MonsterName(ctx, ArgInt(args, 0)) + " alive somewhere"; return true;
+            case "monsterdead": phrase = MonsterName(ctx, ArgInt(args, 0)) + " dead"; return true;
         }
         if (ConditionVerbs.Contains(verb))
         {
@@ -255,6 +283,65 @@ public static class SpellEffectTreeDecoder
                     runs.Add(RoomLink(ctx, map, room));
                     break;
                 }
+                case "giveitem":
+                    AddSep(runs);
+                    runs.Add(new MdbInline("gives " + ItemName(ctx, Arg(args, 0))));
+                    break;
+                case "takeitem":
+                    AddSep(runs);
+                    runs.Add(new MdbInline("takes " + ItemName(ctx, Arg(args, 0))));
+                    break;
+                case "takeitems":
+                    AddSep(runs);
+                    runs.Add(new MdbInline($"takes {Arg(args, 1)} {ItemName(ctx, Arg(args, 0))}"));
+                    break;
+                case "hideitem":
+                    AddSep(runs);
+                    runs.Add(new MdbInline($"puts {ItemName(ctx, Arg(args, 0))} in the room, hidden"));
+                    break;
+                case "clearitem":
+                    AddSep(runs);
+                    runs.Add(new MdbInline(ArgInt(args, 0) > 0 ? $"removes {ItemName(ctx, Arg(args, 0))} from the room" : "clears the room's items"));
+                    break;
+                case "givecoins":
+                    AddSep(runs);
+                    runs.Add(new MdbInline($"gives {Arg(args, 0)} {Denomination(Arg(args, 1))}"));
+                    break;
+                case "price":
+                    AddSep(runs);
+                    runs.Add(new MdbInline("costs " + Game.Calculators.ShopPriceCalculator.FormatCopper(ArgInt(args, 0))));
+                    break;
+                // `addexp 0` is the data's filler for an outcome that does nothing (the
+                // sea crossing's 30% roll).
+                case "addexp":
+                    if (ArgInt(args, 0) == 0) break;
+                    AddSep(runs);
+                    runs.Add(new MdbInline($"+{Arg(args, 0)} experience"));
+                    break;
+                case "addevil":
+                    AddSep(runs);
+                    runs.Add(new MdbInline($"evil points {(ArgInt(args, 0) >= 0 ? "+" : string.Empty)}{Arg(args, 0)}"));
+                    break;
+                case "learnspell":
+                    AddSep(runs);
+                    runs.Add(new MdbInline("teaches "));
+                    runs.Add(SpellLink(ctx, ArgInt(args, 0)));
+                    break;
+                case "addability":
+                    AddSep(runs);
+                    runs.Add(new MdbInline($"adds {Arg(args, 1)} to quest flag {Arg(args, 0)}"));
+                    break;
+                case "removeability":
+                    AddSep(runs);
+                    runs.Add(new MdbInline($"removes quest flag {Arg(args, 0)}"));
+                    break;
+                // What the game prints and how it paces the line: no effect to show.
+                case "message":
+                case "text":
+                case "roomtext":
+                case "delay":
+                case "adddelay":
+                    break;
                 case "giveability":
                 {
                     int flag = ArgInt(args, 0), value = ArgInt(args, 1);
@@ -274,11 +361,33 @@ public static class SpellEffectTreeDecoder
                     }
                     break;
                 }
+                default:
+                    // A step the tree doesn't phrase is shown as written, so a line never
+                    // reads as "nothing" for doing something unrecognised: one GAME_MECHANICS
+                    // doesn't define (failknownspell, droproomitem, setability) included. Stray bytes the
+                    // data carries in place of a step (a NUL, "!!!") have no letters.
+                    if (verb.Any(char.IsLetter))
+                    {
+                        AddSep(runs);
+                        runs.Add(new MdbInline(cmds[i].Trim()));
+                    }
+                    break;
             }
             i++;
         }
         return runs;
     }
+
+    // `givecoins N [R|P|G|S|C]`: copper when none is named (GAME_MECHANICS "Textblock
+    // directives — the Stock interpreter's list").
+    private static string Denomination(string letter) => letter.ToUpperInvariant() switch
+    {
+        "R" => "runic",
+        "P" => "platinum",
+        "G" => "gold",
+        "S" => "silver",
+        _ => "copper",
+    };
 
     // The rooms a textblock line teleports to once it has checked the flag at or below
     // the value given: `checkability 241 1:…:teleport 1 112`.
@@ -383,6 +492,12 @@ public static class SpellEffectTreeDecoder
         var key = new Game.Map.RoomKey(map, room);
         return new MdbInline(label, new RelayCommand(() => AppServices.Current.NavigateToRoom(key)));
     }
+
+    private static string SpellName(Ctx ctx, int id) =>
+        id > 0 ? ctx.Cache.FindNameByNumber("Spells", id) ?? $"spell #{id}" : "a spell";
+
+    private static string MonsterName(Ctx ctx, int id) =>
+        id > 0 ? ctx.Cache.FindNameByNumber("Monsters", id) ?? $"monster #{id}" : "a monster";
 
     private static string ItemName(Ctx ctx, string idText)
         => int.TryParse(idText, out int id) && id > 0

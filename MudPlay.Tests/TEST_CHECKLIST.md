@@ -4173,8 +4173,8 @@ How to keep it current:
 
 ### SpellEffectTreeDecoderTests.cs
 - Covers: ViewModels/GameData/Edit/SpellInfoRowsBuilder.BuildEffectTree
-- Checks: Room-spell textblock trees: conditional branches with tone, weighted outcomes, a collapsed teleport sweep with links, summons collapsed ×N, a mid-sequence `nomonsters` gate scoping, an empty result for no textblock, and a flag mark (`failability 241:giveability 241 1`) read as its gate and the flag it sets, naming the room a `checkability 241` line teleports to.
-- Why: The game-data spell record's effect tree (sea-crossing shape); Anomaly's `roost mark` read "on entry: nothing" (user, 2026-12-04).
+- Checks: Room-spell textblock trees: conditional branches with tone, weighted outcomes, a collapsed teleport sweep with links, summons collapsed ×N, a mid-sequence `nomonsters` gate scoping, an empty result for no textblock, and a flag mark (`failability 241:giveability 241 1`) read as its gate and the flag it sets, naming the room a `checkability 241` line teleports to; a chest's line that rolls three tables shows every roll, each outcome naming the item it gives, with coins, experience, a price, a taught spell and a room-item condition in words and an unknown step as written.
+- Why: The game-data spell record's effect tree (sea-crossing shape); Anomaly's `roost mark` read "on entry: nothing" (user, 2026-12-04); the 2026-12-04 audit found most textblock spells (chests among them) dropped every step but summon, cast and teleport, and kept only a line's last roll.
 
 ### SpellEngageGateTests.cs
 - Covers: Game/Combat/CombatManager (JudgeEngage, CanEngageMonster, the give-up set, the no-mana re-announce, the data-gate skip log) + CombatSpellChooser.EngagingAttackSpell, CombatStateTracker (the walker gate), CastCoordinator, PartyManager, EquipmentWeaponSync, SpellbookState and the game-data indexes over a real set on disk, driven through a `ServerFeed`
