@@ -1,5 +1,10 @@
 # Version history
 
+## 3.219.13
+
+- A daily done today stays under Available while dailies are left; the same one can be run again
+- Once the day's five dailies (or the week's weekly) are spent, every one of them moves to Done
+
 ## 3.219.11
 
 - 17 more Visual Guides: Auto-Train, Auto-Light, resting and healing, banking and items, party, heals and cures, PvP, teleports, room spells, sounds, quest auto-run, daily tasks, boss timers, deathpiles, boss chests, Roomba

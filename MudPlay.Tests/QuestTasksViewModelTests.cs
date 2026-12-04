@@ -54,9 +54,9 @@ public sealed class QuestTasksViewModelTests : IDisposable
     }
 
     // On the shelves beside the quests: a task taken or open to take is Available; with the
-    // day's five spent, the dailies not under way are Locked out, still listed and read but
-    // offering no Auto-run, and the header's count turns red; done is Done
-    // (paradigm-20261204-060805).
+    // day's five spent, every daily not under way is Done, still listed and read but
+    // offering no Auto-run, and the header's count turns red (paradigm-20261204-060805;
+    // user, 2026-12-04: once the five are spent all dailies move into Done).
     [Fact]
     public void TasksGoOnTheShelves_AndTheSpentKindCantBeRun()
     {
@@ -69,14 +69,30 @@ public sealed class QuestTasksViewModelTests : IDisposable
         Assert.Equal((QuestShelf.Available, "Under way"), (Card("Road Patrol").Shelf, Card("Road Patrol").Status));
         Assert.Equal((QuestShelf.Done, false), (Card("Vermin Control").Shelf, Card("Vermin Control").CanRun));
         QuestTaskCardViewModel spent = Card("Smuggler Investigation");
-        Assert.Equal((QuestShelf.LockedOut, "✕ No dailies left", true, false), (spent.Shelf, spent.Status, spent.IsSpent, spent.CanRun));
+        Assert.Equal((QuestShelf.Done, "✕ No dailies left", true, false), (spent.Shelf, spent.Status, spent.IsSpent, spent.CanRun));
         Assert.True(_vm.NoDailiesLeft);
         Assert.Equal(("1 of 1 weekly left", false), (_vm.WeeklyLeftText, _vm.NoWeeklyLeft));
 
         _vm.Kind = null;
         _vm.Shelf = QuestShelf.Available;
         Assert.Equal(new[] { "Road Patrol", "Champion of the Labyrinth" }, _vm.Cards.Select(c => c.Name));
-        Assert.Equal(2, _vm.CountOn(QuestShelf.LockedOut));
+        Assert.Equal((0, 3), (_vm.CountOn(QuestShelf.LockedOut), _vm.CountOn(QuestShelf.Done)));
+    }
+
+    // The same daily can fill every one of the day's five: one done today stays Available,
+    // and can be run again, while a slot is left (user, 2026-12-04).
+    [Fact]
+    public void ADailyDoneToday_StaysAvailable_WhileASlotIsLeft()
+    {
+        Read(Ledger(null, 4));
+        _w.Tracker.Ledger()!.DoneToday.Add("Vermin Control");
+        _vm.Rebuild();
+        _vm.Kind = QuestTaskKind.Daily;
+        _vm.Shelf = QuestShelf.Available;
+
+        QuestTaskCardViewModel vermin = _vm.Cards.Single(c => c.Name == "Vermin Control");
+        Assert.Equal(("Done today", true), (vermin.Status, vermin.CanRun));
+        Assert.Equal(4, _vm.Cards.Count);
     }
 
     // The header under a task chip: the slots spent, the tasks by where they stand, and

@@ -51,12 +51,14 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
             : IsSpent ? (daily ? "✕ No dailies left" : "✕ Weekly spent")
             : "Open";
         // Where it stands on Quest Status's shelves, beside the quests: taken or open to
-        // take is Available, no slot left Locked out, another band Not yet, done or given
-        // up Done.
+        // take is Available, another band Not yet, and Done once its kind's slots are spent
+        // (the day's five dailies, the week's one weekly) or it was given up. A daily done
+        // today is still Available while a slot is left: the same daily can fill every one
+        // of the five (user, 2026-12-04).
         Shelf = IsUnderWay ? QuestShelf.Available
-            : IsDone || IsGivenUp ? QuestShelf.Done
             : !yourBand ? QuestShelf.NotYet
-            : IsSpent ? QuestShelf.LockedOut
+            : IsSpent || IsGivenUp ? QuestShelf.Done
+            : IsDone && !daily ? QuestShelf.Done
             : QuestShelf.Available;
 
         List<QuestTaskGoalRow> goals = new();
@@ -102,7 +104,7 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
     public bool IsSpent { get; }
 
     // Open but for the slot: the card's status is crossed out too.
-    public bool IsLockedOut => Shelf == QuestShelf.LockedOut;
+    public bool IsLockedOut => IsSpent && IsYourBand && !IsDone && !IsGivenUp;
 
     public string Giver => Task.Giver;
 

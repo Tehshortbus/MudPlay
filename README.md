@@ -1,10 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.219.11**
+> **Version 3.219.13**
 >
-> - 17 more Visual Guides: Auto-Train, Auto-Light, resting and healing, banking and items, party, heals and cures, PvP, teleports, room spells, sounds, quest auto-run, daily tasks, boss timers, deathpiles, boss chests, Roomba
-> - Quest Status's alignment paths are three chips instead of a label and checkboxes
+> - A daily done today stays under Available while dailies are left; the same one can be run again
+> - Once the day's five dailies (or the week's weekly) are spent, every one of them moves to Done
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
