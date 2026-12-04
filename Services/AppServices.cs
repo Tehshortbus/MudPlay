@@ -1163,6 +1163,8 @@ public sealed partial class AppServices
     // Status tab, carried through its steps on the client's own walker, buy path and
     // combat engine. Idle until Start is pressed there.
     public Game.Quests.Runner.QuestRunner QuestRun { get; private set; } = null!;
+    // Built just after QuestRun.
+    public Game.Quests.Tasks.QuestTaskRunner QuestTaskRun { get; private set; } = null!;
 
     // Login-time quest-flag completion sync (opt-in per character): reads the flags via
     // QuestFlagReader and marks newly-complete quests. Run by MainWindowViewModel before the
@@ -11366,6 +11368,7 @@ public sealed partial class AppServices
         DeathWatcher.PlayerDied += () => QuestRun.OnPlayerDied();
         Profile.ProfileLoaded += _ => QuestRun.OnIdentityChanged();
         GameData.ActiveSetChanged += _ => QuestRun.OnIdentityChanged();
+        QuestTaskRun = BuildQuestTaskRunner();
         GmcpLocator = new Game.Gmcp.GmcpPositionLocator(Gmcp, RoomTracker, Recovery, uiOneShot, Log);
         // Where reading the displays runs out with no engine driving, the server's
         // room, when it is the room shown; the gate asks for itself while one drives.

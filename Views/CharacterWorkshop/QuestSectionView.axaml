@@ -427,6 +427,23 @@
                                 <Button Grid.Column="2" Content="Read" Command="{Binding ReadCommand}"
                                         ToolTip.Tip="Type `quest` at the game to read your task ledger now. Also read on entering the game, when this tab opens, and after you accept, turn in or give up a task."/>
                             </Grid>
+                            <Border Classes="Panel" Padding="8,6" IsVisible="{Binding HasRun}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Classes="FieldValue" Text="{Binding RunLine}" TextWrapping="Wrap"/>
+                                        <TextBlock Classes="Muted" Text="{Binding RunReason}" TextWrapping="Wrap" IsVisible="{Binding HasRunReason}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                                        <Button Content="Pause" Command="{Binding PauseRunCommand}"
+                                                IsVisible="{Binding RunActive}" IsEnabled="{Binding !RunPaused}"
+                                                ToolTip.Tip="Hold the run where it is: its walk and hunt stop."/>
+                                        <Button Content="Resume" Command="{Binding ResumeRunCommand}" IsVisible="{Binding RunPaused}"
+                                                ToolTip.Tip="Read the task ledger again and carry on from what it shows."/>
+                                        <Button Content="Stop" Command="{Binding StopRunCommand}" IsVisible="{Binding RunActive}"
+                                                ToolTip.Tip="End the run. The task stays accepted; Auto-run it again to carry on."/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
                             <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <ItemsControl ItemsSource="{Binding Givers}">
                                     <ItemsControl.ItemTemplate>
@@ -456,6 +473,9 @@
                                                                         <Border Classes="Chip" IsVisible="{Binding HasStatus}">
                                                                             <TextBlock Text="{Binding Status}"/>
                                                                         </Border>
+                                                                        <Button Content="Auto-run" Padding="6,0" IsVisible="{Binding CanRun}"
+                                                                                Command="{Binding RunCommand}"
+                                                                                ToolTip.Tip="Walk to the giver, take this task, do its goals in order and turn it in. A goal the run can't do pauses it with the directions."/>
                                                                     </StackPanel>
                                                                     <TextBlock Classes="Muted" Text="{Binding Goals}" TextWrapping="Wrap"
                                                                                ToolTip.Tip="{Binding Directions}"/>

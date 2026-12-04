@@ -18,7 +18,8 @@ public sealed class QuestTaskCatalogTests
 
         Assert.Equal(("Noble Paladin Winterhawk", new RoomKey(1, 254), 1, 14),
             (giver.Name, giver.Room!.Value, giver.LevelFrom, giver.LevelTo));
-        Assert.Equal(new[] { (1, "Vermin Control"), (2, "Road Patrol") }, giver.Dailies.Select(t => (t.Number, t.Name)));
+        Assert.Equal(new[] { (1, "Vermin Control"), (2, "Road Patrol"), (3, "Smuggler Investigation"), (4, "Healer's Supplies") },
+            giver.Dailies.Select(t => (t.Number, t.Name)));
         QuestTask vermin = giver.Dailies[0];
         Assert.Equal(QuestTaskKind.Daily, vermin.Kind);
         Assert.Equal(new[] { ("giant rats killed", 25), ("Greater Rat defeated", 1) }, vermin.Goals.Select(g => (g.Label, g.Count)));

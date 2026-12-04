@@ -178,7 +178,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // Anomaly's daily and weekly tasks; opening the tab reads the ledger afresh.
         if (AppServices.CurrentOrNull?.QuestTasks is { } tasks)
         {
-            Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule);
+            Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule, AppServices.CurrentOrNull?.QuestTaskRun);
             tasks.Refresh("Quest Status opened");
         }
     }

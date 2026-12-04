@@ -5,6 +5,7 @@
 >
 > - Quest Status shows Anomaly's daily and weekly tasks: each giver's tasks, the one under way with its counts, and what's done today and this week
 > - The task ledger is read from the game's `quest` on entering the game, opening Quest Status, and after accepting, turning in or giving up a task
+> - Auto-run on a daily or weekly takes it from the giver, does its goals in order (hunts, boss calls, room commands) and turns it in
 > - The `quest` reply's last line no longer shows in Conversation as something you said
 <!-- current-version:end -->
 

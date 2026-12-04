@@ -3756,6 +3756,7 @@ public partial class MainWindowViewModel : ObservableObject
                 // quest run holds until the player has it checked again after a reconnect.
                 AppServices.Current.QuestFlagSync.Invalidate("disconnected");
                 AppServices.Current.QuestRun.OnDisconnected();
+                AppServices.Current.QuestTaskRun.OnDisconnected();
                 // A light buy's window would end in the next session and walk an
                 // errand or a bank run on from wherever the reconnect lands.
                 AppServices.Current.NotifyLightBuysDisconnected();

@@ -15,7 +15,8 @@ public sealed partial class AppServices
     // Auto-Lair stopping while a run hunts with it.
     private QuestRunner BuildQuestRunner()
     {
-        QuestRunner run = new(QuestRunPortsBound());
+        QuestRunner run = new(QuestRunPortsBound(() =>
+            QuestTaskRun is { Running: true } ? "the daily or weekly task run" : QuestRunMovementBusy()));
         Inventory.FullInventoryParsed += run.OnFullInventoryParsed;
         // The game's refusal of an attack the run asked for: evil warnings on, or a
         // reason no setting changes.
@@ -36,7 +37,26 @@ public sealed partial class AppServices
         return run;
     }
 
-    private QuestRunPorts QuestRunPortsBound() => new()
+    // A task run walks, hunts and fights through the quest run's ports; the two never run
+    // at once.
+    private Game.Quests.Tasks.QuestTaskRunner BuildQuestTaskRunner()
+    {
+        Game.Quests.Tasks.QuestTaskRunner run = new(QuestRunPortsBound(QuestRunMovementBusy), QuestTasks,
+            () => PlayerStats.Level,
+            () => QuestRun.Status.State is QuestRunState.Starting or QuestRunState.Running ? "a quest run" : null);
+        LoopRunner.Event += e =>
+        {
+            if (e.Kind is LoopEventKind.Stopped or LoopEventKind.Failed && !e.WillResume && !_questFarmStarting)
+                run.OnHuntEnded(e.Detail);
+        };
+        DeathWatcher.PlayerDied += run.OnPlayerDied;
+        Profile.ProfileLoaded += _ => run.OnIdentityChanged();
+        GameData.ActiveSetChanged += _ => run.OnIdentityChanged();
+        return run;
+    }
+
+    // movementBusy: why movement belongs to something else (QuestRunPorts.MovementBusy).
+    private QuestRunPorts QuestRunPortsBound(Func<string?> movementBusy) => new()
     {
         GameData = GameData,
 
@@ -59,6 +79,7 @@ public sealed partial class AppServices
         CurrentRoom = () => RoomTracker.State.CurrentRoom?.Key,
         Distance = (a, b) => Bfs.DistanceBetween(a, b, Walker.AutomaticWalkFilter()),
         Distances = QuestRunDistances,
+        RoomsNamed = QuestRunRoomsNamed,
         // The jump a walk takes when no walking route leads there (Walker.WalkTo plans it
         // the same way): Rhudaur's rooms lie behind a key-or-picklocks door, so the walk in
         // is a `sys goto rhudaur` for a character with the goto power.
@@ -69,7 +90,7 @@ public sealed partial class AppServices
         WalkDestination = () => Walker.Destination,
         WalkJourney = () => Walker.Journey?.Destination,
         StopWalk = reason => Walker.Stop(reason),
-        MovementBusy = QuestRunMovementBusy,
+        MovementBusy = movementBusy,
 
         HasCertainSource = QuestRunHasCertainSource,
         FarmLoop = id => QuestRunFarmLoops(id).FirstOrDefault()?.Name,
@@ -99,6 +120,13 @@ public sealed partial class AppServices
         Now = () => DateTimeOffset.Now,
         Log = Log,
     };
+
+    // A task note's area ("every Sewer Tunnel room counts"): the rooms of that name, and
+    // those it heads ("Sewer Tunnel, Dead End").
+    private IReadOnlyList<RoomKey> QuestRunRoomsNamed(string area) => RoomGraph.Rooms
+        .Where(r => r.Name.Equals(area, StringComparison.OrdinalIgnoreCase)
+            || r.Name.StartsWith(area + ",", StringComparison.OrdinalIgnoreCase))
+        .Select(r => r.Key).ToList();
 
     private IReadOnlyList<RoomKey> QuestRunMonsterRooms(int monster) =>
         RoomSearch.QuestKillRooms().TryGetValue(monster, out IReadOnlyList<RoomKey>? rooms) ? rooms : Array.Empty<RoomKey>();

@@ -1150,22 +1150,10 @@ public sealed class QuestRunner
     // The nearest KillLoopRooms of the rooms a kill step's monsters stand in, in the order a
     // loop walks them (each the nearest left to the one before); empty when the step's
     // monsters stand in no more rooms than that, or fewer than two can be walked to.
-    private IReadOnlyList<RoomKey> KillCircuit(QuestRunStep step, RoomKey from)
-    {
-        if (step.Kind != QuestRunStepKind.Kill || step.Rooms.Count <= KillLoopRooms) return Array.Empty<RoomKey>();
-        HashSet<RoomKey> left = QuestKillLoop.Nearest(step.Rooms, _p.Distances(from, step.Rooms), KillLoopRooms).ToHashSet();
-        if (left.Count < 2) return Array.Empty<RoomKey>();
-        List<RoomKey> circuit = new();
-        for (RoomKey at = from; left.Count > 0;)
-        {
-            IReadOnlyDictionary<RoomKey, int> on = _p.Distances(at, left);
-            RoomKey next = left.OrderBy(r => on.TryGetValue(r, out int n) ? n : int.MaxValue).ThenBy(r => r.Map).ThenBy(r => r.Room).First();
-            circuit.Add(next);
-            left.Remove(next);
-            at = next;
-        }
-        return circuit;
-    }
+    private IReadOnlyList<RoomKey> KillCircuit(QuestRunStep step, RoomKey from) =>
+        step.Kind != QuestRunStepKind.Kill || step.Rooms.Count <= KillLoopRooms
+            ? Array.Empty<RoomKey>()
+            : QuestKillLoop.Tour(from, step.Rooms, KillLoopRooms, _p.Distances);
 
     // Whether a kill farm is under way: only then is a death worth naming for the run.
     public bool CountsKills => Active && _hunting is { UntilStage: not null };

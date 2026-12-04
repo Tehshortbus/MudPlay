@@ -52,6 +52,9 @@ public sealed class QuestRunPorts
     // with no way to it is left out.
     public Func<RoomKey, IReadOnlyCollection<RoomKey>, IReadOnlyDictionary<RoomKey, int>> Distances { get; init; } =
         static (_, _) => new Dictionary<RoomKey, int>();
+    // The rooms of an area a task's note names ("every Sewer Tunnel room counts"): those
+    // of that name and those it heads (QuestTaskGoalPlanner).
+    public Func<string, IReadOnlyList<RoomKey>> RoomsNamed { get; init; } = static _ => Array.Empty<RoomKey>();
     // The sys goto a walk from one room to another jumps with when no walking route leads
     // there (the walker's own planner, AutoWalkManager.SysGotoCardPlan): the goto's name
     // and the steps walked on from its landing. Null with no such jump, or no goto power.

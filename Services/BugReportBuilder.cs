@@ -542,6 +542,7 @@ public static class BugReportBuilder
         Kv(sb, "Quest flag reads", svc.QuestFlagSync.CannotRead() ?? "available");
         Kv(sb, "Automatic quest run", svc.QuestRun.Describe());
         Kv(sb, "Daily and weekly tasks", svc.QuestTasks.Describe());
+        Kv(sb, "Task run", svc.QuestTaskRun.Describe());
 
         // Paradigm transport-token charges read this session (from each held token's
         // `look`) — so a "token wasn't offered / said no charges" report shows what

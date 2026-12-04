@@ -3720,6 +3720,13 @@ Anomaly has repeatable tasks beside its quests: seven givers, one for each level
 - **Done today / done this week:** when a task you were on is gone after a `turn in`, it's marked done; after `abandon daily` or `abandon weekly` it's marked given up (an abandoned task still counts as one of the five). The marks clear at the resets, even if you weren't connected when they came.
 - **When MudPlay reads it:** it types `quest` for you on entering the game, when Quest Status opens, and a moment after you `accept`, `turn in` or `abandon` a task. **Read** reads it now. A `quest` you type yourself is read too.
 - **Taking a task** is done in the game: `ask <giver> daily` (or `weekly`) lists what the giver offers for your level, `accept <number>` takes one, and `turn in` at the giver hands it in.
+- **Auto-run** on a task does it for you: it walks to the giver, types `ask <giver> daily` (or `weekly`) and `accept <number>`, does the goals in the order the task lists them, then walks back and types `turn in`. A task you're already on is carried on from where it stands. How each goal is done follows its directions:
+  - **Kills** — a loop through the nearest rooms the monsters live in (or the area the task names, such as every *Sewer Tunnel* room), hunted by the loop engine until the game counts enough. Auto-combat must be on.
+  - **A boss** — the walk to its room, a `call …` if it isn't there (up to three times), and the fight. One that can't be called is waited for a while, then the run holds.
+  - **Commands** (`search crates`, `measure seam` and the like) — typed once in each room the task names, nearest first, until the count is reached.
+  - **Anything else** (buying a ladder to pick apples, a boss with no room given) holds the run with the task's own directions: do it yourself and press **Resume**.
+
+  The run's line above the givers shows what it's doing, with **Pause**, **Resume** and **Stop**. It holds when a walk keeps ending short, the hunt stops, the character dies or the connection drops; **Resume** reads `quest` again and carries on. It won't start while a quest run is going (and a quest run won't move while it runs), when no dailies are left today, when this week's weekly is spent, when another task of the same kind is under way, or for a task outside your level band. The game's own `quest` reply is its only proof: a goal is done when the game counts it, and the task is done when `quest` no longer shows it after `turn in`.
 
 ### Bosses
 
