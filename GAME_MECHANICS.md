@@ -4503,6 +4503,12 @@ How a room with a `Group:` token and no lair (*`Summoned By` spawn tokens*) gets
   - Example: a `RegenTime` 15 boss can first return at 12 hours and is checked every 9 minutes after that.
   - **Paradigm: a look doesn't cause a spawn roll** *([CONFIRMED] 2026-10-01, user)*. The spawn check runs purely off the regen timer. Looking into the room shows whether the boss has spawned yet and nothing more, so Stock's look-to-force doesn't work there.
   - (A 2026-10-01 `[NEEDS CONFIRMATION]` note asked whether the window opens at 80% and whether the chance climbs or stays flat; settled the same day by the user as recorded here.)
+- **Anomaly: a timed boss can return after 70% of its timer when the timer is 3 hours or less, after 50% when it is longer, and is back by the full timer** *([OBSERVED] 2026-12-04, the realm's own help (`Helpie` on the GOS channel), user's screenshot; Realm: Anomaly)*.
+  - The clock starts when the boss dies, and each boss has its own.
+  - The return is random within that window: a 1-hour timer means 42–60 minutes, a 4-hour timer 2–4 hours. (The help's own 42 is not 70% of 60, which is 42 only rounded; its words, "after 70%", are taken as the rule.)
+  - Once ready, the boss appears when its spawn is checked. **Repeated `look`s don't give it extra chances**, as on Paradigm and unlike Stock.
+  - Only one of each timed boss is alive in the realm at once, and killing it starts its timer again.
+  - Not yet in the client: the Bosses tab shows Paradigm's windows for Anomaly, since the client can't yet tell Anomaly's data from Paradigm's (the planned Anomaly detection reads its TBInfo directives).
 - **Boss records can share a name, each with its own room and `RegenTime`** *([OBSERVED] 2026-10-07, Paradigm 1.9.1 and Stock 1.11p game data; the Paradigm hours agree with a player-kept Paradigm boss-timer sheet the user supplied that day)*. The name tells nothing apart; the room and the record number do.
   - **Nahr:** #1010 placed in `17/3087` "Vaulted Throne Room" (the one that casts the spheres, `CreateSpell` 1347) is `RegenTime` 10 on Paradigm, 1 on Stock; #1011 placed in `12/2378` "Deep Black Pit" is 4 on Paradigm, 1 on Stock. Five more `GameLimit` 1 records share the name: #1004 (`17/2857`, 3 hours on both), #1005, #1006, #1009 (1 hour) and #1084 (0, summoned by spell #1356, #1011's death spell).
   - **master assassin:** #178 placed in `7/1283` is 3 hours on Paradigm, 24 on Stock; #740 placed in `15/416` is 1 hour on both.
