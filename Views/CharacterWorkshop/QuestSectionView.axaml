@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -325,13 +327,13 @@
                 <CheckBox Grid.Column="2" Content="All givers" VerticalAlignment="Center" IsVisible="{Binding IsTaskShelf}"
                           IsChecked="{Binding Tasks.ShowAllGivers, Mode=TwoWay, FallbackValue=False}"
                           ToolTip.Tip="Off: only the tasks of the giver for your level. On: every giver's."/>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                <!-- The alignment paths this character is on, one chip each. -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
                             IsVisible="{Binding IsQuestShelf}"
-                            ToolTip.Tip="Alignment quest chains lock you in once started, so tick the path(s) this character is on. Alignment quests are listed only for a ticked path. Off by default.">
-                    <TextBlock Text="Alignment paths:" VerticalAlignment="Center" Classes="Muted"/>
-                    <CheckBox Content="Good" IsChecked="{Binding QuestAlignGood, Mode=TwoWay}"/>
-                    <CheckBox Content="Neutral" IsChecked="{Binding QuestAlignNeutral, Mode=TwoWay}"/>
-                    <CheckBox Content="Evil" IsChecked="{Binding QuestAlignEvil, Mode=TwoWay}"/>
+                            ToolTip.Tip="Alignment paths: alignment quest chains lock you in once started, so pick the path(s) this character is on. Alignment quests are listed only for a picked path. None by default.">
+                    <ToggleButton Classes="ShelfChip" Content="Good path" IsChecked="{Binding QuestAlignGood, Mode=TwoWay}"/>
+                    <ToggleButton Classes="ShelfChip" Content="Neutral path" IsChecked="{Binding QuestAlignNeutral, Mode=TwoWay}"/>
+                    <ToggleButton Classes="ShelfChip" Content="Evil path" IsChecked="{Binding QuestAlignEvil, Mode=TwoWay}"/>
                 </StackPanel>
             </Grid>
         </StackPanel>
@@ -428,7 +430,7 @@
                                                Foreground="{StaticResource ChromeFgBrush}"
                                                FontSize="{StaticResource FontSizeMd}" FontWeight="SemiBold"
                                                VerticalAlignment="Center"/>
-                                    <Button Grid.Column="2" Content="Start" Command="{Binding StartCommand}"
+                                    <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.QuestRunStartButton}" Grid.Column="2" Content="Start" Command="{Binding StartCommand}"
                                             ToolTip.Tip="Run this quest from where the server says you are: gather, travel, fight and turn in, confirming each step with the server. It hands over and buys only what is listed here."/>
                                 </Grid>
                                 <TextBlock Text="{Binding PreviewNote}" IsVisible="{Binding HasPreviewNote}"
@@ -626,7 +628,7 @@
                         <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
                                    Foreground="{StaticResource ChromeFgBrush}"/>
-                        <Button Grid.Column="1" Content="Auto-run" Padding="8,2" VerticalAlignment="Center"
+                        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TaskAutoRunButton}" Grid.Column="1" Content="Auto-run" Padding="8,2" VerticalAlignment="Center"
                                 Command="{Binding RunCommand}" IsVisible="{Binding CanRun}"
                                 ToolTip.Tip="Walk to the giver, take this task, do its goals in order and turn it in. A goal the run can't do pauses it with the directions. Its state shows in the strip above."/>
                         <Panel Grid.Column="1" VerticalAlignment="Center" IsVisible="{Binding IsSpent}"
@@ -707,7 +709,7 @@
                                 ToolTip.Tip="Everything the game data's scripts do with this quest's flag, step by step: the Quest Flag Steps window from Game Data → Quest Flags."/>
                         <!-- Picks this quest for an automatic run: its preview shows in the
                              strip above the list, where Start is. -->
-                        <Button Grid.Column="2" Content="Auto-run…" Padding="8,2" VerticalAlignment="Center"
+                        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.QuestAutoRunButton}" Grid.Column="2" Content="Auto-run…" Padding="8,2" VerticalAlignment="Center"
                                 IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).HasRunPanel}"
                                 Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).PreviewRunCommand}"
                                 CommandParameter="{Binding}"

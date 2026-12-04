@@ -24,7 +24,8 @@ public sealed partial class DeathSectionViewModel : WorkshopSectionViewModel
     private readonly CorpseHandoffManager _handoff;
     private Control? _view;
 
-    public override string Id => "death";
+    public const string SectionId = "death";
+    public override string Id => SectionId;
     public override string Title => "Death Recovery";
     public override Control View => _view ??= new DeathSectionView { DataContext = this };
 

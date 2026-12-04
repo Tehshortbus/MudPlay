@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.Settings"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -268,11 +270,11 @@
                               ToolTip.Tip="Master switch for combat damage spells (the attack-spell cascade)."/>
                     <CheckBox IsChecked="{Binding AmAutoHeal,     Mode=TwoWay}"
                               IsEnabled="{Binding IsAutoHealWired}"
-                              Content="Auto-Heal"
+                              gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AutoHealBox}" Content="Auto-Heal"
                               ToolTip.Tip="Master switch for healing: heal and cure casts on yourself and your party, between-round debuffs, and aiding a downed party member."/>
                     <CheckBox IsChecked="{Binding AmAutoRest,     Mode=TwoWay}"
                               IsEnabled="{Binding IsAutoRestWired}"
-                              Content="Auto-Rest"
+                              gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AutoRestBox}" Content="Auto-Rest"
                               ToolTip.Tip="Master switch for resting: stopping to rest or meditate when HP or mana drops below your rest thresholds. Fleeing keeps working while either Auto-Heal or Auto-Rest is on; the emergency hangup needs Auto-Rest."/>
                     <CheckBox IsChecked="{Binding AmAutoBless,    Mode=TwoWay}"
                               IsEnabled="{Binding IsAutoBlessWired}"
@@ -280,15 +282,15 @@
                               ToolTip.Tip="Master switch for buff casting."/>
                     <CheckBox IsChecked="{Binding AmAutoLight,    Mode=TwoWay}"
                               IsEnabled="{Binding IsAutoLightWired}"
-                              Content="Auto-Light"
+                              gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AutoLightBox}" Content="Auto-Light"
                               ToolTip.Tip="Keep a light ready for dark rooms on your route: ready a carried light, buy one (Auto-Light tab), or cast your room-light spell."/>
                     <CheckBox IsChecked="{Binding AmAutoGetItems, Mode=TwoWay}"
                               IsEnabled="{Binding IsAutoGetItemsWired}"
-                              Content="Auto-Get Items"
+                              gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AutoGetItemsBox}" Content="Auto-Get Items"
                               ToolTip.Tip="Auto-collect loot dropped on the ground."/>
                     <CheckBox IsChecked="{Binding AmAutoGetCash,  Mode=TwoWay}"
                               IsEnabled="{Binding IsAutoGetCashWired}"
-                              Content="Auto-Get Cash"
+                              gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AutoGetCashBox}" Content="Auto-Get Cash"
                               ToolTip.Tip="Master switch for cash handling — runic / coin pickup and deposit reroute."/>
                     <CheckBox IsChecked="{Binding AmAutoSneak,    Mode=TwoWay}"
                               IsEnabled="{Binding IsAutoSneakWired}"

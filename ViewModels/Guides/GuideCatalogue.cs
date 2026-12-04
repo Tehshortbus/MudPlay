@@ -33,6 +33,17 @@ internal static class GuideCatalogue
     private static GuideStep OpenWorkshop() =>
         Step("Open the Player Workshop", "ViewMenu", Do("View → Player Workshop", A.WorkshopOpened, T.WorkshopMenu));
 
+    // A Settings page: open it from the View menu, and save it with OK or Apply.
+    private static GuideStep OpenSettingsPage(string title, string id, string shownKey) =>
+        Step($"Open Settings → {title}", "ViewMenu", Do($"View → Settings… → {title}", shownKey, T.SettingsMenu, T.SettingsSection(id)));
+
+    private static GuideStep SaveSettings(params GuideLine[] notes) =>
+        new("Save", notes.Append(Do("Click OK (or Apply)", A.SettingsApplied, T.SettingsOkButton, T.SettingsApplyButton)).ToList());
+
+    private static readonly string GeneralSection = T.SettingsSection("general");
+    private static readonly string RecordKeepingTab = T.WorkshopTab(CharacterWorkshopViewModel.RecordsGroupId);
+    private static readonly string QuestStatusTab = T.WorkshopTab(QuestSectionViewModel.SectionId);
+
     private static readonly string MyEquipmentTab = T.WorkshopTab(CharacterWorkshopViewModel.EquipmentGroupId);
     private static readonly string EquipmentManagerTab = T.WorkshopTab(EquipmentSectionViewModel.SectionId);
     private static readonly string CombatSection = T.SettingsSection("combat");
@@ -196,6 +207,162 @@ internal static class GuideCatalogue
                     Note("Modify… and Remove act on the selected event; Disable all events pauses them all")),
             }),
 
+        new GuideDefinition("autotrain", Automation, "Auto-Train",
+            "Plan where your CP goes, and let MudPlay walk to a trainer and train as you level.", new[]
+            {
+                OpenWorkshop(),
+                Step("Plan your CP", null,
+                    Do("Click the Auto-Train tab — CP Allocation", A.CpAllocationShown,
+                        T.WorkshopTab(CharacterWorkshopViewModel.AutoTrainGroupId), T.WorkshopTab(CpAllocationSectionViewModel.SectionId)),
+                    Note("Click Add level for each level you'll train", T.AddLevelButton),
+                    Note("Type each row's STR, INT, WIL, AGL, HEA and CHM points — CP Left counts down as you type"),
+                    Note("Remove row takes the top or bottom row off; Reset clears the plan")),
+                Step("Turn it on", null,
+                    Note("Tick Auto-train (level up at trainers): during a loop or Auto-Lair it walks to a trainer and trains", T.AutoTrainBox),
+                    Note("Auto-train stats (apply CP plan) spends your CP by the plan; Auto-train party trains with your party"),
+                    Note("Train now goes to train at once; Apply this level trains the picked row where you stand", T.TrainNowButton),
+                    Note("Solo, it trains only while a loop or Auto-Lair runs")),
+                OpenSettingsPage("Auto-Trainer", "autotrainer", A.AutoTrainerSectionShown),
+                Step("When and where", null,
+                    Note("Train once this many levels are stacked: wait for that many before the trip"),
+                    Note("Do not train above level: a cap; 0 means none"),
+                    Note("WHICH TRAINER: Closest trainer or Cheapest trainer (lowest markup)"),
+                    Note("WHEN SHORT ON CASH: fetch the fee from your stash rooms, a bank, or keep looping"),
+                    Note("The Trainers tab: untick Use? to skip a trainer")),
+                SaveSettings(),
+            }),
+        new GuideDefinition("autolight", Automation, "Auto-Light",
+            "Keep a light ready for the dark rooms on your route.", new[]
+            {
+                Step("Turn it on", "ViewMenu",
+                    Note("View → Settings… → General", T.SettingsMenu, GeneralSection),
+                    Note("Tick Auto-Light under Auto-Engines base modes", T.AutoLightBox),
+                    Note("While playing, Action → Auto Light turns it on and off")),
+                Step("Pick the light", null,
+                    Do("Click Auto-Light in the list", A.AutoLightSectionShown, T.SettingsSection("autolight")),
+                    Note("Preferred light: Automatic (per route), Only use my room-light spell (no items), or a light to buy", T.PreferredLightBox),
+                    Note("Carry (hours): burn time to keep stocked; 0 buys none"),
+                    Note("Reorder at (min left): restock at a shop when the lit light gets this low; 0 turns it off")),
+                SaveSettings(
+                    Note("Lighting with a spell? Add it in View → Buff Watchdog, cast on yourself, with Only when the room is dark ticked")),
+            }),
+        new GuideDefinition("health", Automation, "Resting, healing and running",
+            "When to rest, when to heal, and when to run or hang up.", new[]
+            {
+                Step("Turn it on", "ViewMenu",
+                    Note("View → Settings… → General", T.SettingsMenu, GeneralSection),
+                    Note("Tick Auto-Heal and Auto-Rest", T.AutoHealBox, T.AutoRestBox),
+                    Note("While playing, Action → Auto Rest / Heal turns both on and off")),
+                Step("Set the thresholds", null,
+                    Do("Click Health in the list", A.HealthSectionShown, T.SettingsSection("health")),
+                    Note("Percentage or Value: whether the numbers are a share of your maximum or points"),
+                    Note("Rest if below: rest after a fight at or below this; Rest max: stand up again at this"),
+                    Note("Heal (rest): cast your Minor heal below this while resting or idle"),
+                    Note("The Mana / Kai group has the same for your mana")),
+                Step("Running and hanging up", null,
+                    Note("Run if below: run during a walk, loop or Auto-Lair when HP drops this low; 0 turns it off"),
+                    Note("Hang up if below: the last resort, with a hostile in the room"),
+                    Note("Go backwards if running and Break combat before running are on Settings → Combat"),
+                    Note("Heals need their spells set on Settings → Spells + Ailments")),
+                SaveSettings(),
+            }),
+        new GuideDefinition("cash", Automation, "Coins, banking and items",
+            "Pick up coins and items, bank your wealth, and sell or stash loot.", new[]
+            {
+                Step("Turn it on", "ViewMenu",
+                    Note("View → Settings… → General", T.SettingsMenu, GeneralSection),
+                    Note("Tick Auto-Get Items and Auto-Get Cash", T.AutoGetItemsBox, T.AutoGetCashBox)),
+                Step("Coins and the bank", null,
+                    Do("Click Cash + Items in the list", A.CashSectionShown, T.SettingsSection("cash")),
+                    Note("Per-currency policy: Collect, Ignore or Discard each coin"),
+                    Note("Auto-deposit if wealth exceeds / if coins exceed: a bank trip once either is crossed; 0 is off"),
+                    Note("Bank: where deposits go — nothing is deposited until it's set", T.BankBox),
+                    Note("Minimum cash to keep on hand: what stays in your pocket after a deposit")),
+                SaveSettings(),
+                Step("Each item's rules", null,
+                    Note("Game Data → Open Browser… → Items, then double-click an item"),
+                    Note("Auto-collect picks it up on walks and loops; Max to get caps how many"),
+                    Note("Auto-sell sells it at a shop that buys it; Auto-stash hides it in a stash room; Auto-discard drops it"),
+                    Note("Stash rooms: right-click a room on the Navigation map → Toggle: Stash room")),
+            }),
+        new GuideDefinition("party", Automation, "Party play",
+            "Your rank, healing the party, and waiting for members.", new[]
+            {
+                OpenSettingsPage("Party", "party", A.PartySectionShown),
+                Step("Your place and healing", null,
+                    Note("Rank: Front, Mid or Back — sent when you join as a follower"),
+                    Note("Party healing: a Minor and a Major heal, single-target and Party (AOE), each with the HP % it casts below"),
+                    Note("Use party healing spells when … or more members meet threshold: when to switch to the AOE heal")),
+                Step("Waiting and leading", null,
+                    Note("Wait if members are below: hold the party's movement while anyone's HP is this low; 0 turns it off"),
+                    Note("If leading, wait only (s): how long any party wait lasts"),
+                    Note("Options: Ignore @wait when leading, Use @panic while leading, Ignore @panics, Re-invite lost party members"),
+                    Note("Party buffs go in View → Buff Watchdog")),
+                SaveSettings(),
+            }),
+        new GuideDefinition("spells", Automation, "Heal and cure spells",
+            "The spells MudPlay heals and cures you with.", new[]
+            {
+                OpenSettingsPage("Spells + Ailments", "spells", A.SpellsSectionShown),
+                Step("Healing", null,
+                    Note("Minor heal and Major heal: your self-heals; Emergency heal: the last-resort save"),
+                    Note("HP Regen: a heal-over-time cast first"),
+                    Note("A spell box is outlined red when your character doesn't know the spell")),
+                Step("Cures", null,
+                    Note("Cure Holds, Cure poison, Cure disease, Cure blindness: you first, then party members"),
+                    Note("Cure after combat waits for the fight to end"),
+                    Note("Ignore poison / blindness / confusion / diseased: no @wait or announcement for it")),
+                SaveSettings(
+                    Note("Attack spells are on Settings → Combat (Spell combat); buffs in View → Buff Watchdog")),
+            }),
+        new GuideDefinition("teleports", Navigation, "Teleports on automatic walks",
+            "Choose which teleports bank, sell, training and other automatic trips may use.", new[]
+            {
+                OpenSettingsPage("Teleports", "teleports", A.TeleportsSectionShown),
+                Step("Allow teleports", null,
+                    Note("Each line is a teleport from your game data; ⇄ marks one that runs both ways"),
+                    Note("Tick the ones automatic walks may use — none are, until you tick them"),
+                    Note("Filter narrows the list; Allow all and Allow none tick or clear what it shows"),
+                    Note("Walks you start yourself aren't limited by this list")),
+                SaveSettings(),
+            }),
+        new GuideDefinition("roomspells", Navigation, "Rooms that hurt",
+            "Room spells that damage you, and whether they stop you resting there.", new[]
+            {
+                OpenSettingsPage("Room Spell Config", MudPlay.ViewModels.Settings.PeriodicDamageRoomSpellsSectionViewModel.SectionId, A.RoomSpellsSectionShown),
+                Step("Set them up", null,
+                    Note("Wear the item that negates a room's spell before stepping in: on by default"),
+                    Note("BARS RESTING ticked: no rest or meditate starts in a room with that spell; MudPlay rests next door"),
+                    Note("Click a spell to list its rooms below; a room link shows it on the map"),
+                    Note("Reset to defaults puts the ticks back")),
+                SaveSettings(),
+            }),
+        new GuideDefinition("sounds", Settings, "Sounds",
+            "Play a sound when something happens.", new[]
+            {
+                OpenSettingsPage("Sounds", "sounds", A.SoundsSectionShown),
+                Step("Pick the sounds", null,
+                    Note("Sounds enabled and Master volume act on every sound"),
+                    Note("Tick a moment to give it a sound — none is ticked to start"),
+                    Note("Choose a built-in tone or Custom file… (Browse… picks the file), and set its own volume"),
+                    Note("▶ plays it as set")),
+                SaveSettings(),
+            }),
+        new GuideDefinition("pvp", Automation, "PvP",
+            "What to do when an enemy player shows up or a player attacks you.", new[]
+            {
+                Step("Turn PvP on for the realm", "ViewMenu",
+                    Note("View → Settings… → BBS + Status Bar", T.SettingsMenu, T.SettingsSection("bbs")),
+                    Note("Tick PvP is enabled on this realm — until then nothing on the PvP tab is acted on", T.PvpEnabledBox)),
+                Step("Choose the response", null,
+                    Do("Click PvP in the list", A.PvpSectionShown, T.SettingsSection("pvp")),
+                    Note("ACTION: Hang up immediately, Flee then hang up, Flee (come back later), Attack, or Chase and attack"),
+                    Note("FLEEING: Flee to a GOTO favourite, or No. of rooms to flee back along your route"),
+                    Note("Notify gang members, Re-connect after PvP, and PVP SPELLS are below")),
+                SaveSettings(
+                    Note("Mark players as Enemy in View → Players")),
+            }),
+
         // ----- Character & game data ------------------------------------
         new GuideDefinition("monsterintel", Character, "Monster Intel",
             "Check whether you can safely fight a monster right now.", new[]
@@ -340,6 +507,94 @@ internal static class GuideCatalogue
                     Note("It missed or didn't kill? Your next attack puts the Default set's weapon back in your hand first"),
                     Note("Armour the Backstab set covers stays on while Do BS attacks is ticked"),
                     Note("Rather leave than fight after a failed stab? Tick Run if BS fails in Settings → Combat", T.RunIfBsFailsBox)),
+            }),
+
+        new GuideDefinition("questrun", Character, "Run a quest automatically",
+            "Preview what a run of a quest would do, then start it.", new[]
+            {
+                OpenWorkshop(),
+                Step("Pick a quest", null,
+                    Do("Click the Quest Status tab", A.QuestStatusShown, QuestStatusTab),
+                    Note("Available lists what you can take on now"),
+                    Note("Pick the alignment paths you're on with the Good / Neutral / Evil path chips"),
+                    Note("Click a quest's card to see it in full on the right")),
+                Step("Preview the run", null,
+                    Do("Click Auto-run… on the quest", A.QuestPreviewed, T.QuestAutoRunButton),
+                    Note("The strip above lists what it hands in, where it will pause, and its next actions"),
+                    Note("A step with more than one way: tick the way to take, or it pauses there and asks")),
+                Step("Run it", null,
+                    Do("Click Start", A.QuestRunStarted, T.QuestRunStartButton),
+                    Note("Current action shows what it's doing; Pause, Resume and Stop control it"),
+                    Note("Kill steps need Auto-Combat on; it won't start while a loop, Auto-Lair or walk runs")),
+            }),
+        new GuideDefinition("tasks", Character, "Daily and weekly tasks",
+            "Anomaly's repeatable tasks: find one and let MudPlay do it.", new[]
+            {
+                OpenWorkshop(),
+                Step("Find a task", null,
+                    Do("Click the Quest Status tab", A.QuestStatusShown, QuestStatusTab),
+                    Note("Click the Daily or Weekly chip — they show on Anomaly's game data only"),
+                    Note("A ✕ task has no slot left until the reset: you can read it, not run it"),
+                    Note("All givers lists every giver's tasks, not only your level's")),
+                Step("Run it", null,
+                    Do("Click Auto-run on the task", A.TaskRunStarted, T.TaskAutoRunButton),
+                    Note("It walks to the giver, takes the task, does its goals in order and turns it in"),
+                    Note("⌖ walks you to the giver yourself")),
+            }),
+        new GuideDefinition("bosses", Character, "Boss timers",
+            "Time boss kills so you know when each is back.", new[]
+            {
+                OpenWorkshop(),
+                Step("Open Bosses", null,
+                    Do("Click Record Keeping, then Bosses", A.BossesShown, RecordKeepingTab, T.WorkshopTab(BossesSectionViewModel.SectionId))),
+                Step("Time a kill", null,
+                    Do("Click Now on a boss you just killed (Mark sets another time)", A.BossTimerMarked, T.BossNowButton, T.BossMarkButton),
+                    Note("The 100% column counts down to its return; the early columns show when it may be back sooner")),
+                Step("Each boss's settings", null,
+                    Note("Stop before halts automation one room short of the boss"),
+                    Note("Grab All picks up its whole drop table when it dies")),
+                Step("Share and manage", null,
+                    Note("Sync Timers… asks other players' clients for their timers — they must allow @timer", T.SyncTimersButton),
+                    Note("Manage Bosses… adds, edits and removes bosses", T.ManageBossesButton)),
+            }),
+        new GuideDefinition("deathrecovery", Character, "Getting your deathpile back",
+            "Recover the items you dropped when you died.", new[]
+            {
+                OpenWorkshop(),
+                Step("Set it up", null,
+                    Do("Click the Death Recovery tab", A.DeathRecoveryShown, T.WorkshopTab(DeathSectionViewModel.SectionId)),
+                    Note("Tick Auto-Recover Deathpiles to pick your pile up when you're back in the room", T.AutoRecoverBox),
+                    Note("Auto-Equip After Recovery wears your gear again as it comes back")),
+                Step("Recover a death", null,
+                    Note("Click a death in the list"),
+                    Note("Recover Now walks to the room and picks the pile up", T.RecoverNowButton),
+                    Note("How did I Die? replays what happened; Mark Recovered for one you got back yourself")),
+            }),
+        new GuideDefinition("chestoffload", Character, "Selling a boss chest",
+            "Open a chest you carry and sell just what came out of it.", new[]
+            {
+                OpenWorkshop(),
+                Step("Open the chest", null,
+                    Do("Click Record Keeping, then Chest Offload", A.ChestOffloadShown, RecordKeepingTab, T.WorkshopTab(ChestOffloadViewModel.SectionId)),
+                    Note("Under Containers you're holding, click the container to open it — Auto-All must be on"),
+                    Note("The list shows only what that open added, grouped into the fewest shops")),
+                Step("Sell it", null,
+                    Note("Sell Tour walks to each shop and sells", T.SellTourButton),
+                    Note("Or per shop: Sell All or Drop All; per item: Sell, Drop, or ⇄ another shop")),
+            }),
+        new GuideDefinition("roomba", Character, "Roomba: sort a gang house",
+            "Keep each kind of item in its own gang-house room.", new[]
+            {
+                OpenWorkshop(),
+                Step("Mark the rooms", null,
+                    Do("Click Record Keeping, then Roomba", A.RoombaShown, RecordKeepingTab, T.WorkshopTab(GhManagementSectionViewModel.SectionId)),
+                    Note("Right-click a map room → Toggle: Roomba Room, or type its map/room and click Add Room", T.RoombaAddRoomButton),
+                    Note("Give each room its sort rules"),
+                    Note("Tick Actively Manage on at least two rooms")),
+                Step("Sort", null,
+                    Note("Start Sweep visits the rooms and moves misplaced items", T.RoombaStartSweepButton),
+                    Note("Start Inventory only scans and logs"),
+                    Note("Roomba Log shows the whole run; Stop and Resume control it")),
             }),
 
         // ----- Settings & help --------------------------------------------

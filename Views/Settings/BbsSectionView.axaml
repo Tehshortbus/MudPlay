@@ -430,7 +430,7 @@
                                  one another on a realm, so the user tells us. -->
                             <CheckBox IsChecked="{Binding PvpEnabled, Mode=TwoWay}"
                                       Margin="0,6,0,0"
-                                      Content="PvP is enabled on this realm"
+                                      gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PvpEnabledBox}" Content="PvP is enabled on this realm"
                                       ToolTip.Tip="Tick this when players can attack one another on this realm. The PvP settings, and the care taken not to hit other players with room attacks, only apply on a realm where it is ticked."/>
 
                             <!-- What the board takes for a hang-up in a fight. The board

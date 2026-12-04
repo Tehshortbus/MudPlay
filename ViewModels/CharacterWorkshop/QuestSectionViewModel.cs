@@ -75,7 +75,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // seen done stays ticked while this character is loaded and the flag hasn't fallen back.
     private readonly Dictionary<(int Flag, int Step), (int Stage, HashSet<int> Lines)> _waySeen = new();
 
-    public override string Id => "queststatus";
+    public const string SectionId = "queststatus";
+    public override string Id => SectionId;
     public override string Title => "Quest Status";
 
     // The list beside the detail pane needs more room than the window's usual size
@@ -238,6 +239,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     private async Task PreviewRunAsync(QuestCardViewModel? card)
     {
         if (card is null || RunPanel is null) return;
+        Guides.GuideActions.Report(Guides.GuideActions.QuestPreviewed);
         await RunPanel.PreviewAsync(card.Flag, card.Step, card.Title, () => GuideStage(card));
     }
 

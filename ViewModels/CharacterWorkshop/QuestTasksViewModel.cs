@@ -186,7 +186,12 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
 
     private void StartRun(QuestTask task)
     {
-        if (_runner?.Start(task) is not { } refused) return;
+        if (_runner is null) return;
+        if (_runner.Start(task) is not { } refused)
+        {
+            Guides.GuideActions.Report(Guides.GuideActions.TaskRunStarted);
+            return;
+        }
         _refusal = (task, refused);
         ShowRun();
     }

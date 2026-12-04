@@ -166,6 +166,7 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
             if (!evilAgreed) return;
         }
         await _runner.StartAsync(preview.Flag, preview.Step, PickedChoices(), evilAgreed, _guideStage());
+        if (Active) Guides.GuideActions.Report(Guides.GuideActions.QuestRunStarted);
     }
 
     [RelayCommand(CanExecute = nameof(CanPause))]

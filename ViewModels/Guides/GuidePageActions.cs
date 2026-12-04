@@ -28,6 +28,12 @@ public static class GuidePageActions
     {
         ItemFinderViewModel.SectionId => GuideActions.ItemFinderShown,
         EquipmentSectionViewModel.SectionId => GuideActions.EquipmentManagerShown,
+        CpAllocationSectionViewModel.SectionId => GuideActions.CpAllocationShown,
+        QuestSectionViewModel.SectionId => GuideActions.QuestStatusShown,
+        BossesSectionViewModel.SectionId => GuideActions.BossesShown,
+        DeathSectionViewModel.SectionId => GuideActions.DeathRecoveryShown,
+        ChestOffloadViewModel.SectionId => GuideActions.ChestOffloadShown,
+        GhManagementSectionViewModel.SectionId => GuideActions.RoombaShown,
         _ => null,
     };
 }

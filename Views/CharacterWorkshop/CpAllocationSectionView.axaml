@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -15,12 +17,12 @@
              when its CP lines up. "Can train now" lights when this level has an
              affordable raise. -->
         <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center">
-            <Button Content="Add level" Margin="0,0,6,6" Command="{Binding AddLevelCommand}"/>
+            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AddLevelButton}" Content="Add level" Margin="0,0,6,6" Command="{Binding AddLevelCommand}"/>
             <Button Content="Remove row" Margin="0,0,6,6" Command="{Binding RemoveRowCommand}"
                     ToolTip.Tip="Remove the selected row — only the top or bottom row of the plan."/>
             <Button Content="Reset" Margin="0,0,18,6" Command="{Binding ResetCommand}"
                     ToolTip.Tip="Clear the plan. Changes save automatically as you edit."/>
-            <Button Content="Train now" Margin="0,0,6,6" Command="{Binding TrainNowCommand}"
+            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TrainNowButton}" Content="Train now" Margin="0,0,6,6" Command="{Binding TrainNowCommand}"
                     IsVisible="{Binding HasCharacter}"
                     ToolTip.Tip="Walk to the nearest allowed, level-appropriate trainer and train, applying the plan."/>
             <Button Content="Buy spells" Margin="0,0,6,6" Command="{Binding BuySpellsNowCommand}"
@@ -41,7 +43,7 @@
              options that shape how they run. -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="18" Margin="0,0,0,8"
                     IsVisible="{Binding HasCharacter}">
-            <CheckBox Content="Auto-train (level up at trainers)" IsChecked="{Binding AutoTrainOn, Mode=TwoWay}"
+            <CheckBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AutoTrainBox}" Content="Auto-train (level up at trainers)" IsChecked="{Binding AutoTrainOn, Mode=TwoWay}"
                       ToolTip.Tip="Level up at trainers automatically.&#10;&#10;Solo: while a loop or Auto-Lair runs, once your banked exp meets your Settings → Auto-Trainer thresholds it pauses, collects the fee from your stash or bank if you're short, walks to the trainer(s), trains, and resumes.&#10;&#10;Party leader: only with Auto-train party on and nobody else in the party using it (MudPlay with the box on) — then it's your solo trip, the members follow, and they're re-invited after (your train disbands the party). Otherwise it does nothing in a party.&#10;&#10;Party member: does nothing — a train would drop you from the party. Use Auto-train party."/>
             <CheckBox Content="Auto-train stats (apply CP plan)" IsChecked="{Binding AutoTrainStatsOn, Mode=TwoWay}"
                       ToolTip.Tip="Spend CP by your saved plan whenever you train. Needs a saved CP plan.&#10;&#10;Solo: after an Auto-train trip, Train Now or a remote @train, applies the plan for the level you reached — and whenever you open `train stats` yourself.&#10;&#10;Party leader: applies your plan when you train at the party trip's last stop.&#10;&#10;Party member: applies your plan when you train on the leader's order.&#10;&#10;Off: levels are gained but the points are left for you to spend."/>

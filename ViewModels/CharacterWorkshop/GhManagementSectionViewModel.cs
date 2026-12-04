@@ -35,7 +35,8 @@ public sealed partial class GhManagementSectionViewModel : WorkshopSectionViewMo
     // Re-entry guard for the Actively-Manage sibling sync below.
     private bool _syncingManage;
 
-    public override string Id => "ghmanagement";
+    public const string SectionId = "ghmanagement";
+    public override string Id => SectionId;
     public override string Title => "Roomba";
     public override Control View => _view ??= new GhManagementSectionView { DataContext = this };
 

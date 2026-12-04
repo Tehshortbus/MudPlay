@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
              xmlns:vmroot="using:MudPlay.ViewModels"
              xmlns:profile="using:MudPlay.Models.Profile"
@@ -35,7 +37,7 @@
 
         <!-- Header: recovery toggles (current lives live on the Character Info tab). -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-            <CheckBox Content="Auto-Recover Deathpiles"
+            <CheckBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AutoRecoverBox}" Content="Auto-Recover Deathpiles"
                       IsChecked="{Binding AutoRecover, Mode=TwoWay}"
                       ToolTip.Tip="On re-entering a room holding your deathpile, grab the recorded pile items (ignoring per-item auto-get policy)."/>
             <CheckBox Content="Auto-Equip After Recovery"
@@ -49,7 +51,7 @@
             <Button Content="How did I Die?" Margin="0,0,6,6"
                     Command="{Binding HowDidIDieCommand}"
                     ToolTip.Tip="Replay the last ~200 lines of backscroll captured at the moment of this death — so you can see how you died even after the live scrollback has buffered out."/>
-            <Button Content="Recover Now" Margin="0,0,6,6"
+            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.RecoverNowButton}" Content="Recover Now" Margin="0,0,6,6"
                     Command="{Binding RecoverNowCommand}"
                     ToolTip.Tip="Recover this deathpile: grab the recorded items in place if you're standing in the death room, otherwise walk there first and grab on arrival."/>
             <Button Content="Mark Recovered" Margin="0,0,6,6"

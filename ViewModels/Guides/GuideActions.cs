@@ -66,6 +66,16 @@ public static class GuideActions
     public const string PlayerPermissionsSaved = "PlayerPermissionsSaved";
     public const string BuffWatchdogOpened = "BuffWatchdogOpened";
     public const string BuffAdded = "BuffAdded";
+    public const string CpAllocationShown = "CpAllocationShown";
+    public const string QuestStatusShown = "QuestStatusShown";
+    public const string QuestPreviewed = "QuestPreviewed";
+    public const string QuestRunStarted = "QuestRunStarted";
+    public const string TaskRunStarted = "TaskRunStarted";
+    public const string BossesShown = "BossesShown";
+    public const string BossTimerMarked = "BossTimerMarked";
+    public const string DeathRecoveryShown = "DeathRecoveryShown";
+    public const string ChestOffloadShown = "ChestOffloadShown";
+    public const string RoombaShown = "RoombaShown";
 
     // ----- Settings + diagnostics ----------------------------------------
     public const string SettingsOpened = "SettingsOpened";
@@ -73,5 +83,15 @@ public static class GuideActions
     public const string SettingsSectionPicked = "SettingsSectionPicked";
     public const string SettingsApplied = "SettingsApplied";
     public const string CombatSectionShown = "CombatSectionShown";
+    public const string AutoLightSectionShown = "AutoLightSectionShown";
+    public const string AutoTrainerSectionShown = "AutoTrainerSectionShown";
+    public const string HealthSectionShown = "HealthSectionShown";
+    public const string CashSectionShown = "CashSectionShown";
+    public const string PartySectionShown = "PartySectionShown";
+    public const string TeleportsSectionShown = "TeleportsSectionShown";
+    public const string SpellsSectionShown = "SpellsSectionShown";
+    public const string RoomSpellsSectionShown = "RoomSpellsSectionShown";
+    public const string SoundsSectionShown = "SoundsSectionShown";
+    public const string PvpSectionShown = "PvpSectionShown";
     public const string BugReportWritten = "BugReportWritten";
 }

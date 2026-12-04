@@ -235,7 +235,12 @@ public sealed partial class BossRowViewModel : ObservableObject
     private void Mark() => _onMarkRequested(this);
 
     [RelayCommand]
-    private void ResetTimer() { _timers.MarkKilled(Name.Trim().ToLowerInvariant(), DateTimeOffset.Now); RefreshStatus(); }
+    private void ResetTimer()
+    {
+        _timers.MarkKilled(Name.Trim().ToLowerInvariant(), DateTimeOffset.Now);
+        RefreshStatus();
+        Guides.GuideActions.Report(Guides.GuideActions.BossTimerMarked);
+    }
 
     [RelayCommand]
     private void ClearTimer() { _timers.Reset(Name.Trim().ToLowerInvariant()); RefreshStatus(); }
