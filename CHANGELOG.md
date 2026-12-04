@@ -1,5 +1,9 @@
 # Version history
 
+## 3.220.1
+
+- A daily's kill loop runs through the monster's real lairs, not every room it roams (Vermin Control's sewer lap)
+
 ## 3.220.0
 
 - Auto-run takes only the ways a quest's stage has opened: Sunstone walks back to Meia, not into the spoken passage
