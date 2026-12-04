@@ -16,6 +16,7 @@ using MudPlay.Models.Profile;
 using MudPlay.Services;
 using MudPlay.ViewModels.GameData;
 using MudPlay.Views.CharacterWorkshop;
+using MudPlay.Game.Quests.Tasks;
 
 namespace MudPlay.ViewModels.CharacterWorkshop;
 
@@ -98,7 +99,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // Live name filter for the quest list (the search box left of "Edit Quests…").
     [ObservableProperty] private string _questSearchText = string.Empty;
 
-    partial void OnQuestSearchTextChanged(string value) => ApplyQuestFilter();
+    partial void OnQuestSearchTextChanged(string value)
+    {
+        ApplyQuestFilter();
+        Tasks?.Search(value);
+    }
 
     // Top-of-tab toggle: announce "[<quest> Quest is Now Available]" to the terminal as
     // training crosses a quest's min level, plus a full dump of what's available at login.
@@ -131,7 +136,9 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     }
 
     // False when no visible quest resolves (no set / no character) — drives the empty-state hint.
-    [ObservableProperty] private bool _hasQuests;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsList), nameof(HasNoQuestMatches))]
+    private bool _hasQuests;
 
     // The automatic-run strip; null when the client has no quest runner to drive
     // (a view-model built without the app's services).
@@ -140,7 +147,10 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     // True when quests exist but the current name filter matches none — drives a
     // "no matches" hint distinct from the "load a character" empty state.
-    public bool HasNoQuestMatches => HasQuests && Quests.Count == 0;
+    public bool HasNoQuestMatches => HasQuests && !IsTaskShelf && Quests.Count == 0;
+
+    // The list and the detail pane: quests, or under the Daily / Weekly chips the tasks.
+    public bool ShowsList => HasQuests || IsTaskShelf;
 
     public QuestSectionViewModel(PlayerStats stats, GameDataCache gameData,
                                  ProfileService profile, QuestStore quests, QuestBonusState bonusState,
@@ -179,6 +189,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         if (AppServices.CurrentOrNull?.QuestTasks is { } tasks)
         {
             Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule, AppServices.CurrentOrNull?.QuestTaskRun);
+            Tasks.PropertyChanged += OnTasksChanged;
             tasks.Refresh("Quest Status opened");
         }
     }
@@ -446,23 +457,83 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     partial void OnShelfFilterChanged(QuestShelf? value) => ApplyQuestFilter();
 
-    public bool IsAllShelves => ShelfFilter is null;
-    public bool IsAvailableShelf => ShelfFilter == QuestShelf.Available;
-    public bool IsNotYetShelf => ShelfFilter == QuestShelf.NotYet;
-    public bool IsLockedOutShelf => ShelfFilter == QuestShelf.LockedOut;
-    public bool IsDoneShelf => ShelfFilter == QuestShelf.Done;
+    public bool IsAllShelves => !IsTaskShelf && ShelfFilter is null;
+    public bool IsAvailableShelf => !IsTaskShelf && ShelfFilter == QuestShelf.Available;
+    public bool IsNotYetShelf => !IsTaskShelf && ShelfFilter == QuestShelf.NotYet;
+    public bool IsLockedOutShelf => !IsTaskShelf && ShelfFilter == QuestShelf.LockedOut;
+    public bool IsDoneShelf => !IsTaskShelf && ShelfFilter == QuestShelf.Done;
 
-    // A shelf chip: "All" lists every shelf, a shelf's name lists that shelf alone.
+    // Anomaly's daily and weekly tasks list under chips of their own, beside the shelves.
+    public bool IsDailyShelf => Tasks?.Kind == QuestTaskKind.Daily;
+    public bool IsWeeklyShelf => Tasks?.Kind == QuestTaskKind.Weekly;
+    public bool IsTaskShelf => Tasks?.Kind is not null;
+    public bool IsQuestShelf => !IsTaskShelf;
+
+    // A shelf chip: "All" lists every shelf, a shelf's name lists that shelf alone, and
+    // "Daily" / "Weekly" list the tasks of that kind.
     [RelayCommand]
-    private void ShowShelf(string? shelf) =>
-        ShelfFilter = Enum.TryParse(shelf, out QuestShelf picked) ? picked : null;
+    private void ShowShelf(string? shelf)
+    {
+        if (Tasks is { } tasks)
+            tasks.Kind = shelf switch
+            {
+                "Daily" => QuestTaskKind.Daily,
+                "Weekly" => QuestTaskKind.Weekly,
+                _ => null,
+            };
+        if (!IsTaskShelf) ShelfFilter = Enum.TryParse(shelf, out QuestShelf picked) ? picked : null;
+        OnPropertyChanged(nameof(IsAllShelves));
+        OnPropertyChanged(nameof(IsAvailableShelf));
+        OnPropertyChanged(nameof(IsNotYetShelf));
+        OnPropertyChanged(nameof(IsLockedOutShelf));
+        OnPropertyChanged(nameof(IsDoneShelf));
+        OnPropertyChanged(nameof(IsDailyShelf));
+        OnPropertyChanged(nameof(IsWeeklyShelf));
+        OnPropertyChanged(nameof(IsTaskShelf));
+        OnPropertyChanged(nameof(IsQuestShelf));
+        OnPropertyChanged(nameof(ShowsList));
+        OnPropertyChanged(nameof(HasNoQuestMatches));
+        OnPropertyChanged(nameof(ShowsQuestDetail));
+        OnPropertyChanged(nameof(ShowsTaskDetail));
+    }
 
     // The quest the detail pane shows.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsQuestDetail))]
     private QuestCardViewModel? _selectedQuest;
 
     public bool HasSelection => SelectedQuest is not null;
+
+    // The detail pane shows the picked quest, or under the Daily / Weekly chips the
+    // picked task.
+    public bool ShowsQuestDetail => IsQuestShelf && HasSelection;
+    public bool ShowsTaskDetail => IsTaskShelf && Tasks?.HasSelection == true;
+
+    // A task run takes the Automatic quest strip while it holds the character, or shows
+    // how it ended until a quest run starts.
+    public bool ShowsTaskRun => Tasks?.HasRun == true;
+    public bool TaskRunHolds => Tasks?.RunActive == true;
+    public bool TaskRunPaused => Tasks?.RunPaused == true;
+
+    private void OnTasksChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(QuestTasksViewModel.Selected):
+            case nameof(QuestTasksViewModel.HasSelection):
+                OnPropertyChanged(nameof(ShowsTaskDetail));
+                break;
+            case nameof(QuestTasksViewModel.HasRun):
+                OnPropertyChanged(nameof(ShowsTaskRun));
+                break;
+            case nameof(QuestTasksViewModel.RunActive):
+                OnPropertyChanged(nameof(TaskRunHolds));
+                break;
+            case nameof(QuestTasksViewModel.RunPaused):
+                OnPropertyChanged(nameof(TaskRunPaused));
+                break;
+        }
+    }
 
     partial void OnSelectedQuestChanged(QuestCardViewModel? oldValue, QuestCardViewModel? newValue)
     {
@@ -1039,7 +1110,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // would open a second.
         _openFlagSteps?.CloseCommand.Execute(null);
         RunPanel?.Dispose();
-        Tasks?.Dispose();
+        if (Tasks is not null)
+        {
+            Tasks.PropertyChanged -= OnTasksChanged;
+            Tasks.Dispose();
+        }
         _stats.PropertyChanged -= OnStatsChanged;
         _profile.ProfileLoaded -= OnProfileLoaded;
         _gameData.ActiveSetChanged -= OnActiveSetChanged;

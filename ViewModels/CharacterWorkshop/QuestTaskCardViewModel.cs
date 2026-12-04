@@ -1,0 +1,124 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MudPlay.Game.Map;
+using MudPlay.Game.Quests.Tasks;
+using MudPlay.Models.Profile;
+
+namespace MudPlay.ViewModels.CharacterWorkshop;
+
+// One daily or weekly task in Quest Status, shown as a quest is: a card in the list
+// under the Daily or Weekly chip, and in full in the detail pane. Where it stands for
+// this character comes from the server's ledger (done since the reset, given up, under
+// way with its counts, or open). Run is its Auto-run, null while one can't be offered
+// (no runner, or a run under way); Walk takes the character to its giver.
+public sealed partial class QuestTaskCardViewModel : ObservableObject
+{
+    public QuestTaskCardViewModel(QuestTask task, QuestTaskGiver giver, bool yourBand, QuestTaskLedger? ledger,
+        IRelayCommand? run, IRelayCommand? walk)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(giver);
+        Task = task;
+        IsYourBand = yourBand;
+        RunCommand = run;
+        WalkCommand = walk;
+        Room = giver.Room ?? task.TurnIn;
+        Levels = task.LevelTo >= 9999
+            ? string.Create(CultureInfo.InvariantCulture, $"levels {task.LevelFrom}+")
+            : string.Create(CultureInfo.InvariantCulture, $"levels {task.LevelFrom}–{task.LevelTo}");
+
+        bool daily = task.Kind == QuestTaskKind.Daily;
+        QuestTaskProgress? active = daily ? ledger?.Daily : ledger?.Weekly;
+        IsUnderWay = active is not null && active.Name.Equals(task.Name, StringComparison.OrdinalIgnoreCase)
+                     && active.Giver.Equals(task.Giver, StringComparison.OrdinalIgnoreCase);
+        IsDone = daily
+            ? ledger?.DoneToday.Contains(task.Name, StringComparer.OrdinalIgnoreCase) == true
+            : string.Equals(ledger?.WeeklyDone, task.Name, StringComparison.OrdinalIgnoreCase);
+        IsGivenUp = daily
+            ? ledger?.AbandonedToday.Contains(task.Name, StringComparer.OrdinalIgnoreCase) == true
+            : string.Equals(ledger?.WeeklyAbandoned, task.Name, StringComparison.OrdinalIgnoreCase);
+        // A daily may be taken again the same day (user, 2026-12-04): under way wins.
+        Status = IsUnderWay ? "Under way"
+            : IsDone ? (daily ? "Done today" : "Done this week")
+            : IsGivenUp ? (daily ? "Given up today" : "Given up this week")
+            : yourBand ? "Open" : "Other level";
+
+        List<QuestTaskGoalRow> goals = new();
+        int done = 0, wanted = 0;
+        foreach (QuestTaskGoalNote note in task.Goals)
+        {
+            QuestTaskGoal? counted = IsUnderWay
+                ? active!.Goals.FirstOrDefault(g => g.Label.Equals(note.Label, StringComparison.OrdinalIgnoreCase))
+                : null;
+            int have = counted?.Done ?? 0, want = counted?.Wanted ?? note.Count;
+            done += Math.Min(have, want);
+            wanted += want;
+            goals.Add(new QuestTaskGoalRow(note.Label,
+                counted is not null
+                    ? string.Create(CultureInfo.InvariantCulture, $"{have} of {want}")
+                    : note.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{note.Count}") : string.Empty,
+                note.How, counted is not null && have >= want));
+        }
+        Goals = goals;
+        ProgressFraction = wanted == 0 ? 0 : (double)done / wanted;
+        ProgressText = string.Create(CultureInfo.InvariantCulture, $"{done}/{wanted}");
+        NextGoalText = goals.FirstOrDefault(g => !g.IsDone) is { } next
+            ? (next.CountText.Length > 0 && IsUnderWay ? $"{next.Label}: {next.CountText}" : next.Label)
+            : string.Empty;
+    }
+
+    public QuestTask Task { get; }
+
+    public string Name => Task.Name;
+
+    // Its number in the giver's list, the one `accept` takes.
+    public int Number => Task.Number;
+
+    public string KindText => Task.Kind == QuestTaskKind.Daily ? "Daily" : "Weekly";
+
+    public string Giver => Task.Giver;
+
+    public string Levels { get; }
+
+    public bool IsYourBand { get; }
+
+    public string Reward => Task.Reward;
+
+    public bool HasReward => Reward.Length > 0;
+
+    public string Status { get; }
+
+    public bool IsUnderWay { get; }
+
+    public bool IsDone { get; }
+
+    public bool IsGivenUp { get; }
+
+    public bool IsOpen => !IsUnderWay && !IsDone && !IsGivenUp;
+
+    public IReadOnlyList<QuestTaskGoalRow> Goals { get; }
+
+    // How far the goals are counted, while under way.
+    public double ProgressFraction { get; }
+
+    public string ProgressText { get; }
+
+    public string NextGoalText { get; }
+
+    public bool HasNextGoal => NextGoalText.Length > 0;
+
+    public RoomKey? Room { get; }
+
+    public string RoomText => Room is { } r ? $"{r.Map}/{r.Room}" : string.Empty;
+
+    public IRelayCommand? WalkCommand { get; }
+
+    public bool CanWalk => Room is not null && WalkCommand is not null;
+
+    public IRelayCommand? RunCommand { get; }
+
+    public bool CanRun => RunCommand is not null;
+
+    [ObservableProperty] private bool _isSelected;
+}

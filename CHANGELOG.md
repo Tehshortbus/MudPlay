@@ -1,5 +1,10 @@
 # Version history
 
+## 3.218.1
+
+- Daily and weekly tasks list under Daily and Weekly chips in Quest Status, with cards and a detail pane like quests
+- The task run shows in the Automatic quest strip; the header tile shows dailies left and the resets
+
 ## 3.218.0
 
 - Manage Bosses has a Find bosses to add button: the game data's boss monsters the list doesn't track (shopkeepers left out), filtered by exp and respawn, to tick and add
