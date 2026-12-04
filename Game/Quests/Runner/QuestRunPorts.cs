@@ -48,6 +48,10 @@ public sealed class QuestRunPorts
     // Steps between two rooms by the rules an automatic walk is planned with (the movement
     // filter and Settings → Teleports). Null with no way as things stand.
     public required Func<RoomKey, RoomKey, int?> Distance { get; init; }
+    // Steps from one room to each of some rooms by the same rules, in one search; a room
+    // with no way to it is left out.
+    public Func<RoomKey, IReadOnlyCollection<RoomKey>, IReadOnlyDictionary<RoomKey, int>> Distances { get; init; } =
+        static (_, _) => new Dictionary<RoomKey, int>();
     // The sys goto a walk from one room to another jumps with when no walking route leads
     // there (the walker's own planner, AutoWalkManager.SysGotoCardPlan): the goto's name
     // and the steps walked on from its landing. Null with no such jump, or no goto power.
@@ -83,8 +87,9 @@ public sealed class QuestRunPorts
     // The copies a gate item is wanted in: one for each member of the party this
     // character leads, 1 alone.
     public Func<int> PartyCopies { get; init; } = static () => 1;
-    // Farms with the loop engine or Auto-Lair (the player's own marks set aside until
-    // StopHunt puts them back): null when it started, else why it didn't.
+    // Farms with the loop engine (a library loop, or one through the hunt's Circuit) or
+    // Auto-Lair (the player's own marks set aside until StopHunt puts them back): null
+    // when it started, else why it didn't.
     public Func<QuestRunHunt, string?> StartHunt { get; init; } = static _ => "this client has no hunting engine";
     public Action<string> StopHunt { get; init; } = static _ => { };
 

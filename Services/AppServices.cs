@@ -5071,6 +5071,10 @@ public sealed partial class AppServices
         FloorCheck.SetAcquisitionGate(Acquisition);
         FloorCheck.SetRoomRedisplay(RoomRedisplay);
         MonsterDeath.MonsterDied += FloorCheck.OnMonsterDied;
+        // A quest run farming kills reads its flag after a death of the monsters it counts.
+        // Here for the reason the floor check is: the roster resync below drops the dead
+        // monster the attribution reads its number from.
+        MonsterDeath.MonsterDied += evt => QuestRun?.OnMonsterKilled(FloorCheckAttribution(evt).Monsters);
         // Ahead of the roster resync, which drops the dead monster this reads its
         // number from. PartyAilment is built further down; a death can't come first.
         MonsterDeath.MonsterDied += ClearAilmentsEndedByDeathSpell;

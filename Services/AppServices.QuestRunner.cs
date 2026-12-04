@@ -56,6 +56,7 @@ public sealed partial class AppServices
             : null,
         CurrentRoom = () => RoomTracker.State.CurrentRoom?.Key,
         Distance = (a, b) => Bfs.DistanceBetween(a, b, Walker.AutomaticWalkFilter()),
+        Distances = QuestRunDistances,
         // The jump a walk takes when no walking route leads there (Walker.WalkTo plans it
         // the same way): Rhudaur's rooms lie behind a key-or-picklocks door, so the walk in
         // is a `sys goto rhudaur` for a character with the goto power.
@@ -166,8 +167,16 @@ public sealed partial class AppServices
             .Where(r => RoomGraph.GetRoom(r) is { HasLair: true })
             .ToHashSet();
         if (lairs.Count == 0 || RoomTracker.State.CurrentRoom?.Key is not { } here) return Array.Empty<RoomKey>();
-        IReadOnlyDictionary<RoomKey, int> steps = Bfs.ComputeDistancesTo(here, lairs, Walker.AutomaticWalkFilter());
+        IReadOnlyDictionary<RoomKey, int> steps = QuestRunDistances(here, lairs);
         return lairs.Where(steps.ContainsKey).OrderBy(r => steps[r]).ToList();
+    }
+
+    // Steps from one room to each of some rooms by an automatic walk's rules, the rooms
+    // with no way to them left out (the search reports the rooms it passed as well).
+    private IReadOnlyDictionary<RoomKey, int> QuestRunDistances(RoomKey from, IReadOnlyCollection<RoomKey> rooms)
+    {
+        IReadOnlyDictionary<RoomKey, int> found = Bfs.ComputeDistancesTo(from, rooms, Walker.AutomaticWalkFilter());
+        return rooms.Where(found.ContainsKey).Distinct().ToDictionary(r => r, r => found[r]);
     }
 
     // The items gating the walk from one room to another, with no free way round them,
@@ -211,15 +220,18 @@ public sealed partial class AppServices
     // aside, put back when it ends; null with no farm.
     private (QuestRunHunt Hunt, IReadOnlyDictionary<RoomKey, int?> Marks, string? MarkedOn)? _questFarm;
 
-    // A library loop goes to the loop engine; lairs to Auto-Lair, over the player's own
-    // marks, which are set aside.
+    // A library loop, or the run's own through a hunt's circuit, goes to the loop engine;
+    // lairs to Auto-Lair, over the player's own marks, which are set aside.
     private string? QuestRunStartHunt(QuestRunHunt hunt)
     {
         if (AutoLair.IsActive) return "Auto-Lair is already running";
-        if (hunt.Loop is { } name)
+        Loop? circuit = hunt.Circuit is { } rooms
+            ? new Loop { Name = hunt.Label, Waypoints = rooms.Select(r => new LoopWaypoint { Room = r.ToString() }).ToList() }
+            : null;
+        if (circuit is not null || hunt.Loop is not null)
         {
-            if (Loops.Loops.FirstOrDefault(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)) is not { } loop)
-                return $"no loop named '{name}' is loaded";
+            if ((circuit ?? Loops.Loops.FirstOrDefault(l => string.Equals(l.Name, hunt.Loop, StringComparison.OrdinalIgnoreCase))) is not { } loop)
+                return $"no loop named '{hunt.Loop}' is loaded";
             if (LoopRunner.RefusalFor(loop) is { } refusal) return refusal;
             string? failure = null;
             void NoteFailure(LoopEvent e)
@@ -247,10 +259,14 @@ public sealed partial class AppServices
     {
         if (_questFarm is not { } held) return;
         _questFarm = null;
-        if (held.Hunt.Loop is not null)
+        if (held.Hunt.Loop is not null || held.Hunt.Circuit is not null)
         {
             LoopRunner.Stop($"quest run: {reason}");
-            Log.Info(QuestRunner.LogCategory, $"Farm on the loop '{held.Hunt.Loop}' over ({reason}).");
+            // As for Auto-Lair below: the farm is the run's, which revalidates first.
+            string farmed = held.Hunt.Loop ?? held.Hunt.Label;
+            if (string.Equals(LoopRunner.PendingReconnectResumeName, farmed, StringComparison.OrdinalIgnoreCase))
+                LoopRunner.ClearPendingReconnectResume();
+            Log.Info(QuestRunner.LogCategory, $"Farm on the loop '{held.Hunt.Loop ?? held.Hunt.Label}' over ({reason}).");
             return;
         }
         AutoLair.Stop($"quest run: {reason}");

@@ -5,6 +5,7 @@
 - Auto-run: a quest's card runs that quest start to finish on Stock, Paradigm and Anomaly, ticking its steps as they're done
 - Each step is checked with the server's flag (`abil`, or `sys god abil` on Stock), or on Stock without sysop powers by the guide and the quest's own replies
 - Items come from the quest itself, the walk's own fetches, or a farm on the item's loop or with Auto-Lair
+- Kill-count quests farm a loop through the 30 nearest rooms their monsters turn up in
 - Start asks before a run attacks a good monster, and puts evil warnings back when it ends
 - A walking route is always offered as a card beside a teleport route, however few rooms the teleport saves
 

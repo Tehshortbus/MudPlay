@@ -120,6 +120,9 @@ namespace MudPlay.Tests;
 // Flag 930, "Serpent Key" (complete at 1): `show key` in the Square takes the black
 // serpent key, which only dark monks drop (20%), in the lairs of the Monk Cells, the Monk
 // Yard and the Bell Tower (and the Inner Cloister, behind the door that key opens).
+// Flag 931, "Wolf Bounty" (complete at 6): `sign bounty` in the Square (to 1), a grey
+// wolf's death for each of 2, 3 and 4 (the wolf turns up in five rooms), a marsh adder's
+// for 5, then `cash bounty` in the Square.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -160,6 +163,8 @@ internal sealed class QuestRunWorld : IDisposable
     public const int PostFlag = 928;
     public const int FangFlag = 929;
     public const int KeyFlag = 930;
+    public const int BountyFlag = 931;
+    public const int GreyWolf = 23;
     public const int Husk = 19;
     public const int Wraith = 20;
     public const int BogMist = 21;
@@ -303,7 +308,9 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 20, "Name": "wraith", "DeathSpell": 0, "DropItem-0": 321, "DropItem%-0": 100, "Summoned By": "Spell #60" },
           { "Number": 21, "Name": "bog mist", "DeathSpell": 61, "Summoned By": "Textblock #7401" },
           { "Number": 22, "Name": "marsh adder", "DeathSpell": 0, "DropItem-0": 324, "DropItem%-0": 5,
-            "Summoned By": "Group(lair): 1/35" } ]
+            "Summoned By": "Group(lair): 1/35" },
+          { "Number": 23, "Name": "grey wolf", "DeathSpell": 0,
+            "Summoned By": "Group: 1/2,Group: 1/3,Group: 1/4,Group: 1/8,Group: 1/5" } ]
         """;
 
     private const string Spells = """
@@ -410,6 +417,13 @@ internal sealed class QuestRunWorld : IDisposable
         (7420, "post letter:checkitem 301:takeitem 301:failability 928:giveability 928 1", "Room 1/1"),
         (7430, "mount fang:checkitem 324:takeitem 324:failability 929:giveability 929 1", "Room 1/1"),
         (7440, "show key:checkitem 306:takeitem 306:failability 930:giveability 930 1", "Room 1/1"),
+        // A counting quest: each grey wolf's death moves the flag one, from 1 to 4.
+        (7450, "sign bounty:failability 931:giveability 931 1\n"
+            + "cash bounty:checkability 931 5:testability 931 5:giveability 931 6", "Room 1/1"),
+        (7452, "checkability 931 4:testability 931 4:giveability 931 5", "Monster #22"),
+        (7451, "checkability 931 1:testability 931 1:giveability 931 2\n"
+            + "checkability 931 2:testability 931 2:giveability 931 3\n"
+            + "checkability 931 3:testability 931 3:giveability 931 4", "Monster #23"),
         // The Hill's hole and the Tunnel's way back up: room commands that teleport.
         (7200, "go hole:teleport 16 1", "Room 1/15"),
         (7201, "go hole:teleport 15 1", "Room 1/16"),
@@ -592,6 +606,11 @@ internal sealed class QuestRunWorld : IDisposable
             Identity = () => Identity,
             CurrentRoom = () => Tracker.State.CurrentRoom?.Key,
             Distance = (a, b) => Bfs.DistanceBetween(a, b, Walker.AutomaticWalkFilter()),
+            Distances = (from, rooms) =>
+            {
+                IReadOnlyDictionary<RoomKey, int> found = Bfs.ComputeDistancesTo(from, rooms, Walker.AutomaticWalkFilter());
+                return rooms.Where(found.ContainsKey).Distinct().ToDictionary(r => r, r => found[r]);
+            },
             SysGotoWay = (a, b) => Walker.SysGotoCardPlan(a, b, stepsToBeat: null) is { } jump
                 ? (jump.Location.Name, jump.LandHops) : null,
             // The walk AppServices makes; what it asks the path-item engines for on its way
@@ -721,7 +740,7 @@ internal sealed class QuestRunWorld : IDisposable
         ChaliceFlag => "Chalice", CellarFlag => "Cellar", GearFlag => "Great Gear", SkyFlag => "Sky Hall",
         TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge", LoftFlag => "Loft",
         WatchFlag => "Watch", DustFlag => "Dust", MistFlag => "Mist", PantryFlag => "Pantry",
-        PostFlag => "Post", FangFlag => "Fang", KeyFlag => "Serpent Key",
+        PostFlag => "Post", FangFlag => "Fang", KeyFlag => "Serpent Key", BountyFlag => "Wolf Bounty",
         _ => "Lost Note",
     };
 
@@ -736,8 +755,8 @@ internal sealed class QuestRunWorld : IDisposable
             .Where(r => Graph.GetRoom(r) is { HasLair: true })
             .ToHashSet();
         if (lairs.Count == 0 || Tracker.State.CurrentRoom?.Key is not { } here) return Array.Empty<RoomKey>();
-        IReadOnlyDictionary<RoomKey, int> steps = Bfs.ComputeDistancesTo(here, lairs, Walker.AutomaticWalkFilter());
-        return lairs.Where(steps.ContainsKey).OrderBy(r => steps[r]).ToList();
+        IReadOnlyDictionary<RoomKey, int> found = Bfs.ComputeDistancesTo(here, lairs, Walker.AutomaticWalkFilter());
+        return lairs.Where(found.ContainsKey).OrderBy(r => found[r]).ToList();
     }
 
     // The game shows the room: the step into it lands. A teleport is no exit the room
@@ -752,8 +771,13 @@ internal sealed class QuestRunWorld : IDisposable
     // A sys goto landed: the client re-anchors the position there (SysopGotoManager's resync).
     public void Land(RoomKey key) => Tracker.SetLocated(key);
 
-    // This character killed a monster: it is gone from the room.
-    public void Kill(int monster) => Present.Remove(monster);
+    // This character killed a monster: it is gone from the room, and the run hears of the
+    // death as the client's death watcher tells it.
+    public void Kill(int monster)
+    {
+        Present.Remove(monster);
+        Runner.OnMonsterKilled(new[] { monster });
+    }
 
     // Walk the walker's route to its destination, one room at a time.
     public void WalkThere()

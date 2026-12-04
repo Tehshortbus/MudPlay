@@ -408,7 +408,7 @@ public sealed class QuestRunner
                 : $"; getting {ItemName(g.ItemId)} from {g.Label} ({g.Room})"
             : string.Empty;
         string hunting = _hunting is { } h
-            ? string.Create(CultureInfo.InvariantCulture, $"; farming {h.Count} {ItemName(h.Item)} {HuntPlace(h)}")
+            ? $"; farming {HuntWhat(h)} {HuntPlace(h)}"
             : string.Empty;
         string reason = _reason is null ? string.Empty : $"; reason: {_reason}";
         string reval = _needsRevalidation ? "; needs revalidation" : string.Empty;
@@ -487,7 +487,7 @@ public sealed class QuestRunner
         if (!Active || _onInventory is not null) return;
         // The hunted item came: Auto-Lair's hunt is over, and the step looks again at what
         // it still needs.
-        if (_hunting is { } hunt && _p.CarriedCount(hunt.Item) >= hunt.Count)
+        if (_hunting is { Item: > 0 } hunt && _p.CarriedCount(hunt.Item) >= hunt.Count)
         {
             _tick++;
             _p.Log?.Info(LogCategory, $"Got {ItemName(hunt.Item)}: ending the farm {HuntPlace(hunt)}.");
@@ -736,6 +736,14 @@ public sealed class QuestRunner
         _stepFrom = _stage;
         if (_plan is { } plan) _p.ExpectResponse(plan.Flag, step.SetsValue);
         _stepSummoned = false;
+        if (_p.CurrentRoom() is RoomKey here && KillCircuit(step, here) is { Count: > 0 } circuit)
+        {
+            Farm(new QuestRunHunt(0, 0, null, Array.Empty<RoomKey>(), $"quest run: kill {MonsterNames(step).ToLowerInvariant()}")
+            {
+                Circuit = circuit, UntilStage = KillRunEnd(_plan!, step, _stage ?? 0, _p.CarriedCount), Monsters = step.Monsters,
+            });
+            return;
+        }
         if (step.NeedsOneOf is { } sets && sets.Any(set => set.All(i => _p.CarriedCount(i) > 0)))
         {
             TravelTo(step.Rooms, () => Act(step), to => $"{to} for \"{Doing(step)}\"");
@@ -1038,34 +1046,131 @@ public sealed class QuestRunner
         return _p.DropperLairs(item) is { Count: >= 2 } lairs ? new QuestRunHunt(item, count, null, lairs, label) : null;
     }
 
-    private string HuntPlace(QuestRunHunt hunt) => hunt.Loop is { } loop
-        ? $"on the loop '{loop}'"
+    private string HuntPlace(QuestRunHunt hunt) =>
+        hunt.Loop is { } loop ? $"on the loop '{loop}'"
+        : hunt.Circuit is { } circuit ? string.Create(CultureInfo.InvariantCulture, $"on a loop through the {circuit.Count} nearest rooms they turn up in")
         : string.Create(CultureInfo.InvariantCulture, $"with Auto-Lair over {hunt.Lairs.Count} lair(s)");
 
+    // What a farm is for, in a few words: the item, or the kills.
+    private string HuntWhat(QuestRunHunt hunt) => hunt.UntilStage is int until
+        ? string.Create(CultureInfo.InvariantCulture, $"kills of {MonsterNames(hunt.Monsters).ToLowerInvariant()} until flag {_plan?.Flag} is {until}")
+        : hunt.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{hunt.Count} {ItemName(hunt.Item)}")
+        : ItemName(hunt.Item);
+
     // The engine walks and fights; the player's own Auto-Lair marks are set aside for the
-    // hunt and put back after it (QuestRunPorts.StartHunt / StopHunt). It ends when the
-    // pack shows the copies (OnInventoryChanged), or with a pause when the engine stops
-    // for any other reason (OnHuntEnded).
+    // hunt and put back after it (QuestRunPorts.StartHunt / StopHunt). An item farm ends
+    // when the pack shows the copies (OnInventoryChanged), a kill farm when a read shows
+    // the flag there (ReadKillFarm), either with a pause when the engine stops for any
+    // other reason (OnHuntEnded).
     private void Farm(QuestRunHunt hunt)
     {
-        string name = ItemName(hunt.Item);
+        string what = HuntWhat(hunt);
         if (!_p.AutoCombatOn())
         {
-            Pause($"{name} only drops from monsters: turn Auto-combat on and Resume for the run to farm it, or bring it yourself");
+            Pause($"turn Auto-combat on and Resume for the run to farm {what}, or do it yourself");
             return;
         }
         _phase = QuestRunPhase.Gathering;
         _hunting = hunt;
-        _action = string.Create(CultureInfo.InvariantCulture, $"farming {hunt.Count} {name} {HuntPlace(hunt)}");
+        _action = $"farming {what} {HuntPlace(hunt)}";
         if (_p.StartHunt(hunt) is { } refused)
         {
             _hunting = null;
-            Pause($"couldn't start farming {name} {HuntPlace(hunt)}: {refused}");
+            Pause($"couldn't start farming {what} {HuntPlace(hunt)}: {refused}");
             return;
         }
-        string where = hunt.Loop is null ? $" ({string.Join(", ", hunt.Lairs)})" : string.Empty;
-        _p.Log?.Info(LogCategory, $"{name} only drops from monsters: {_action}{where}.");
+        IReadOnlyList<RoomKey> rooms = hunt.Circuit ?? hunt.Lairs;
+        string where = hunt.Loop is null ? $" ({string.Join(", ", rooms)})" : string.Empty;
+        _p.Log?.Info(LogCategory, $"Quest run: {_action}{where}.");
         Publish();
+        if (hunt.UntilStage is not null) Arm(KillFarmReadInterval, ReadKillFarm);
+    }
+
+    // ----- Kill counts --------------------------------------------------------------------
+
+    // A run of kill steps whose monsters stand in more rooms than this is farmed on a loop
+    // through the nearest this many of them (user, 2026-12-03: Anomaly's counting quests,
+    // "it should make a 30ish room loop, to hit the 30 closest rooms of where they could
+    // spawn"). A boss in a dozen rooms is walked to and waited for as before.
+    public int KillLoopRooms { get; set; } = 30;
+    // How often a kill farm reads the flag with no kill seen: a party member's kill, or one
+    // the client didn't attribute, counts for everyone in the room.
+    public TimeSpan KillFarmReadInterval { get; set; } = TimeSpan.FromMinutes(1);
+
+    // The value the run of kill steps from this one ends at: each next step kills the same
+    // monsters (233: from 1 to 9, a kill a step).
+    private static int KillRunEnd(QuestRunPlan plan, QuestRunStep step, int stage, Func<int, int> carried)
+    {
+        int end = Math.Max(step.SetsValue, stage);
+        HashSet<int> same = step.Monsters.ToHashSet();
+        for (int guard = 0; guard < 400 && end < plan.CompleteValue; guard++)
+        {
+            if (QuestRunPlanner.Next(plan, end, carried).Step is not { Kind: QuestRunStepKind.Kill } more
+                || !same.SetEquals(more.Monsters) || more.SetsValue <= end) break;
+            end = more.SetsValue;
+        }
+        return end;
+    }
+
+    // The nearest KillLoopRooms of the rooms a kill step's monsters stand in, in the order a
+    // loop walks them (each the nearest left to the one before); empty when the step's
+    // monsters stand in no more rooms than that, or fewer than two can be walked to.
+    private IReadOnlyList<RoomKey> KillCircuit(QuestRunStep step, RoomKey from)
+    {
+        if (step.Kind != QuestRunStepKind.Kill || step.Rooms.Count <= KillLoopRooms) return Array.Empty<RoomKey>();
+        IReadOnlyDictionary<RoomKey, int> steps = _p.Distances(from, step.Rooms);
+        HashSet<RoomKey> left = step.Rooms.Where(steps.ContainsKey)
+            .OrderBy(r => steps[r]).ThenBy(r => r.Map).ThenBy(r => r.Room)
+            .Take(KillLoopRooms).ToHashSet();
+        if (left.Count < 2) return Array.Empty<RoomKey>();
+        List<RoomKey> circuit = new();
+        for (RoomKey at = from; left.Count > 0;)
+        {
+            IReadOnlyDictionary<RoomKey, int> on = _p.Distances(at, left);
+            RoomKey next = left.OrderBy(r => on.TryGetValue(r, out int n) ? n : int.MaxValue).ThenBy(r => r.Map).ThenBy(r => r.Room).First();
+            circuit.Add(next);
+            left.Remove(next);
+            at = next;
+        }
+        return circuit;
+    }
+
+    // A kill of the farm's monsters, wherever it fell: the flag is read once it settles.
+    public void OnMonsterKilled(IReadOnlyCollection<int> monsters)
+    {
+        if (!Active || _hunting is not { UntilStage: not null } hunt || !monsters.Any(hunt.Monsters.Contains)) return;
+        Arm(SettleWindow, ReadKillFarm);
+    }
+
+    private void ReadKillFarm() => _ = ReadKillFarmAsync();
+
+    private async Task ReadKillFarmAsync()
+    {
+        if (_hunting is not { UntilStage: not null } || _plan is not { } plan) return;
+        int tick = ++_tick;
+        QuestFlagReading reading = await ReadAsync(plan.Flag).ConfigureAwait(true);
+        if (tick != _tick || _hunting is not { UntilStage: int until } hunt || !EpochHolds()) return;
+        if (!reading.IsKnown)
+        {
+            Arm(KillFarmReadInterval, ReadKillFarm);
+            return;
+        }
+        if (_stage is int prior && reading.Stage < prior)
+        {
+            Fail(WentDown(prior, reading.Stage));
+            return;
+        }
+        Confirmed(reading);
+        if (reading.Stage >= until)
+        {
+            _p.Log?.Info(LogCategory, $"Flag {plan.Flag} reached {reading.Stage}: ending the farm {HuntPlace(hunt)}.");
+            EndHunt($"flag {plan.Flag} reached {reading.Stage}");
+            Advance(reading);
+            return;
+        }
+        _action = string.Create(CultureInfo.InvariantCulture, $"farming {HuntWhat(hunt)} {HuntPlace(hunt)} (now {reading.Stage})");
+        Publish();
+        Arm(KillFarmReadInterval, ReadKillFarm);
     }
 
     // An item the run is farming: the post-kill floor check looks for it whatever Auto-Get
@@ -1073,13 +1178,13 @@ public sealed class QuestRunner
     public bool Hunts(int itemId) => Active && _hunting is { } hunt && hunt.Item == itemId;
 
     // The loop or Auto-Lair stopped while the run was farming with it, and not because the
-    // copies came: the player's marks go back, and the run pauses.
+    // farm was done: the player's marks go back, and the run pauses.
     public void OnHuntEnded(string detail)
     {
         if (_hunting is not { } hunt) return;
         EndHunt(detail);
-        if (_p.CarriedCount(hunt.Item) >= hunt.Count) return;
-        Pause($"the farm {HuntPlace(hunt)} stopped before {ItemName(hunt.Item)} dropped ({detail})");
+        if (hunt.Item > 0 && _p.CarriedCount(hunt.Item) >= hunt.Count) return;
+        Pause($"the farm {HuntPlace(hunt)} stopped before {(hunt.Item > 0 ? ItemName(hunt.Item) + " dropped" : "the kills were done")} ({detail})");
     }
 
     private void EndHunt(string reason)
@@ -1915,6 +2020,17 @@ public sealed class QuestRunner
                 step = way;
             }
 
+            if (at is RoomKey standing && KillCircuit(step, standing) is { Count: > 0 } circuit)
+            {
+                int until = KillRunEnd(plan, step, atStage, Held);
+                actions.Add(string.Create(CultureInfo.InvariantCulture,
+                    $"kill {MonsterNames(step).ToLowerInvariant()} until flag {plan.Flag} is {until} ({until - atStage} kill(s)), on a loop through the {circuit.Count} nearest of the {step.Rooms.Count} rooms they turn up in")
+                    + EvilAct(step.Monsters));
+                at = circuit[^1];
+                atStage = until;
+                continue;
+            }
+
             bool heldASet = step.NeedsOneOf is { } sets && sets.Any(set => set.All(i => Held(i) > 0));
             if (!heldASet)
                 foreach (int item in step.NeedsItems)
@@ -1970,8 +2086,10 @@ public sealed class QuestRunner
         ? "kill " + MonsterNames(step).ToLowerInvariant()
         : step.Command ?? step.Text;
 
-    private string MonsterNames(QuestRunStep step) =>
-        string.Join(" or ", step.Monsters.Select(m => _p.GameData.FindNameByNumber("Monsters", m)
+    private string MonsterNames(QuestRunStep step) => MonsterNames(step.Monsters);
+
+    private string MonsterNames(IEnumerable<int> monsters) =>
+        string.Join(" or ", monsters.Select(m => _p.GameData.FindNameByNumber("Monsters", m)
             ?? string.Create(CultureInfo.InvariantCulture, $"monster #{m}")).Distinct());
 
     // Monsters.Align 0 (Good) or 4 (Lawful Good): attacking one is an evil act

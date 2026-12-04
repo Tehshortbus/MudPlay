@@ -396,4 +396,63 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Equal(new[] { (SerpentKey, 1) }, _w.WalkFetches);
         Assert.Equal(Square, _w.Walker.Destination);
     }
+
+    // ----- Kill counts ---------------------------------------------------------------------
+
+    // A counting quest's kill steps whose monster turns up in more rooms than the loop holds
+    // are one farm: a loop through the nearest of those rooms, run until a read shows the
+    // flag at the end of the kills (user, 2026-12-03: "it should make a 30ish room loop, to
+    // hit the 30 closest rooms of where they could spawn"). The size is 3 here, the wolf's
+    // rooms five.
+    [Fact]
+    public async Task KillStepsWhoseMonsterRoams_AreFarmedOnALoopThroughTheNearestRooms_UntilTheFlagIsThere()
+    {
+        _w.Runner.KillLoopRooms = 3;
+        _w.ServerFlags[BountyFlag] = 1;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(BountyFlag, 0);
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+        Assert.Equal("kill grey wolf until flag 931 is 4 (3 kill(s)), on a loop through the 3 nearest of the 5 rooms they turn up in",
+            preview.NextActions[0]);
+        Assert.Equal("cash bounty (1/1)", preview.NextActions[^1]);
+
+        await _w.Runner.StartAsync(BountyFlag, 0);
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Equal(3, hunt.Circuit!.Count);
+        Assert.Equal(4, hunt.UntilStage);                // the adder's kill after them is no wolf's
+        Assert.Equal(new[] { GreyWolf }, hunt.Monsters);
+        Assert.Null(_w.Walker.Destination);              // the loop engine walks
+
+        _w.ServerFlags[BountyFlag] = 3;                  // a party member's kills, unseen
+        _w.Wait(_w.Runner.KillFarmReadInterval);
+        Assert.Empty(_w.HuntsStopped);
+        Assert.Equal("931 = 3", _w.Status.Progress);
+
+        _w.ServerFlags[BountyFlag] = 4;
+        _w.Kill(GreyWolf);
+        _w.Wait(Settle);
+        Assert.Single(_w.HuntsStopped);
+        Assert.Equal(ReedBed, _w.Walker.Destination);    // on to the adder, a lair of its own
+    }
+
+    // A monster in no more rooms than the loop holds is walked to and waited for, as a
+    // boss is; and a loop stopped by anyone but the run pauses it.
+    [Fact]
+    public async Task AKillLoopStoppedByAnyoneElse_PausesTheRun()
+    {
+        _w.Runner.KillLoopRooms = 3;
+        _w.ServerFlags[BountyFlag] = 1;
+        await _w.Runner.StartAsync(BountyFlag, 0);
+
+        _w.Runner.OnHuntEnded("stopped by the user");
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.StartsWith("the farm on a loop through the 3 nearest rooms they turn up in stopped before the kills were done", _w.Status.Reason);
+
+        using QuestRunWorld few = new();
+        few.ServerFlags[BountyFlag] = 1;
+        await few.Runner.StartAsync(BountyFlag, 0);
+        Assert.Empty(few.Hunts);                         // five rooms: no loop at 30
+        Assert.NotNull(few.Walker.Destination);
+    }
 }
