@@ -10036,7 +10036,7 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
   Daily tasks reset in 5 hours, 17 minutes; weekly tasks in 5 days, 5 hours.
   You may finish 1 more daily task today.
   ```
-  - The task line is `<Daily|Weekly>: <task>, for <giver>.`; each goal `  <goal>: <done> of <wanted>`; with none taken, `Weekly: No weekly quest accepted. Type QUEST GUIDE to find a giver.` `[NEEDS CONFIRMATION]` the daily's wording with none taken, and the last line's wording at 0 left.
+  - The task line is `<Daily|Weekly>: <task>, for <giver>.`; each goal `  <goal>: <done> of <wanted>`; with none taken, `Weekly: No weekly quest accepted. Type QUEST GUIDE to find a giver.` With the day's five dailies done *([OBSERVED] 2026-12-04, user's screenshot)* the daily line is `Daily: none.` and the last line `You have finished all five daily tasks today.` in place of `You may finish …` (an earlier note asked for both wordings; settled 2026-12-04). **Client use:** `QuestTaskReplyParser` ends the reply on either last line and reads the second as none left.
   - **The last line counts the dailies left**: `You may finish 1 more daily task today.`, `You may finish 2 more daily tasks today.` *([OBSERVED] 2026-12-03, user's screenshots)*. The whole reply prints green. **Client use:** `ActionEmoteClassifier` leaves out a green line opening `You may `, which read as the user's own social in the Conversation window.
   - **The server states both resets as a countdown**, so the client needs no clock of its own for them.
   - **Each counted step prints the goal's new count** *([OBSERVED] 2026-12-03, user's screenshot)*: after `The giant rat falls to the ground with a tortured squeak.` came `giant rats killed: 19 of 25.` (flush left, with a full stop, unlike the indented goal lines of `quest`), then the experience line.
@@ -10058,11 +10058,12 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
   - **The refusals**, each `{giver} says, "…"` then a line of the client's own:
     - holding a task not finished: `"You have not yet finished {quest}." Type QUEST to see what is left.`;
     - a task finished but not handed in: `"You have done {quest} but not handed it in." To hand it in, {directions}.`;
-    - five dailies done: `"You have done five tasks today. Come back tomorrow."` (with an abandonment among them: `"That is five tasks for you today. Come back tomorrow." An abandoned task counts as one of the five daily tasks.`);
+    - five dailies done: `"You have done five tasks today. Come back tomorrow."` *([OBSERVED] 2026-12-04, user's screenshot: `ask noble paladin winterhawk daily` → `Noble Paladin Winterhawk says, "You have done five tasks today. Come back tomorrow."`, the giver's full name, where its task list says only `Winterhawk says`; then `accept 1` → `No one here has offered you a task.`)* (with an abandonment among them: `"That is five tasks for you today. Come back tomorrow." An abandoned task counts as one of the five daily tasks.`);
     - the weekly done: `"You have done this week's task. Come back when the week turns." You can finish one weekly task a week. Type QUEST to see when weekly tasks reset.` (abandoned: `"You gave up this week's task. Come back when the week turns." …`);
     - the wrong level: `"I have no task for your level. My tasks are for {levels}."` (a weekly ask adds `Type QUEST GUIDE to find a giver for your level.`);
     - `accept` with nothing offered: `No one here has offered you a task.`; a bad number: `Accept which task? Type ACCEPT and its number.`;
     - `turn in` before the end: `"You have not finished {quest}." Type QUEST to see what is left.`
+    - **Client use:** `QuestTaskReplyParser.IsRefusal` reads them; `QuestTaskTracker` raises `Refused` and reads `quest` again, and `QuestTaskRunner` ends a run taking a task with the giver's words, and holds one turning it in.
   - **The turn-in's coin and box lines** come after the giver's thanks; the box line only on the one turn-in in five that pays one.
   - **The server's period clock is America/Phoenix**, the weekly reset Wednesday 00:00 on it (matching the user's rule above). The client goes by the countdown `quest` prints, so it never needs the zone.
 - **Client policy** *(user, 2026-12-03)*: the client may send `quest` by itself to read the ledger.

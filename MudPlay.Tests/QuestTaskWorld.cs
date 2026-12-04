@@ -65,6 +65,15 @@ internal sealed class QuestTaskWorld : IDisposable
         (22071, "", "Textblock #22072"),
     };
 
+    // The `quest` reply with the day's five dailies done (user's screenshot, 2026-12-04).
+    public static readonly string[] AllDoneReply =
+    {
+        "Daily: none.",
+        "Weekly: No weekly quest accepted. Type QUEST GUIDE to find a giver.",
+        "Daily tasks reset in 1 hour, 24 minutes; weekly tasks in 5 days, 1 hour.",
+        "You have finished all five daily tasks today.",
+    };
+
     // The `quest` reply of the user's screenshot (2026-12-03), Vermin Control under way.
     public static readonly string[] VerminReply =
     {
@@ -248,7 +257,7 @@ internal sealed class QuestTaskWorld : IDisposable
     public static string[] Ledger(string? daily, int left, params (string Label, int Done, int Wanted)[] goals)
     {
         List<string> lines = new();
-        if (daily is null) lines.Add("Daily: No daily quest accepted. Type QUEST GUIDE to find a giver.");
+        if (daily is null) lines.Add("Daily: none.");
         else
         {
             lines.Add($"Daily: {daily}, for Noble Paladin Winterhawk.");
@@ -256,7 +265,8 @@ internal sealed class QuestTaskWorld : IDisposable
         }
         lines.Add("Weekly: No weekly quest accepted. Type QUEST GUIDE to find a giver.");
         lines.Add("Daily tasks reset in 5 hours, 17 minutes; weekly tasks in 5 days, 5 hours.");
-        lines.Add($"You may finish {left} more daily task{(left == 1 ? "" : "s")} today.");
+        lines.Add(left == 0 ? "You have finished all five daily tasks today."
+            : $"You may finish {left} more daily task{(left == 1 ? "" : "s")} today.");
         return lines.ToArray();
     }
 

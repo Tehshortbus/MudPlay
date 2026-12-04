@@ -216,18 +216,13 @@
                  Absent on data with no task givers. -->
             <Border Grid.Column="3" Classes="Panel" Padding="14,8" VerticalAlignment="Center" HorizontalAlignment="Left"
                     IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}"
-                    ToolTip.Tip="From the game's own quest reply: read on entering the game, when this tab opens, and a moment after you accept, turn in or give up a task.">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <StackPanel Spacing="2">
-                        <TextBlock Classes="Caps" Text="DAILY &amp; WEEKLY TASKS"/>
-                        <TextBlock Text="{Binding Tasks.DailiesLeftText, FallbackValue=''}" FontWeight="SemiBold"
-                                   Foreground="{StaticResource ChromeFgBrush}"/>
-                        <TextBlock Classes="Muted" Text="{Binding Tasks.ResetsText, FallbackValue=''}" TextWrapping="Wrap"/>
-                    </StackPanel>
-                    <Button Grid.Column="1" Content="Read" VerticalAlignment="Center"
-                            Command="{Binding Tasks.ReadCommand, FallbackValue={x:Null}}"
-                            ToolTip.Tip="Type quest at the game to read your task ledger now."/>
-                </Grid>
+                    ToolTip.Tip="From the game's own quest reply: read on entering the game, when this tab opens, whenever quest is typed, and a moment after you accept, turn in or give up a task.">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="Caps" Text="DAILY &amp; WEEKLY TASKS"/>
+                    <TextBlock Text="{Binding Tasks.DailiesLeftText, FallbackValue=''}" FontWeight="SemiBold"
+                               Foreground="{StaticResource ChromeFgBrush}"/>
+                    <TextBlock Classes="Muted" Text="{Binding Tasks.ResetsText, FallbackValue=''}" TextWrapping="Wrap"/>
+                </StackPanel>
             </Border>
         </Grid>
 

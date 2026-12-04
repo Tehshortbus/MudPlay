@@ -70,6 +70,8 @@ public static class ActionEmoteClassifier
         // A modal, not an emote's verb: Anomaly's green `quest` reply ends "You may
         // finish 2 more daily tasks today." and read as the user's own social.
         "You may ",
+        // Its all-five-done ending: "You have finished all five daily tasks today."
+        "You have finished ",
     };
 
     // Lines that begin with a name but are room enter/exit, party follow, logon or

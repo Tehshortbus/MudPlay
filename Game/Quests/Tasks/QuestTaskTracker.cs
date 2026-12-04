@@ -63,6 +63,9 @@ public sealed class QuestTaskTracker
     // The ledger changed: a read, a count, a reset.
     public event Action? Changed;
 
+    // A giver turned an ask, an accept or a turn-in away: the line as the game printed it.
+    public event Action<string>? Refused;
+
     // Bound per connection, so the previous extractor is let go.
     public void AttachLineExtractor(LineExtractor lines)
     {
@@ -137,6 +140,14 @@ public sealed class QuestTaskTracker
             return;
         }
         if (QuestTaskReplyParser.TryParseProgress(line, out string label, out int done, out int wanted)) Count(label, done, wanted);
+        else if (QuestTaskReplyParser.IsRefusal(line))
+        {
+            _log?.Info(LogCategory, $"A giver refused: {line}");
+            Refused?.Invoke(line);
+            // What the ledger holds may be behind the game's (five dailies done before
+            // the client read them): read it again.
+            ReadSoon("a giver refused");
+        }
     }
 
     private void ReadSoon(string why)

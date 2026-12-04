@@ -80,6 +80,19 @@ public sealed class QuestTaskTrackerTests : IDisposable
         Assert.Equal(0, Ledger.DailiesLeft);
     }
 
+    // With the five done the reply ends on its own line, which is none left, and ends the
+    // reply at once (user's screenshot, 2026-12-04: the client read "not known").
+    [Fact]
+    public void AllFiveDone_ReadsAsNoneLeft()
+    {
+        _w.Type("quest");
+        _w.Reply(AllDoneReply);
+
+        Assert.Equal(0, Ledger.DailiesLeft);
+        Assert.Null(Ledger.Daily);
+        Assert.Equal(_w.Now.AddHours(1).AddMinutes(24), Ledger.DailyResetAt);
+    }
+
     // A daily gone from a read with no turn-in seen and no fewer left wasn't done here.
     [Fact]
     public void ADailyGoneWithNoTurnInAndNoFewerLeft_IsNotDone()

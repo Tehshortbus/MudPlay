@@ -100,9 +100,6 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         if (card is not null) Selected = card;
     }
 
-    [RelayCommand]
-    private void Read() => _tracker.Refresh("Quest Status asked");
-
     // ----- The header, under a task chip ------------------------------------------------
 
     // The picked kind's tasks by where they stand, as the header's bar counts them.
@@ -303,7 +300,7 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         if (ledger is null)
         {
             DailiesLeftText = "not read yet";
-            ResetsText = "press Read, or type quest in the game";
+            ResetsText = "read on entering the game, or type quest";
             return;
         }
         DateTimeOffset now = DateTimeOffset.Now;

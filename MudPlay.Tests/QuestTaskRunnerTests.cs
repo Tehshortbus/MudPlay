@@ -137,6 +137,28 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Assert.Contains("typed in every room", Reason);
     }
 
+    // The ledger behind the game's (five done before the client read them): the giver's
+    // refusal of the ask ends the run with its words, and the ledger is read again
+    // (user's screenshot, 2026-12-04: the run sat waiting after it).
+    [Fact]
+    public void AGiversRefusal_EndsTheRun_WithItsWords()
+    {
+        _w.Answers(Ledger(null, 5));
+        _w.Respond["ask noble paladin winterhawk daily"] = () =>
+            _w.Feed.Line("Noble Paladin Winterhawk says, \"You have done five tasks today. Come back tomorrow.\"");
+
+        _w.Runner.Start(Daily("Vermin Control"));
+        _w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Failed, _w.Status.State);
+        Assert.Contains("You have done five tasks today", Reason);
+        Assert.DoesNotContain("accept 1", _w.Sent);
+        _w.Answers(AllDoneReply);
+        _w.Wait(_w.Tracker.ReadDelay);
+        Assert.Equal("quest", _w.Sent[^1]);
+        Assert.Equal(0, _w.Tracker.Ledger()!.DailiesLeft);
+    }
+
     // A slot spent or another daily under way: the run ends before it moves.
     [Fact]
     public void NoDailiesLeft_OrAnotherDailyUnderWay_EndsTheRunBeforeItMoves()
