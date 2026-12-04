@@ -345,11 +345,11 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Assert.Equal(new[] { "quest", "climb apple tree", "quest", "climb apple tree", "quest", "climb apple tree", "quest", "turn in" }, _w.Sent);
     }
 
-    // A picked tree fills again once left (user, 2026-12-04): with every tree tried the
-    // run goes round again, starting away from the tree it stands in, and holds when a
-    // whole round gave nothing.
+    // A tree picked bare stays bare while you stand there and fills again once you leave
+    // (user's capture, 2026-12-04: 1/2468 gave nothing for 15 climbs, then apples after a
+    // step west and back). So a bare tree sends the run to the nearest other one, and back.
     [Fact]
-    public void AGather_GoesRoundAgain_UntilARoundGivesNothing()
+    public void AGather_StepsFromABareTreeToTheNext_AndBackOnceItIsLeft()
     {
         _w.Carried[Ladder] = 1;
         _w.Rooms.SetLocated(Orchard);
@@ -360,19 +360,40 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Apples(1);
         Climb();
         Climb();
+        Assert.Equal(OrchardEdge, _w.Walker.Destination);
         _w.WalkThere();
         _w.Wait(Poll);
         Climb();
-        // Every tree tried: round again, the one just picked bare last.
         Assert.Equal(Orchard, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Apples(2);
+        Climb();
+
+        Assert.Equal(("climb apple tree", Orchard), (_w.Sent[^1], _w.Rooms.State.CurrentRoom!.Key));
+        Assert.Equal(QuestTaskRunState.Running, _w.Status.State);
+        Assert.Empty(_w.Fetches);
+    }
+
+    // Trees that give nothing as soon as the run reaches them, one after another, mean
+    // something else is wrong: the run holds.
+    [Fact]
+    public void AGather_Holds_WhenTreeAfterTreeGivesNothingOnArrival()
+    {
+        _w.Carried[Ladder] = 1;
+        _w.Rooms.SetLocated(Orchard);
+        Apples(0);
+        _w.Runner.Start(Daily("Healer's Supplies"));
+        _w.Wait(Poll);
+
+        Climb();
         _w.WalkThere();
         _w.Wait(Poll);
         Climb();
 
-        Assert.Equal(4, _w.Sent.Count(c => c == "climb apple tree"));
         Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
-        Assert.Contains("gave nothing in a whole round", Reason);
-        Assert.Empty(_w.Fetches);
+        Assert.Contains("gave nothing in 2 room(s) in a row", Reason);
+        Assert.Equal(2, _w.Sent.Count(c => c == "climb apple tree"));
     }
 
     // The game never shows the task taken: the run pauses rather than guess.

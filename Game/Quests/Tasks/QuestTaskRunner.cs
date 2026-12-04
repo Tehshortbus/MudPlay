@@ -16,8 +16,8 @@ namespace MudPlay.Game.Quests.Tasks;
 //   boss      the walk to its room, a call when it isn't there, and the fight;
 //   interact  the note's command typed once in each of its rooms, nearest first;
 //   gather    the note's command typed again and again where it hands things over, with
-//             what the note says to buy carried, a room left once a try doesn't raise the
-//             count (a tree picked bare), until the pack holds enough.
+//             what the note says to buy carried, stepping to the nearest other room once a
+//             try doesn't raise the count (a tree picked bare), until the pack holds enough.
 // A goal the directions give the run no way to do pauses the run with the directions, for
 // the player to do and Resume. The run uses the quest
 // run's ports, so it walks, hunts and fights with the engines a quest run does.
@@ -37,6 +37,10 @@ public sealed class QuestTaskRunner
     // After a gather's command, before the ledger is read for what it gave: an apple climb
     // holds the character 4 s (GAME_MECHANICS "Woodard's Orchards apple trees").
     public TimeSpan GatherWait { get; set; } = TimeSpan.FromSeconds(6);
+    // Rooms in a row whose first try gave nothing before a gather holds (fewer when the
+    // gather has fewer rooms): left trees fill again, so a run of them empty means
+    // something else is wrong.
+    public int DryRooms { get; set; } = 3;
     public int MaxCalls { get; set; } = 3;
     public int MaxWalkTries { get; set; } = 2;
 
@@ -79,8 +83,13 @@ public sealed class QuestTaskRunner
     private RoomKey? _triedIn;
     private DateTimeOffset _triedAt;
     private int _countBefore;
-    // The count when the round of the gather's rooms began.
-    private int _roundFrom = -1;
+    // The room a gather last found bare (barred until another is, by when it has been
+    // left and filled again); the room it is working, whether a try there gave anything,
+    // and the rooms in a row that gave nothing on arrival.
+    private RoomKey? _bare;
+    private RoomKey? _climbingIn;
+    private bool _gainedHere;
+    private int _dryRooms;
     private DateTimeOffset? _askedAt;
     private bool _carryFetched;
     private IReadOnlyDictionary<int, int> _carryItem = NoItems;
@@ -397,7 +406,9 @@ public sealed class QuestTaskRunner
         _askedAt = null;
         _carryFetched = false;
         _carryItem = NoItems;
-        _roundFrom = -1;
+        _bare = _climbingIn = null;
+        _gainedHere = false;
+        _dryRooms = 0;
         if (label is not null) _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: working on {label}.");
     }
 
@@ -588,10 +599,13 @@ public sealed class QuestTaskRunner
         At(next, $"the next room for {_goal}");
     }
 
-    // The goal's command typed where the data says it hands things over, nearest room
-    // first, with what the note says to buy in the pack. After each try the ledger is read
-    // (the game prints no count for what is carried, only `quest` shows it); a try that
-    // didn't raise the count leaves the room for the next (a tree picked bare).
+    // The goal's command typed where the data says it hands things over, with what the
+    // note says to buy in the pack. After each try the ledger is read (the game prints no
+    // count for what is carried, only `quest` shows it). A try that didn't raise the count
+    // sends the run to the nearest other room: a tree picked bare stays bare while you
+    // stand there and fills again once you leave (GAME_MECHANICS "Woodard's Orchards apple
+    // trees"), so the next tree, and later this one again, has apples. Rooms that give
+    // nothing on arrival, DryRooms of them in a row, hold the run.
     private void Gather(QuestTaskGoalPlan plan, QuestTaskGoal goal, string count)
     {
         string command = plan.Command!;
@@ -612,45 +626,50 @@ public sealed class QuestTaskRunner
                 if (now - _askedAt > LedgerWait) Pause("the game didn't answer `quest`");
                 return;
             }
-            if (goal.Done <= _countBefore)
-            {
-                _tried.Add(tried);
-                _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: `{command}` gave nothing more in {tried} ({count}); trying the next room.");
-            }
             _triedIn = null;
             _askedAt = null;
+            if (goal.Done > _countBefore)
+            {
+                _gainedHere = true;
+                _dryRooms = 0;
+            }
+            else
+            {
+                _bare = tried;
+                _dryRooms = _gainedHere ? 0 : _dryRooms + 1;
+                _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: `{command}` gave nothing more in {tried} ({count}); moving to the next room.");
+                if (_dryRooms >= Math.Min(DryRooms, plan.Rooms.Count))
+                {
+                    Pause(string.Create(CultureInfo.InvariantCulture,
+                        $"`{command}` gave nothing in {_dryRooms} room(s) in a row for {_goal} ({count}); finish it yourself and Resume"));
+                    return;
+                }
+            }
         }
         if (!Carrying(plan, command)) return;
         RoomKey? here = _p.CurrentRoom();
-        if (here is { } room && plan.Rooms.Contains(room) && !_tried.Contains(room))
+        if (here is { } room && plan.Rooms.Contains(room) && room != _bare)
         {
+            if (room != _climbingIn)
+            {
+                _climbingIn = room;
+                _gainedHere = false;
+            }
             _triedIn = room;
             _triedAt = now;
             _countBefore = goal.Done;
-            if (_roundFrom < 0) _roundFrom = goal.Done;
             _p.Send(command);
             _doing = $"`{command}` for {_goal} ({count})";
             Publish();
             return;
         }
-        List<RoomKey> left = plan.Rooms.Where(r => !_tried.Contains(r)).ToList();
-        if (left.Count == 0)
+        List<RoomKey> others = plan.Rooms.Where(r => r != here).ToList();
+        if (others.Count == 0)
         {
-            // A picked tree seems to fill again once left a while (user, 2026-12-04), so
-            // the rooms are gone round again while the last round gave something.
-            if (goal.Done <= _roundFrom)
-            {
-                Pause($"`{command}` gave nothing in a whole round of its {plan.Rooms.Count} room(s) for {_goal} ({count}); finish it yourself and Resume");
-                return;
-            }
-            // The room just picked bare starts the new round as tried, unless it is the only one.
-            _tried.Clear();
-            if (here is { } bare && plan.Rooms.Count > 1) _tried.Add(bare);
-            _roundFrom = goal.Done;
-            _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: every room for {_goal} tried ({count}); going round again.");
-            left = plan.Rooms.Where(r => !_tried.Contains(r)).ToList();
+            Pause($"`{command}` gives nothing more in its one room for {_goal} ({count}); step out and back, then Resume");
+            return;
         }
-        if (Nearest(left) is not { } next)
+        if (Nearest(others) is not { } next)
         {
             Pause($"no walk reaches the rooms left for {_goal}; {plan.Goal.How}");
             return;
