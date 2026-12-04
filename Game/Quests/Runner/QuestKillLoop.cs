@@ -21,4 +21,26 @@ public static class QuestKillLoop
             .OrderBy(r => steps[r]).ThenBy(r => r.Map).ThenBy(r => r.Room)
             .Take(count).ToList();
     }
+
+    // The nearest count of rooms from one room, in the order a loop walks them: each the
+    // nearest left to the one before. distances is one search from a room to some rooms
+    // (QuestRunPorts.Distances). Empty when fewer than two can be walked to.
+    public static IReadOnlyList<RoomKey> Tour(RoomKey from, IReadOnlyCollection<RoomKey> rooms, int count,
+        Func<RoomKey, IReadOnlyCollection<RoomKey>, IReadOnlyDictionary<RoomKey, int>> distances)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(distances);
+        HashSet<RoomKey> left = Nearest(rooms, distances(from, rooms), count).ToHashSet();
+        if (left.Count < 2) return Array.Empty<RoomKey>();
+        List<RoomKey> tour = new();
+        for (RoomKey at = from; left.Count > 0;)
+        {
+            IReadOnlyDictionary<RoomKey, int> on = distances(at, left);
+            RoomKey next = left.OrderBy(r => on.TryGetValue(r, out int n) ? n : int.MaxValue).ThenBy(r => r.Map).ThenBy(r => r.Room).First();
+            tour.Add(next);
+            left.Remove(next);
+            at = next;
+        }
+        return tour;
+    }
 }

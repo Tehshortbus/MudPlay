@@ -67,6 +67,9 @@ public static class ActionEmoteClassifier
         "You sense ", "You say ", "You yell ", "You gossip", "You tell ", "You ask ",
         "You invoke ", "You gain ", "You now ", "You don't ", "You do not ",
         "You can't ", "You cannot ", "You fail", "You begin ", "You start ", "You stop ",
+        // A modal, not an emote's verb: Anomaly's green `quest` reply ends "You may
+        // finish 2 more daily tasks today." and read as the user's own social.
+        "You may ",
     };
 
     // Lines that begin with a name but are room enter/exit, party follow, logon or

@@ -175,7 +175,16 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         if (AppServices.CurrentOrNull?.QuestFlagSync is { } sync) sync.Synced += OnQuestFlagsSynced;
         if (AppServices.CurrentOrNull is { QuestRun: { } runner } services)
             RunPanel = new QuestRunPanelViewModel(runner, (title, body) => services.Confirm.ConfirmAsync(title, body, "Start"));
+        // Anomaly's daily and weekly tasks; opening the tab reads the ledger afresh.
+        if (AppServices.CurrentOrNull?.QuestTasks is { } tasks)
+        {
+            Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule, AppServices.CurrentOrNull?.QuestTaskRun);
+            tasks.Refresh("Quest Status opened");
+        }
     }
+
+    // Anomaly's daily and weekly tasks; null with no app services.
+    public QuestTasksViewModel? Tasks { get; }
 
     // The picked quest's Auto-run… button: shows what a run of it would do. Starting is
     // the strip's own Start.
@@ -239,6 +248,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     private void Rebuild()
     {
+        Tasks?.Rebuild();
         _suppress = true;
         try
         {
@@ -1028,6 +1038,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // would open a second.
         _openFlagSteps?.CloseCommand.Execute(null);
         RunPanel?.Dispose();
+        Tasks?.Dispose();
         _stats.PropertyChanged -= OnStatsChanged;
         _profile.ProfileLoaded -= OnProfileLoaded;
         _gameData.ActiveSetChanged -= OnActiveSetChanged;

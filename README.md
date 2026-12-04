@@ -1,9 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.216.4**
+> **Version 3.217.0**
 >
-> - Settings → Combat's weapon boxes lock once a gear set besides Default is enabled; weapons are then set in the Equipment Manager
+> - Quest Status shows Anomaly's daily and weekly tasks: each giver's tasks, the one under way with its counts, and what's done today and this week
+> - The task ledger is read from the game's `quest` on entering the game, opening Quest Status, and after accepting, turning in or giving up a task
+> - Auto-run on a daily or weekly takes it from the giver, does its goals in order (hunts, boss calls, room commands) and turns it in
+> - The `quest` reply's last line no longer shows in Conversation as something you said
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

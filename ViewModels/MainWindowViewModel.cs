@@ -1395,6 +1395,7 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.QuestQueryReader.AttachLineExtractor(Lines);
         AppServices.Current.QuestFlagReadout.AttachLineExtractor(Lines);
         AppServices.Current.StockQuestResponses.AttachLineExtractor(Lines);
+        AppServices.Current.QuestTasks.AttachLineExtractor(Lines);
         // Let a replaced / re-imported user emote image drop its cached bitmap.
         AppServices.Current.Emotes.ConversationImageInvalidate = Views.ConversationMessageInlines.InvalidateEmoteImage;
         // Token charge tracker — parses each held token's `look` "Uses remaining: N"
@@ -3755,6 +3756,7 @@ public partial class MainWindowViewModel : ObservableObject
                 // quest run holds until the player has it checked again after a reconnect.
                 AppServices.Current.QuestFlagSync.Invalidate("disconnected");
                 AppServices.Current.QuestRun.OnDisconnected();
+                AppServices.Current.QuestTaskRun.OnDisconnected();
                 // A light buy's window would end in the next session and walk an
                 // errand or a bank run on from wherever the reconnect lands.
                 AppServices.Current.NotifyLightBuysDisconnected();
@@ -4141,6 +4143,8 @@ public partial class MainWindowViewModel : ObservableObject
             && !sendGate.SendingClientCommand && sendGate.CurrentSender is null;
         AppServices.Current.CorpseHandoff.ObserveOutbound(data, usersOwn: typedAtTerminal || typedInConversation);
         AppServices.Current.QuestFlagReadout.ObserveOutbound(data);
+        // `quest`, `accept` and `turn in`: Anomaly's task ledger is read after each.
+        AppServices.Current.QuestTasks.ObserveOutbound(data);
         // Stat-screen parser — gates on outbound `stat` so chat lines
         // containing "Strength: 60" or similar can't bleed into the
         // PlayerStats snapshot.

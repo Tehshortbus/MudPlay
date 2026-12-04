@@ -9971,6 +9971,99 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
   - `QuestFlagSyncManager.ReadAsync` on Stock without sys-god powers answers from the quest log (`QuestFlagReadSource.Guide`); `QuestSectionViewModel.GuideStage` gives a run the card's ticks as its floor at Preview, Start and Resume.
   - `QuestRunner.ConfirmRead`: on the guide, a hand-in that took its items records its step (`QuestRunPorts.RecordGuide`); any other step that shows nothing pauses for a tick.
 
+### Anomaly daily and weekly tasks
+*Status: [OBSERVED] 2026-12-03 (Anomaly v1.0.4 TBInfo; the `quest` reply from the user's screenshot) · resets CONFIRMED 2026-12-03 (user) · Realm: Anomaly*
+
+- **Seven givers, one per level band, each with five dailies and one weekly** *([OBSERVED] game data)*: Noble Paladin Winterhawk (#3160, `1/254`, levels 1–14), Archmage Lance (#3222, `2/2526`, 15–29), Master Mystic Vitoc (#3223, `6/1250`, 30–39), Orthodox the Realm Breaker (#3224, `16/430`, 40–49), Master Thief Deathcow (#3225, `17/2287`, 50–59), Morukai (#504, `9/1425`, 60–74), Ethereal Traveller (#3194, `104/182`, 75+).
+  - **The giver's root block keys `daily`, `weekly` and each task's name** to an empty block; the text sits in the block just before it, as a note, not a script (Winterhawk: root `22072`, `daily` → `22057`, note `22056`, *"Daily tasks (five a day) from Noble Paladin Winterhawk"*; `weekly` → `22059`, note `22058`, *"Weekly tasks (one a week)"*; each task's note at `22060`–`22070`).
+  - **A task's note** gives its name, kind and level band, its goals with counts, where to go (`CALL <name>` when a boss isn't there), the turn-in (`TURN IN` back at the giver's room) and the reward, with a script line naming the reward items. Dailies pay coins, 20% of a level in experience and a 20% chance of the band's box; weeklies 100% of a level and a chest.
+  - **None of the task wire text is in the data**: the engine runs the tasks, and the set's messages table (1,705 rows) has no task line. Morukai's root block keeps his older quest keywords (`phoenix`, `tasks`, …) beside the task ones.
+- **Taking a daily: ask the giver for the list, then `accept` a number from it** *([OBSERVED] 2026-12-03, user's screenshot at Winterhawk; [CONFIRMED] the same day, user: asking is a must before accepting)*:
+  ```
+  ask nob daily
+  Winterhawk says, "Silvermere's people come first. Each of these needs doing;
+  choose one, and see it through."
+    1. Vermin Control
+    2. Stolen Supplies
+    3. Road Patrol
+    4. Healer's Supplies
+    5. Smuggler Investigation
+  Type ACCEPT and a number to take one.
+  accept 1
+  Winterhawk says, "The sewer rats are spreading into the streets. Kill
+  twenty-five giant rats anywhere in the sewers below the city, then put down
+  the Greater Rat in the dead end where it nests. The surest way to its den is
+  the manhole at the far end of the thin alleyway that runs south off Crown
+  Street: GO MANHOLE there and you drop straight into it. If it is not there,
+  type CALL RAT. Clear the lesser vermin first; we need the infestation
+  broken, not merely its largest beast slain. Then come back to me here on
+  Silver Street and type TURN IN."
+  Type QUEST to see your progress and what to do next.
+  When it is done, return to Noble Paladin Winterhawk at Silver Street, Western End (1/254) and type TURN IN.
+  ```
+  - **The list** is the giver's own words in quotes, then `  <n>. <task>` for each, then `Type ACCEPT and a number to take one.` The giver says only the last word of its name (`Winterhawk says`); the numbers follow the order of the giver's dailies in the data.
+  - **The acceptance** is the giver's briefing in quotes, wrapped across lines, then `Type QUEST to see your progress and what to do next.` and `When it is done, return to <giver's full name> at <room name> (<map>/<room>) and type TURN IN.` It doesn't name the task: the number taken from the list does.
+  - **The weekly list reads the same way** *([OBSERVED] 2026-12-04, user's screenshot at Winterhawk)*: the giver's words, the weekly numbered `1.`, and the same last line, so `accept 1` takes it.
+    ```
+    ask nob week
+    Winterhawk says, "This one is not for the faint of heart. Take it only if
+    you mean to finish it."
+      1. Champion of the Labyrinth
+    Type ACCEPT and a number to take one.
+    ```
+  - **`ask <giver>` with no topic is the giver's greeting**, which names both topics *([OBSERVED] 2026-12-04, same screenshot)*: `The paladin turns from the street and inclines his head. "Well met. I keep watch for the city, and the city has work for honest hands. ASK me for a DAILY task, or for this WEEK's."`
+- **`quest` prints the character's task ledger** *([OBSERVED] 2026-12-03, user's screenshot, with Vermin Control under way)*:
+  ```
+  Daily: Vermin Control, for Noble Paladin Winterhawk.
+    giant rats killed: 18 of 25
+    Greater Rat defeated: 0 of 1
+    Next (7 more): Kill giant rats anywhere in the sewers under Silvermere; every Sewer Tunnel room counts.
+    Then, once giant rats killed is finished: Defeat the Greater Rat.
+  Weekly: No weekly quest accepted. Type QUEST GUIDE to find a giver.
+  Daily tasks reset in 5 hours, 17 minutes; weekly tasks in 5 days, 5 hours.
+  You may finish 1 more daily task today.
+  ```
+  - The task line is `<Daily|Weekly>: <task>, for <giver>.`; each goal `  <goal>: <done> of <wanted>`; with none taken, `Weekly: No weekly quest accepted. Type QUEST GUIDE to find a giver.` `[NEEDS CONFIRMATION]` the daily's wording with none taken, and the last line's wording at 0 left.
+  - **The last line counts the dailies left**: `You may finish 1 more daily task today.`, `You may finish 2 more daily tasks today.` *([OBSERVED] 2026-12-03, user's screenshots)*. The whole reply prints green. **Client use:** `ActionEmoteClassifier` leaves out a green line opening `You may `, which read as the user's own social in the Conversation window.
+  - **The server states both resets as a countdown**, so the client needs no clock of its own for them.
+  - **Each counted step prints the goal's new count** *([OBSERVED] 2026-12-03, user's screenshot)*: after `The giant rat falls to the ground with a tortured squeak.` came `giant rats killed: 19 of 25.` (flush left, with a full stop, unlike the indented goal lines of `quest`), then the experience line.
+  - **A task's goals are done in the order listed** *([CONFIRMED] 2026-12-03, user, of Vermin Control: kill giant rats in the Silvermere sewers until 25 are dead, then go to the Greater Rat's room and `call rat`)*. The `quest` reply says so (`Then, once giant rats killed is finished: Defeat the Greater Rat.`), and so does the briefing (`Clear the lesser vermin first`). The Greater Rat's room is Sewer Tunnel, Dead End (`1/756`, the note's own room).
+- **Resets** *([CONFIRMED] 2026-12-03, user)*: dailies reset every day at the realm's cleanup; weeklies on Wednesday at 12:00 AM. (An earlier message the same day said Sunday at cleanup; corrected.)
+- **Turning in** *([OBSERVED] 2026-12-03, user's screenshot, Vermin Control at Winterhawk)*:
+  ```
+  turn in
+  Winterhawk says, "The streets will be safer for your work. You have earned
+  your payment; may your next journey bring you back whole."
+  You are rewarded with 7,021 experience.
+  You are paid 50 gold crowns.
+  ```
+  The giver's thanks in quotes, then the experience and the coins (the coin name the realm's: `gold crowns`).
+- **Five dailies a day in all, shared across every giver; one weekly a week; each giver's tasks are for its own level band** *([CONFIRMED] 2026-12-03, user)*. `You may finish N more daily task today.` counts what is left of the five.
+- **The giver document** *([OBSERVED] 2026-12-03, the user's `DAILY-WEEKLY-QUESTGIVERS.md`, prepared from the v1.0.4 player-data snapshot and the v1.1.0 door's source; not a live capture)*. It agrees with the captures above, and adds:
+  - **`ask <giver> week`** answers as `weekly` does. The list offered is filtered to the character's level. In the v1.1.0 door each daily's name in it is followed by generated `Goal:`, `Start:` and `Reward:` lines; the weekly list stays names only.
+  - **`abandon daily` / `abandon weekly`** (v1.1.0 door) give the task up: the slot is spent and nothing is paid. An abandoned daily counts as one of the five.
+  - **The refusals**, each `{giver} says, "…"` then a line of the client's own:
+    - holding a task not finished: `"You have not yet finished {quest}." Type QUEST to see what is left.`;
+    - a task finished but not handed in: `"You have done {quest} but not handed it in." To hand it in, {directions}.`;
+    - five dailies done: `"You have done five tasks today. Come back tomorrow."` (with an abandonment among them: `"That is five tasks for you today. Come back tomorrow." An abandoned task counts as one of the five daily tasks.`);
+    - the weekly done: `"You have done this week's task. Come back when the week turns." You can finish one weekly task a week. Type QUEST to see when weekly tasks reset.` (abandoned: `"You gave up this week's task. Come back when the week turns." …`);
+    - the wrong level: `"I have no task for your level. My tasks are for {levels}."` (a weekly ask adds `Type QUEST GUIDE to find a giver for your level.`);
+    - `accept` with nothing offered: `No one here has offered you a task.`; a bad number: `Accept which task? Type ACCEPT and its number.`;
+    - `turn in` before the end: `"You have not finished {quest}." Type QUEST to see what is left.`
+  - **The turn-in's coin and box lines** come after the giver's thanks; the box line only on the one turn-in in five that pays one.
+  - **The server's period clock is America/Phoenix**, the weekly reset Wednesday 00:00 on it (matching the user's rule above). The client goes by the countdown `quest` prints, so it never needs the zone.
+- **Client policy** *(user, 2026-12-03)*: the client may send `quest` by itself to read the ledger.
+- **The same daily can be taken again the same day, in every one of the five slots** *([CONFIRMED] 2026-12-04, user)*. (An earlier note asked whether a daily could be done twice in a day; superseded 2026-12-04.)
+- `[NEEDS CONFIRMATION]` The wording of the box line.
+- **Client use:**
+  - `QuestTaskCatalog.Read` reads the givers and their tasks from the notes: a dialogue block keying both `daily` and `weekly`, each list note's `- <task>` lines (their order is `accept`'s number), each task note's heading, goals (`- <label> (<n>). <how>`), turn-in room and reward. On data with none, Quest Status shows no tasks and nothing is sent.
+  - `QuestTaskTracker` reads the `quest` reply into the character's ledger (`CharacterProfile.QuestTasks`) through `QuestTaskReplyParser`: from the `Daily:` line to the `You may finish …` line, every line between (the server wraps long lines unindented), and only within a few seconds of a `quest` going out. It sends `quest` on entering the game, when Quest Status opens, and 2 s after an `accept`, a `turn in` or an `abandon`. A task gone from a read after a `turn in`, or with fewer dailies left, is done; after an `abandon`, given up. Each counted step's `<goal>: <n> of <m>.` line moves its goal. The resets are the server's countdowns made absolute, rolled on a day or a week when they pass with the client off.
+  - `QuestTasksViewModel` shows the ledger and the catalogue in Quest Status.
+  - `QuestTaskGoalPlanner` reads each goal's directions: `Kill <names> anywhere …` (names singularised to monsters; `every <area> room counts` keeps the hunt to rooms of that name and those it heads, `<area>, …`), a `<boss> defeated` goal's `(m/r)` rooms and `type CALL <X>` (none when `it cannot be called`), and `Type <VERB WORDS> …` with its listed rooms or area. Anything else is left to the player.
+  - `QuestTaskRunner` (Auto-run) offers a daily done earlier the same day again, and counts a turn-in done only on a read after it that no longer shows the task (a repeat's name is already on the day's list).
+  - `QuestTaskRunner` (Auto-run) walks to the giver, sends `ask <giver's full name> daily|weekly` then `accept <n>`, does the goals in order (a loop-engine hunt through the nearest rooms; the boss's room, its call and the fight; the command once a room), and walks back to `turn in`. The ledger is its only proof of a step: it waits for `quest` to show the task, reads `quest` again when a boss leaves the room or every room of a command goal has been tried, and is done when the read after `turn in` no longer shows the task.
+  - **A boss's defeat and a command's count are taken to print a `<goal>: <n> of <m>.` line as a kill does** *([NEEDS CONFIRMATION]; user, 2026-12-04: assume yes for now, since neither the notes nor the data say)*. The runner doesn't depend on it: it reads `quest` after a boss leaves the room and after every room of a command goal has been tried.
+
 ---
 
 ## Death & corpse recovery

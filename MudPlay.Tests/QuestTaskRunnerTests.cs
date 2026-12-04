@@ -1,0 +1,245 @@
+using System;
+using System.Linq;
+using MudPlay.Game.Map;
+using MudPlay.Game.Quests.Runner;
+using MudPlay.Game.Quests.Tasks;
+using Xunit;
+using static MudPlay.Tests.QuestTaskWorld;
+
+namespace MudPlay.Tests;
+
+// Auto-run of a daily task, driven through the client's real paths: the walker on the
+// world's map, the tracker reading the server's `quest` replies and progress lines, and
+// the run's timers. The ledger is the run's only proof that a task was taken, a goal
+// done, or the task turned in.
+public sealed class QuestTaskRunnerTests : IDisposable
+{
+    private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);
+    private readonly QuestTaskWorld _w = new();
+
+    public void Dispose() => _w.Dispose();
+
+    private QuestTask Daily(string name) => QuestTaskCatalog.Read(_w.Cache).Single().Dailies.Single(t => t.Name == name);
+
+    private string Reason => _w.Status.Reason ?? string.Empty;
+
+    // Vermin Control from start to end: to the giver, `ask … daily` and `accept 1`, a hunt
+    // through the sewer rooms until the server counts 25 rats, the Greater Rat's room and
+    // its call, the fight, and back to the giver to turn it in.
+    [Fact]
+    public void ADaily_IsTaken_Done_AndTurnedIn()
+    {
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger(null, 5));
+
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
+        _w.Wait(Poll);
+        Assert.Equal(Giver, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1)));
+        _w.Wait(TimeSpan.FromSeconds(4));
+        _w.Wait(Poll);
+
+        AssertHunting(Sewer, SewerBend, DeadEnd);
+        _w.Feed.Line("giant rats killed: 25 of 25.");
+        _w.Wait(Poll);
+        Assert.Single(_w.HuntsStopped);
+        Assert.Equal(DeadEnd, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Assert.Equal("call rat", _w.Sent[^1]);
+
+        _w.Present.Add(GreaterRat);
+        _w.Wait(Poll);
+        _w.Wait(Poll);
+        Assert.Equal(new[] { "Greater Rat" }, _w.Engaged);
+        _w.Present.Clear();
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 25, 25), ("Greater Rat defeated", 1, 1)));
+        _w.Wait(Poll);
+        _w.Wait(TimeSpan.FromSeconds(4));
+        Assert.Equal(Giver, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Answers(Ledger(null, 4));
+        _w.Wait(Poll);
+        _w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Done, _w.Status.State);
+        Assert.Equal(new[] { "quest", "ask noble paladin winterhawk daily", "accept 1", "quest", "call rat", "quest", "turn in", "quest" }, _w.Sent);
+        Assert.Equal(new[] { "Vermin Control" }, _w.Tracker.Ledger()!.DoneToday);
+    }
+
+    // The one hunt started: a loop through these rooms, counting giant rats.
+    private void AssertHunting(params RoomKey[] rooms)
+    {
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Equal(rooms, hunt.Circuit);
+        Assert.Equal(new[] { GiantRat }, hunt.Monsters);
+    }
+
+    // A daily done earlier today and taken again (all five slots may go to one) is done
+    // only when a read after this turn-in no longer shows it.
+    [Fact]
+    public void ARepeatedDaily_IsDoneOnlyWhenAReadAfterItsTurnInDropsIt()
+    {
+        _w.Answers(Ledger("Vermin Control", 4, ("giant rats killed", 25, 25), ("Greater Rat defeated", 1, 1)));
+        _w.Type("quest");
+        _w.Tracker.Ledger()!.DoneToday.Add("Vermin Control");
+
+        _w.Runner.Start(Daily("Vermin Control"));
+        _w.Wait(Poll);
+        Assert.Equal("turn in", _w.Sent[^1]);
+        _w.Wait(Poll);
+        Assert.Equal(QuestTaskRunState.Running, _w.Status.State);
+
+        _w.Answers(Ledger(null, 3));
+        _w.Type("quest");
+        _w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Done, _w.Status.State);
+    }
+
+    // A task already under way is carried on: no ask, no accept.
+    [Fact]
+    public void ATaskUnderWay_IsCarriedOn_WithoutTakingItAgain()
+    {
+        _w.Answers(Ledger("Smuggler Investigation", 4, ("smugglers' desk searched", 0, 1), ("smugglers' bedding searched", 0, 1)));
+
+        Assert.Null(_w.Runner.Start(Daily("Smuggler Investigation")));
+        _w.Wait(Poll);
+        Assert.Equal(Office, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Assert.Equal("search desk", _w.Sent[^1]);
+        _w.Feed.Line("smugglers' desk searched: 1 of 1.");
+        _w.Wait(TimeSpan.FromSeconds(4));
+        Assert.Equal(Quarters, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+
+        Assert.Equal(new[] { "quest", "search desk", "search bedding" }, _w.Sent);
+        Assert.Equal(QuestTaskRunState.Running, _w.Status.State);
+    }
+
+    // A command the server doesn't count is typed once in its room: the ledger is read
+    // again, and with every room tried the run holds for the player.
+    [Fact]
+    public void ACommandThatDoesntCount_IsNotRetyped_AndTheRunPausesAfterARead()
+    {
+        _w.Rooms.SetLocated(Office);
+        _w.Answers(Ledger("Smuggler Investigation", 4, ("smugglers' desk searched", 0, 1), ("smugglers' bedding searched", 0, 1)));
+        _w.Runner.Start(Daily("Smuggler Investigation"));
+
+        for (int i = 0; i < 6; i++) _w.Wait(Poll);
+
+        Assert.Equal(new[] { "quest", "search desk", "quest" }, _w.Sent);
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Contains("typed in every room", Reason);
+    }
+
+    // A slot spent or another daily under way: the run ends before it moves.
+    [Fact]
+    public void NoDailiesLeft_OrAnotherDailyUnderWay_EndsTheRunBeforeItMoves()
+    {
+        _w.Answers(Ledger(null, 0));
+        _w.Runner.Start(Daily("Vermin Control"));
+        _w.Wait(Poll);
+        Assert.Equal((QuestTaskRunState.Failed, "no dailies are left today"), (_w.Status.State, Reason));
+
+        _w.Answers(Ledger("Road Patrol", 5, ("monsters killed on the Darkwood Forest main road", 3, 25)));
+        _w.Runner.Start(Daily("Vermin Control"));
+        _w.Wait(Poll);
+        Assert.Equal(QuestTaskRunState.Failed, _w.Status.State);
+        Assert.StartsWith("Road Patrol is under way", Reason);
+
+        Assert.Null(_w.Walker.Destination);
+        Assert.Equal(new[] { "quest", "quest" }, _w.Sent);
+    }
+
+    // A goal the directions give the run no way to do pauses it with them; the player
+    // does it, Resume reads the ledger again, and the run turns the task in.
+    [Fact]
+    public void AGoalTheRunCantDo_PausesWithTheDirections_AndResumeCarriesOn()
+    {
+        _w.Answers(Ledger("Healer's Supplies", 4, ("apples carried", 0, 10)));
+        _w.Runner.Start(Daily("Healer's Supplies"));
+        _w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Contains("Buy a wooden ladder", Reason);
+
+        _w.Answers(Ledger("Healer's Supplies", 4, ("apples carried", 10, 10)));
+        _w.Runner.Resume();
+        _w.Wait(Poll);
+
+        Assert.Equal("turn in", _w.Sent[^1]);
+    }
+
+    // The game never shows the task taken: the run pauses rather than guess.
+    [Fact]
+    public void AnAcceptTheLedgerNeverShows_PausesTheRun()
+    {
+        _w.Answers(Ledger(null, 5));
+        _w.Runner.Start(Daily("Vermin Control"));
+        _w.Wait(Poll);
+        _w.Wait(TimeSpan.FromSeconds(4));
+        Assert.Equal("accept 1", _w.Sent.Last(c => c != "quest"));
+
+        _w.Wait(_w.Runner.LedgerWait + Poll);
+
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Contains("after `accept 1`", Reason);
+    }
+
+    // The loop engine stopping the hunt, or Auto-combat off, holds the run.
+    [Fact]
+    public void AHuntThatStops_OrAutoCombatOff_PausesTheRun()
+    {
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 3, 25), ("Greater Rat defeated", 0, 1)));
+        _w.AutoCombatOn = false;
+        _w.Runner.Start(Daily("Vermin Control"));
+        _w.Wait(Poll);
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Contains("Auto-combat", Reason);
+        Assert.Empty(_w.Hunts);
+
+        _w.AutoCombatOn = true;
+        _w.Runner.Resume();
+        _w.Wait(Poll);
+        Assert.Single(_w.Hunts);
+        _w.Runner.OnHuntEnded("stopped by the user");
+
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Contains("hunt for giant rats killed stopped", Reason);
+        Assert.Equal(new[] { "stopped by the user" }, _w.HuntsStopped);
+    }
+
+    // A boss that never comes is called MaxCalls times, then the run holds.
+    [Fact]
+    public void ABossThatNeverComes_IsCalledAFewTimes_ThenTheRunPauses()
+    {
+        _w.Rooms.SetLocated(DeadEnd);
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 25, 25), ("Greater Rat defeated", 0, 1)));
+        _w.Runner.Start(Daily("Vermin Control"));
+
+        for (int i = 0; i < 10; i++) _w.Wait(_w.Runner.BossWait);
+
+        Assert.Equal(_w.Runner.MaxCalls, _w.Sent.Count(c => c == "call rat"));
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Contains("nothing came", Reason);
+    }
+
+    // Another run holding the character, or a task outside its level band: no start.
+    [Fact]
+    public void AStart_IsRefused_ForAQuestRunUnderWay_OrTheWrongLevel()
+    {
+        _w.OtherRun = "a quest run";
+        Assert.Equal("a quest run holds the character", _w.Runner.Start(Daily("Vermin Control")));
+
+        _w.OtherRun = null;
+        _w.Level = 20;
+        Assert.Equal("Vermin Control is for levels 1 to 14", _w.Runner.Start(Daily("Vermin Control")));
+        Assert.Empty(_w.Sent);
+        Assert.Equal(QuestTaskRunState.Idle, _w.Status.State);
+    }
+}

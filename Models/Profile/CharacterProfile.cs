@@ -466,6 +466,10 @@ public sealed class CharacterProfile
     // which QuestLog's per-band FlagValue never holds. Shown beside each quest's name.
     public Dictionary<int, QuestFlagRead>? QuestFlagReads { get; set; }
 
+    // Anomaly's daily and weekly tasks: the server's ledger as last read, and what was
+    // turned in since the resets (QuestTaskTracker). Null until a read.
+    public QuestTaskLedger? QuestTasks { get; set; }
+
     // Announce "[<quest> Quest is Now Available]" to the terminal when training crosses a
     // quest's minimum level, and dump the currently-available list once at login. Toggled
     // from the top of the Quest Status tab. Defaults on.

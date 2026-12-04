@@ -1,0 +1,643 @@
+using System.Globalization;
+using MudPlay.Game.Map;
+using MudPlay.Game.Quests.Runner;
+using MudPlay.Models.Profile;
+
+namespace MudPlay.Game.Quests.Tasks;
+
+// Auto-run for an Anomaly daily or weekly task (GAME_MECHANICS "Anomaly daily and weekly
+// tasks"): walks to the giver, asks for its dailies (or weekly) and accepts the task by
+// its number, does the goals in the order the note lists them, then walks back and turns
+// it in. The task ledger (QuestTaskTracker) is the run's only proof: a goal is done when
+// the server counts it, the task taken when `quest` shows it, turned in when it shows it
+// gone. Each goal is done the way its note's directions say (QuestTaskGoalPlanner):
+//   kill      a loop through the nearest rooms the monsters stand in, or the area's rooms
+//             the note names, on the loop engine, until the count is reached;
+//   boss      the walk to its room, a call when it isn't there, and the fight;
+//   interact  the note's command typed once in each of its rooms, nearest first.
+// A goal the directions give the run no way to do (buy a ladder and pick apples) pauses
+// the run with the directions, for the player to do and Resume. The run uses the quest
+// run's ports, so it walks, hunts and fights with the engines a quest run does.
+public sealed class QuestTaskRunner
+{
+    public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(2);
+    // After `ask`, before `accept`; after a goal's command, before the next room.
+    public TimeSpan AnswerWait { get; set; } = TimeSpan.FromSeconds(3);
+    // How long an accept or a turn-in has to show on the ledger.
+    public TimeSpan LedgerWait { get; set; } = TimeSpan.FromSeconds(15);
+    // How long a boss has to turn up after a call, or, one that can't be called, at all.
+    public TimeSpan BossWait { get; set; } = TimeSpan.FromSeconds(30);
+    // How often a hunt reads the ledger with no count seen: a party member's kill.
+    public TimeSpan HuntReadInterval { get; set; } = TimeSpan.FromMinutes(2);
+    public int MaxCalls { get; set; } = 3;
+    public int MaxWalkTries { get; set; } = 2;
+
+    private enum Stage { Reading, ToGiver, Accepting, Goals, ToTurnIn, TurningIn }
+
+    private static readonly IReadOnlyDictionary<int, int> NoItems = new Dictionary<int, int>();
+
+    private readonly QuestRunPorts _p;
+    private readonly QuestTaskTracker _tracker;
+    private readonly Func<int> _level;
+    private readonly Func<string?> _otherRun;
+
+    private QuestTask? _task;
+    private QuestTaskGiver? _giver;
+    private string? _identity;
+    private Stage _stage;
+    private QuestTaskRunState _state = QuestTaskRunState.Idle;
+    private string _doing = string.Empty;
+    private string? _reason;
+    private int _tick;
+    private DateTimeOffset _waitUntil;
+    private DateTimeOffset _sentAt;
+    private bool _acceptSent;
+    private bool _turnInSent;
+    private RoomKey? _walkingTo;
+    private int _walkTries;
+
+    // The goal being worked, and what the run has done for it.
+    private string? _goal;
+    private QuestRunHunt? _hunting;
+    private DateTimeOffset _huntReadAt;
+    private int _calls;
+    private DateTimeOffset? _calledAt;
+    private DateTimeOffset? _waitingSince;
+    private bool _bossSeen;
+    private readonly HashSet<RoomKey> _tried = new();
+    private bool _finalRead;
+
+    // level: the character's, 0 while not known. otherRun: why a run of another kind
+    // holds the character (a quest run under way), or null.
+    public QuestTaskRunner(QuestRunPorts ports, QuestTaskTracker tracker, Func<int> level, Func<string?> otherRun)
+    {
+        _p = ports ?? throw new ArgumentNullException(nameof(ports));
+        _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
+        _level = level ?? throw new ArgumentNullException(nameof(level));
+        _otherRun = otherRun ?? throw new ArgumentNullException(nameof(otherRun));
+        _tracker.Changed += () => Guarded(Kick, "reading the ledger");
+    }
+
+    public QuestTaskRunStatus Status { get; private set; } = QuestTaskRunStatus.Idle;
+
+    public event Action? StatusChanged;
+
+    // Running or paused: the run holds the character until it is stopped or done.
+    public bool Active => _state is QuestTaskRunState.Running or QuestTaskRunState.Paused;
+
+    public bool Running => _state == QuestTaskRunState.Running;
+
+    // Starts the run, null when it started, else why it didn't.
+    public string? Start(QuestTask task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        if (Active) return $"the run for {_task!.Name} is under way";
+        if (_otherRun() is { } other) return $"{other} holds the character";
+        if (_tracker.Givers.FirstOrDefault(g => g.Name.Equals(task.Giver, StringComparison.OrdinalIgnoreCase)) is not { } giver)
+            return $"the game data has no giver named {task.Giver}";
+        int level = _level();
+        if (level > 0 && (level < task.LevelFrom || level > task.LevelTo))
+            return string.Create(CultureInfo.InvariantCulture, $"{task.Name} is for levels {task.LevelFrom} to {task.LevelTo}");
+        if (_p.CurrentRoom() is null) return "the current room isn't known";
+        _task = task;
+        _giver = giver;
+        _identity = _p.Identity();
+        _acceptSent = _turnInSent = false;
+        _walkingTo = null;
+        _walkTries = 0;
+        NewGoal(null);
+        _state = QuestTaskRunState.Running;
+        _reason = null;
+        _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run started: {task.Name} ({Kind(task)} from {task.Giver}).");
+        Read("the run started");
+        return null;
+    }
+
+    public void Pause() => Guarded(() => Pause("paused by the player"), "pausing");
+
+    // Reads the ledger again and carries on from what it shows.
+    public void Resume() => Guarded(ResumeCore, "resuming");
+
+    private void ResumeCore()
+    {
+        if (_state != QuestTaskRunState.Paused || _task is null) return;
+        if (_otherRun() is { } other)
+        {
+            _reason = $"{other} holds the character";
+            Publish();
+            return;
+        }
+        _state = QuestTaskRunState.Running;
+        _reason = null;
+        _walkingTo = null;
+        _walkTries = 0;
+        NewGoal(null);
+        _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run resumed: {_task.Name}.");
+        Read("the run resumed");
+    }
+
+    public void Stop() => Guarded(() => End(QuestTaskRunState.Stopped, "stopped by the player"), "stopping");
+
+    // The loop engine stopped while the run hunted with it, and not because the run ended
+    // the hunt.
+    public void OnHuntEnded(string detail) => Guarded(() =>
+    {
+        if (_hunting is null) return;
+        _hunting = null;
+        _p.StopHunt(detail);
+        Pause($"the hunt for {_goal} stopped before it was done ({detail})");
+    }, "ending a hunt");
+
+    public void OnPlayerDied() => Guarded(() =>
+    {
+        if (Running) Pause("the character died");
+    }, "handling a death");
+
+    // A dropped connection ends the walk and the hunt: the run holds for Resume.
+    public void OnDisconnected() => Guarded(() =>
+    {
+        if (Running) Pause("the connection dropped");
+    }, "handling a disconnect");
+
+    public void OnIdentityChanged() => Guarded(() =>
+    {
+        if (Active && _p.Identity() != _identity) End(QuestTaskRunState.Stopped, "another character or game data was loaded");
+    }, "handling a character change");
+
+    // One line for the bug report.
+    public string Describe() => _state == QuestTaskRunState.Idle
+        ? "no task run"
+        : $"{_state} {_task?.Name} (stage {_stage}, goal {_goal ?? "none"}): {_doing}{(_reason is null ? "" : $"; {_reason}")}";
+
+    // ----- The run ------------------------------------------------------------------------
+
+    private void Read(string why)
+    {
+        _stage = Stage.Reading;
+        _sentAt = _p.Now();
+        _doing = "reading the task ledger";
+        _tracker.Refresh(why);
+        Publish();
+        Arm(PollInterval);
+    }
+
+    private void Kick()
+    {
+        if (Running) Arm(TimeSpan.Zero);
+    }
+
+    private void Tick()
+    {
+        if (!Running || _task is not { } task || _giver is not { } giver) return;
+        if (_p.Identity() != _identity)
+        {
+            End(QuestTaskRunState.Stopped, "another character or game data was loaded");
+            return;
+        }
+        if (_p.Now() >= _waitUntil && (_hunting is not null || !Busy())) Step(task, giver);
+        if (Running) Arm(PollInterval);
+    }
+
+    // Keeping alive comes first: the run sends nothing meanwhile. A hunt's loop sees to
+    // its own fights and rests.
+    private bool Busy()
+    {
+        if (_p.SurvivalBusy() is not { } busy) return false;
+        _doing = $"waiting: {busy}";
+        Publish();
+        return true;
+    }
+
+    private void Step(QuestTask task, QuestTaskGiver giver)
+    {
+        QuestTaskLedger? ledger = _tracker.Ledger();
+        QuestTaskProgress? under = ledger is null ? null : task.Kind == QuestTaskKind.Daily ? ledger.Daily : ledger.Weekly;
+        bool taken = under is not null && under.Name.Equals(task.Name, StringComparison.OrdinalIgnoreCase);
+        switch (_stage)
+        {
+            case Stage.Reading:
+                if (ledger?.ReadAt is { } read && read >= _sentAt)
+                {
+                    Begin(task, ledger, under, taken);
+                    if (Running && _stage != Stage.Reading) Step(task, giver);
+                }
+                else if (_p.Now() - _sentAt > LedgerWait) Pause("the game didn't answer `quest`");
+                break;
+            case Stage.ToGiver:
+                if (!At(giver.Room ?? task.TurnIn!.Value, giver.Name)) break;
+                _p.Send($"ask {giver.Name.ToLowerInvariant()} {Kind(task)}");
+                _stage = Stage.Accepting;
+                _acceptSent = false;
+                Wait(AnswerWait, $"asking {giver.Name} for a {Kind(task)} task");
+                break;
+            case Stage.Accepting:
+                if (taken)
+                {
+                    _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: {task.Name} taken.");
+                    _stage = Stage.Goals;
+                    Step(task, giver);
+                }
+                else if (!_acceptSent)
+                {
+                    _p.Send(string.Create(CultureInfo.InvariantCulture, $"accept {task.Number}"));
+                    _acceptSent = true;
+                    _sentAt = _p.Now();
+                    _doing = $"accepting {task.Name}";
+                    Publish();
+                }
+                else if (_p.Now() - _sentAt > LedgerWait)
+                    Pause($"`quest` doesn't show {task.Name} after `accept {task.Number}`; take it yourself and Resume");
+                break;
+            case Stage.Goals:
+                if (!taken)
+                {
+                    End(QuestTaskRunState.Failed, $"{task.Name} is no longer under way");
+                    break;
+                }
+                Goals(task, under!);
+                break;
+            case Stage.ToTurnIn:
+                if (!At(task.TurnIn ?? giver.Room!.Value, giver.Name)) break;
+                _p.Send("turn in");
+                _turnInSent = true;
+                _stage = Stage.TurningIn;
+                _sentAt = _p.Now();
+                _doing = $"turning {task.Name} in";
+                Publish();
+                break;
+            case Stage.TurningIn:
+                // A read after the turn-in that no longer shows the task: a daily may be done
+                // again the same day, so its name on the day's list proves nothing alone.
+                if (ledger?.ReadAt >= _sentAt && !taken && TurnedIn(task, ledger)) End(QuestTaskRunState.Done, null);
+                else if (_p.Now() - _sentAt > LedgerWait)
+                    Pause($"`quest` still shows {task.Name} after `turn in`; turn it in yourself");
+                break;
+        }
+    }
+
+    // The ledger is read: take the task, carry on with it, or end the run for a spent slot.
+    private void Begin(QuestTask task, QuestTaskLedger ledger, QuestTaskProgress? under, bool taken)
+    {
+        if (_turnInSent && !taken && TurnedIn(task, ledger))
+        {
+            End(QuestTaskRunState.Done, null);
+            return;
+        }
+        if (taken)
+        {
+            _stage = Stage.Goals;
+            return;
+        }
+        if (under is not null)
+        {
+            End(QuestTaskRunState.Failed, $"{under.Name} is under way; finish it or give it up first");
+            return;
+        }
+        if (task.Kind == QuestTaskKind.Daily && ledger.DailiesLeft == 0)
+        {
+            End(QuestTaskRunState.Failed, "no dailies are left today");
+            return;
+        }
+        if (task.Kind == QuestTaskKind.Weekly && (ledger.WeeklyDone ?? ledger.WeeklyAbandoned) is { } spent)
+        {
+            End(QuestTaskRunState.Failed, $"this week's weekly is spent ({spent})");
+            return;
+        }
+        if ((_giver!.Room ?? task.TurnIn) is null)
+        {
+            End(QuestTaskRunState.Failed, $"the data gives no room for {task.Giver}");
+            return;
+        }
+        _stage = Stage.ToGiver;
+    }
+
+    private static bool TurnedIn(QuestTask task, QuestTaskLedger? ledger) => ledger is not null && (task.Kind == QuestTaskKind.Daily
+        ? ledger.DoneToday.Contains(task.Name, StringComparer.OrdinalIgnoreCase)
+        : task.Name.Equals(ledger.WeeklyDone, StringComparison.OrdinalIgnoreCase));
+
+    // ----- Goals --------------------------------------------------------------------------
+
+    private void Goals(QuestTask task, QuestTaskProgress under)
+    {
+        if (under.Goals.FirstOrDefault(g => g.Done < g.Wanted) is not { } goal)
+        {
+            NewGoal(null);
+            _stage = Stage.ToTurnIn;
+            _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: every goal of {task.Name} done; turning it in.");
+            Step(task, _giver!);
+            return;
+        }
+        if (!goal.Label.Equals(_goal, StringComparison.OrdinalIgnoreCase)) NewGoal(goal.Label);
+        if (task.Goals.FirstOrDefault(n => n.Label.Equals(goal.Label, StringComparison.OrdinalIgnoreCase)) is not { } note)
+        {
+            Pause($"the data has no directions for {goal.Label}; do it yourself and Resume");
+            return;
+        }
+        QuestTaskGoalPlan plan = QuestTaskGoalPlanner.Plan(note, _p.GameData, _p.RoomsNamed);
+        string count = string.Create(CultureInfo.InvariantCulture, $"{goal.Done} of {goal.Wanted}");
+        switch (plan.Kind)
+        {
+            case QuestTaskGoalKind.Kill: Hunt(plan, count); break;
+            case QuestTaskGoalKind.Boss: Boss(plan); break;
+            case QuestTaskGoalKind.Interact: Interact(plan, count); break;
+            default: Pause($"{goal.Label} ({count}) is yours to do: {note.How} Resume when it's done."); break;
+        }
+    }
+
+    private void NewGoal(string? label)
+    {
+        EndHunt("the goal changed");
+        _goal = label;
+        _calls = 0;
+        _calledAt = _waitingSince = null;
+        _bossSeen = false;
+        _tried.Clear();
+        _finalRead = false;
+        if (label is not null) _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: working on {label}.");
+    }
+
+    // A loop through the nearest rooms the kills count in, on the loop engine, until the
+    // ledger shows the count reached.
+    private void Hunt(QuestTaskGoalPlan plan, string count)
+    {
+        if (_hunting is not null)
+        {
+            _doing = $"hunting for {_goal} ({count})";
+            Publish();
+            if (_p.Now() >= _huntReadAt)
+            {
+                _huntReadAt = _p.Now() + HuntReadInterval;
+                _tracker.Refresh("a hunt's count");
+            }
+            return;
+        }
+        if (!_p.AutoCombatOn())
+        {
+            Pause($"turn Auto-combat on and Resume for the run to hunt for {_goal}");
+            return;
+        }
+        StopOwnWalk();
+        if (_p.MovementBusy() is { } busy)
+        {
+            Pause($"movement belongs to {busy}");
+            return;
+        }
+        List<RoomKey> rooms = plan.Rooms.Count > 0 ? plan.Rooms.ToList() : plan.Monsters.SelectMany(_p.MonsterRooms).Distinct().ToList();
+        IReadOnlyList<RoomKey> circuit = _p.CurrentRoom() is { } here
+            ? QuestKillLoop.Tour(here, rooms, QuestKillLoop.Rooms, _p.Distances)
+            : Array.Empty<RoomKey>();
+        if (circuit.Count == 0)
+        {
+            Pause($"no rooms to hunt in for {_goal} that a walk reaches; {plan.Goal.How}");
+            return;
+        }
+        QuestRunHunt hunt = new(0, 0, null, Array.Empty<RoomKey>(), $"{_task!.Name}: {_goal}") { Circuit = circuit, Monsters = plan.Monsters };
+        if (_p.StartHunt(hunt) is { } refused)
+        {
+            Pause($"couldn't start the hunt for {_goal}: {refused}");
+            return;
+        }
+        _hunting = hunt;
+        _huntReadAt = _p.Now() + HuntReadInterval;
+        _doing = $"hunting for {_goal} ({count})";
+        _p.Log?.Info(QuestTaskTracker.LogCategory,
+            $"Task run: hunting for {_goal} on a loop through {circuit.Count} room(s) ({string.Join(", ", circuit)}).");
+        Publish();
+    }
+
+    private void EndHunt(string reason)
+    {
+        if (_hunting is null) return;
+        _hunting = null;
+        _p.StopHunt(reason);
+    }
+
+    // The boss's room, a call when it isn't there, and the fight. It gone from the room
+    // after a fight, the ledger is read: dead, the goal is done; fled, it is called again.
+    private void Boss(QuestTaskGoalPlan plan)
+    {
+        if (!_p.AutoCombatOn())
+        {
+            Pause($"turn Auto-combat on and Resume for the run to fight for {_goal}");
+            return;
+        }
+        if (plan.Monsters.Select(_p.MonsterHere).FirstOrDefault(n => n is not null) is { } boss)
+        {
+            if (!_bossSeen) _p.Engage(boss);
+            _bossSeen = true;
+            _doing = $"fighting {boss}";
+            Publish();
+            return;
+        }
+        if (_bossSeen)
+        {
+            _bossSeen = false;
+            _calledAt = _waitingSince = null;
+            _tracker.Refresh("the boss is gone");
+            Wait(AnswerWait, "reading the ledger after the fight");
+            return;
+        }
+        RoomKey? here = _p.CurrentRoom();
+        if (here is null || !plan.Rooms.Contains(here.Value))
+        {
+            if (Nearest(plan.Rooms) is not { } room)
+            {
+                Pause($"no walk reaches the room for {_goal}; {plan.Goal.How}");
+                return;
+            }
+            At(room, _goal!);
+            return;
+        }
+        DateTimeOffset now = _p.Now();
+        if (plan.Call is not { } call)
+        {
+            _waitingSince ??= now;
+            if (now - _waitingSince > BossWait) Pause($"{_goal}: it isn't here and can't be called; Resume when it's back");
+            else
+            {
+                _doing = $"waiting for {_goal}";
+                Publish();
+            }
+            return;
+        }
+        if (_calledAt is { } at && now - at <= BossWait)
+        {
+            _doing = $"waiting for {_goal} after `{call}`";
+            Publish();
+            return;
+        }
+        if (_calls >= MaxCalls)
+        {
+            Pause(string.Create(CultureInfo.InvariantCulture, $"`{call}` sent {_calls} times and nothing came for {_goal}"));
+            return;
+        }
+        _p.Send(call);
+        _calls++;
+        _calledAt = now;
+        _doing = $"waiting for {_goal} after `{call}`";
+        Publish();
+    }
+
+    // The goal's command typed once in each of its rooms, nearest first, until the count
+    // is reached. Every room tried, the ledger is read once more before the run gives up.
+    private void Interact(QuestTaskGoalPlan plan, string count)
+    {
+        string command = plan.Command!;
+        RoomKey? here = _p.CurrentRoom();
+        if (here is { } room && plan.Rooms.Contains(room) && _tried.Add(room))
+        {
+            _p.Send(command);
+            Wait(AnswerWait, $"`{command}` for {_goal} ({count})");
+            return;
+        }
+        List<RoomKey> left = plan.Rooms.Where(r => !_tried.Contains(r)).ToList();
+        if (left.Count == 0)
+        {
+            if (_finalRead)
+            {
+                Pause($"`{command}` typed in every room for {_goal} and the count is {count}; finish it yourself and Resume");
+                return;
+            }
+            _finalRead = true;
+            _tracker.Refresh("every room tried");
+            Wait(AnswerWait, "reading the ledger");
+            return;
+        }
+        if (Nearest(left) is not { } next)
+        {
+            Pause($"no walk reaches the rooms left for {_goal}; {plan.Goal.How}");
+            return;
+        }
+        At(next, $"the next room for {_goal}");
+    }
+
+    // ----- Walking --------------------------------------------------------------------------
+
+    private RoomKey? Nearest(IReadOnlyCollection<RoomKey> rooms)
+    {
+        if (_p.CurrentRoom() is not { } here) return null;
+        IReadOnlyDictionary<RoomKey, int> steps = _p.Distances(here, rooms);
+        return steps.Count == 0 ? null : steps.MinBy(kv => kv.Value).Key;
+    }
+
+    // Whether the character stands in the room; if not, the walk there is started, or is
+    // under way. A walk that ends short is tried again, MaxWalkTries times.
+    private bool At(RoomKey target, string what)
+    {
+        if (_p.CurrentRoom() is not { } here)
+        {
+            Pause("the current room isn't known");
+            return false;
+        }
+        if (here == target)
+        {
+            _walkingTo = null;
+            _walkTries = 0;
+            return true;
+        }
+        string where = $"{what} ({target})";
+        if (_walkingTo == target)
+        {
+            if (_p.WalkDestination() == target || _p.WalkJourney() == target)
+            {
+                _doing = $"walking to {where}";
+                Publish();
+                return false;
+            }
+            if (++_walkTries > MaxWalkTries)
+            {
+                Pause($"the walk to {where} keeps ending short");
+                return false;
+            }
+        }
+        else
+        {
+            StopOwnWalk();
+            _walkTries = 0;
+        }
+        if (_p.MovementBusy() is { } busy)
+        {
+            Pause($"movement belongs to {busy}");
+            return false;
+        }
+        if (_p.WalkTo(target, NoItems) is { } refused)
+        {
+            Pause($"couldn't walk to {where}: {refused}");
+            return false;
+        }
+        _walkingTo = target;
+        _doing = $"walking to {where}";
+        _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: walking to {where}.");
+        Publish();
+        return false;
+    }
+
+    private void StopOwnWalk()
+    {
+        if (_walkingTo is { } to && (_p.WalkDestination() == to || _p.WalkJourney() == to)) _p.StopWalk("task run: walking elsewhere");
+        _walkingTo = null;
+    }
+
+    // ----- State ----------------------------------------------------------------------------
+
+    private void Wait(TimeSpan delay, string doing)
+    {
+        _waitUntil = _p.Now() + delay;
+        _doing = doing;
+        Publish();
+    }
+
+    private void Pause(string reason)
+    {
+        if (!Running) return;
+        EndHunt(reason);
+        StopOwnWalk();
+        _state = QuestTaskRunState.Paused;
+        _reason = reason;
+        _tick++;
+        _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run paused: {reason}.");
+        Publish();
+    }
+
+    private void End(QuestTaskRunState state, string? reason)
+    {
+        if (!Active) return;
+        EndHunt(reason ?? "the run ended");
+        StopOwnWalk();
+        _state = state;
+        _reason = reason;
+        _doing = state == QuestTaskRunState.Done ? $"{_task!.Name} turned in" : string.Empty;
+        _tick++;
+        _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run {state.ToString().ToLowerInvariant()}: {_task!.Name}{(reason is null ? "" : $" ({reason})")}.");
+        Publish();
+    }
+
+    private void Publish()
+    {
+        Status = new QuestTaskRunStatus(_state, _task?.Name ?? string.Empty, _doing, _reason);
+        StatusChanged?.Invoke();
+    }
+
+    private void Arm(TimeSpan delay)
+    {
+        int tick = ++_tick;
+        _p.ArmTimer(delay, () =>
+        {
+            if (tick == _tick) Guarded(Tick, "a timed step");
+        });
+    }
+
+    // A fault in the run's own logic ends the run, logged, rather than taking down the
+    // engine or timer that called it.
+    private void Guarded(Action work, string what)
+    {
+        try { work(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _p.Log?.Error(QuestTaskTracker.LogCategory, $"Task run fault while {what}: {ex}");
+            End(QuestTaskRunState.Failed, $"{what} failed ({ex.GetType().Name}: {ex.Message}); see the program log");
+        }
+    }
+
+    private static string Kind(QuestTask task) => task.Kind == QuestTaskKind.Daily ? "daily" : "weekly";
+}
