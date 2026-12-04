@@ -203,7 +203,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             if (prog.Complete) return Math.Max(stage, complete);
             HashSet<int> ticked = card.Steps.Where(r => r.IsCheckable && r.IsChecked).Select(r => r.Order).ToHashSet();
             int below = 0;
-            for (int value = 1; value <= complete; value++)
+            // Bounded however large a complete value the data writes: no quest climbs this far.
+            for (int value = 1; value <= Math.Min(complete, MaxGuideValue); value++)
             {
                 IReadOnlySet<int> proven = guide.Proofs.Proven(value, null);
                 if (proven.Count > below && proven.IsSubsetOf(ticked)) stage = Math.Max(stage, value);
@@ -230,6 +231,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     private bool _disposed;
     private bool _rebuildPending;
     private bool _packSweepPending;
+    private const int MaxGuideValue = 1000;
     private static readonly TimeSpan SyncedRebuildDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PackSweepDelay = TimeSpan.FromMilliseconds(250);
 

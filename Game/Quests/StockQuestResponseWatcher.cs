@@ -41,9 +41,8 @@ public sealed class StockQuestResponseWatcher
     }
 
     // The step a quest run is doing: a response it shares with other steps counts for it.
+    // A flag of 0 clears it.
     public void Expect(int flag, int value) => _expected = flag > 0 ? (flag, value) : null;
-
-    public void ClearExpectation() => _expected = null;
 
     private void OnEmitted(LineExtractor.EmittedLine line) => OnLine(line.Text);
 

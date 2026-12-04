@@ -10429,8 +10429,11 @@ public sealed partial class AppServices
                 resolveName: (q, _) => ViewModels.CharacterWorkshop.QuestTextFormatter.Title(Quests, q),
                 PlayerStats.Level),
             log: Log);
+        Game.Quests.QuestResponseTable stockResponses = Game.Quests.QuestResponseTable.Load(AppPaths.BundledStockQuestResponsesFile);
+        // An empty table (the seed missing or unreadable) leaves Stock runs to the player's ticks.
+        Log.Info("QuestFlags", $"{stockResponses.Count} Stock quest response(s) loaded.");
         StockQuestResponses = new Game.Quests.StockQuestResponseWatcher(
-            Game.Quests.QuestResponseTable.Load(AppPaths.BundledStockQuestResponsesFile),
+            stockResponses,
             onStock: () => GameData.ActiveRealm == Game.RealmType.Stock,
             record: values => QuestFlagSync.MarkObserved(values),
             log: Log);

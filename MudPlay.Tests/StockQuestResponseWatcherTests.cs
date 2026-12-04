@@ -53,7 +53,7 @@ public sealed class StockQuestResponseWatcherTests
         watcher.OnLine(Shared);
         Assert.Equal(5, Assert.Single(_recorded)[133]);
 
-        watcher.ClearExpectation();
+        watcher.Expect(0, 0);                   // the run's step is over
         watcher.OnLine(Shared);
         Assert.Single(_recorded);
     }
