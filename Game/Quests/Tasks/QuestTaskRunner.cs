@@ -445,6 +445,18 @@ public sealed class QuestTaskRunner
         return lairs.ToList();
     }
 
+    // Where the data places a boss the note puts nowhere: the rooms most of its records
+    // name. A name can be shared by an unrelated monster elsewhere: two of the three
+    // "ancient sand dragon" records place it in Sandy Mountain Cave, the third is a 10%
+    // spawn across the Ancient Fortress.
+    private IReadOnlyList<RoomKey> PlacedRooms(IReadOnlyList<int> monsters)
+    {
+        List<IGrouping<RoomKey, RoomKey>> votes = monsters.SelectMany(m => _p.MonsterRooms(m).Distinct()).GroupBy(r => r).ToList();
+        if (votes.Count == 0) return Array.Empty<RoomKey>();
+        int most = votes.Max(g => g.Count());
+        return votes.Where(g => g.Count() == most).Select(g => g.Key).ToList();
+    }
+
     private void EndHunt(string reason)
     {
         if (_hunting is null) return;
@@ -454,8 +466,11 @@ public sealed class QuestTaskRunner
 
     // The boss's room, a call when it isn't there, and the fight. It gone from the room
     // after a fight, the ledger is read: dead, the goal is done; fled, it is called again.
+    // A note that names no room leaves the boss where the data places it (Morukai's
+    // ancient sand dragon sleeps in Sandy Mountain Cave, 6/1524).
     private void Boss(QuestTaskGoalPlan plan)
     {
+        IReadOnlyList<RoomKey> rooms = plan.Rooms.Count > 0 ? plan.Rooms : PlacedRooms(plan.Monsters);
         if (!_p.AutoCombatOn())
         {
             Pause($"turn Auto-combat on and Resume for the run to fight for {_goal}");
@@ -478,9 +493,9 @@ public sealed class QuestTaskRunner
             return;
         }
         RoomKey? here = _p.CurrentRoom();
-        if (here is null || !plan.Rooms.Contains(here.Value))
+        if (here is null || !rooms.Contains(here.Value))
         {
-            if (Nearest(plan.Rooms) is not { } room)
+            if (Nearest(rooms) is not { } room)
             {
                 Pause($"no walk reaches the room for {_goal}; {plan.Goal.How}");
                 return;

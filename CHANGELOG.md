@@ -1,5 +1,9 @@
 # Version history
 
+## 3.219.14
+
+- A task boss whose directions name no room is found where the game data places it (Hearts of the Dragons' sand dragon)
+
 ## 3.219.13
 
 - A daily done today stays under Available while dailies are left; the same one can be run again

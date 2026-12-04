@@ -135,6 +135,39 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Assert.Equal(new[] { "quest" }, _w.Sent);
     }
 
+    // A boss whose note names no room (Morukai's sleeping sand dragon, "It sleeps in the
+    // Sandy Mountain Cave ... It cannot be called."): the run walks to where most of the
+    // records of that name are placed, the cavern (its placed and its woken form), not
+    // the nearer road an unrelated record of the name is summoned on, and attacks it with
+    // no call.
+    [Fact]
+    public void ABossTheNotePlacesNowhere_IsFoundWhereTheDataPlacesIt()
+    {
+        QuestTask weekly = QuestTaskCatalog.Read(_w.Cache).Single().Weekly!;
+        string[] underWay =
+        {
+            "Daily: none.",
+            "Weekly: Champion of the Labyrinth, for Noble Paladin Winterhawk.",
+            "  minotaur champion defeated: 0 of 1",
+            "Daily tasks reset in 5 hours, 17 minutes; weekly tasks in 5 days, 5 hours.",
+            "You may finish 5 more daily tasks today.",
+        };
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(underWay);
+
+        Assert.Null(_w.Runner.Start(weekly));
+        _w.Wait(Poll);
+        _w.Wait(TimeSpan.FromSeconds(4));
+        _w.Wait(Poll);
+        Assert.Equal(Cavern, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Present.Add(MinotaurChampion);
+        _w.Wait(Poll);
+
+        Assert.Equal(new[] { "minotaur champion" }, _w.Engaged);
+        Assert.DoesNotContain(_w.Sent, s => s.StartsWith("call", StringComparison.Ordinal));
+    }
+
     // The one hunt started: a loop through these rooms, counting giant rats.
     private void AssertHunting(params RoomKey[] rooms)
     {
