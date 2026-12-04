@@ -10003,7 +10003,16 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
   ```
   - **The list** is the giver's own words in quotes, then `  <n>. <task>` for each, then `Type ACCEPT and a number to take one.` The giver says only the last word of its name (`Winterhawk says`); the numbers follow the order of the giver's dailies in the data.
   - **The acceptance** is the giver's briefing in quotes, wrapped across lines, then `Type QUEST to see your progress and what to do next.` and `When it is done, return to <giver's full name> at <room name> (<map>/<room>) and type TURN IN.` It doesn't name the task: the number taken from the list does.
-  - `[NEEDS CONFIRMATION]` Whether the apostrophes in `Silvermere's` and `Healer's` are straight (`'`) or curly (`’`) on the wire; and whether `ask <giver> weekly` and accepting a weekly read the same way.
+  - **The weekly list reads the same way** *([OBSERVED] 2026-12-04, user's screenshot at Winterhawk)*: the giver's words, the weekly numbered `1.`, and the same last line, so `accept 1` takes it.
+    ```
+    ask nob week
+    Winterhawk says, "This one is not for the faint of heart. Take it only if
+    you mean to finish it."
+      1. Champion of the Labyrinth
+    Type ACCEPT and a number to take one.
+    ```
+  - **`ask <giver>` with no topic is the giver's greeting**, which names both topics *([OBSERVED] 2026-12-04, same screenshot)*: `The paladin turns from the street and inclines his head. "Well met. I keep watch for the city, and the city has work for honest hands. ASK me for a DAILY task, or for this WEEK's."`
+  - `[NEEDS CONFIRMATION]` Whether the apostrophes in `Silvermere's` and `Healer's` are straight (`'`) or curly (`’`) on the wire.
 - **`quest` prints the character's task ledger** *([OBSERVED] 2026-12-03, user's screenshot, with Vermin Control under way)*:
   ```
   Daily: Vermin Control, for Noble Paladin Winterhawk.
@@ -10052,7 +10061,7 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
   - `QuestTasksViewModel` shows the ledger and the catalogue in Quest Status.
   - `QuestTaskGoalPlanner` reads each goal's directions: `Kill <names> anywhere …` (names singularised to monsters; `every <area> room counts` keeps the hunt to rooms of that name and those it heads, `<area>, …`), a `<boss> defeated` goal's `(m/r)` rooms and `type CALL <X>` (none when `it cannot be called`), and `Type <VERB WORDS> …` with its listed rooms or area. Anything else is left to the player.
   - `QuestTaskRunner` (Auto-run) walks to the giver, sends `ask <giver's full name> daily|weekly` then `accept <n>`, does the goals in order (a loop-engine hunt through the nearest rooms; the boss's room, its call and the fight; the command once a room), and walks back to `turn in`. The ledger is its only proof of a step: it waits for `quest` to show the task, reads `quest` again when a boss leaves the room or every room of a command goal has been tried, and is done when the read after `turn in` no longer shows the task.
-  - `[NEEDS CONFIRMATION]` Whether a boss's defeat and a command's count print a `<goal>: <n> of <m>.` line as a kill does; the runner reads `quest` to see them either way. Whether `accept 1` after `ask <giver> weekly` takes the weekly, as it does a daily.
+  - **A boss's defeat and a command's count are taken to print a `<goal>: <n> of <m>.` line as a kill does** *([NEEDS CONFIRMATION]; user, 2026-12-04: assume yes for now, since neither the notes nor the data say)*. The runner doesn't depend on it: it reads `quest` after a boss leaves the room and after every room of a command goal has been tried.
 
 ---
 
