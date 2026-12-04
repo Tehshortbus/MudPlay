@@ -128,7 +128,7 @@ public sealed partial class EventRowViewModel : ObservableObject
     // The Bosses tab's column label: Stock's lone early point is 87.5%, Paradigm's
     // are named by their discount off the full timer.
     private static string WindowLabel(double? fraction) => fraction is { } f
-        ? Game.Map.BossTimerMath.WindowLabel(Math.Abs(f - 0.875) < 0.001 ? Game.RealmType.Stock : Game.RealmType.ParaMud, f)
+        ? Game.Map.BossTimerMath.WindowLabel(Math.Abs(f - 0.875) < 0.001 ? Game.Map.BossTimerRules.Stock : Game.Map.BossTimerRules.Paradigm, f)
         : "first early";
 
     private string FormatBoss() => BossMoment(

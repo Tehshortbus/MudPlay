@@ -232,7 +232,7 @@ public sealed partial class EventsSectionViewModel : SettingsSectionViewModel
                 .Select(b => b.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList(),
             eventNames: _events.Events.Select(e => e.Name).Where(n => !string.IsNullOrWhiteSpace(n))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            bossWindows: BossWindowColumns(AppServices.Current.GameData.ActiveRealm),
+            bossWindows: BossWindowColumns(Game.Map.BossTimerMath.RulesFor(AppServices.Current.GameData)),
             stashRooms: AppServices.Current.Movement.Stash
                 .OrderBy(k => k.Map).ThenBy(k => k.Room)
                 .Select(k => ($"{k.Map}/{k.Room} {AppServices.Current.RoomGraph.GetRoom(k)?.Name}".TrimEnd(),
@@ -248,11 +248,14 @@ public sealed partial class EventsSectionViewModel : SettingsSectionViewModel
                 ? AppServices.Current.BossInRoom(room) ?? "A boss"
                 : null);
 
-    // The Bosses tab's early-window columns for the realm, in the tab's order.
-    private static IReadOnlyList<(string, double)> BossWindowColumns(Game.RealmType realm)
-        => Game.Map.BossTimerMath.EarlyColumnLabels(realm)
-            .Zip(Game.Map.BossTimerMath.EarlyFractionsInDisplayOrder(realm), (label, f) => (label, f))
-            .ToList();
+    // The Bosses tab's early-window columns for the realm, in the tab's order. Anomaly's
+    // one column is each boss's own point, so its fraction is left to the boss (null).
+    private static IReadOnlyList<(string, double?)> BossWindowColumns(Game.Map.BossTimerRules rules)
+        => rules == Game.Map.BossTimerRules.Anomaly
+            ? new (string, double?)[] { ("Early", null) }
+            : Game.Map.BossTimerMath.EarlyColumnLabels(rules)
+                .Zip(Game.Map.BossTimerMath.EarlyFractionsInDisplayOrder(rules, 0), (label, f) => (label, (double?)f))
+                .ToList();
 
     [RelayCommand(CanExecute = nameof(CanModifyOrRemove))]
     private void Remove()

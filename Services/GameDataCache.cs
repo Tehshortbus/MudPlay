@@ -204,6 +204,51 @@ public sealed partial class GameDataCache
         }
     }
 
+    // Whether the active set is Anomaly's. Its data is Legit 2 like Paradigm's, so
+    // ActiveRealm can't tell the two apart, and Info's Custom is a label a set's maker
+    // writes. Anomaly's engine runs textblock directives no other set uses
+    // (GAME_MECHANICS "Textblock directives — the Stock interpreter's list"), so a TBInfo
+    // that uses any of them is Anomaly's. Worked out once a set; false with no set active.
+    public bool ActiveSetIsAnomaly => ActiveSet is not null && AnomalySign() is not null;
+
+    // The directive that marked the set as Anomaly's, for the log and the bug report;
+    // null when none did.
+    public string? AnomalySign() => Derived("anomaly sign", () => new AnomalySignResult(FindAnomalyDirective())).Directive;
+
+    private sealed record AnomalySignResult(string? Directive);
+
+    private static readonly HashSet<string> AnomalyDirectives = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "checklieutenant", "checkitems", "takeitems", "failknownspell",
+        "monsteralive", "monsterdead", "claimhunt", "huntboard", "blackjack",
+    };
+
+    private string? FindAnomalyDirective()
+    {
+        string? Scan()
+        {
+            if (GetTable("TBInfo") is not { } tbinfo) return null;
+            foreach (GameRow row in tbinfo.Rows)
+            {
+                if (!row.TryGetProperty("Action", out GameValue a) || a.ValueKind != JsonValueKind.String) continue;
+                foreach (string line in (a.GetString() ?? string.Empty).Split('\n'))
+                    foreach (string step in line.Split(':'))
+                    {
+                        string trimmed = step.Trim();
+                        int space = trimmed.IndexOf(' ');
+                        string verb = space < 0 ? trimmed : trimmed[..space];
+                        if (AnomalyDirectives.Contains(verb)) return verb.ToLowerInvariant();
+                    }
+            }
+            return null;
+        }
+        string? found = Scan();
+        Log?.Log(LogSeverity.Info, "GameData", found is null
+            ? $"Set '{ActiveSet}' isn't Anomaly's: its TBInfo uses none of Anomaly's own directives."
+            : $"Set '{ActiveSet}' is Anomaly's: its TBInfo uses `{found}`, a directive only Anomaly's engine runs.");
+        return found;
+    }
+
     // Fires whenever ActiveSet changes — including the transition from a real set
     // to null (no set picked). Carries the new set name. Subscribers should drop
     // any per-set state they had cached and re-pull whatever they need from the

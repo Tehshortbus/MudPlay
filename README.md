@@ -1,13 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.218.12**
+> **Version 3.219.0**
 >
-> - Auto-run gets the items a walk's only way needs before it walks: the quest's own hand-over, a farm, or a give or shop on the way
-> - Phoenix Feather: the run buys a levitation potion per party member, picks up the titanium fork and walks to the necromancer
-> - An item an earlier step made (the magical rod) that isn't carried pauses the run before it pays for anything
-> - Auto-run waits as long as the quest's guide says (Morukai's 10 minutes before the rod)
-> - Auto-run's preview names the Settings → Teleports line to tick for a room only an unticked teleport reaches
+> - Anomaly's game data is recognized by the textblock directives only its engine runs
+> - Bosses tab on Anomaly: one Early column counting down to each boss's 70% or 50% point, also used by @timer, events and sounds
+> - An item's Game Data page shows its race restriction on Anomaly
+> - A background the game paints black stays the terminal's background when the palette's Black is changed
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

@@ -399,6 +399,8 @@ public static class BugReportBuilder
         Kv(sb, "Captured at", now.ToString("yyyy-MM-dd HH:mm:ss zzz"));
         Kv(sb, "Realm", $"{RealmLabel(realm)} ({realm})");
         Kv(sb, "Active game-data set", ActiveSetLabel(svc));
+        Kv(sb, "Anomaly's data", Guard(() => svc.GameData.AnomalySign(), null) is { } sign
+            ? $"yes (its TBInfo uses `{sign}`)" : "no");
         Kv(sb, "Realm-tier game-data overrides", svc.Resolver.CanWriteAt(SettingsTier.Bbs)
             ? "available"
             : "none (no BBS, or the realm's name can't be a folder)");

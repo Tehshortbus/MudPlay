@@ -101,7 +101,7 @@ public partial class BossesSectionView : UserControl
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BossesSectionViewModel.IsParadigmRealm))
+        if (e.PropertyName == nameof(BossesSectionViewModel.TimerRules))
             ApplyRealmColumns();
     }
 
@@ -119,7 +119,8 @@ public partial class BossesSectionView : UserControl
     }
 
     // Paradigm shows three early-window columns (5 / 10 / 20% off); Stock collapses
-    // them to a single 87.5% column.
+    // them to a single 87.5% column, and Anomaly to one Early column (each boss's own
+    // 70% or 50%).
     private void ApplyRealmColumns()
     {
         // The x:Name field is null when this runs off DataContextChanged: the view
@@ -130,8 +131,9 @@ public partial class BossesSectionView : UserControl
         // View getter and left the whole tab blank.
         DataGrid? grid = BossGrid ?? this.FindControl<DataGrid>("BossGrid");
         if (grid is null || grid.Columns.Count <= Early3) return;
-        bool para = _vm?.IsParadigmRealm ?? true;
-        IReadOnlyList<string> labels = BossTimerMath.EarlyColumnLabels(para ? RealmType.ParaMud : RealmType.Stock);
+        BossTimerRules rules = _vm?.TimerRules ?? BossTimerRules.Paradigm;
+        bool para = rules == BossTimerRules.Paradigm;
+        IReadOnlyList<string> labels = BossTimerMath.EarlyColumnLabels(rules);
         grid.Columns[Early1].Header = labels[0];
         grid.Columns[Early2].IsVisible = para;
         grid.Columns[Early3].IsVisible = para;

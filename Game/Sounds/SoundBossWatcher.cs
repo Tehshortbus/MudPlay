@@ -82,7 +82,7 @@ public sealed class SoundBossWatcher
     {
         if (BossCatalog.EffectiveRegenHours(_gameData, def) is not { } hours || hours <= 0)
             return new Moments(killed, null, null);
-        double first = BossTimerMath.SpawnFractions(realm)[0];
+        double first = BossTimerMath.SpawnFractions(BossTimerMath.RulesFor(realm, _gameData.ActiveSetIsAnomaly), hours)[0];
         return new Moments(killed, killed + TimeSpan.FromHours(hours * first), killed + TimeSpan.FromHours(hours));
     }
 }

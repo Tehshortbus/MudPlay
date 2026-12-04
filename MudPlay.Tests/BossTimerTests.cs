@@ -44,43 +44,77 @@ public sealed class BossTimerTests : IDisposable
     [InlineData(0.95, "-5%")]
     [InlineData(1.00, "full")]
     public void WindowLabel_Paradigm_UsesDiscount(double f, string expected)
-        => Assert.Equal(expected, BossTimerMath.WindowLabel(RealmType.ParaMud, f));
+        => Assert.Equal(expected, BossTimerMath.WindowLabel(BossTimerRules.Paradigm, f));
 
     [Theory]
     [InlineData(0.875, "87.5%")]
     [InlineData(1.00, "full")]
     public void WindowLabel_Stock_UsesElapsedFraction(double f, string expected)
-        => Assert.Equal(expected, BossTimerMath.WindowLabel(RealmType.Stock, f));
+        => Assert.Equal(expected, BossTimerMath.WindowLabel(BossTimerRules.Stock, f));
 
     [Fact]
     public void Describe_Paradigm_WalksThresholdsInOrder()
     {
         // full = 24h. Early points at 19.2 / 21.6 / 22.8h, then 24h.
-        Assert.Equal("-20%", BossTimerMath.Describe(RealmType.ParaMud, 24, TimeSpan.FromHours(0)).NextLabel);
-        Assert.Equal("-10%", BossTimerMath.Describe(RealmType.ParaMud, 24, TimeSpan.FromHours(20)).NextLabel);
-        Assert.Equal("-5%", BossTimerMath.Describe(RealmType.ParaMud, 24, TimeSpan.FromHours(22)).NextLabel);
-        Assert.Equal("full", BossTimerMath.Describe(RealmType.ParaMud, 24, TimeSpan.FromHours(23)).NextLabel);
+        Assert.Equal("-20%", BossTimerMath.Describe(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(0)).NextLabel);
+        Assert.Equal("-10%", BossTimerMath.Describe(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(20)).NextLabel);
+        Assert.Equal("-5%", BossTimerMath.Describe(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(22)).NextLabel);
+        Assert.Equal("full", BossTimerMath.Describe(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(23)).NextLabel);
     }
 
     [Fact]
     public void Describe_Stock_HasSingleEarlyPoint()
     {
-        Assert.Equal("87.5%", BossTimerMath.Describe(RealmType.Stock, 24, TimeSpan.FromHours(0)).NextLabel);
-        Assert.Equal("full", BossTimerMath.Describe(RealmType.Stock, 24, TimeSpan.FromHours(22)).NextLabel);
+        Assert.Equal("87.5%", BossTimerMath.Describe(BossTimerRules.Stock, 24, TimeSpan.FromHours(0)).NextLabel);
+        Assert.Equal("full", BossTimerMath.Describe(BossTimerRules.Stock, 24, TimeSpan.FromHours(22)).NextLabel);
+    }
+
+    // Anomaly's one early point is 70% of a timer of 3 hours or less and 50% of a longer
+    // one (the realm's own help, 2026-12-04): a 1-hour boss from 42 minutes, a 4-hour one
+    // from 2 hours.
+    [Fact]
+    public void Describe_Anomaly_HasOneEarlyPoint_ByItsTimer()
+    {
+        BossWindowState hour = BossTimerMath.Describe(BossTimerRules.Anomaly, 1, TimeSpan.Zero);
+        BossWindowState four = BossTimerMath.Describe(BossTimerRules.Anomaly, 4, TimeSpan.Zero);
+
+        Assert.Equal(("70%", 42.0), (hour.NextLabel, hour.NextRemaining.TotalMinutes));
+        Assert.Equal(("50%", 2.0), (four.NextLabel, four.NextRemaining.TotalHours));
+        Assert.Equal(new[] { 0.70 }, BossTimerMath.EarlyFractionsInDisplayOrder(BossTimerRules.Anomaly, 3));
+        Assert.Equal(new[] { 0.50 }, BossTimerMath.EarlyFractionsInDisplayOrder(BossTimerRules.Anomaly, 3.5));
+        Assert.Equal(new[] { "Early" }, BossTimerMath.EarlyColumnLabels(BossTimerRules.Anomaly));
+        Assert.Equal("full", BossTimerMath.Describe(BossTimerRules.Anomaly, 4, TimeSpan.FromHours(3)).NextLabel);
+    }
+
+    // The store reads the rules off the game data: Anomaly's set (Legit 2, as Paradigm's)
+    // gets Anomaly's window, Paradigm's its own.
+    [Theory]
+    [InlineData(true, "50%")]
+    [InlineData(false, "-20%")]
+    public void StatusFor_UsesAnomalysWindow_OnAnomalysData(bool anomaly, string next)
+    {
+        SeedGameData(RealmType.ParaMud, anomaly, ("ogre king", 50, 24, 1));
+        SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
+        var (_, timers, cache) = NewStores();
+
+        timers.MarkKilled("ogre king");
+
+        Assert.Equal(anomaly, cache.ActiveSetIsAnomaly);
+        Assert.Equal(next, timers.StatusFor(Boss("ogre king", number: 50, rooms: "3/300"), RealmType.ParaMud)!.Value.NextLabel);
     }
 
     [Fact]
     public void Describe_PastFullTimer_IsExpired()
     {
-        Assert.True(BossTimerMath.Describe(RealmType.ParaMud, 24, TimeSpan.FromHours(24)).Expired);
-        Assert.True(BossTimerMath.Describe(RealmType.ParaMud, 24, TimeSpan.FromHours(30)).Expired);
-        Assert.False(BossTimerMath.Describe(RealmType.ParaMud, 24, TimeSpan.FromHours(23.9)).Expired);
+        Assert.True(BossTimerMath.Describe(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(24)).Expired);
+        Assert.True(BossTimerMath.Describe(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(30)).Expired);
+        Assert.False(BossTimerMath.Describe(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(23.9)).Expired);
     }
 
     [Fact]
     public void Describe_FullRemaining_CountsDownToGuaranteedSpawn()
     {
-        BossWindowState s = BossTimerMath.Describe(RealmType.ParaMud, 24, TimeSpan.FromHours(6));
+        BossWindowState s = BossTimerMath.Describe(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(6));
         Assert.Equal(18, Math.Round(s.FullRemaining.TotalHours));
     }
 
@@ -89,7 +123,7 @@ public sealed class BossTimerTests : IDisposable
     {
         // full = 24h. Early points at 19.2 / 21.6 / 22.8h. Fresh timer → all three,
         // soonest first, each remaining = its point.
-        var w = BossTimerMath.EarlyWindows(RealmType.ParaMud, 24, TimeSpan.FromHours(0));
+        var w = BossTimerMath.EarlyWindows(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(0));
         Assert.Equal(new[] { "-20%", "-10%", "-5%" }, w.Select(x => x.Label).ToArray());
         Assert.Equal(new[] { 19.2, 21.6, 22.8 }, w.Select(x => Math.Round(x.Remaining.TotalHours, 1)).ToArray());
     }
@@ -98,23 +132,28 @@ public sealed class BossTimerTests : IDisposable
     public void EarlyWindows_DropOffAsTheyPass()
     {
         // Past -20% (19.2h): only -10% and -5% remain.
-        var w = BossTimerMath.EarlyWindows(RealmType.ParaMud, 24, TimeSpan.FromHours(20));
+        var w = BossTimerMath.EarlyWindows(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(20));
         Assert.Equal(new[] { "-10%", "-5%" }, w.Select(x => x.Label).ToArray());
 
         // Past every early point: none left (the full timer covers the rest).
-        Assert.Empty(BossTimerMath.EarlyWindows(RealmType.ParaMud, 24, TimeSpan.FromHours(23)));
+        Assert.Empty(BossTimerMath.EarlyWindows(BossTimerRules.Paradigm, 24, TimeSpan.FromHours(23)));
     }
 
     [Fact]
     public void EarlyWindows_Stock_HasSingleWindow()
     {
-        var w = BossTimerMath.EarlyWindows(RealmType.Stock, 24, TimeSpan.FromHours(0));
+        var w = BossTimerMath.EarlyWindows(BossTimerRules.Stock, 24, TimeSpan.FromHours(0));
         Assert.Equal(new[] { "87.5%" }, w.Select(x => x.Label).ToArray());
     }
 
     // ----- BossTimerStore ----------------------------------------------------
 
+    // anomaly: the set's TBInfo uses one of Anomaly's own directives, so the client reads
+    // it as Anomaly's (GameDataCache.ActiveSetIsAnomaly).
     private void SeedGameData(RealmType realm, params (string Name, int Number, int Regen, int GameLimit)[] monsters)
+        => SeedGameData(realm, anomaly: false, monsters);
+
+    private void SeedGameData(RealmType realm, bool anomaly, params (string Name, int Number, int Regen, int GameLimit)[] monsters)
     {
         string dir = AppPaths.GameDataSetDir(_set);
         Directory.CreateDirectory(dir);
@@ -128,6 +167,9 @@ public sealed class BossTimerTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "Monsters.json"), JsonSerializer.Serialize(rows));
         File.WriteAllText(Path.Combine(dir, "Info.json"),
             JsonSerializer.Serialize(new[] { new { Legit = realm == RealmType.ParaMud ? 2 : 0 } }));
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), anomaly
+            ? """[ { "Number": 1, "Action": "summon guard:checklieutenant:price 100000 318:summon 510" } ]"""
+            : """[ { "Number": 1, "Action": "summon guard:checkitem 1008:price 100000 318:summon 510" } ]""");
     }
 
     private void SeedBosses(params BossDef[] defs) => JsonStore.Save(_seedPath, defs.ToList());
@@ -222,7 +264,7 @@ public sealed class BossTimerTests : IDisposable
         var (_, timers, _) = NewStores();
 
         BossRowViewModel row = new(
-            Boss("ogre king", number: 50, rooms: "3/300"), RealmType.ParaMud, 24, timers,
+            Boss("ogre king", number: 50, rooms: "3/300"), BossTimerRules.Paradigm, 24, timers,
             onEdit: () => { }, onMarkRequested: _ => { });
 
         // No kill recorded yet → blank + sentinel sort key (sorts last).
@@ -2912,18 +2954,18 @@ public sealed class BossTimerTests : IDisposable
     [Fact]
     public void EarlyFractionsAndLabels_AreRealmSpecific()
     {
-        Assert.Equal(new[] { 0.95, 0.90, 0.80 }, BossTimerMath.EarlyFractionsInDisplayOrder(RealmType.ParaMud));
-        Assert.Equal(new[] { 0.875 }, BossTimerMath.EarlyFractionsInDisplayOrder(RealmType.Stock));
-        Assert.Equal(new[] { "-5%", "-10%", "-20%" }, BossTimerMath.EarlyColumnLabels(RealmType.ParaMud));
-        Assert.Equal(new[] { "87.5%" }, BossTimerMath.EarlyColumnLabels(RealmType.Stock));
+        Assert.Equal(new[] { 0.95, 0.90, 0.80 }, BossTimerMath.EarlyFractionsInDisplayOrder(BossTimerRules.Paradigm, 24));
+        Assert.Equal(new[] { 0.875 }, BossTimerMath.EarlyFractionsInDisplayOrder(BossTimerRules.Stock, 24));
+        Assert.Equal(new[] { "-5%", "-10%", "-20%" }, BossTimerMath.EarlyColumnLabels(BossTimerRules.Paradigm));
+        Assert.Equal(new[] { "87.5%" }, BossTimerMath.EarlyColumnLabels(BossTimerRules.Stock));
     }
 
     // ----- row VM live columns (blank-when-expired) --------------------------
 
-    private BossRowViewModel Row(BossTimerStore timers, RealmType realm, int hours)
+    private BossRowViewModel Row(BossTimerStore timers, BossTimerRules rules, int hours)
     {
         var def = Boss("ogre king", number: 50, rooms: "3/300");
-        return new BossRowViewModel(def, realm, hours, timers, () => { }, _ => { });
+        return new BossRowViewModel(def, rules, hours, timers, () => { }, _ => { });
     }
 
     [Fact]
@@ -2932,7 +2974,7 @@ public sealed class BossTimerTests : IDisposable
         SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
         SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
         var (_, timers, _) = NewStores();
-        BossRowViewModel row = Row(timers, RealmType.ParaMud, 24);
+        BossRowViewModel row = Row(timers, BossTimerRules.Paradigm, 24);
 
         // Killed 20h ago on a 24h timer: 20% window (19.2h) has passed; 10% (21.6h)
         // and 5% (22.8h) are still counting, as is 100% (24h).
@@ -2952,7 +2994,7 @@ public sealed class BossTimerTests : IDisposable
         SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
         SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
         var (_, timers, _) = NewStores();
-        BossRowViewModel row = Row(timers, RealmType.ParaMud, 24);
+        BossRowViewModel row = Row(timers, BossTimerRules.Paradigm, 24);
 
         // 23h elapsed: every early window (19.2 / 21.6 / 22.8h) has passed; only the
         // 100% guaranteed spawn is still counting.
@@ -2972,7 +3014,7 @@ public sealed class BossTimerTests : IDisposable
         SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
         SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
         var (_, timers, _) = NewStores();
-        BossRowViewModel row = Row(timers, RealmType.ParaMud, 24);
+        BossRowViewModel row = Row(timers, BossTimerRules.Paradigm, 24);
 
         timers.MarkKilled("ogre king", DateTimeOffset.UtcNow - TimeSpan.FromHours(25));
         row.RefreshStatus();
@@ -3167,7 +3209,7 @@ public sealed class BossTimerTests : IDisposable
     {
         var (_, timers) = CleanupStores();
         var def = Boss("lord feyr", number: 60, type: BossRespawnType.Cleanup, rooms: "17/2718");
-        var row = new BossRowViewModel(def, RealmType.ParaMud, null, timers, () => { }, _ => { });
+        var row = new BossRowViewModel(def, BossTimerRules.Paradigm, null, timers, () => { }, _ => { });
 
         row.RefreshStatus();                            // unmarked
         Assert.Equal("ALIVE", row.StatusDisplay);
