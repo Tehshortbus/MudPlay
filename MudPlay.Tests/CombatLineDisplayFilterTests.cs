@@ -170,6 +170,29 @@ public sealed class CombatLineDisplayFilterTests
 
     // `spells` typed mid-fight: its rows are dark cyan, a miss's colour, and every one
     // went with the misses box ticked (user, 2026-12-04, screenshots in and out of combat).
+    // A room display mid-fight: what lies on the floor is dark cyan like a miss, and went
+    // with the misses box (user, 2026-12-04: `You notice 2 bone key here.` in Crypt,
+    // Sealed Tomb). A long list wraps onto rows of bare names, which stay with it.
+    [Fact]
+    public void ARoomDisplaysFloorList_ShowsInAFight_ThoughItIsAMissesColour()
+    {
+        using Harness h = new(Enum.GetValues<CombatLineCategory>());
+        h.Engage();
+
+        h.Say("Crypt, Sealed Tomb", Cyan, bold: true);
+        h.Say("You notice 2 bone key here.", Cyan);
+        h.Say("Also here: large mummy.", Magenta);
+        h.Say("Obvious exits: open door north, south", Green);
+        h.Say("You notice 3 bone key, copper ring, silver dagger, iron", Cyan);
+        h.Say("shield here.", Cyan);
+        h.Say("The large mummy lunges at you!", Cyan);
+
+        Assert.Contains("You notice 2 bone key here.", h.Screen());
+        Assert.Contains("You notice 3 bone key, copper ring, silver dagger, iron", h.Screen());
+        Assert.Contains("shield here.", h.Screen());
+        Assert.DoesNotContain("The large mummy lunges at you!", h.Screen());
+    }
+
     [Fact]
     public void TheSpellTable_ShowsInAFight_ThoughItsRowsAreAMissesColour()
     {

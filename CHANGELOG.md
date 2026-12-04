@@ -1,8 +1,9 @@
 # Version history
 
-## 3.219.15
+## 3.219.16
 
 - Auto-run does Healer's Supplies: buys a ladder on the way, picks apples tree by tree, turns in at ten
+- Hide combat lines no longer hides the items lying in a room when you look mid-fight
 
 ## 3.219.14
 

@@ -774,13 +774,13 @@ How to keep it current:
 
 ### CombatLineClassifierTests.cs
 - Covers: Game/Combat/CombatLineClassifier, MonsterAttackLine
-- Checks: colour+wording classes (miss/block/hit/reflect/poison/smash); room titles untagged; captured bytes end to end; ledger tags.
-- Why: report paradigm-20261010-215619 (room title read as a miss).
+- Checks: colour+wording classes (miss/block/hit/reflect/poison/smash); room titles and the dark-cyan floor list (`You notice … here.`) untagged; captured bytes end to end; ledger tags.
+- Why: report paradigm-20261010-215619 (room title read as a miss); the floor list tagged `[Combat: You Miss]` (user, 2026-12-04).
 
 ### CombatLineDisplayFilterTests.cs
 - Covers: Game/Combat/CombatLineDisplayFilter, TerminalEmulator.FinishedRowFate / HeldRowHidden, TerminalScreen.EraseRows / ScrollUp, RankingCharacter's settings hash
 - Checks: every kind of fight line is hidden by its own box and no other, and shown with none ticked; a hidden line still reaches every reader; markers and window; damage outside a fight vs a colour alone; a miss on us before our fight is hidden when the room lists the monster that swung; unknown lines; an unknown line our exp line follows stays as a death text (exp shown or hidden) and goes under the death-messages box, a known death row is a death message, any other next line takes it back with the rest closing up, no history from the bottom or the top row, and a screen redrawn under a held line loses nothing; the prompt, typed echo, chat and client notices never hide; the next line takes its place, wrapped lines go whole, nothing scrolls or enters history; a painted row stays; a ticked box leaves kept rankings valid.
-- Why: hiding must change the display and nothing the client reads; an unknown death text was hidden (user, 2026-12-03, Anomaly acid slime); misses from monsters attacking as we walked in showed (report `paradigm-20261203-150113`); `spells` typed mid-fight lost its dark-cyan rows to the misses box (user, 2026-12-04), so the spell table's rows show with every box ticked.
+- Why: hiding must change the display and nothing the client reads; an unknown death text was hidden (user, 2026-12-03, Anomaly acid slime); misses from monsters attacking as we walked in showed (report `paradigm-20261203-150113`); `spells` typed mid-fight lost its dark-cyan rows to the misses box (user, 2026-12-04), so the spell table's rows show with every box ticked; `You notice 2 bone key here.` went with the misses box mid-fight (user, 2026-12-04), so a room display's floor list, and the rows a long one wraps onto, show with every box ticked while a real miss after it is hidden.
 
 ### CombatManagerBreakHoldTests.cs
 - Covers: Game/Combat/CombatManager (user-break hold) + CombatStateTracker, OutboundBreakObserver, HealthManager

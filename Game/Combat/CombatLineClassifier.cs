@@ -88,6 +88,8 @@ public sealed class CombatLineClassifier : IDisposable
     public static CombatLineKind Classify(string text, TerminalColor fg, bool bold, bool inWindow)
     {
         if (!inWindow || string.IsNullOrEmpty(text)) return CombatLineKind.None;
+        // A room display's floor list leads with "You" in a miss's dark cyan.
+        if (BenignChatterMatcher.IsRoomListRow(text)) return CombatLineKind.None;
 
         // Damage in any of the engine's wordings (DamageLineAttributor), colour-independent.
         bool hit = DamageLineAttributor.TryAttribute(text, Array.Empty<string>(), out DamageAttribution a);

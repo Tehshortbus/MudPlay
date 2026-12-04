@@ -2700,6 +2700,7 @@ How one weapon hit (normal, bash or smash) is built, by realm.
 - **Its first swings come before any `*Combat Engaged*` of ours** *([OBSERVED] 2026-12-03, capture; report `paradigm-20261203-150113`; Realm: Paradigm)*. After the room display's `Also here: large lashworm, big filthbug.`, the misses printed in dark cyan (`The large lashworm lunges at you!`, `The big filthbug swipes at you with its claws!`) with no attack of ours sent; `*Combat Engaged*` came only with our `mmis large lashworm`.
 
 **Client use:**
+- `CombatLineClassifier.Classify` and `CombatLineDisplayFilter` never read a room display's floor list (`You notice <items> here.`, dark cyan and leading with `You`, like our miss) or the rows a long one wraps onto as a fight line (user, 2026-12-04: `You notice 2 bone key here.` was hidden with the misses box mid-fight, and the Wire Inspector tagged it `[Combat: You Miss]`).
 - `CombatLineDisplayFilter.RoomMonsterMissedUs`: outside our combat window, a dark-cyan or dark-red miss on us counts as a monster's swing for Hide combat lines only when it leads with a monster the room's roster lists (report `paradigm-20261203-150113`).
 - **Hostile-in-room test.** For each monster in the room, read its `Align`: hostile if `Align ∈ {1,2,5}` (always), or `Align == 6` and our title is Seedy or better, or the monster is a **guard** (casts `jail` 583 — the guard proxy in this topic) **and** our title is Outlaw-or-worse. Our own title comes from the stat screen / who line (`AlignmentTracker` / `PlayerStats`).
 

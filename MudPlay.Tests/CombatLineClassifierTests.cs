@@ -52,6 +52,12 @@ public sealed class CombatLineClassifierTests
         => Assert.Equal(CombatLineKind.PlayerMiss,
             Classify("You miss your throw at nasty orc lieutenant!", Cyan));
 
+    // A room display's floor list is dark cyan and leads with "You", but is no swing
+    // (user, 2026-12-04: the Wire Inspector tagged it [Combat: You Miss]).
+    [Fact]
+    public void TheFloorList_Cyan_IsNoMiss()
+        => Assert.Equal(CombatLineKind.None, Classify("You notice 2 bone key here.", Cyan));
+
     [Fact]
     public void PlayerHit_BrightRed_HasDamage()
         => Assert.Equal(CombatLineKind.PlayerHit,
