@@ -14,9 +14,12 @@ namespace MudPlay.Game.Quests.Tasks;
 //   kill      a loop through the nearest rooms the monsters stand in, or the area's rooms
 //             the note names, on the loop engine, until the count is reached;
 //   boss      the walk to its room, a call when it isn't there, and the fight;
-//   interact  the note's command typed once in each of its rooms, nearest first.
-// A goal the directions give the run no way to do (buy a ladder and pick apples) pauses
-// the run with the directions, for the player to do and Resume. The run uses the quest
+//   interact  the note's command typed once in each of its rooms, nearest first;
+//   gather    the note's command typed again and again where it hands things over, with
+//             what the note says to buy carried, stepping to the nearest other room once a
+//             try doesn't raise the count (a tree picked bare), until the pack holds enough.
+// A goal the directions give the run no way to do pauses the run with the directions, for
+// the player to do and Resume. The run uses the quest
 // run's ports, so it walks, hunts and fights with the engines a quest run does.
 public sealed class QuestTaskRunner
 {
@@ -31,6 +34,13 @@ public sealed class QuestTaskRunner
     // kill prints its count, so a read while they come only spams `quest`
     // (paradigm-20261204-060526).
     public TimeSpan HuntReadInterval { get; set; } = TimeSpan.FromMinutes(5);
+    // After a gather's command, before the ledger is read for what it gave: an apple climb
+    // holds the character 4 s (GAME_MECHANICS "Woodard's Orchards apple trees").
+    public TimeSpan GatherWait { get; set; } = TimeSpan.FromSeconds(6);
+    // Rooms in a row whose first try gave nothing before a gather holds (fewer when the
+    // gather has fewer rooms): left trees fill again, so a run of them empty means
+    // something else is wrong.
+    public int DryRooms { get; set; } = 3;
     public int MaxCalls { get; set; } = 3;
     public int MaxWalkTries { get; set; } = 2;
 
@@ -68,6 +78,21 @@ public sealed class QuestTaskRunner
     private bool _bossSeen;
     private readonly HashSet<RoomKey> _tried = new();
     private bool _finalRead;
+    // A gather's try: where and when it was typed, the count before it, and when the
+    // ledger was asked for what it gave. The walk that was to buy what it carries.
+    private RoomKey? _triedIn;
+    private DateTimeOffset _triedAt;
+    private int _countBefore;
+    // The room a gather last found bare (barred until another is, by when it has been
+    // left and filled again); the room it is working, whether a try there gave anything,
+    // and the rooms in a row that gave nothing on arrival.
+    private RoomKey? _bare;
+    private RoomKey? _climbingIn;
+    private bool _gainedHere;
+    private int _dryRooms;
+    private DateTimeOffset? _askedAt;
+    private bool _carryFetched;
+    private IReadOnlyDictionary<int, int> _carryItem = NoItems;
 
     // level: the character's, 0 while not known. otherRun: why a run of another kind
     // holds the character (a quest run under way), or null.
@@ -363,6 +388,7 @@ public sealed class QuestTaskRunner
             case QuestTaskGoalKind.Kill: Hunt(plan, count); break;
             case QuestTaskGoalKind.Boss: Boss(plan); break;
             case QuestTaskGoalKind.Interact: Interact(plan, count); break;
+            case QuestTaskGoalKind.Gather: Gather(plan, goal, count); break;
             default: Pause($"{goal.Label} ({count}) is yours to do: {note.How} Resume when it's done."); break;
         }
     }
@@ -376,6 +402,13 @@ public sealed class QuestTaskRunner
         _bossSeen = false;
         _tried.Clear();
         _finalRead = false;
+        _triedIn = null;
+        _askedAt = null;
+        _carryFetched = false;
+        _carryItem = NoItems;
+        _bare = _climbingIn = null;
+        _gainedHere = false;
+        _dryRooms = 0;
         if (label is not null) _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: working on {label}.");
     }
 
@@ -566,6 +599,125 @@ public sealed class QuestTaskRunner
         At(next, $"the next room for {_goal}");
     }
 
+    // The goal's command typed where the data says it hands things over, with what the
+    // note says to buy in the pack. After each try the ledger is read (the game prints no
+    // count for what is carried, only `quest` shows it). A try that didn't raise the count
+    // sends the run to the nearest other room: a tree picked bare stays bare while you
+    // stand there and fills again once you leave (GAME_MECHANICS "Woodard's Orchards apple
+    // trees"), so the next tree, and later this one again, has apples. Rooms that give
+    // nothing on arrival, DryRooms of them in a row, hold the run.
+    private void Gather(QuestTaskGoalPlan plan, QuestTaskGoal goal, string count)
+    {
+        string command = plan.Command!;
+        DateTimeOffset now = _p.Now();
+        if (_triedIn is { } tried)
+        {
+            if (_askedAt is null)
+            {
+                if (now - _triedAt < GatherWait) return;
+                _askedAt = now;
+                _tracker.Refresh("what a gather gave");
+                _doing = $"reading the count for {_goal} ({count})";
+                Publish();
+                return;
+            }
+            if (_tracker.Ledger()?.ReadAt is not { } read || read < _askedAt)
+            {
+                if (now - _askedAt > LedgerWait) Pause("the game didn't answer `quest`");
+                return;
+            }
+            _triedIn = null;
+            _askedAt = null;
+            if (goal.Done > _countBefore)
+            {
+                _gainedHere = true;
+                _dryRooms = 0;
+            }
+            else
+            {
+                _bare = tried;
+                _dryRooms = _gainedHere ? 0 : _dryRooms + 1;
+                _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: `{command}` gave nothing more in {tried} ({count}); moving to the next room.");
+                if (_dryRooms >= Math.Min(DryRooms, plan.Rooms.Count))
+                {
+                    Pause(string.Create(CultureInfo.InvariantCulture,
+                        $"`{command}` gave nothing in {_dryRooms} room(s) in a row for {_goal} ({count}); finish it yourself and Resume"));
+                    return;
+                }
+            }
+        }
+        if (!Carrying(plan, command)) return;
+        RoomKey? here = _p.CurrentRoom();
+        if (here is { } room && plan.Rooms.Contains(room) && room != _bare)
+        {
+            if (room != _climbingIn)
+            {
+                _climbingIn = room;
+                _gainedHere = false;
+            }
+            _triedIn = room;
+            _triedAt = now;
+            _countBefore = goal.Done;
+            _p.Send(command);
+            _doing = $"`{command}` for {_goal} ({count})";
+            Publish();
+            return;
+        }
+        List<RoomKey> others = plan.Rooms.Where(r => r != here).ToList();
+        if (others.Count == 0)
+        {
+            Pause($"`{command}` gives nothing more in its one room for {_goal} ({count}); step out and back, then Resume");
+            return;
+        }
+        if (Nearest(others) is not { } next)
+        {
+            Pause($"no walk reaches the rooms left for {_goal}; {plan.Goal.How}");
+            return;
+        }
+        At(next, $"the next room for {_goal}");
+    }
+
+    // Whether the pack holds one of what the gather carries; if not, the walk to the
+    // nearest other room of the gather buys it on the way, once.
+    private bool Carrying(QuestTaskGoalPlan plan, string command)
+    {
+        if (plan.Carry.Count == 0 || plan.Carry.Any(i => _p.CarriedCount(i) > 0)) return true;
+        string name = _p.ItemName(plan.Carry[0]) ?? "the item the note says to buy";
+        if (!_p.InventoryLoaded())
+        {
+            _p.RefreshInventory();
+            Wait(AnswerWait, "reading the inventory");
+            return false;
+        }
+        if (_carryFetched && _walkingTo is null)
+        {
+            Pause($"{name} didn't come on the way; `{command}` needs it carried: bring one and Resume");
+            return false;
+        }
+        if (_walkingTo is { } going)
+        {
+            At(going, $"the next room for {_goal}", _carryItem);
+            return false;
+        }
+        if (plan.Carry.FirstOrDefault(_p.HasCertainSource) is not (> 0 and var item))
+        {
+            Pause($"no shop the client reaches always has {name}; `{command}` needs it carried: bring one and Resume");
+            return false;
+        }
+        RoomKey? here = _p.CurrentRoom();
+        List<RoomKey> others = plan.Rooms.Where(r => r != here).ToList();
+        if (Nearest(others) is not { } to)
+        {
+            Pause($"`{command}` needs {name} carried: bring one and Resume");
+            return false;
+        }
+        _carryFetched = true;
+        _carryItem = new Dictionary<int, int> { [item] = 1 };
+        _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: {_goal} needs {name}; buying it on the way to {to}.");
+        At(to, $"the next room for {_goal}, buying {name} on the way", _carryItem);
+        return false;
+    }
+
     // ----- Walking --------------------------------------------------------------------------
 
     private RoomKey? Nearest(IReadOnlyCollection<RoomKey> rooms)
@@ -577,7 +729,7 @@ public sealed class QuestTaskRunner
 
     // Whether the character stands in the room; if not, the walk there is started, or is
     // under way. A walk that ends short is tried again, MaxWalkTries times.
-    private bool At(RoomKey target, string what)
+    private bool At(RoomKey target, string what, IReadOnlyDictionary<int, int>? fetch = null)
     {
         if (_p.CurrentRoom() is not { } here)
         {
@@ -615,7 +767,7 @@ public sealed class QuestTaskRunner
             Pause($"movement belongs to {busy}");
             return false;
         }
-        if (_p.WalkTo(target, NoItems, false) is { } refused)
+        if (_p.WalkTo(target, fetch ?? NoItems, false) is { } refused)
         {
             Pause($"couldn't walk to {where}: {refused}");
             return false;

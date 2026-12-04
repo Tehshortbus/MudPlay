@@ -9,6 +9,9 @@ public enum QuestTaskGoalKind
     Boss,
     // Type a command in some rooms (search crates, scrape fungus), each counting once.
     Interact,
-    // Nothing a run can do from the directions (buy a ladder, pick apples): the player's.
+    // Type a command where it hands things over, again and again, until the pack holds
+    // enough (climb apple tree); a room that stops giving is left for the next.
+    Gather,
+    // Nothing a run can do from the directions: the player's.
     Unsupported,
 }

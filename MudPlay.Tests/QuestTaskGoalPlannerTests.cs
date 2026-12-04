@@ -84,12 +84,30 @@ public sealed class QuestTaskGoalPlannerTests : System.IDisposable
         Assert.Equal(("scrape fungus", 3), (scrape.Command, scrape.Rooms.Count));
     }
 
+    // A count of what is carried: the command is typed in the rooms the Items table says
+    // it gives in, with the item the note says to buy.
     [Fact]
-    public void DirectionsWithNoWayToFollow_AreThePlayers()
+    public void AGatherOfWhatIsCarried_IsTypedWhereTheDataSaysItGives()
     {
         QuestTaskGoalPlan apples = Plan("apples carried", 10,
             "Buy a wooden ladder at the General Store (1/334), carry it to Woodard's Orchards and type CLIMB APPLE TREE to pick apples.");
 
+        Assert.Equal((QuestTaskGoalKind.Gather, "climb apple tree"), (apples.Kind, apples.Command));
+        Assert.Equal(new[] { Orchard, OrchardEdge }, apples.Rooms);
+        Assert.Equal(new[] { Ladder }, apples.Carry);
+    }
+
+    // With no data placing the command, or no command to type, the goal is the player's.
+    [Fact]
+    public void DirectionsWithNoWayToFollow_AreThePlayers()
+    {
+        using QuestTaskWorld bare = new(withOrchard: false);
+        QuestTaskGoalPlan apples = QuestTaskGoalPlanner.Plan(new QuestTaskGoalNote("apples carried", 10,
+            "Buy a wooden ladder at the General Store (1/334), carry it to Woodard's Orchards and type CLIMB APPLE TREE to pick apples."),
+            bare.Cache, _ => System.Array.Empty<RoomKey>());
+        QuestTaskGoalPlan pies = Plan("pies carried", 3, "Bake three pies for Mother Woodard.");
+
         Assert.Equal(QuestTaskGoalKind.Unsupported, apples.Kind);
+        Assert.Equal(QuestTaskGoalKind.Unsupported, pies.Kind);
     }
 }

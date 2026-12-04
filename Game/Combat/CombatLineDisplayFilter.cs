@@ -28,6 +28,8 @@ public sealed class CombatLineDisplayFilter : IDisposable
     private HashSet<CombatLineCategory> _hidden = new();
     private readonly Dictionary<CombatLineCategory, int> _hiddenCounts = new();
     private bool _inCombatWindow;
+    // Inside a room display's "You notice …" list that wrapped onto the next row.
+    private bool _inRoomList;
 
     // The row being finished: what its line read as, and whether a prompt shares it.
     private CombatLineCategory? _rowCategory;
@@ -140,6 +142,7 @@ public sealed class CombatLineDisplayFilter : IDisposable
         {
             _rowHasPrompt = true;
             _rowCategory = null;
+            _inRoomList = false;
         }
         else if (_hidden.Count > 0)
         {
@@ -156,6 +159,14 @@ public sealed class CombatLineDisplayFilter : IDisposable
         // A row of a listing the client reads (`spells`, `i`, `st`, `par`) is no fight's
         // line, whatever its colour: the spell table's rows are dark cyan, a miss's colour.
         if (_isListingRow(text)) return null;
+        // What lies on the floor is dark cyan like a miss, and a long list wraps onto rows
+        // of bare names (user, 2026-12-04: `You notice 2 bone key here.` went with the
+        // misses box mid-fight).
+        if (_inRoomList || BenignChatterMatcher.IsRoomListRow(text))
+        {
+            _inRoomList = BenignChatterMatcher.RoomListRowWraps(text);
+            return null;
+        }
         if (Matches(KnownPatterns.UserGainExperience, line)) return CombatLineCategory.Experience;
         if (Matches(KnownPatterns.CashFromKill, line)) return CombatLineCategory.CoinDrops;
         if (_isDeathText(text)) return CombatLineCategory.DeathMessages;

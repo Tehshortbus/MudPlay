@@ -278,22 +278,122 @@ public sealed class QuestTaskRunnerTests : IDisposable
     }
 
     // A goal the directions give the run no way to do pauses it with them; the player
-    // does it, Resume reads the ledger again, and the run turns the task in.
+    // does it, Resume reads the ledger again, and the run turns the task in. Here the data
+    // places no apple climb.
     [Fact]
     public void AGoalTheRunCantDo_PausesWithTheDirections_AndResumeCarriesOn()
     {
-        _w.Answers(Ledger("Healer's Supplies", 4, ("apples carried", 0, 10)));
+        using QuestTaskWorld w = new(withOrchard: false);
+        QuestTask healers = QuestTaskCatalog.Read(w.Cache).Single().Dailies.Single(t => t.Name == "Healer's Supplies");
+        w.Answers(Ledger("Healer's Supplies", 4, ("apples carried", 0, 10)));
+        w.Runner.Start(healers);
+        w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Paused, w.Status.State);
+        Assert.Contains("Buy a wooden ladder", w.Status.Reason);
+
+        w.Answers(Ledger("Healer's Supplies", 4, ("apples carried", 10, 10)));
+        w.Runner.Resume();
+        w.Wait(Poll);
+
+        Assert.Equal("turn in", w.Sent[^1]);
+    }
+
+    private void Apples(int carried) => _w.Answers(Ledger("Healer's Supplies", 4, ("apples carried", carried, 10)));
+
+    // A climb and the read after it: the game prints no count for what is carried, so
+    // `quest` is read once the climb's 4 s hold is over.
+    private void Climb()
+    {
+        Assert.Equal("climb apple tree", _w.Sent[^1]);
+        _w.Wait(_w.Runner.GatherWait);
+        _w.Wait(_w.Tracker.ReadDelay);
+        _w.Wait(Poll);
+    }
+
+    // Healer's Supplies: the ladder bought on the walk to the nearest tree, apples picked
+    // there until a climb gives none, then the next tree, and the turn-in at ten (user's
+    // captures, 2026-12-04: a tree gives one apple a climb until it is picked bare, and
+    // only `quest` shows the count, with no line at ten).
+    [Fact]
+    public void AGather_BuysTheLadder_PicksATreeBare_ThenTheNext_AndTurnsIn()
+    {
+        _w.CertainSources.Add(Ladder);
+        Apples(0);
+        Assert.Null(_w.Runner.Start(Daily("Healer's Supplies")));
+        _w.Wait(Poll);
+
+        Assert.Equal(Orchard, _w.Walker.Destination);
+        Assert.Equal(1, Assert.Single(_w.Fetches)[Ladder]);
+        _w.Carried[Ladder] = 1;
+        _w.WalkThere();
+        _w.Wait(Poll);
+
+        Apples(1);
+        Climb();
+        Climb();
+        Assert.Equal(OrchardEdge, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Apples(10);
+        Climb();
+
+        Assert.Equal(Giver, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Assert.Equal("turn in", _w.Sent[^1]);
+        Assert.Equal(new[] { "quest", "climb apple tree", "quest", "climb apple tree", "quest", "climb apple tree", "quest", "turn in" }, _w.Sent);
+    }
+
+    // A tree picked bare stays bare while you stand there and fills again once you leave
+    // (user's capture, 2026-12-04: 1/2468 gave nothing for 15 climbs, then apples after a
+    // step west and back). So a bare tree sends the run to the nearest other one, and back.
+    [Fact]
+    public void AGather_StepsFromABareTreeToTheNext_AndBackOnceItIsLeft()
+    {
+        _w.Carried[Ladder] = 1;
+        _w.Rooms.SetLocated(Orchard);
+        Apples(0);
         _w.Runner.Start(Daily("Healer's Supplies"));
         _w.Wait(Poll);
 
-        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
-        Assert.Contains("Buy a wooden ladder", Reason);
+        Apples(1);
+        Climb();
+        Climb();
+        Assert.Equal(OrchardEdge, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Climb();
+        Assert.Equal(Orchard, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Apples(2);
+        Climb();
 
-        _w.Answers(Ledger("Healer's Supplies", 4, ("apples carried", 10, 10)));
-        _w.Runner.Resume();
+        Assert.Equal(("climb apple tree", Orchard), (_w.Sent[^1], _w.Rooms.State.CurrentRoom!.Key));
+        Assert.Equal(QuestTaskRunState.Running, _w.Status.State);
+        Assert.Empty(_w.Fetches);
+    }
+
+    // Trees that give nothing as soon as the run reaches them, one after another, mean
+    // something else is wrong: the run holds.
+    [Fact]
+    public void AGather_Holds_WhenTreeAfterTreeGivesNothingOnArrival()
+    {
+        _w.Carried[Ladder] = 1;
+        _w.Rooms.SetLocated(Orchard);
+        Apples(0);
+        _w.Runner.Start(Daily("Healer's Supplies"));
         _w.Wait(Poll);
 
-        Assert.Equal("turn in", _w.Sent[^1]);
+        Climb();
+        _w.WalkThere();
+        _w.Wait(Poll);
+        Climb();
+
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Contains("gave nothing in 2 room(s) in a row", Reason);
+        Assert.Equal(2, _w.Sent.Count(c => c == "climb apple tree"));
     }
 
     // The game never shows the task taken: the run pauses rather than guess.

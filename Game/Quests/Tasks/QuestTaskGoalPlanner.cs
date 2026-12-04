@@ -13,8 +13,9 @@ namespace MudPlay.Game.Quests.Tasks;
 //             or "Find it at Elemental Plane Of Earth (12/2251); it cannot be called."
 //   interact: "Type SEARCH CRATES in any of Small Warehouse (9/209), …" or "Type FREE SCOUT in Jungle Cave (16/1512)."
 //             or "Type SCRAPE FUNGUS in different rooms of …; every Fungus Tunnel room counts."
-// Anything else (buy a ladder and pick apples, a boss with no room to go to) is the
-// player's.
+//   gather:   "apples carried" — "Buy a wooden ladder at the General Store (1/334), carry it to
+//             Woodard's Orchards and type CLIMB APPLE TREE to pick apples; …"
+// Anything else is the player's.
 public static partial class QuestTaskGoalPlanner
 {
     // rooms: the rooms whose name begins with an area's words (QuestRunPorts.RoomsNamed).
@@ -49,6 +50,18 @@ public static partial class QuestTaskGoalPlanner
             if (!any && monsters.Count == 0) return Unsupported();
             if (any && area.Count == 0) return Unsupported();
             return new QuestTaskGoalPlan(goal, QuestTaskGoalKind.Kill, monsters, area, null, null);
+        }
+        // A count of what is carried: the command is typed where the data says it hands
+        // things over, and anything the note says to buy is carried there.
+        if (goal.Label.EndsWith(" carried", StringComparison.OrdinalIgnoreCase)
+            && TypeAnywhere().Match(how) is { Success: true } gather)
+        {
+            string command = gather.Groups["verb"].Value.ToLowerInvariant();
+            IReadOnlyList<RoomKey> where = CommandRooms(gameData, command);
+            if (where.Count == 0) return Unsupported();
+            IReadOnlyList<int> carry = BuyOf().Match(how) is { Success: true } buy
+                ? ItemsNamed(gameData, buy.Groups["item"].Value) : Array.Empty<int>();
+            return new QuestTaskGoalPlan(goal, QuestTaskGoalKind.Gather, Array.Empty<int>(), where, null, command) { Carry = carry };
         }
         if (TypeOf().Match(how) is { Success: true } type)
         {
@@ -89,6 +102,41 @@ public static partial class QuestTaskGoalPlanner
         return new List<int>();
     }
 
+    // The rooms where typing the command can hand over an item, from the items' "Obtained
+    // From" entries ("Room(climb apple tree|climb tree) 1/2448-2451|…(50%)").
+    private static IReadOnlyList<RoomKey> CommandRooms(GameDataCache gameData, string command)
+    {
+        Dictionary<string, List<RoomKey>> byCommand = gameData.Derived("quest task command rooms", () =>
+        {
+            Dictionary<string, List<RoomKey>> map = new(StringComparer.OrdinalIgnoreCase);
+            foreach (GameRow row in gameData.GetTable("Items")?.Rows ?? Enumerable.Empty<GameRow>())
+            {
+                if (!row.TryGetProperty("Obtained From", out GameValue from) || from.ValueKind != System.Text.Json.JsonValueKind.String) continue;
+                foreach (Game.GameData.RoomCommandSource source in Game.GameData.RoomCommandSourceParser.ParseCell(from.GetString()))
+                    foreach (string cmd in source.Commands)
+                    {
+                        if (!map.TryGetValue(cmd.Trim(), out List<RoomKey>? rooms)) map[cmd.Trim()] = rooms = new List<RoomKey>();
+                        rooms.AddRange(source.Rooms.Select(r => new RoomKey(r.Map, r.Room)));
+                    }
+            }
+            foreach (string cmd in map.Keys.ToList()) map[cmd] = map[cmd].Distinct().ToList();
+            return map;
+        });
+        return byCommand.TryGetValue(command, out List<RoomKey>? found) ? found : Array.Empty<RoomKey>();
+    }
+
+    private static List<int> ItemsNamed(GameDataCache gameData, string name)
+    {
+        List<int> ids = new();
+        foreach (GameRow row in gameData.GetTable("Items")?.Rows ?? Enumerable.Empty<GameRow>())
+            if (row.TryGetProperty("Name", out GameValue n) && n.ValueKind == System.Text.Json.JsonValueKind.String
+                && string.Equals(n.GetString()?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)
+                && row.TryGetProperty("Number", out GameValue num) && num.ValueKind == System.Text.Json.JsonValueKind.Number
+                && num.TryGetInt32(out int id))
+                ids.Add(id);
+        return ids;
+    }
+
     private static IEnumerable<string> Singulars(string name)
     {
         yield return name;
@@ -114,4 +162,11 @@ public static partial class QuestTaskGoalPlanner
 
     [GeneratedRegex(@"^Type (?<verb>[A-Z][A-Z']*(?: [A-Z][A-Z']*)*)\b")]
     private static partial Regex TypeOf();
+
+    [GeneratedRegex(@"\b[Tt]ype (?<verb>[A-Z][A-Z']*(?: [A-Z][A-Z']*)*)\b")]
+    private static partial Regex TypeAnywhere();
+
+    // "Buy a wooden ladder at the General Store (1/334)".
+    [GeneratedRegex(@"\bBuy an? (?<item>[a-z][a-z' -]*?) at\b")]
+    private static partial Regex BuyOf();
 }
