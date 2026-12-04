@@ -1,5 +1,10 @@
 # Version history
 
+## 3.216.4
+
+- Settings → Combat's weapon boxes lock once a gear set besides Default is enabled; weapons are then set in the Equipment Manager
+- bug reports addressed: paradigm-20261203-211224
+
 ## 3.216.3
 
 - Saving a change to a board's shared logon steps first names the other characters who log on with them

@@ -192,10 +192,20 @@
                                            TextWrapping="Wrap"
                                            Margin="0,0,0,6"/>
 
+                                <!-- With any gear set besides Default enabled, weapons are set only
+                                     in the Equipment Manager, beside the Backstab set's weapon. -->
+                                <TextBlock Text="Adjust your weapons in the Equipment Manager (Player Workshop → Equipment). You have gear sets besides Default enabled, so the weapons boxes here are locked."
+                                           IsVisible="{Binding WeaponBoxesLocked}"
+                                           Foreground="{StaticResource AccentAmberBrush}"
+                                           FontWeight="SemiBold"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,0,6"/>
+
                                 <Grid ColumnDefinitions="150,260,150,*" RowDefinitions="Auto,Auto" Margin="0,0,0,2">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Normal weapon"/>
                                     <AutoCompleteBox Grid.Row="0" Grid.Column="1"
                                                      Text="{Binding NormalWeapon, Mode=TwoWay}"
+                                                     IsEnabled="{Binding WeaponBoxesEditable}"
                                                      ItemsSource="{Binding WeaponSuggestions}"
                                                      FilterMode="ContainsOrdinal"
                                                      PlaceholderText="(bare hands)"
@@ -210,6 +220,7 @@
                                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Off-hand" Margin="0,4,0,0"/>
                                     <AutoCompleteBox Grid.Row="1" Grid.Column="1" Margin="0,4,0,0"
                                                      Text="{Binding NormalOffHand, Mode=TwoWay}"
+                                                     IsEnabled="{Binding WeaponBoxesEditable}"
                                                      ItemsSource="{Binding OffHandSuggestions}"
                                                      FilterMode="ContainsOrdinal"
                                                      PlaceholderText="(none)"
@@ -221,6 +232,7 @@
                                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Alternate weapon"/>
                                     <AutoCompleteBox Grid.Row="0" Grid.Column="1"
                                                      Text="{Binding AlternateWeapon, Mode=TwoWay}"
+                                                     IsEnabled="{Binding WeaponBoxesEditable}"
                                                      ItemsSource="{Binding WeaponSuggestions}"
                                                      FilterMode="ContainsOrdinal"
                                                      PlaceholderText="(none)"
@@ -235,6 +247,7 @@
                                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Alt off-hand" Margin="0,4,0,0"/>
                                     <AutoCompleteBox Grid.Row="1" Grid.Column="1" Margin="0,4,0,0"
                                                      Text="{Binding AlternateOffHand, Mode=TwoWay}"
+                                                     IsEnabled="{Binding WeaponBoxesEditable}"
                                                      ItemsSource="{Binding OffHandSuggestions}"
                                                      FilterMode="ContainsOrdinal"
                                                      PlaceholderText="(none)"

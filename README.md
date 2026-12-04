@@ -1,9 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.216.3**
+> **Version 3.216.4**
 >
-> - Saving a change to a board's shared logon steps first names the other characters who log on with them
+> - Settings → Combat's weapon boxes lock once a gear set besides Default is enabled; weapons are then set in the Equipment Manager
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

@@ -297,6 +297,8 @@ public sealed partial class EquipmentSectionViewModel : WorkshopSectionViewModel
         if (enabled && set.Trigger == EquipTriggerType.Backstab) GuideActions.Report(GuideActions.BackstabSetEnabled);
         EnableCommand.NotifyCanExecuteChanged();
         DisableCommand.NotifyCanExecuteChanged();
+        // Settings → Combat locks or frees its weapon boxes by which sets are enabled.
+        NotifyOtherEditors();
     }
 
     // The checkbox is the inverse of the persisted flag; write it through and save,
@@ -468,8 +470,13 @@ public sealed partial class EquipmentSectionViewModel : WorkshopSectionViewModel
         GuideActions.Report(GuideActions.GearSetEdited);
         if (set.Trigger == EquipTriggerType.Default) GuideActions.Report(GuideActions.DefaultSetEdited);
         if (set.Trigger == EquipTriggerType.Backstab) GuideActions.Report(GuideActions.BackstabSetEdited);
-        // Tell the other open editors (Settings → Combat's weapon boxes) — but not
-        // ourselves: our rows already are the new state.
+        NotifyOtherEditors();
+    }
+
+    // Tell the other open editors (Settings → Combat's weapon boxes) — but not
+    // ourselves: our rows already are the new state.
+    private void NotifyOtherEditors()
+    {
         _notifyingSetsEdited = true;
         try
         {

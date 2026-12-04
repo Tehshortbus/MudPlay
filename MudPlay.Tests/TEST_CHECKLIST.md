@@ -1287,9 +1287,9 @@ How to keep it current:
 - Why: Workshop equipment bonus readout.
 
 ### EquipmentWeaponSyncTests.cs
-- Covers: Game/Inventory/EquipmentWeaponSync.ApplyWeapons
-- Checks: normal/alternate weapons come from the Default set; backstab from an enabled Backstab set else Default; stale values cleared.
-- Why: gear sets are the single source of combat weapons.
+- Covers: Game/Inventory/EquipmentWeaponSync.ApplyWeapons, OtherSetsEnabled
+- Checks: normal/alternate weapons come from the Default set; backstab from an enabled Backstab set else Default; stale values cleared; OtherSetsEnabled is true only while a set besides Default (Backstab, a Pre-rest set, While Moving, Bossing) is enabled, not for no sets, only Default, or another set filled in but disabled.
+- Why: gear sets are the single source of combat weapons; Settings → Combat locks its weapon boxes on OtherSetsEnabled so weapons are set in the Equipment Manager once other sets are in use (user, 2026-12-03; report paradigm-20261203-211224).
 
 ### ErrandLightStopTests.cs
 - Covers: Game/Light/ErrandLightStop through each real errand: training (TrainerWalkManager.TrainNow), funding (Game/Train/TrainFundingRouter.Begin), stash transfer (Game/Cash/StashTransferRunner.Start), sell detour (Game/Inventory/SellDetourManager.Evaluate off a walk-to) and spell shops (Game/Train/ShopSpellErrand.Begin); the shared shop choice, purse check and back-off on Game/Light/AutoLightProvisioner, and Game/Light/LightShopBuy
