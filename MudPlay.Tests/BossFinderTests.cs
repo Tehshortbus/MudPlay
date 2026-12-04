@@ -107,6 +107,10 @@ public sealed class BossFinderTests : IDisposable
         (BossStore bosses, GameDataCache cache) = NewStores();
 
         Assert.Equal(new[] { 63, 64 }, BossCatalog.FindUntracked(cache, bosses.Resolve()).Select(c => c.Number));
+        // Not a boss anywhere: a list entry for one has no game-data timer.
+        Assert.Null(BossCatalog.ResolveRegenHours(cache, "Mayor Godfrey"));
+        Assert.Null(BossCatalog.ResolveRegenHours(cache, Boss("hidden aiken", 62)));
+        Assert.Equal(3, BossCatalog.ResolveRegenHours(cache, "Madame Madison"));
     }
 
     [Fact]
