@@ -3618,6 +3618,11 @@ How to keep it current:
 - Checks: with nothing picked the panel follows the player; a picked room holds through moves for the map's recentre hold, then the panel shows the player's room and follows again; a second pick restarts the hold; a hold of 0 keeps a pick until the next move; a collapsed panel builds nothing and opening it shows the latest room, or a pick made while collapsed; Stop cancels a hold in flight. Time runs on ManualTimers.
 - Why: ROOM INFO follows the current room, and a clicked room holds as the map holds a browsed view (user, 2026-12-03).
 
+### RunBindingModeTests.cs
+- Covers: every view and control under Views/ and Controls/ (their XAML)
+- Checks: every `<Run>` whose Text binding has a StringFormat binds Mode=OneWay.
+- Why: a Run's Text binds two-way by default, and a formatted one writes its own text back and re-reads it forever. The Daily and Weekly chips in Quest Status froze the client that way (`Hang-20261203-205305`; a real-click probe ended in a stack overflow).
+
 ### SelfRemoteCommandTests.cs
 - Covers: Game/Remote/SelfRemoteCommand
 - Checks: a typed `!@<command>` runs the handler with its args and the `(typed !@)` sender, with no permission check, and prints each reply in brackets; a line that isn't `!@` at the start is left for the game; an unknown command, remote commands switched off and a bare `!@` are each said so, with nothing run.

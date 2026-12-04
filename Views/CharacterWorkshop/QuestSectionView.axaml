@@ -489,7 +489,7 @@
                                         <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                                             <Run Text="{Binding Title}" FontWeight="SemiBold"
                                                  Foreground="{StaticResource ChromeFgBrush}"/>
-                                            <Run Text="{Binding Flag, StringFormat=' ({0})'}"
+                                            <Run Text="{Binding Mode=OneWay, Path=Flag, StringFormat=' ({0})'}"
                                                  Foreground="{StaticResource ChromeFgMutedBrush}"/>
                                         </TextBlock>
                                         <Border Grid.Column="1" Classes="Chip"
@@ -574,8 +574,8 @@
                                                FontSize="{StaticResource FontSizeMd}"
                                                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Classes="Muted" TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding Giver}"/>
-                                        <Run Text="{Binding Levels, StringFormat=' · {0}'}"/>
+                                        <Run Text="{Binding Mode=OneWay, Path=Giver}"/>
+                                        <Run Text="{Binding Mode=OneWay, Path=Levels, StringFormat=' · {0}'}"/>
                                     </TextBlock>
                                     <Border Classes="Chip gets" IsVisible="{Binding HasReward}" HorizontalAlignment="Left">
                                         <TextBlock Text="{Binding Reward}" TextTrimming="CharacterEllipsis" MaxWidth="300"/>
@@ -610,9 +610,9 @@
                             <TextBlock Text="{Binding KindText}"/>
                         </Border>
                         <TextBlock Classes="Muted" Margin="0,0,10,4" VerticalAlignment="Center">
-                            <Run Text="{Binding Giver, StringFormat='from {0}'}"/>
-                            <Run Text="{Binding Levels, StringFormat=' · {0}'}"/>
-                            <Run Text="{Binding Number, StringFormat=' · accept {0}'}"/>
+                            <Run Text="{Binding Mode=OneWay, Path=Giver, StringFormat='from {0}'}"/>
+                            <Run Text="{Binding Mode=OneWay, Path=Levels, StringFormat=' · {0}'}"/>
+                            <Run Text="{Binding Mode=OneWay, Path=Number, StringFormat=' · accept {0}'}"/>
                         </TextBlock>
                         <Button Classes="WalkChip" IsVisible="{Binding CanWalk}" Command="{Binding WalkCommand}" Margin="0,0,0,4"
                                 ToolTip.Tip="Walk to the giver: ask for a task here, and turn it in here.">
@@ -640,8 +640,8 @@
                                     <StackPanel Spacing="2">
                                         <TextBlock TextWrapping="Wrap" FontSize="{StaticResource FontSizeMd}"
                                                    Foreground="{StaticResource ChromeFgBrush}">
-                                            <Run Text="{Binding Label}" FontWeight="SemiBold"/>
-                                            <Run Text="{Binding CountText, StringFormat='  {0}'}" FontFamily="{StaticResource FontMono}"
+                                            <Run Text="{Binding Mode=OneWay, Path=Label}" FontWeight="SemiBold"/>
+                                            <Run Text="{Binding Mode=OneWay, Path=CountText, StringFormat='  {0}'}" FontFamily="{StaticResource FontMono}"
                                                  Foreground="{StaticResource ChromeFgMutedBrush}"/>
                                         </TextBlock>
                                         <TextBlock Text="{Binding How}" IsVisible="{Binding HasHow}" Classes="Muted" TextWrapping="Wrap"/>
@@ -661,7 +661,7 @@
                         <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
                             <Run Text="{Binding Title}" FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
                                  Foreground="{StaticResource ChromeFgBrush}"/>
-                            <Run Text="{Binding Flag, StringFormat=' ({0})'}" FontSize="{StaticResource FontSizeLg}"
+                            <Run Text="{Binding Mode=OneWay, Path=Flag, StringFormat=' ({0})'}" FontSize="{StaticResource FontSizeLg}"
                                  Foreground="{StaticResource ChromeFgMutedBrush}"/>
                         </TextBlock>
                         <Button Grid.Column="1" Content="Quest Flags" Padding="8,2" VerticalAlignment="Center"
