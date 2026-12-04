@@ -224,7 +224,7 @@ internal sealed class QuestTaskWorld : IDisposable
                 .Where(r => r.Name.Equals(area, StringComparison.OrdinalIgnoreCase)
                     || r.Name.StartsWith(area + ",", StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.Key).ToList(),
-            WalkTo = (key, fetch, _) =>
+            WalkTo = (key, fetch, _, _) =>
             {
                 if (fetch.Count > 0) Fetches.Add(fetch.ToDictionary(kv => kv.Key, kv => kv.Value));
                 return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key));

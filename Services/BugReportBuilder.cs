@@ -543,6 +543,14 @@ public static class BugReportBuilder
         // a "the run just sat there" report starts from these.
         Kv(sb, "Quest flag reads", svc.QuestFlagSync.CannotRead() ?? "available");
         Kv(sb, "Automatic quest run", svc.QuestRun.Describe());
+        // What a walk goes by for an exit only a stage of a quest opens: a "it walked into a
+        // way that was shut" or "it wouldn't take an open way" report starts here.
+        Kv(sb, "Quest-gated ways", (Guard(() => svc.AbilBreakdown.ServerListHeld, false)
+            ? "closed by the server's list of the character's abilities"
+            : "closed only by a quest run's own flag reads (the server sent no ability list)")
+            + (Guard(() => svc.GameData.ActiveSetIsAnomaly, false)
+                ? "; an exit's own ability window and a room command's check both count"
+                : "; only a room command's check counts (an exit's own ability window is held to on Anomaly alone)"));
         Kv(sb, "Daily and weekly tasks", svc.QuestTasks.Describe());
         Kv(sb, "Task run", svc.QuestTaskRun.Describe());
 

@@ -57,6 +57,18 @@ public sealed partial record MultiActionExitData(
         return false;
     }
 
+    // True when a required step checks an ability window the character is known to lie
+    // outside. valueOf answers null for an ability whose value isn't known, which shuts
+    // nothing: the walker then tries the step and sees.
+    public bool ShutByAbility(Func<int, int?> valueOf)
+    {
+        foreach (ExitAction a in Actions)
+            if (a.Requires is { } gates)
+                foreach (AbilityGate gate in gates)
+                    if (valueOf(gate.Ability) is int value && !gate.Admits(value)) return true;
+        return false;
+    }
+
     // Parse the modifier text following the Hidden prefix — e.g. "Needs 2
     // Actions, any order" or "Needs 1 Actions, specific order". Returns
     // (count, specific); defaults to (1, false) when the pattern doesn't match

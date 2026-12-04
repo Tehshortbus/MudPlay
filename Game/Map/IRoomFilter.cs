@@ -19,6 +19,7 @@ public enum ExitBlockReason
     Fare       = 1 << 7,   // a per-member copper fare (boat sailing, NPC ask-transport) the crosser can't cover
     Race       = 1 << 9,   // a (Race: N OK) exit closed to the crosser's race
     Alignment  = 1 << 8,   // an (Alignment: X to Y) exit a party member's alignment is outside
+    Ability    = 1 << 10,  // an exit only some values of an ability open (a quest's flag), and ours isn't one
 }
 
 // What a crosser needs for a room closed to routes on a walk that may cross it: a

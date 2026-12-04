@@ -812,6 +812,100 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Empty(_w.Engaged);
     }
 
+    // The ghoul lord is hit only by a red iron weapon, as Anomaly's Pharaoh Rastep is. The
+    // run fights with what the character wields, so the plan names the weapons before
+    // Start, and lists the kill under the pauses unless one of them is in hand.
+    [Fact]
+    public async Task AMonsterOnlyAWeaponMadeForItHits_IsNamedBeforeStart_UnlessThatWeaponIsInHand()
+    {
+        _w.Wielded = "bone club";
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(GhoulFlag, 0);
+        Assert.True(preview.CanStart);
+        Assert.Equal(new[]
+        {
+            "kill ghoul lord: it is hit only by red iron hammer or red iron dagger (or an attack spell that gets past its "
+            + "spell immunity of 15), and you wield bone club. The run fights with what you wield and pauses if the game refuses the attack",
+        }, preview.Unsupported);
+        Assert.EndsWith(" (hit only by red iron hammer or red iron dagger (or an attack spell that gets past its spell immunity of 15))",
+            preview.NextActions[^1]);
+
+        _w.Wielded = "Red Iron Dagger";
+        QuestRunPreview armed = await _w.Runner.PreviewAsync(GhoulFlag, 0);
+        Assert.Empty(armed.Unsupported);
+        Assert.DoesNotContain("hit only by", armed.NextActions[^1]);
+    }
+
+    // With another weapon the game refuses every attack on him, so the run pauses on the
+    // first refusal with what hits him, rather than wait out a fight that can't begin.
+    [Fact]
+    public async Task AnAttackRefusedForTheWeapon_PausesAtOnce_NamingWhatHits()
+    {
+        _w.Present.Add(GhoulLord);
+        await _w.Runner.StartAsync(GhoulFlag, 0);
+        _w.WalkThere();
+        Assert.Equal(new[] { "ghoul lord" }, _w.Engaged);
+
+        _w.Line("You are not using the required weapon to hit this monster!");
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("the game refused the attack on ghoul lord: \"You are not using the required weapon to hit this monster!\" — "
+            + "it is hit only by red iron hammer or red iron dagger (or an attack spell that gets past its spell immunity of 15). "
+            + "Wield one, then Resume", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+        _w.AssertNothingMoreHappens();
+    }
+
+    // The combat engine attacks what it finds as the walk arrives, before the run's own
+    // fight is under way: a refusal then, with the step's monster in the room, is the
+    // run's all the same.
+    [Fact]
+    public async Task ARequiredWeaponRefusal_BeforeTheRunsOwnFight_PausesToo()
+    {
+        _w.Present.Add(GhoulLord);
+        _w.SurvivalBusy = "Fighting";
+        await _w.Runner.StartAsync(GhoulFlag, 0);
+        _w.WalkThere();
+        Assert.Empty(_w.Engaged);                 // busy: the run hasn't begun its fight
+
+        _w.Line("You are not using the required weapon to hit this monster!");
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.StartsWith("the game refused the attack on ghoul lord: \"You are not using the required weapon to hit this monster!\"",
+            _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+    }
+
+    // With the weapon that hits him in hand, a refusal is an attack spell his immunity
+    // stops, which no pause changes: the run fights on.
+    [Fact]
+    public async Task ARequiredSpellRefusal_WithTheRightWeaponInHand_IsLeftAlone()
+    {
+        _w.Present.Add(GhoulLord);
+        _w.Wielded = "red iron hammer";
+        await _w.Runner.StartAsync(GhoulFlag, 0);
+        _w.WalkThere();
+
+        _w.Line("You are not using the required spell to hit this monster!");
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal("fighting ghoul lord", _w.Status.Action);
+    }
+
+    // The same line while the run fights a monster any weapon hits is not the run's.
+    [Fact]
+    public async Task ARequiredWeaponRefusal_DuringAFightAnyWeaponWins_IsLeftAlone()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0);
+        _w.WalkThere();
+        Assert.Equal(new[] { "rat king" }, _w.Engaged);
+
+        _w.Line("You are not using the required weapon to hit this monster!");
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal("fighting rat king", _w.Status.Action);
+    }
+
     // Commander Markus is lawful good, so attacking him is an evil act the game refuses
     // while the character's evil warnings are on. Committing one is the player's call: the
     // run never switches the warnings off, it pauses with the game's line and says how.

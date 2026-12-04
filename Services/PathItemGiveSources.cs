@@ -74,6 +74,14 @@ public sealed class PathItemGiveSources
             ? Array.Empty<GiveSource>()
             : Resolve(itemId, trades: true);
 
+    // The same trades whether or not what they take is in the pack yet, for a plan
+    // that gets that first: a quest run kills the dark-elf archmage for the dark blue
+    // orb the sleazy shopkeeper's moldy key is traded for. Named by the giver alone.
+    public IReadOnlyList<GiveSource> PlannedTrades(int itemId) =>
+        !_isKey(itemId) || _soldOrSummoned(itemId) || Free(itemId).Count > 0
+            ? Array.Empty<GiveSource>()
+            : Resolve(itemId, trades: true, inPack: false);
+
     // What the give router may act on: the free hand-overs, or failing those the
     // one trade agreed to. agreedTakes is the item the user agreed to hand over;
     // a trade that takes anything else is not offered, though it buys the same key.
@@ -141,7 +149,8 @@ public sealed class PathItemGiveSources
     private static bool IsTrade(ItemGiver g) =>
         !g.Deterministic && g.TradeItemId > 0 && g.Keyword.Length > 0;
 
-    private IReadOnlyList<GiveSource> Resolve(int itemId, bool trades)
+    // inPack: a trade counts only while what it takes sits unworn in the pack.
+    private IReadOnlyList<GiveSource> Resolve(int itemId, bool trades, bool inPack = true)
     {
         IReadOnlyList<ItemGiver> givers = _index.GiversOf(itemId);
         if (givers.Count == 0) return Array.Empty<GiveSource>();
@@ -153,9 +162,9 @@ public sealed class PathItemGiveSources
             string giverName = g.Name;
             if (trades)
             {
-                if (!IsTrade(g) || _unwornCount(g.TradeItemId) <= 0) continue;
+                if (!IsTrade(g) || (inPack && _unwornCount(g.TradeItemId) <= 0)) continue;
                 takes = g.TradeItemId;
-                giverName = $"{g.Name}, in trade for your {_itemName(takes) ?? $"item #{takes}"}";
+                if (inPack) giverName = $"{g.Name}, in trade for your {_itemName(takes) ?? $"item #{takes}"}";
             }
             else if (!g.Deterministic || g.Keyword.Length == 0)
             {
@@ -176,7 +185,7 @@ public sealed class PathItemGiveSources
                 if (noun.Length == 0) continue;   // no addressable name — can't ask
                 string command = $"ask {noun} {g.Keyword}";
                 foreach (RoomKey room in _index.GiverMonsterRoomsOf(g.Number))
-                    result.Add(new GiveSource(room, command, giverName, refusals, takes));
+                    result.Add(new GiveSource(room, command, giverName, refusals, takes, g.Number));
             }
             else // Room giver — the keyword is the verbatim room CMD.
             {

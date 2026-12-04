@@ -1,10 +1,24 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.219.16**
+> **Version 3.220.0**
 >
-> - Auto-run does Healer's Supplies: buys a ladder on the way, picks apples tree by tree, turns in at ten
-> - Hide combat lines no longer hides the items lying in a room when you look mid-fight
+> - Auto-run takes only the ways a quest's stage has opened: Sunstone walks back to Meia, not into the spoken passage
+> - Evil 2nd Alignment Quest enters Silverwood by the evil way under the Dark Cave, not the Warded Arch
+> - Auto-run farms an item on a loop through its droppers' lairs; Start asks before it fights Friend or Neutral monsters
+> - Auto-run crosses the Warped Asylum: in with the maze solver, out by leaving the game and coming back, a party sent `@relog` first
+> - Start asks whether an auto-run walks into the stop-before boss rooms its steps are in; no pauses outside them
+> - Auto-run waits out a step that takes time and retries one that rolls (the Secret Library's red book)
+> - Auto-run climbs the Great Pyramid to the Pharaoh's tomb and lets the Elemental Plane throw it out
+> - Auto-run kills the monster that always carries an item its way needs and picks the drop up (the Apparatus Quest's bracelet)
+> - Auto-run trades for a key, fetches a hazard room's counter, and goes for an item itself where a walk's side trip is shut
+> - Of two gated ways to a room, auto-run takes the one whose items it can get
+> - A walk no longer fails at a door standing open that it has no key for
+> - Auto-run takes a walk up again by another way when the way it was planned by has shut
+> - Auto-run types `destroy apparatus`, not the wording the game's own `attack` takes
+> - Auto-run's plan measures later walks at the stage and items the quest has by then; portal ways no longer read as no route
+> - A monster only a red iron weapon hits is named before Start; the run pauses when the game refuses the attack
+> - A quest's card ticks as a run confirms each step, and completes at the end
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

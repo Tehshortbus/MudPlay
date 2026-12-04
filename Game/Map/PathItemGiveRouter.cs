@@ -20,7 +20,7 @@ namespace MudPlay.Game.Map;
 // GiverName then says so ("sleazy shopkeeper, in trade for your opal brooch").
 public readonly record struct GiveSource(
     RoomKey Room, string Command, string GiverName, IReadOnlyList<string>? RefusalLines = null,
-    int TakesItemId = 0);
+    int TakesItemId = 0, int GiverMonster = 0);
 
 // Active fulfiller for path-item needs an NPC / room hands over on a
 // keyword: when a one-shot walk crosses an (Item: N) / (Ticket: N) gate whose item

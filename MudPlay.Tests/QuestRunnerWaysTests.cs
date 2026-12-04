@@ -21,6 +21,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
     public void Dispose() => _w.Dispose();
 
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);
 
     private const string ToTheBishop = "hand over 1 golden chalice: ask bishop return (1/20)";
     private const string ToTheThief = "hand over 1 golden chalice: ask greasy thief return (1/21)";
@@ -178,6 +179,51 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Empty(_w.Engaged);
     }
 
+    // The plan names such a room before Start, on a line of its own, so that Start can
+    // ask whether this run goes in. Agreed, the run's walk to its own step's room ends
+    // inside it and the fight begins. Kept short, a Phoenix Feather run on a scratch realm
+    // paused a room from Leo the Quick and again a room from the necromancer (2026-12-04).
+    [Fact]
+    public async Task AKillInABossRoomMarkedStopBefore_IsNamedBeforeStart_AndWalkedIntoWhenAgreed()
+    {
+        _w.StopBeforeRooms.Add(Lair);
+        _w.Present.Add(RatKing);
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RatFlag, 0);
+        Assert.Equal(new[] { "rat king (1/5)" }, preview.BossRooms);
+        Assert.Equal("walk into rat king's room at 1/5, which is marked stop before entering: Start asks whether the run "
+            + "goes in or pauses a room short of it", preview.NextActions[0]);
+        using QuestRunWorld unmarked = new();
+        Assert.Empty((await unmarked.Runner.PreviewAsync(RatFlag, 0)).BossRooms);
+
+        await _w.Runner.StartAsync(RatFlag, 0, bossRoomsAgreed: true);
+        Assert.Equal(Lair, _w.Walker.Destination);
+        _w.WalkThere();
+
+        Assert.Equal(Lair, _w.Tracker.State.CurrentRoom?.Key);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Single(_w.Engaged);
+    }
+
+    // Walking in is agreed for the rooms the plan shown at Start named, and no others: a
+    // walk to any other room keeps the player's rule (user, 2026-12-04: "if yes, walk in,
+    // if no pause outside the boss room").
+    [Fact]
+    public async Task WalkingIntoBossRooms_IsAgreedOnlyForTheRoomsNamedAtStart()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0, bossRoomsAgreed: true);
+
+        Assert.Equal(Lair, _w.Walker.Destination);
+        Assert.Equal(new[] { (Lair, false) }, _w.WalkEnters);
+
+        using QuestRunWorld named = new();
+        named.StopBeforeRooms.Add(Lair);
+        named.Present.Add(RatKing);
+        await named.Runner.StartAsync(RatFlag, 0, bossRoomsAgreed: true);
+        Assert.Equal(new[] { (Lair, true) }, named.WalkEnters);
+    }
+
     // The mist pearl comes from the bog mist's death at flag value 1, and the bog mist
     // stands nowhere until `stir mire` brings it: the run goes to the Mire, says the
     // words once and fights what comes.
@@ -241,13 +287,14 @@ public sealed class QuestRunnerWaysTests : IDisposable
     }
 
 
-    // ----- Auto-Lair hunts -------------------------------------------------------------
+    // ----- Farms on a loop through lairs ---------------------------------------------------
 
-    // An item only monsters drop, whose droppers lair in two rooms or more, is hunted with
-    // Auto-Lair over the lairs a walk reaches (user, 2026-12-03); its arrival ends the
-    // hunt, and the run walks on to the step.
+    // An item only monsters drop, whose droppers lair in two rooms or more, is farmed on a
+    // loop the run lays out through the lairs a walk reaches (user, 2026-12-03), each the
+    // nearest left to the one before; its droppers are the farm's prey. Its arrival ends
+    // the farm, and the run walks on to the step.
     [Fact]
-    public async Task AnItemMonstersDropInSeveralLairs_IsHuntedWithAutoLair_UntilItIsCarried()
+    public async Task AnItemMonstersDropInSeveralLairs_IsFarmedOnALoopThroughThem_UntilItIsCarried()
     {
         _w.Respond["show key"] = () => _w.ServerFlags[KeyFlag] = 1;
 
@@ -255,7 +302,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.True(preview.CanStart, preview.CannotStartReason);
         Assert.Equal(new[]
         {
-            "farm black serpent key with Auto-Lair over 3 lair(s)",
+            "farm black serpent key on a loop through 3 lair(s) of its droppers",
             "hand over 1 black serpent key: show key (1/1)",
         }, preview.NextActions);
 
@@ -263,7 +310,10 @@ public sealed class QuestRunnerWaysTests : IDisposable
         // The Inner Cloister lies behind the door the key opens: no walk reaches it.
         QuestRunHunt hunt = Assert.Single(_w.Hunts);
         Assert.Null(hunt.Loop);
-        Assert.Equal(new[] { MonkCells, MonkYard, BellTower }, hunt.Lairs);
+        IReadOnlyList<RoomKey> circuit = Assert.IsAssignableFrom<IReadOnlyList<RoomKey>>(hunt.Circuit);
+        Assert.Equal(new[] { MonkCells, MonkYard, BellTower }.ToHashSet(), circuit.ToHashSet());
+        Assert.Equal(3, circuit.Count);
+        Assert.Equal(new[] { DarkMonk }, hunt.Monsters);
         Assert.Equal(QuestRunPhase.Gathering, _w.Status.Phase);
         Assert.True(_w.Runner.Hunts(SerpentKey));
         Assert.Equal(1, _w.Runner.KeepCountFor(SerpentKey));
@@ -282,23 +332,23 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Equal(QuestRunState.Completed, _w.Status.State);
     }
 
-    // Auto-Lair stopping by itself (the player's Stop, a walk it can't make) is no drop:
-    // the run pauses, and the hunt is over, so the player's own marks go back.
+    // The loop stopping by itself (the player's Stop, a walk it can't make) is no drop:
+    // the run pauses, and the farm is over.
     [Fact]
-    public async Task AutoLairStoppingBeforeTheDrop_PausesTheRun()
+    public async Task TheFarmsLoopStoppingBeforeTheDrop_PausesTheRun()
     {
         await _w.Runner.StartAsync(KeyFlag, 0);
         Assert.Single(_w.Hunts);
 
-        _w.Runner.OnHuntEnded("Auto-Lair stopped");
+        _w.Runner.OnHuntEnded("the loop was stopped");
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("the farm with Auto-Lair over 3 lair(s) stopped before black serpent key dropped (Auto-Lair stopped)", _w.Status.Reason);
+        Assert.Equal("the farm on a loop through 3 lair(s) of its droppers stopped before black serpent key dropped (the loop was stopped)", _w.Status.Reason);
         Assert.Single(_w.HuntsStopped);
         _w.AssertNothingMoreHappens();
     }
 
-    // Stopping the run ends its hunt; a refused hunt pauses with Auto-Lair's reason.
+    // Stopping the run ends its farm; a refused farm pauses with the engine's reason.
     [Fact]
     public async Task StoppingTheRun_EndsItsHunt_AndARefusedHuntPauses()
     {
@@ -306,10 +356,10 @@ public sealed class QuestRunnerWaysTests : IDisposable
         _w.Runner.Stop();
         Assert.Equal(new[] { "stopped by the player" }, _w.HuntsStopped);
 
-        _w.HuntRefusal = "Auto-Lair is already running";
+        _w.HuntRefusal = "a loop is already running";
         await _w.Runner.StartAsync(KeyFlag, 0);
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("couldn't start farming black serpent key with Auto-Lair over 3 lair(s): Auto-Lair is already running", _w.Status.Reason);
+        Assert.Equal("couldn't start farming black serpent key on a loop through 3 lair(s) of its droppers: a loop is already running", _w.Status.Reason);
     }
 
     // A door on the way wants a key only monsters drop: the run farms it before it walks,
@@ -325,7 +375,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Empty(preview.Unsupported);
         Assert.Equal(new[]
         {
-            "farm 2 black serpent key with Auto-Lair over 3 lair(s) for the way to 1/10 (read ledger (1/10))",
+            "farm 2 black serpent key on a loop through 3 lair(s) of its droppers for the way to 1/10 (read ledger (1/10))",
             "read ledger (1/10)",
         }, preview.NextActions);
 
@@ -479,5 +529,513 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Equal("931 = 3", _w.Status.Progress);
         _w.Wait(Settle);
         Assert.Equal(1, _w.HeldReads);                   // the kills seen meanwhile, read for
+    }
+
+    // ----- A maze of random teleports ------------------------------------------------------
+
+    private const string LeaveTheGame = "leave the game and come back in (exit, then enter again; or disconnect and reconnect), "
+        + "which puts the character at the maze's exit. Then Resume";
+
+    private void ServerPlaysTheRiddle()
+    {
+        _w.Present.Add(Hermit);
+        _w.Respond["ask hermit riddle"] = () => _w.ServerFlags[RiddleFlag] = 1;
+        _w.Respond["carve answer"] = () => _w.ServerFlags[RiddleFlag] = 2;
+    }
+
+    // The hermit's cell is inside a maze no walk is planned into or out of. The plan shown
+    // at Start says both: the maze solver takes the character in, the run leaves the game
+    // and enters it again to get out, and what follows is laid out from the maze's mouth
+    // rather than called unreachable.
+    [Fact]
+    public async Task ARoomInsideAMaze_IsPlannedThroughItsMouth_AndTheWayOutIsNamedBeforeStart()
+    {
+        ServerPlaysTheRiddle();
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RiddleFlag, 0);
+
+        Assert.True(preview.CanStart, preview.CannotStartReason);
+        Assert.Equal(new[]
+        {
+            "through the maze from 1/45 to 1/48 (ask hermit riddle (1/48)): the client's maze solver finds the way",
+            "ask hermit riddle (1/48)",
+            "leave the game and enter it again at 1/48 (the game's exit, then the client's own entry): no walk leads out of this maze, and the game "
+                + "puts a character who leaves it there at the maze's exit; what follows is laid out from the maze's mouth at 1/45",
+            "carve answer (1/1)",
+        }, preview.NextActions);
+        Assert.Empty(preview.Unsupported);
+    }
+
+    // The run walks to the maze's mouth itself, hands the way in to the walker's maze
+    // solver, and acts where the solve ends. With the next step outside the maze it sends
+    // the game's exit, with the client's entry at the menu armed, and goes on from the
+    // room the game puts the character in.
+    [Fact]
+    public async Task ARoomInsideAMaze_IsReachedByTheMazeSolver_AndLeftByLeavingTheGameAndEnteringAgain()
+    {
+        ServerPlaysTheRiddle();
+
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+        Assert.Equal(Ward, _w.Walker.Destination);
+        _w.WalkThere();                                   // at the mouth
+
+        Assert.Equal(new[] { PaddedCell }, _w.MazeSolves);
+        Assert.Null(_w.Walker.Destination);               // the walker is idle for the solve
+        Assert.Equal("walking to 1/48", _w.Status.Action);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Empty(_w.Sent);
+
+        _w.SolveMaze();
+        Assert.Equal(new[] { "ask hermit riddle" }, _w.Sent);
+        _w.Wait(Settle);                                  // 0 → 1: the answer is carved in the Square
+
+        Assert.Equal(1, _w.Leaves);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal("leaving the game to get out of the maze, then entering it again", _w.Status.Action);
+        _w.Wait(_w.Runner.PollInterval);                  // still on its way out
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Land(Ward);                                    // the game put it at the maze's exit
+        _w.Wait(_w.Runner.PollInterval);
+
+        Assert.Equal(Square, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "ask hermit riddle", "carve answer" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Equal(1, _w.Leaves);
+        Assert.Empty(_w.MazeSolvesStopped);
+    }
+
+    // The exit is only asked for, and the entry that follows can fail. With the character
+    // still in the maze when the window is up, the run pauses and says how to do it by
+    // hand.
+    [Fact]
+    public async Task ALeaveThatDoesntBringTheCharacterOut_PausesTheRun_SayingHowToDoItByHand()
+    {
+        ServerPlaysTheRiddle();
+        _w.ServerFlags[RiddleFlag] = 1;
+        _w.Land(PaddedCell);
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+        Assert.Equal(1, _w.Leaves);
+
+        _w.Wait(_w.Runner.LeaveGameWindow);
+        _w.Wait(_w.Runner.PollInterval);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("the character didn't leave the game and come back out of the maze in 45 s (the room read is 1/48): "
+            + LeaveTheGame, _w.Status.Reason);
+        Assert.Equal(1, _w.Leaves);
+        _w.AssertNothingMoreHappens();
+    }
+
+    private const string ExitCalledOff = "Your meditation has been interrupted - you may not exit now!";
+
+    // A hit in a fight calls the exit's wait off, and the game says so. The run sends the
+    // exit again, once the fight is over; called off a third time it pauses and says how
+    // to do it by hand.
+    [Fact]
+    public async Task AnExitTheGameCallsOff_IsSentAgainOnceTheFightIsOver_AndGivenUpAfterThree()
+    {
+        ServerPlaysTheRiddle();
+        _w.ServerFlags[RiddleFlag] = 1;
+        _w.Land(PaddedCell);
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+        Assert.Equal(1, _w.Leaves);
+
+        _w.SurvivalBusy = "in combat";
+        _w.Line(ExitCalledOff);
+        _w.Wait(_w.Runner.PollInterval);
+        Assert.Equal(1, _w.Leaves);                       // not while the fight lasts
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.SurvivalBusy = null;
+        _w.Wait(_w.Runner.PollInterval);
+        Assert.Equal(2, _w.Leaves);
+
+        _w.Line(ExitCalledOff);
+        Assert.Equal(3, _w.Leaves);
+        _w.Line(ExitCalledOff);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("no walk leads out of this maze (1/48) to 1/1 for \"carve answer\", and the game called the exit off 3 times "
+            + "(a hit in a fight does): " + LeaveTheGame, _w.Status.Reason);
+        Assert.Equal(3, _w.Leaves);
+        _w.AssertNothingMoreHappens();
+    }
+
+    // Leading a party, the run sends each member `@relog` before it leaves the game
+    // itself, and back in at the maze's exit it waits for the party to be whole again
+    // (user, 2026-12-04: "send the relog command to each member of the party, then relog
+    // ourselves"). The plan says so before Start.
+    [Fact]
+    public async Task LeadingAParty_TheRunRelogsTheParty_ThenItself_AndWaitsForItToRegroup()
+    {
+        ServerPlaysTheRiddle();
+        _w.ServerFlags[RiddleFlag] = 1;
+        _w.Land(PaddedCell);
+        _w.Party = 3;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RiddleFlag, 0);
+        Assert.Contains(preview.NextActions, a => a.Contains("sending each party member `@relog` first", StringComparison.Ordinal));
+
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+        Assert.Equal((1, 1), (_w.PartyRelogs, _w.Leaves));
+
+        _w.Party = 1;                                     // the members left the game too
+        _w.Land(Ward);
+        _w.Wait(_w.Runner.PollInterval);
+        Assert.Equal("waiting for the party to come back together outside the maze", _w.Status.Action);
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Party = 3;                                     // back in, and invited again
+        _w.Wait(_w.Runner.PollInterval);
+
+        Assert.Equal(Square, _w.Walker.Destination);
+        Assert.Equal((1, 1), (_w.PartyRelogs, _w.Leaves));
+    }
+
+    // Members that don't come back hold the run once the window is up.
+    [Fact]
+    public async Task APartyThatDoesntRegroup_PausesTheRun()
+    {
+        ServerPlaysTheRiddle();
+        _w.ServerFlags[RiddleFlag] = 1;
+        _w.Land(PaddedCell);
+        _w.Party = 2;
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+
+        _w.Party = 1;
+        _w.Land(Ward);
+        _w.Wait(_w.Runner.PollInterval);
+        _w.Wait(_w.Runner.RegroupWindow);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("out of the maze, but 0 of the 1 party member(s) sent `@relog` are back in the party after 3 minutes: "
+            + "gather them, then Resume", _w.Status.Reason);
+    }
+
+    // A follower never takes the party out: the plan says so before Start, the run pauses
+    // in the maze and sends nothing, and Resume walks on once the character is out.
+    [Fact]
+    public async Task AFollower_LeavesTheWayOutOfAMazeToItsLeader()
+    {
+        ServerPlaysTheRiddle();
+        _w.ServerFlags[RiddleFlag] = 1;
+        _w.Land(PaddedCell);
+        _w.Following = true;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RiddleFlag, 0);
+        Assert.Contains("no walk leads out of the maze at 1/48: the run pauses there, since this character follows a leader, "
+            + "and getting the party out of the maze is the leader's", preview.Unsupported);
+        Assert.DoesNotContain(preview.NextActions, a => a.StartsWith("leave the game", StringComparison.Ordinal));
+
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("no walk leads out of this maze (1/48) to 1/1 for \"carve answer\": this character follows a leader, "
+            + "and getting the party out of the maze is the leader's", _w.Status.Reason);
+        Assert.Equal((0, 0), (_w.Leaves, _w.PartyRelogs));
+
+        _w.Land(Ward);
+        _w.Runner.Resume();
+        Assert.Equal(Square, _w.Walker.Destination);
+    }
+
+    // A maze the plan shown at Start had no way out of (the character got into it some
+    // other way): the run asks before it leaves the game, and Resume is the agreement.
+    [Fact]
+    public async Task AWayOutThePlanAtStartDidntName_IsAskedFor_AndResumeAgrees()
+    {
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.Runner.Pause();
+        _w.Land(PaddedCell);
+        _w.Runner.Resume();
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("no walk leads out of this maze (1/48) to 1/2 for \"ask annora quest\": the game's way out is to leave the game "
+            + "and come back in, which puts the character at the maze's exit. Resume to let this run do that (it exits, then enters "
+            + "the game again, and sends each party member `@relog` first), or do it yourself, then Resume", _w.Status.Reason);
+        Assert.Equal(0, _w.Leaves);
+
+        _w.Runner.Resume();
+        Assert.Equal(1, _w.Leaves);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+    }
+
+    // Stop ends the run's walk while the maze solver has it, as it ends any walk of the
+    // run's: the walker is idle for a solve, so stopping it alone would leave the solver
+    // moving the character.
+    [Fact]
+    public async Task Stop_DuringTheMazeSolve_StopsTheSolveToo()
+    {
+        ServerPlaysTheRiddle();
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+        _w.WalkThere();
+        Assert.Single(_w.MazeSolves);
+
+        _w.Runner.Stop();
+
+        Assert.Equal(QuestRunState.Stopped, _w.Status.State);
+        Assert.Equal("quest run: stopped by the player", Assert.Single(_w.MazeSolvesStopped));
+        _w.AssertNothingMoreHappens();
+    }
+
+    // A solve stopped where it stands (the toolbar's Stop, Reset States) ends with no
+    // word through the walker: the run pauses rather than stand "walking" for good, and
+    // Resume takes the way in up again.
+    [Fact]
+    public async Task AMazeSolveStoppedWithoutAWord_PausesTheRun_AndResumeTakesItUpAgain()
+    {
+        ServerPlaysTheRiddle();
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+        _w.WalkThere();
+
+        _w.StopMazeSolve("user stop from toolbar");
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("the walk to 1/48 was stopped at 1/45: Resume to take it up again", _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+
+        _w.Runner.Resume();
+        Assert.Equal(new[] { PaddedCell, PaddedCell }, _w.MazeSolves);
+    }
+
+    // A solve the solver gives up says so through the walker, and the run pauses with
+    // its reason.
+    [Fact]
+    public async Task AMazeSolveTheSolverGivesUp_PausesWithItsReason()
+    {
+        ServerPlaysTheRiddle();
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+        _w.WalkThere();
+
+        _w.FailMaze("exceeded 80 reshuffle attempts");
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("couldn't reach 1/48 (maze solve: exceeded 80 reshuffle attempts)", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+    }
+
+    // With the maze solver switched off in Settings nothing takes a walk into the maze:
+    // the plan says so before Start, and the run pauses before it walks anywhere.
+    [Fact]
+    public async Task WithTheMazeSolverSwitchedOff_ThePlanSaysSo_AndTheRunPausesBeforeAnyWalk()
+    {
+        ServerPlaysTheRiddle();
+        _w.MazeSolverOn = false;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RiddleFlag, 0);
+        Assert.Contains("the way to 1/48 (ask hermit riddle (1/48)) is through a maze of random teleports, and the client's maze solver "
+            + "is switched off (Settings → Other → \"Enable the asylum (random-teleport maze) solver\"): switch it on before Start, "
+            + "or the run pauses there for you to go in yourself", preview.Unsupported);
+
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("the way to 1/48 for \"ask hermit riddle\" is through a maze of random teleports, and the client's maze solver "
+            + "is switched off (Settings → Other → \"Enable the asylum (random-teleport maze) solver\"): switch it on and Resume, "
+            + "or go in yourself, then Resume", _w.Status.Reason);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Empty(_w.MazeSolves);
+    }
+
+    // ----- A step whose line takes time and rolls ---------------------------------------
+
+    // The tome's line holds itself back ten seconds before it rolls and moves the flag,
+    // and the game keeps the character's next command waiting as long: the flag is read
+    // only once that has passed. A roll that missed is no refusal: the step is sent again.
+    [Fact]
+    public async Task AStepWhoseLineTakesTimeAndRolls_IsReadAfterItsDelay_AndSentAgainOnAMiss()
+    {
+        _w.ServerFlags[ScrollFlag] = 1;
+        int tries = 0;
+        _w.Respond["study tome"] = () =>
+        {
+            if (++tries == 3) _w.ServerFlags[ScrollFlag] = 2;      // two misses, then the roll passes
+        };
+
+        await _w.Runner.StartAsync(ScrollFlag, 0);
+        Assert.Equal(new[] { "study tome" }, _w.Sent);
+
+        _w.Wait(Settle);                                  // the settle alone is too soon
+        Assert.Equal(new[] { "study tome" }, _w.Sent);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+
+        _w.Wait(TimeSpan.FromSeconds(10));                // a miss: sent again
+        Assert.Equal(new[] { "study tome", "study tome" }, _w.Sent);
+        _w.Wait(Settle + TimeSpan.FromSeconds(10));       // a second miss: a certain step would have paused here
+        Assert.Equal(3, _w.Sent.Count);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        _w.Wait(Settle + TimeSpan.FromSeconds(10));
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Equal(3, _w.Sent.Count);
+    }
+
+    // ----- Ways a quest's own stage opens ----------------------------------------------
+
+    // The Belfry lets through only a character whose Chime flag is at 1 or more, as the
+    // Seeress's Den opens at the Sunstone flag's 4. The plan before Start measures the
+    // second step's walk at the value the first leaves, and the run walks it once the
+    // server has confirmed that value; until then the walker has no way there.
+    [Fact]
+    public async Task AWayTheQuestsOwnStageOpens_IsLaidOutAtThatStage_AndWalkedOnceItIsReached()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(ChimeFlag, 0);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(new[] { "rap door (1/1)", "ring chime (1/49)" }, preview.NextActions);
+
+        await _w.Runner.StartAsync(ChimeFlag, 0);
+        Assert.Equal(new[] { "rap door" }, _w.Sent);
+        Assert.Null(_w.Bfs.DistanceBetween(Square, Belfry, _w.Walker.AutomaticWalkFilter()));
+
+        _w.ServerFlags[ChimeFlag] = 1;
+        _w.Wait(Settle);
+        Assert.Equal(Belfry, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.ServerFlags[ChimeFlag] = 2;
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "rap door", "ring chime" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // ----- A room above what only the pyramid solver climbs to ---------------------------
+
+    // The Crypt is one step above the Summit, which only the pyramid solver climbs to, from
+    // the Firepit: the Pharaoh's tomb above the Great Pyramid's top. The run walks to the
+    // Firepit, asks the walker for the Summit (the solver's climb), then for the Crypt.
+    // No exit leads out of the Crypt: it throws whoever stands in it out once it is empty,
+    // and the run waits for that before it walks on.
+    [Fact]
+    public async Task ARoomAboveTheClimbsTop_IsReachedByTheFirepit_TheClimb_AndTheStepOn_AndLeftWhenItThrowsTheCharacterOut()
+    {
+        _w.Present.Add(CryptWarden);
+        QuestRunPreview stuck = await _w.Runner.PreviewAsync(WardenFlag, 0);
+        Assert.Contains(stuck.Unsupported, line => line.StartsWith("no route as things stand from 1/52 to 1/1", StringComparison.Ordinal));
+
+        _w.Emptied[Crypt] = Square;
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(WardenFlag, 0);
+        Assert.Empty(preview.Unsupported);
+        Assert.Equal(3, preview.NextActions.Count);
+        Assert.StartsWith("climb from 1/50 to 1/51, below 1/52 (", preview.NextActions[0]);
+        Assert.EndsWith("): the client's pyramid solver takes the character up", preview.NextActions[0]);
+        Assert.Equal("carve name (1/1)", preview.NextActions[2]);
+
+        await _w.Runner.StartAsync(WardenFlag, 0);
+        Assert.Equal(Firepit, _w.Walker.Destination);
+        _w.WalkThere();
+        Assert.Equal(new[] { Summit }, _w.Climbs);
+        _w.Climb();
+        _w.Wait(Settle);
+        Assert.Equal(Crypt, _w.Walker.Destination);
+        _w.WalkThere();
+        Assert.Equal(new[] { "crypt warden" }, _w.Engaged);
+
+        _w.Present.Remove(CryptWarden);
+        _w.ServerFlags[WardenFlag] = 1;
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal("waiting for 1/52 to throw the character out to 1/1", _w.Status.Action);
+        Assert.Empty(_w.Sent);
+
+        _w.Land(Square);
+        _w.ServerFlags[WardenFlag] = 2;
+        _w.Wait(Poll);
+        _w.Wait(Settle);
+
+        Assert.Equal(new[] { "carve name" }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // A room that never throws the character out is no wait without end.
+    [Fact]
+    public async Task ARoomThatDoesNotThrowTheCharacterOut_PausesAfterTheFightWindow()
+    {
+        _w.Emptied[Crypt] = Square;
+        _w.ServerFlags[WardenFlag] = 1;
+        _w.Land(Crypt);
+        await _w.Runner.StartAsync(WardenFlag, 0);
+        Assert.Equal("waiting for 1/52 to throw the character out to 1/1", _w.Status.Action);
+
+        _w.Wait(_w.Runner.FightWindow + Poll);
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Equal("no exit leads out of 1/52, and it didn't throw the character out to 1/1 in 5 minutes "
+            + "(it does once it holds no monster): clear the room, then Resume", _w.Status.Reason);
+        _w.AssertNothingMoreHappens();
+    }
+
+    // ----- A farm whose prey is kept out of fights, or is good ---------------------------
+
+    // The woodelves of the evil 2nd Alignment Quest ship as Friends. The plan names the
+    // prey the player's Game Data keeps out of fights, and Start warns and asks (user,
+    // 2026-12-04: "show a warning popup first, so the user can allow it or deny it before
+    // they get there"): allowed, the farm fights them; denied, the run pauses before it.
+    [Fact]
+    public async Task AFarmWhosePreyGameDataKeepsOutOfFights_IsNamedBeforeStart_AndFoughtOnlyIfAllowed()
+    {
+        QuestRunPreview plain = await _w.Runner.PreviewAsync(KeyFlag, 0);
+        Assert.Equal("farm black serpent key on a loop through 3 lair(s) of its droppers", plain.NextActions[0]);
+        Assert.Empty(plain.KeptOutPrey);
+
+        _w.KeptOutOfFights.Add(DarkMonk);
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(KeyFlag, 0);
+        Assert.Equal("farm black serpent key on a loop through 3 lair(s) of its droppers "
+            + "(fights dark monk though your Game Data keeps them a Friend or a Neutral: Start asks you to allow it)", preview.NextActions[0]);
+        Assert.Equal(new[] { "dark monk" }, preview.KeptOutPrey);
+
+        await _w.Runner.StartAsync(KeyFlag, 0);
+        Assert.Empty(_w.Hunts);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.StartsWith("farming black serpent key means fighting dark monk, which your Game Data keeps a Friend or a Neutral, "
+            + "and you didn't allow that at Start", _w.Status.Reason);
+
+        _w.Runner.Stop();
+        await _w.Runner.StartAsync(KeyFlag, 0, preyAgreed: true);
+        Assert.True(Assert.Single(_w.Hunts).FightsPreyKeptOut);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+    }
+
+    // A farm's fights are the combat engine's own. The temple acolyte is good, so the game
+    // refuses them while evil warnings are on. With the evil act agreed at Start the run
+    // switches the warnings off, once, and the engine asks for its fight again by itself.
+    [Fact]
+    public async Task AFarmOfGoodMonsters_RefusedForEvilWarnings_SwitchesThemOffOnce_WhenAgreedAtStart()
+    {
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(BeadFlag, 0);
+        Assert.Equal(new[] { "temple acolyte" }, preview.EvilActs);
+
+        await _w.Runner.StartAsync(BeadFlag, 0, evilActsAgreed: true);
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Equal(new[] { TempleAcolyte }, hunt.Monsters);
+
+        _w.Line("To do this action, you must turn off your evil warnings.");
+        _w.Line("To do this action, you must turn off your evil warnings.");
+
+        Assert.Equal(new[] { "set warning off" }, _w.Sent);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Empty(_w.HuntsStopped);
+    }
+
+    // Without that agreement the farm ends and the run pauses with the game's line.
+    [Fact]
+    public async Task AFarmOfGoodMonsters_RefusedForEvilWarnings_EndsAndPauses_WhenNotAgreed()
+    {
+        await _w.Runner.StartAsync(BeadFlag, 0);
+        Assert.Single(_w.Hunts);
+
+        _w.Line("To do this action, you must turn off your evil warnings.");
+
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.Single(_w.HuntsStopped);
+        Assert.Contains("\"To do this action, you must turn off your evil warnings.\" — attacking temple acolyte is an evil act; "
+            + "send `set warning off` yourself if you mean to, then Resume", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
     }
 }

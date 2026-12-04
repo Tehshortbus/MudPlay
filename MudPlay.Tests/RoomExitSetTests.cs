@@ -92,6 +92,7 @@ public sealed class RoomExitSetTests
         Bare(5) with { FareCopper = 1 },
         Bare(5) with { RaceGate = 1 },
         Bare(5) with { CastLandings = Array.Empty<(int ItemId, RoomKey Room)>() },
+        Bare(5) with { AbilityGate = new AbilityGate(1, 0) },
     };
 
     [Fact]

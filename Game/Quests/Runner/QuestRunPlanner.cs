@@ -178,7 +178,10 @@ public static partial class QuestRunPlanner
         IReadOnlyDictionary<int, int>? counts = CountsOf(s);
         QuestRunStep Make(QuestRunStepKind kind, string? command, IReadOnlyList<RoomKey> rooms, IReadOnlyList<int> monsters)
             => new(s.Order, kind, StepText(cache, kind, command, rooms, monsters, s.TurnInItems, counts), command, rooms, monsters,
-                needs, s.TurnInItems, s.GrantedItems) { Counts = counts, LandsIn = LandingOf(cache, s) };
+                needs, s.TurnInItems, s.GrantedItems)
+            {
+                Counts = counts, LandsIn = LandingOf(cache, s), Delay = DelayOf(s), Rolled = RolledOf(s),
+            };
         QuestRunStep Unsupported(string why)
             => new(s.Order, QuestRunStepKind.Unsupported, CannotRun(s.Order, why), s.Command, Array.Empty<RoomKey>(),
                 Array.Empty<int>(), needs, s.TurnInItems, s.GrantedItems, why);
@@ -221,6 +224,34 @@ public static partial class QuestRunPlanner
         return Unsupported("a flag move with nothing traced that sets it off");
     }
 
+    // The seconds the game keeps the character's next command waiting once the step's
+    // line is sent: every `adddelay` / `delay` ahead of its `giveability`. No reading of
+    // the flag is answered before then (GAME_MECHANICS "Script delays and rolls on a
+    // quest step").
+    private static TimeSpan DelayOf(QuestStep s)
+    {
+        if (s.Script is not { Length: > 0 } script) return TimeSpan.Zero;
+        int seconds = 0;
+        foreach (QuestScriptStep step in QuestScriptLine.Parse(script).Steps)
+        {
+            if (step.Verb == "giveability") break;
+            if (step.Verb is "adddelay" or "delay" && step.Int(0) is int n && n > 0) seconds += n;
+        }
+        return TimeSpan.FromSeconds(seconds);
+    }
+
+    // Whether the line rolls (`testskill`) before it moves the flag.
+    private static bool RolledOf(QuestStep s)
+    {
+        if (s.Script is not { Length: > 0 } script) return false;
+        foreach (QuestScriptStep step in QuestScriptLine.Parse(script).Steps)
+        {
+            if (step.Verb == "giveability") return false;
+            if (step.Verb == "testskill") return true;
+        }
+        return false;
+    }
+
     // Where the step's line sends the character it runs for; null when it doesn't: by a
     // `teleport` of its own, or by a spell it casts on the character whose own script
     // teleports (the duergar lord's `transport` ends `cast 582`, "duergar teleport").
@@ -243,7 +274,7 @@ public static partial class QuestRunPlanner
     // 1398 6:…`). The walker's reading of such a spell is for an exit and gives up on a
     // line that goes on after its teleport (TBInfoCastTeleportResolver.TextblockLandings);
     // a quest's line casts it once its own checks have passed.
-    private static RoomKey? CastLanding(GameDataCache cache, int spell)
+    private static RoomKey? CastLanding(GameDataCache cache, int spell, bool roomEmptied = false)
     {
         if (cache.GetTable("Spells")?.FindByNumber(spell) is not { } row || cache.GetTable("TBInfo") is not { } tbinfo) return null;
         for (int slot = 0; slot < SpellAbilitySlots; slot++)
@@ -259,10 +290,20 @@ public static partial class QuestRunPlanner
             foreach (QuestScriptStep step in QuestScriptLine.Parse(first).Steps)
             {
                 if (TeleportOf(step) is { } landing) return landing;
-                if (step.Verb is not ("text" or "message")) break;
+                if (step.Verb is not ("text" or "message") && !(roomEmptied && step.Verb == "nomonsters")) break;
             }
         }
         return null;
+    }
+
+    // Where a room throws whoever stands in it once it holds no monster: its own spell's
+    // script opens `nomonsters` and then teleports (the Elemental Plane of Earth after
+    // the Dao Lord: "dao scatter", to 12/335). A kill fought there leaves the character
+    // where that lands. Null for a room spell that does no such thing.
+    public static RoomKey? EmptiedRoomLanding(GameDataCache cache, int roomSpell)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        return roomSpell > 0 ? CastLanding(cache, roomSpell, roomEmptied: true) : null;
     }
 
     private const int SpellAbilitySlots = 10;
@@ -358,6 +399,7 @@ public static partial class QuestRunPlanner
     // run the same script, so any wording will do. Each such group takes one wording —
     // one they all share when there is one, so lines that differ only in their checks
     // then read as one command (Merge) — and a real choice between scripts stays two.
+    // A wording the game's own verb keeps (KeptByAVerb) is taken only when there is no other.
     private static List<QuestStep> OneWordingPerScript(List<QuestStep> lines)
     {
         if (lines.Count < 2) return lines;
@@ -371,15 +413,28 @@ public static partial class QuestRunPlanner
             .ToList();
         if (groups.Count == 0 || groups.All(g => g.Count == 1)) return lines;
 
-        string? shared = groups[0].FirstOrDefault(w => groups.All(g => g.Contains(w, StringComparer.OrdinalIgnoreCase)));
+        string? shared = groups[0].Where(w => groups.All(g => g.Contains(w, StringComparer.OrdinalIgnoreCase)))
+            .OrderBy(KeptByAVerb).FirstOrDefault();
         return lines.Select(s =>
         {
             if (Body(s) is null) return s;
             List<string> wordings = groups.First(g => g.Contains(s.Command!, StringComparer.OrdinalIgnoreCase));
-            string wording = shared ?? wordings[0];
+            string wording = shared ?? wordings.OrderBy(KeptByAVerb).First();
             return string.Equals(wording, s.Command, StringComparison.OrdinalIgnoreCase) ? s : s with { Command = wording };
         }).ToList();
     }
+
+    // Verbs of the game's own that keep a typed line to themselves on Anomaly, so a room's
+    // wording that begins with one never reaches the room's script there: the Arcane
+    // Laboratory's `attack apparatus` and `break apparatus` beside `destroy apparatus`
+    // (GAME_MECHANICS "Keyword command forms (`ask <noun> <keyword>` vs verbatim room
+    // CMD)"). The wordings run one script, so passing these over costs nothing on a realm
+    // that would have let them through.
+    private static readonly string[] VerbsThatKeepTheLine = { "attack", "break" };
+
+    private static bool KeptByAVerb(string wording) => VerbsThatKeepTheLine.Any(verb =>
+        wording.StartsWith(verb, StringComparison.OrdinalIgnoreCase)
+        && (wording.Length == verb.Length || wording[verb.Length] == ' '));
 
     // The line asks for progress on another flag (checkability / testability). Not
     // holding another flag (failability) is the alignment chains' exclusivity, which
@@ -617,6 +672,8 @@ public static partial class QuestRunPlanner
             Effects = string.Join("|", runnable.Select(a => a.Effects).Distinct().Order(StringComparer.Ordinal)),
             // Lines that land the character in different rooms leave it to the room read after the step.
             LandsIn = runnable.Select(a => a.LandsIn).Distinct().Count() == 1 ? first.LandsIn : null,
+            Delay = runnable.Max(a => a.Delay),
+            Rolled = runnable.Any(a => a.Rolled),
         };
 
         // The same command, lines that want different items: the game runs the first

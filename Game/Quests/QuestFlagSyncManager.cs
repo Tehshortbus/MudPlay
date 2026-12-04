@@ -358,6 +358,9 @@ public sealed class QuestFlagSyncManager
         DateTimeOffset at = _now();
         if (read is null || epoch != Epoch || ct.IsCancellationRequested) return QuestFlagReading.Unknown(flag, at);
         QuestFlagReadSource source = stock ? QuestFlagReadSource.SysGodRead : QuestFlagReadSource.AbilRead;
+        // The server's word, like an `abil` the player types: kept on the quest log, so
+        // the quest's card is ticked as a quest run confirms each step.
+        if (read.Count > 0) MarkObserved(read);
         if (read.TryGetValue(flag, out int value))
             return new QuestFlagReading(flag, QuestFlagReadKind.Granted, value, source, at);
         return stock && read.Count > 0

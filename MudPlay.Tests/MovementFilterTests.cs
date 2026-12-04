@@ -517,6 +517,54 @@ public sealed class MovementFilterTests
         Assert.Equal(ExitBlockReason.Alignment, filter.DescribeExitBlock(AlignmentGatedExit()));
     }
 
+    // ----- IsExitBlocked: an ability window (a quest's flag) ---------------
+
+    // "(Ability: 134 w/value 2 to 999)": the Small Pyramid's entrance, open from the
+    // Sunstone flag at 2.
+    private static RoomExit AbilityGatedExit()
+    {
+        Assert.True(RoomExit.TryParseWire("12/1174 (Ability: 134 w/value 2 to 999)", out RoomExit exit));
+        return exit;
+    }
+
+    [Fact]
+    public void AbilityCell_ParsesItsWindow_AndAbilityZeroGatesNobody()
+    {
+        Assert.Equal(new AbilityGate(134, 2), AbilityGatedExit().AbilityGate);
+        Assert.Equal(RoomExitHint.None, AbilityGatedExit().Hint);
+        Assert.True(RoomExit.TryParseWire("17/2940 (Ability: 152 w/value 1 to 2)", out RoomExit rune));
+        Assert.Equal(new AbilityGate(152, 1, 2), rune.AbilityGate);
+        Assert.True(RoomExit.TryParseWire("12/1211 (Ability: 134 w/value 999 to 999)", out RoomExit never));
+        Assert.Equal(new AbilityGate(134, 999, 999), never.AbilityGate);
+        Assert.True(RoomExit.TryParseWire("12/1208 (Ability: 0 w/value 0 to 0)", out RoomExit open));
+        Assert.Null(open.AbilityGate);
+    }
+
+    [Fact]
+    public void IsExitBlocked_AbilityGate_ShutsOnlyOnAValueKnownToLieOutside()
+    {
+        (_, MovementFilter filter) = NewPair();
+        Assert.False(filter.IsExitBlocked(AbilityGatedExit()));            // nobody to ask → don't gate
+
+        int? value = null;
+        bool enforced = true;
+        filter.AbilityValueProvider = ability => ability == 134 ? value : null;
+        filter.AbilityCellsEnforcedProvider = () => enforced;
+        Assert.False(filter.IsExitBlocked(AbilityGatedExit()));            // not known → walk up and see
+
+        value = 1;
+        Assert.True(filter.IsExitBlocked(AbilityGatedExit()));
+        Assert.Equal(ExitBlockReason.Ability, filter.DescribeExitBlock(AbilityGatedExit()));
+
+        enforced = false;                                                  // a realm not known to hold anyone to the cell
+        Assert.False(filter.IsExitBlocked(AbilityGatedExit()));
+        enforced = true;
+
+        value = 2;
+        Assert.False(filter.IsExitBlocked(AbilityGatedExit()));
+        Assert.Equal(ExitBlockReason.None, filter.DescribeExitBlock(AbilityGatedExit()));
+    }
+
     // ----- IsExitBlocked: key-only door ------------------------------
 
     private static RoomExit KeyOnlyDoor(int keyItemId) =>

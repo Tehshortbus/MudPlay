@@ -25,4 +25,15 @@ public sealed record QuestRunPreview(
     // good): Start asks the player to agree first, and with that the run switches evil
     // warnings off when the game refuses the attack for them, and back on when it ends.
     public IReadOnlyList<string> EvilActs { get; init; } = Array.Empty<string>();
+
+    // The boss rooms marked "stop before entering" that the run's own walks end in, each
+    // as "<boss> (<room>)". The mark is the player's rule, so Start asks whether this run
+    // walks into them: agreed, it does; otherwise the walker ends each such walk a room
+    // short, and the run pauses there for the player to go in.
+    public IReadOnlyList<string> BossRooms { get; init; } = Array.Empty<string>();
+
+    // The monsters the run would fight that Game Data keeps a Friend or a Neutral (a
+    // farm's prey, a kill step's). Start warns and asks: allowed, the run fights them;
+    // denied, it pauses before the farm or kill that would.
+    public IReadOnlyList<string> KeptOutPrey { get; init; } = Array.Empty<string>();
 }

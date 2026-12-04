@@ -98,6 +98,10 @@ namespace MudPlay.Game.Map;
 //     really gets. When the first landing takes an item, the exit is an item gate
 //     for routing (CastGateItemId). Everyone crosses on their own, so a party is
 //     split on the way through.
+//   - AbilityGate — the ability and the window of its value an "(Ability: N w/value
+//     LO to HI)" exit lets through (the Small Pyramid's entrance: the Sunstone quest's
+//     flag at 2 or more). The exit stays a plain cardinal; MovementFilter closes it to
+//     a character whose value is known to lie outside the window.
 public readonly partial record struct RoomExit(
     RoomKey Target,
     RoomExitHint Hint,
@@ -122,7 +126,8 @@ public readonly partial record struct RoomExit(
     (int Lo, int Hi)? AlignmentGate = null,
     long FareCopper = 0,
     int RaceGate = 0,
-    IReadOnlyList<(int ItemId, RoomKey Room)>? CastLandings = null)
+    IReadOnlyList<(int ItemId, RoomKey Room)>? CastLandings = null,
+    AbilityGate? AbilityGate = null)
 {
     // Where a step through this exit is expected to end: its target, or for a
     // cast-on-walk teleport the first landing, which is the one the route beyond
@@ -181,12 +186,13 @@ public readonly partial record struct RoomExit(
     public bool HasAlignmentGate => AlignmentGate is not null;
 
     // True when the exit lets through only some of the characters who try it: an
-    // item or ticket in hand, a toll or fare, a level, class, race or alignment
-    // window. A door is not one: opened, it is open to everybody behind the opener.
+    // item or ticket in hand, a toll or fare, a level, class, race, alignment or
+    // ability window. A door is not one: opened, it is open to everybody behind the
+    // opener.
     public bool AdmitsOnlySome =>
         ExitGateItems.Of(this).Count > 0
         || Hint == RoomExitHint.Toll || TollGold > 0 || FareCopper > 0
-        || HasLevelGate || HasClassGate || HasRaceGate || HasAlignmentGate;
+        || HasLevelGate || HasClassGate || HasRaceGate || HasAlignmentGate || AbilityGate is not null;
 
     // True when stepping this exit fires a spell (before or after the move).
     // Drives the map's per-exit spell-wall glyph: the user sees which direction
@@ -254,14 +260,15 @@ public readonly partial record struct RoomExit(
             out int preCast,
             out int postCast,
             out (int Lo, int Hi)? alignmentGate,
-            out int raceGate);
+            out int raceGate,
+            out AbilityGate? abilityGate);
 
         exit = new RoomExit(key, hint, rawHint,
             statReq, canBash, keyItemId, toll, textCommands,
             MultiAction: null, TrapDamage: trapDamage,
             MinLevel: minLevel, MaxLevel: maxLevel, ClassGate: classGate,
             PreCastSpell: preCast, PostCastSpell: postCast,
-            AlignmentGate: alignmentGate, RaceGate: raceGate);
+            AlignmentGate: alignmentGate, RaceGate: raceGate, AbilityGate: abilityGate);
         return true;
     }
 
@@ -280,8 +287,10 @@ public readonly partial record struct RoomExit(
         out int preCast,
         out int postCast,
         out (int Lo, int Hi)? alignmentGate,
-        out int raceGate)
+        out int raceGate,
+        out AbilityGate? abilityGate)
     {
+        abilityGate = null;
         hint = RoomExitHint.None;
         statReq = 0;
         canBash = true;
@@ -479,8 +488,23 @@ public readonly partial record struct RoomExit(
             return;  // hint stays None — movement is still a plain cardinal step
         }
 
-        // Ability / Timed restrictions are not gated: the walker treats them as
-        // None, and RawHint carries the detail forward.
+        // "(Ability: N w/value LO to HI)" — a cardinal step open to a character whose
+        // own value of ability N lies in LO..HI, both ends counted (GAME_MECHANICS
+        // "Quest-gated exits"). The movement stays a plain cardinal. Ability 0 gates
+        // nobody, and a top of 999 is the data's "no cap" beside a lower floor.
+        if (raw.StartsWith("Ability", StringComparison.OrdinalIgnoreCase))
+        {
+            Match m = AbilityGateRegex().Match(raw);
+            if (m.Success
+                && int.TryParse(m.Groups[1].ValueSpan, out int ability) && ability > 0
+                && int.TryParse(m.Groups[2].ValueSpan, out int lo)
+                && int.TryParse(m.Groups[3].ValueSpan, out int hi))
+                abilityGate = new AbilityGate(ability, lo, hi >= 999 && lo < hi ? int.MaxValue : hi);
+            return;  // hint stays None — movement is still a plain cardinal step
+        }
+
+        // A Timed restriction is not gated: the walker treats it as None, and RawHint
+        // carries the detail forward.
     }
 
     // Pull "N picklocks" / "N picklocks/strength" out of a modifier string. Used
@@ -523,6 +547,10 @@ public readonly partial record struct RoomExit(
     // Matches the allowed race Number in a "Race: N OK, M NO" modifier.
     [GeneratedRegex(@"Race:\s*(\d+)\s*OK", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RaceGateRegex();
+
+    // Matches the ability and its window in an "Ability: N w/value LO to HI" modifier.
+    [GeneratedRegex(@"Ability:\s*(\d+)\s+w/value\s+(\d+)\s+to\s+(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AbilityGateRegex();
 
     // Matches the pre-move spell Number in a "Cast: pre-N, post-M" modifier.
     [GeneratedRegex(@"pre-(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

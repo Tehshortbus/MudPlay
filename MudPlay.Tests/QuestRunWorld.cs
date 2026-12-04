@@ -50,7 +50,8 @@ namespace MudPlay.Tests;
 // Flag 904, "The Vault" (complete at 1): `open chest` in the vault, behind a door only the
 // vault key opens (nothing sells or hands it over).
 // Flag 905, "Ghoul Lord" (complete at 1): the engine runs the step when the ghoul lord
-// (#8, placed in the lever room, no death spell) dies — a kill hook.
+// (#8, placed in the lever room, no death spell) dies — a kill hook. Only a red iron
+// weapon hits him (ReqToHit 1, spell immunity 15), as with Anomaly's Pharaoh Rastep.
 // Flag 906, "Devotion" (complete at 1): `pray` for class 1, `meditate` for class 2, in the square.
 // Flag 907, "Oath" (complete at 1): `swear` in the square, or `convert` for one who holds
 // the rat king's flag (a line checking another quest's progress).
@@ -131,6 +132,37 @@ namespace MudPlay.Tests;
 // east to the Ruin (1/39) with the tin fork, east to the Amethyst Cave (1/40) with the
 // rod. The alchemist's `potion` hands a potion over for 100 copper once the flag is at 1
 // or more, a line no step takes the potion from; a test says where the fork comes from.
+// Flag 933, "Riddle" (complete at 2), the shape of the start of Anomaly's Phoenix Feather
+// Quest: `ask hermit riddle` in the Padded Cell (to 1), then `carve answer` in the Square.
+// The cell (1/48) is inside a maze of random teleports shaped like the Warped Asylum: the
+// Ward (1/45, down from the Square) has the one-way mouth, an east exit that casts the
+// warp into the Warped Halls (1/46, 1/47), and no exit, command or spell leads back out.
+// The game's way out is to leave the game.
+// Flag 934, "Scroll" (complete at 2), the shape of the Sunstone quest's books: `study
+// scroll` in the Square (to 1), then `study tome` there (1 to 2), whose line takes ten
+// seconds (`adddelay 10`) and rolls against a skill before it moves the flag.
+// Flag 935, "Chime" (complete at 2), the shape of the Sunstone quest's gated ways: `rap
+// door` in the Square (to 1), then `ring chime` in the Belfry (1/49, up from the Square),
+// whose exit lets through only a character whose flag 935 is at 1 or more.
+// Flag 936, "Warden" (complete at 2), the shape of the Sunstone quest's end: the crypt
+// warden's death (to 1) in the Crypt (1/52), then `carve name` in the Square. The Crypt
+// is one step above the Summit (1/51), which no exit leads to: only the pyramid solver
+// climbs there, from the Firepit (1/50, south of the Hall). No exit leads out of the
+// Crypt; a test says where it throws whoever stands in it once it is empty.
+// Flag 937, "Beads" (complete at 1): `offer bead` in the Square takes a prayer bead, which
+// only the temple acolyte drops: a good monster that lairs in the Monk Cells and the Yard.
+// Flag 938, "Crucible" (complete at 1), the shape of Anomaly's Apparatus Quest: `smash
+// crucible` in the Workshop (1/54), which the room also words `attack crucible` and
+// `break crucible`, down from the Hall through an exit that wants the greasy bracelet. Only the wererat envoy carries one, always, and it stands in one room
+// of its own: the Guest Room (1/53), up from the Hall.
+// Flag 939, "Candle" (complete at 1): `light candle` in the Shrine (1/56), north-east of
+// the Hall through an exit that wants the bog charm, which the marsh hag in her Hut
+// (1/55, north-west of the Hall) carries four times in ten. The Bog Stall (1/57) lies
+// south-east of the Hall through an exit that wants a bronze cog (the Ring Shop's).
+// Flag 940, "Lantern" (complete at 1): `light lantern` in the Lamp Room (1/58), which has
+// two ways in and none open: south-west of the Hall through an exit that wants lamp oil,
+// and, a step longer, south of the Hag's Hut through one that wants a lamp wick. Nothing
+// gives either until a test puts one in a shop.
 internal sealed class QuestRunWorld : IDisposable
 {
     public static readonly RoomKey Square = new(1, 1);
@@ -173,6 +205,37 @@ internal sealed class QuestRunWorld : IDisposable
     public const int KeyFlag = 930;
     public const int BountyFlag = 931;
     public const int FeatherFlag = 932;
+    public const int RiddleFlag = 933;
+    public const int ScrollFlag = 934;
+    public const int ChimeFlag = 935;
+    public const int WardenFlag = 936;
+    public const int BeadFlag = 937;
+    public const int CrucibleFlag = 938;
+    public const int CandleFlag = 939;
+    public const int WereratEnvoy = 28;
+    public const int MarshHag = 29;
+    public const int Bracelet = 331;
+    public const int BogCharm = 332;
+    public const int LanternFlag = 940;
+    public const int LampOil = 333;
+    public const int LampWick = 334;
+    public static readonly RoomKey LampRoom = new(1, 58);
+    public static readonly RoomKey GuestRoom = new(1, 53);
+    public static readonly RoomKey Workshop = new(1, 54);
+    public static readonly RoomKey Shrine = new(1, 56);
+    public static readonly RoomKey BogStall = new(1, 57);
+    public const int CryptWarden = 26;
+    public const int TempleAcolyte = 27;
+    public static readonly RoomKey Belfry = new(1, 49);
+    public static readonly RoomKey Firepit = new(1, 50);
+    public static readonly RoomKey Summit = new(1, 51);
+    public static readonly RoomKey Crypt = new(1, 52);
+    // A maze of random teleports behind a one-way mouth, shaped like the Warped Asylum:
+    // the Ward's east exit casts the warp, and nothing inside leads back out.
+    public static readonly RoomKey Ward = new(1, 45);
+    public static readonly RoomKey WarpedHall = new(1, 46);
+    public static readonly RoomKey PaddedCell = new(1, 48);
+    public const int Hermit = 25;
     public const int Fork = 325;
     public const int Potion = 326;
     public const int Rod = 327;
@@ -233,9 +296,9 @@ internal sealed class QuestRunWorld : IDisposable
     private const string Rooms = """
         [
           { "Map Number": 1, "Room Number": 1, "Name": "Square", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "1/15", "NW": "1/28", "SE": "1/3 (Item: 315)", "SW": "1/36", "U": "0", "D": "0" },
+            "N": "1/5", "S": "1/9", "E": "1/2", "W": "1/8", "NE": "1/15", "NW": "1/28", "SE": "1/3 (Item: 315)", "SW": "1/36", "U": "1/49 (Ability: 935 w/value 1 to 999)", "D": "1/45" },
           { "Map Number": 1, "Room Number": 2, "Name": "Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 5,
-            "N": "1/20 (Alignment: Saint to Seedy)", "S": "0", "E": "1/3", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/20 (Alignment: Saint to Seedy)", "S": "1/50", "E": "1/3", "W": "1/1", "NE": "1/56 (Item: 332)", "NW": "1/55", "SE": "1/57 (Item: 313)", "SW": "1/58 (Item: 333)", "U": "1/53", "D": "1/54 (Item: 331)" },
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
             "N": "0", "S": "1/24 (Item: 311)", "E": "1/4", "W": "1/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 4, "Name": "Ring Shop", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
@@ -308,14 +371,42 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 40, "Name": "Amethyst Cave", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "0", "W": "1/39", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 34, "Name": "Pantry", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "0", "S": "1/8", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            "N": "0", "S": "1/8", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 45, "Name": "Ward", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "1/46 (Cast: pre-0, post-64)", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "1/1", "D": "0" },
+          { "Map Number": 1, "Room Number": 46, "Name": "Warped Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "1/48", "E": "1/47 (Cast: pre-0, post-64)", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 47, "Name": "Warped Hall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/46 (Cast: pre-0, post-64)", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 48, "Name": "Padded Cell", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 25,
+            "N": "1/46", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 49, "Name": "Belfry", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "1/1" },
+          { "Map Number": 1, "Room Number": 50, "Name": "Firepit", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/2", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 51, "Name": "Summit", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "1/52", "D": "0" },
+          { "Map Number": 1, "Room Number": 52, "Name": "Crypt", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 26,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 53, "Name": "Guest Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 28,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "1/2" },
+          { "Map Number": 1, "Room Number": 54, "Name": "Workshop", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "1/2", "D": "0" },
+          { "Map Number": 1, "Room Number": 55, "Name": "Hag's Hut", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 29,
+            "N": "0", "S": "1/58 (Item: 334)", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "1/2", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 56, "Name": "Shrine", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "1/2", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 57, "Name": "Bog Stall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "1/2", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 58, "Name": "Lamp Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
+            "N": "1/55", "S": "0", "E": "0", "W": "0", "NE": "1/2", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
     private const string Monsters = """
         [ { "Number": 5, "Name": "Annora", "DeathSpell": 0 },
           { "Number": 7, "Name": "rat king", "DeathSpell": 50 },
-          { "Number": 8, "Name": "ghoul lord", "DeathSpell": 0 },
+          { "Number": 8, "Name": "ghoul lord", "DeathSpell": 0, "Abil-0": 158, "AbilVal-0": 1, "Abil-1": 139, "AbilVal-1": 15 },
           { "Number": 9, "Name": "Commander Markus", "Align": 4, "DeathSpell": 51 },
           { "Number": 10, "Name": "dark monk", "DeathSpell": 0, "DropItem-0": 306, "DropItem%-0": 20,
             "Summoned By": "Group: 1/9,Group(lair): 1/12,Group(lair): 1/11,Group(lair): 1/18,Group(lair): 1/19" },
@@ -336,7 +427,13 @@ internal sealed class QuestRunWorld : IDisposable
             "Summoned By": "Group(lair): 1/35" },
           { "Number": 23, "Name": "grey wolf", "DeathSpell": 0,
             "Summoned By": "Group: 1/2,Group: 1/3,Group: 1/4,Group: 1/8,Group: 1/5" },
-          { "Number": 24, "Name": "gnome alchemist", "DeathSpell": 0, "Summoned By": "Room 1/36" } ]
+          { "Number": 24, "Name": "gnome alchemist", "DeathSpell": 0, "Summoned By": "Room 1/36" },
+          { "Number": 25, "Name": "hermit", "DeathSpell": 0, "Summoned By": "Room 1/48" },
+          { "Number": 26, "Name": "crypt warden", "DeathSpell": 0 },
+          { "Number": 27, "Name": "temple acolyte", "Align": 0, "DeathSpell": 0, "DropItem-0": 330, "DropItem%-0": 50,
+            "Summoned By": "Group(lair): 1/11,Group(lair): 1/18" },
+          { "Number": 28, "Name": "wererat envoy", "DeathSpell": 0, "DropItem-0": 331, "DropItem%-0": 100, "Summoned By": "Room 1/53" },
+          { "Number": 29, "Name": "marsh hag", "DeathSpell": 0, "DropItem-0": 332, "DropItem%-0": 40, "Summoned By": "Room 1/55" } ]
         """;
 
     private const string Spells = """
@@ -346,7 +443,8 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 60, "Name": "summon wraith", "Targets": 1, "MinBase": 20, "MaxBase": 20, "Abil-0": 12 },
           { "Number": 61, "Name": "mist temp", "Targets": 12, "Abil-0": 151, "AbilVal-0": 62 },
           { "Number": 62, "Name": "mist text", "Targets": 1, "Abil-0": 148, "AbilVal-0": 7400 },
-          { "Number": 63, "Name": "pantry jump", "Targets": 13, "Abil-0": 148, "AbilVal-0": 7411 } ]
+          { "Number": 63, "Name": "pantry jump", "Targets": 13, "Abil-0": 148, "AbilVal-0": 7411 },
+          { "Number": 64, "Name": "warp", "Targets": 1, "MinBase": 46, "MaxBase": 47, "Abil-0": 140, "AbilVal-0": 0, "Abil-1": 141, "AbilVal-1": 1 } ]
         """;
 
     private const string Items = """
@@ -374,7 +472,14 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 324, "Name": "adder fang" },
           { "Number": 325, "Name": "tin fork" },
           { "Number": 326, "Name": "levitation potion" },
-          { "Number": 327, "Name": "quartz rod" } ]
+          { "Number": 327, "Name": "quartz rod" },
+          { "Number": 328, "Name": "red iron hammer", "ItemType": 1, "Abil-0": 1101, "AbilVal-0": 1 },
+          { "Number": 329, "Name": "red iron dagger", "ItemType": 1, "Abil-0": 1101, "AbilVal-0": 1 },
+          { "Number": 330, "Name": "prayer bead" },
+          { "Number": 331, "Name": "greasy bracelet" },
+          { "Number": 332, "Name": "bog charm" },
+          { "Number": 333, "Name": "lamp oil" },
+          { "Number": 334, "Name": "lamp wick" } ]
         """;
 
     // Annora's keywords dispatch from 7000; each reply block calls the step block below it.
@@ -459,6 +564,22 @@ internal sealed class QuestRunWorld : IDisposable
         (7471, "text 7472", "Textblock #7470"),
         (7472, "checkability 932 1:message 7473:price 100 7474:giveitem 326", "Textblock #7471"),
         (7480, "dig vein:checkability 932 1:giveability 932 2", "Room 1/40"),
+        // The hermit sits in the maze's cell; the answer is carved in the Square.
+        (7490, "riddle:7491", "Monster #25"),
+        (7491, "text 7492", "Textblock #7490"),
+        (7492, "failability 933:giveability 933 1", "Textblock #7491"),
+        (7493, "carve answer:checkability 933 1:giveability 933 2\n"
+            + "study scroll:failability 934:giveability 934 1\n"
+            + "study tome:checkability 934 1:adddelay 10:testskill intellect 30 7494:giveability 934 2", "Room 1/1"),
+        (7495, "rap door:failability 935:giveability 935 1\n"
+            + "carve name:checkability 936 1:giveability 936 2\n"
+            + "offer bead:checkitem 330:takeitem 330:failability 937:giveability 937 1", "Room 1/1"),
+        (7496, "ring chime:checkability 935 1:giveability 935 2", "Room 1/49"),
+        (7497, "failability 936:giveability 936 1", "Monster #26"),
+        (7498, "attack crucible:failability 938:giveability 938 1\nbreak crucible:failability 938:giveability 938 1\n"
+            + "smash crucible:failability 938:giveability 938 1", "Room 1/54"),
+        (7499, "light candle:failability 939:giveability 939 1", "Room 1/56"),
+        (7500, "light lantern:failability 940:giveability 940 1", "Room 1/58"),
         // The Hill's hole and the Tunnel's way back up: room commands that teleport.
         (7200, "go hole:teleport 16 1", "Room 1/15"),
         (7201, "go hole:teleport 15 1", "Room 1/16"),
@@ -482,6 +603,28 @@ internal sealed class QuestRunWorld : IDisposable
     public GroundItemTracker Ground { get; }
     public MonsterDropIndex Drops { get; }
     public ItemSourceIndex Givers { get; }
+    public TeleportMazeIndex Mazes { get; }
+    // The maze rooms the walker's maze solver was asked to take the character to, and
+    // why a solve under way was stopped. The solver is stood in for, as the combat
+    // engine is: it takes the walk over from the walker, which goes idle for it, and a
+    // test ends the solve as the solver does, through the walker (SolveMaze, FailMaze).
+    public List<RoomKey> MazeSolves { get; } = new();
+    public List<string> MazeSolvesStopped { get; } = new();
+    // Settings → Other's "Enable the asylum (random-teleport maze) solver".
+    public bool MazeSolverOn { get; set; } = true;
+    // In a party as a follower, and how often the run sent the party it leads `@relog`.
+    public bool Following { get; set; }
+    public int PartyRelogs { get; private set; }
+    // The climbs the walker handed to the pyramid solver, by the room each was for.
+    public List<RoomKey> Climbs { get; } = new();
+    public bool ClimbOn { get; set; } = true;
+    // Where a room throws whoever stands in it once it holds no monster.
+    public Dictionary<RoomKey, RoomKey> Emptied { get; } = new();
+    // How often the run sent the game's exit with the client's entry armed, and why the
+    // client wouldn't (its entry held back after a hang-up).
+    public int Leaves { get; private set; }
+    public string? LeaveRefusal { get; set; }
+    private readonly SolverStandIn _solver;
     // Where the character's evil points can lie; null: not known.
     public (double Lo, double Hi)? EvilPoints { get; set; }
     public InventoryManager Inventory { get; } = new();
@@ -518,6 +661,12 @@ internal sealed class QuestRunWorld : IDisposable
     public string? SurvivalBusy { get; set; }
     // The combat engine has a fight (in the client this also makes SurvivalBusy "in combat").
     public bool Fighting { get; set; }
+    // The weapon in the character's hand, as the inventory names it; null with none.
+    public string? Wielded { get; set; }
+    // The monsters the player's Game Data keeps as a Friend or a Neutral.
+    public HashSet<int> KeptOutOfFights { get; } = new();
+    // The trades the game data has for an item nothing else gives, by item.
+    public Dictionary<int, List<QuestItemSource>> Trades { get; } = new();
     public string? MovementBusy { get; set; }
     public bool AutoCombatOn { get; set; } = true;
     public bool InGame { get; set; } = true;
@@ -534,6 +683,8 @@ internal sealed class QuestRunWorld : IDisposable
     // and the walks planned through the gates those items open.
     public List<(int Item, int Copies)> WalkFetches { get; } = new();
     public List<RoomKey> WalksThroughGates { get; } = new();
+    // The gate items each of those walks was told to go round, by where it was going.
+    public Dictionary<RoomKey, int[]> WalksRound { get; } = new();
     // A quest's written guide (Quest Status' checklist), by flag.
     public Dictionary<int, string> Guides { get; } = new();
     // The farms the run started (a loop's, or Auto-Lair's over lairs), why each ended, and
@@ -547,6 +698,8 @@ internal sealed class QuestRunWorld : IDisposable
     public HashSet<(RoomKey From, RoomKey To)> AutomaticTeleports { get; } = new();
     // The boss rooms marked "stop before entering": the walker ends a walk to one a room short.
     public HashSet<RoomKey> StopBeforeRooms { get; } = new();
+    // Each walk the run asked for, and whether it was told to go into a stop-before room.
+    public List<(RoomKey Room, bool Enter)> WalkEnters { get; } = new();
     // The board's goto table, for a character with the sys goto power; the jumps fired.
     public List<SysopGotoLocation> SysGotos { get; } = new();
     public List<string> SysGotosFired { get; } = new();
@@ -575,14 +728,23 @@ internal sealed class QuestRunWorld : IDisposable
         Cache.SwitchSet("alpha");
         TBInfoStore textblocks = new(Cache);
         textblocks.OnActiveSetChanged("alpha");
-        Graph = new RoomGraphManager(Cache, log: null, textblocks);
+        // With the spell catalog, as AppServices builds it: a cast-on-walk exit whose spell
+        // teleports at random is no route, and a pocket behind one is a maze.
+        Graph = new RoomGraphManager(Cache, log: null, textblocks, new MudPlay.Game.Spells.KnownSpellCatalog(Cache));
         Graph.OnActiveSetChanged("alpha");
+        Mazes = new TeleportMazeIndex(Graph);
         Bfs = new BfsMapper(Graph);
         Tracker = new RoomTracker(Graph);
         Filter = new MovementFilter(Profile)
         {
             InventoryReadyProbe = () => Inventory.IsLoaded,
-            ItemCarriedProbe = id => Carried(id) > 0,
+            // As AppServices binds them: while a plan is laid out before Start, what the
+            // plan holds and the flag's value by the step looked at; else what is carried
+            // and the value a run under way has read.
+            ItemCarriedProbe = id => Runner?.HeldOnPaper(id) ?? Carried(id) > 0,
+            AbilityValueProvider = ability => Runner?.StageOnPaper(ability) ?? Runner?.StageOf(ability),
+            // As on Anomaly, whose engine holds a character to an exit cell's window.
+            AbilityCellsEnforcedProvider = () => true,
             // A character with no picklocks: the gatehouse doors open with their key alone.
             StrengthProvider = () => 100,
             PicklocksProvider = () => 0,
@@ -598,6 +760,9 @@ internal sealed class QuestRunWorld : IDisposable
         // Settings → Teleports tab, and what is typed to take one.
         Walker.SetAutomaticWalkTeleports(() => AutomaticTeleports);
         Walker.SetBossStopRooms(() => StopBeforeRooms);
+        _solver = new SolverStandIn(this);
+        Walker.SetMazeSolver(_solver);
+        Walker.SetPyramidSolver(_solver);
         IReadOnlyList<TeleportChoice> teleportLines = TeleportCatalog.Build(Graph, (_, _) => "go hole");
         Walker.SetTeleportChoices(() => teleportLines);
         Walker.SetTeleportResolver((_, _) => "go hole");
@@ -654,16 +819,47 @@ internal sealed class QuestRunWorld : IDisposable
                 ? (jump.Location.Name, jump.LandHops) : null,
             // The walk AppServices makes; what it asks the path-item engines for on its way
             // is recorded, and a test hands it over (or not) itself.
-            WalkTo = (key, fetch, throughGates) =>
+            WalkTo = (key, fetch, goesRound, enterBossRoom) =>
             {
+                WalkEnters.Add((key, enterBossRoom));
                 foreach ((int item, int copies) in fetch) WalkFetches.Add((item, copies));
-                if (throughGates) WalksThroughGates.Add(key);
-                return QuestRunWalkStart.Start(Walker, () => Walker.WalkTo(key, planThroughAcquirableGates: throughGates));
+                if (goesRound is not null)
+                {
+                    WalksThroughGates.Add(key);
+                    WalksRound[key] = goesRound.ToArray();
+                }
+                return QuestRunWalkStart.Start(Walker,
+                    () => Walker.WalkTo(key, planThroughAcquirableGates: goesRound is not null,
+                        keepGatesClosedFor: goesRound is { Count: > 0 } ? goesRound : null),
+                    enterBossRoom ? key : null);
             },
-            WalkDestination = () => Walker.Destination,
+            // The Bosses tab's mark, the boss named by the monster placed in the room.
+            StopBeforeBoss = room => !StopBeforeRooms.Contains(room) ? null
+                : Graph.GetRoom(room) is { Npc: > 0 } marked ? Cache.FindNameByNumber("Monsters", marked.Npc) ?? "a boss" : "a boss",
+            // As AppServices binds them: while the maze solver has the walk, the room the
+            // solve is for is where the walk is going, a stop ends the solve, and
+            // movement is the solver's (MovementController counts a solve as running).
+            WalkDestination = () => _solver.Goal ?? Walker.Destination,
             WalkJourney = () => Walker.Journey?.Destination,
-            StopWalk = reason => Walker.Stop(reason),
-            MovementBusy = () => MovementBusy,
+            StopWalk = reason =>
+            {
+                Walker.Stop(reason);
+                StopMazeSolve(reason);
+            },
+            MovementBusy = () => MovementBusy ?? (_solver.Goal is null ? null : "a loop or walk under way"),
+            MazeMouth = room => Mazes.TryGetEntrance(room, out RoomKey mouth, out _) ? mouth : null,
+            MazeSolverOn = () => MazeSolverOn,
+            Following = () => Following,
+            RelogParty = () => PartyRelogs++,
+            // As AppServices finds it for the Pharaoh's tomb: the firepit from anywhere
+            // outside the climb, its top from the firepit, nothing at the top itself.
+            ClimbTo = (here, to) => ClimbOn && to == Crypt && here != Summit ? here == Firepit ? Summit : Firepit : null,
+            EmptiedRoomLanding = room => Emptied.TryGetValue(room, out RoomKey thrown) ? thrown : null,
+            LeaveAndEnterGame = () =>
+            {
+                if (LeaveRefusal is null) Leaves++;
+                return LeaveRefusal;
+            },
             // A shop is a certain source here; the loops, lairs and gates as AppServices finds them.
             HasCertainSource = id => Shops.ContainsKey(id),
             FarmLoop = item => Cache.FindNameByNumber("Items", item) is { } name
@@ -673,11 +869,25 @@ internal sealed class QuestRunWorld : IDisposable
                     .FirstOrDefault()?.Name
                 : null,
             DropperLairs = DropperLairs,
-            GateItems = (from, to) => RouteChoicePlanner.Evaluate(Bfs, Filter, Graph, from, to) is { HasFreeRoute: false } route
-                && !route.Requirements.Any(r => r.Kind == RouteRequirementKind.HazardProtection && !r.Carried)
-                ? route.Requirements.Where(r => r.Kind != RouteRequirementKind.HazardProtection)
-                    .SelectMany(r => r.ItemIds).Where(id => id > 0).Distinct().ToList()
-                : Array.Empty<int>(),
+            Droppers = id => Drops.DroppersOf(id).Where(d => d.DropPercent > 0).Select(d => d.MonsterId).Distinct().ToList(),
+            // As AppServices finds them: a dropper's own room, or a lair.
+            DropKills = id => Drops.DroppersOf(id).Where(d => d.DropPercent > 0)
+                .SelectMany(d => Drops.SpawnRoomsOf(d.MonsterId)
+                    .Where(r => Graph.GetRoom(r) is { } room && (room.Npc == d.MonsterId || room.HasLair))
+                    .Select(r => new MonsterDropSpawn(r, d.MonsterId, d.MonsterName, d.DropPercent)))
+                .ToList(),
+            ItemOnFloor = id => Cache.FindNameByNumber("Items", id) is { } name
+                && Ground.Items.Any(entry => entry.Contains(name, StringComparison.OrdinalIgnoreCase)),
+            KeptOutOfFights = KeptOutOfFights.Contains,
+            GateWays = (from, to) => RouteChoicePlanner.Evaluate(Bfs, Filter, Graph, from, to) is { HasFreeRoute: false } route
+                ? QuestRunGates.Ways(route, id => Shops.ContainsKey(id))
+                : Array.Empty<QuestRunWay>(),
+            Trades = id => Trades.TryGetValue(id, out List<QuestItemSource>? trades) ? trades : Array.Empty<QuestItemSource>(),
+            // The shop a walk would turn aside to for an item is the first that sells it:
+            // the run goes there first when no walk reaches it as things stand.
+            FetchFirst = (item, from, _) => Shops.TryGetValue(item, out List<(RoomKey Room, string Shop, long Price)>? sold)
+                && sold[0].Room != from && Bfs.DistanceBetween(from, sold[0].Room, Walker.AutomaticWalkFilter()) is null
+                ? sold[0].Room : null,
             NoRouteReason = Walker.RefusedTeleportReason,
             // The quest's written guide, read for its waits as AppServices reads it.
             GuideWaits = q => Guides.TryGetValue(q.Flag, out string? guide)
@@ -697,6 +907,7 @@ internal sealed class QuestRunWorld : IDisposable
             AutoCombatOn = () => AutoCombatOn,
             MonsterHere = id => Present.Contains(id) ? Cache.FindNameByNumber("Monsters", id) : null,
             Engage = name => Engaged.Add(name),
+            WieldedWeapon = () => Wielded,
             Send = Send,
             CarriedCount = Carried,
             InventoryLoaded = () => Inventory.IsLoaded,
@@ -711,12 +922,75 @@ internal sealed class QuestRunWorld : IDisposable
         Inventory.FullInventoryParsed += Runner.OnFullInventoryParsed;
         Router.Subscribe(KnownPatterns.EvilWarningsRefusal, m => Runner.OnAttackRefused(m.Text));
         Router.Subscribe(KnownPatterns.PlayerAttackRefused, m => Runner.OnAttackRefused(m.Text));
+        Router.Subscribe(KnownPatterns.RequiredToHitRefusal, m => Runner.OnWeaponRefused(m.Text));
+        Router.Subscribe(KnownPatterns.RealmExitInterrupted, _ => Runner.OnExitCalledOff());
+        Ground.SurveyUpdated += Runner.OnFloorSurveyed;
 
         Tracker.SetLocated(Square);
         Carry();
     }
 
     public int? ClassId { get; set; }
+
+    // Stands in for both of the walker's puzzle solvers: the maze solver for a room of
+    // the maze, and the pyramid solver for the Summit, which it climbs to only from the
+    // Firepit, as the real one starts only from the firepit or a floor.
+    private sealed class SolverStandIn(QuestRunWorld world) : IMazeSolver, IPyramidSolver
+    {
+        // The room the solve under way is for; null with none.
+        public RoomKey? Goal { get; private set; }
+
+        public bool CanSolve(RoomKey destination) => Goal is null && (IsMaze(destination) || IsClimb(destination));
+
+        private bool IsMaze(RoomKey destination) => world.MazeSolverOn && world.Mazes.IsMazeRoom(destination);
+
+        private bool IsClimb(RoomKey destination) =>
+            world.ClimbOn && destination == Summit && world.Tracker.State.CurrentRoom?.Key == Firepit;
+
+        public bool TryBegin(RoomKey destination)
+        {
+            if (!CanSolve(destination)) return false;
+            Goal = destination;
+            (IsClimb(destination) ? world.Climbs : world.MazeSolves).Add(destination);
+            return true;
+        }
+
+        // The solve is over: as AppServices tells the run when the solver goes inactive.
+        public RoomKey End()
+        {
+            RoomKey goal = Goal ?? throw new InvalidOperationException("no maze solve under way");
+            Goal = null;
+            world.Runner.OnSolveEnded();
+            return goal;
+        }
+    }
+
+    // The maze solver brought the character to the room it was asked for: it ends, then
+    // says so through the walker.
+    public void SolveMaze()
+    {
+        Land(_solver.Goal ?? throw new InvalidOperationException("no maze solve under way"));
+        Walker.ReportMazeSolveSucceeded(_solver.End());
+    }
+
+    // The pyramid solver brought the character to the Summit.
+    public void Climb()
+    {
+        Land(_solver.Goal ?? throw new InvalidOperationException("no climb under way"));
+        Walker.ReportPyramidSolveSucceeded(_solver.End());
+    }
+
+    // The maze solver gave the solve up, with its reason.
+    public void FailMaze(string reason) => Walker.ReportMazeSolveFailed(_solver.End(), reason);
+
+    // The solve was stopped where it stood (the toolbar's Stop, Reset States, the run's
+    // own stop): it ends with no word through the walker.
+    public void StopMazeSolve(string reason)
+    {
+        if (_solver.Goal is null) return;
+        MazeSolvesStopped.Add(reason);
+        _solver.End();
+    }
 
     public IReadOnlyList<RoomKey> MonsterRooms(int id) =>
         RoomSearch.QuestKillRooms().TryGetValue(id, out IReadOnlyList<RoomKey>? rooms) ? rooms : Array.Empty<RoomKey>();
@@ -788,7 +1062,9 @@ internal sealed class QuestRunWorld : IDisposable
         TailsFlag => "Rat Tails", RubyFlag => "Ruby", BadgeFlag => "Badge", LoftFlag => "Loft",
         WatchFlag => "Watch", DustFlag => "Dust", MistFlag => "Mist", PantryFlag => "Pantry",
         PostFlag => "Post", FangFlag => "Fang", KeyFlag => "Serpent Key", BountyFlag => "Wolf Bounty",
-        FeatherFlag => "Feather",
+        FeatherFlag => "Feather", RiddleFlag => "Riddle", ScrollFlag => "Scroll",
+        ChimeFlag => "Chime", WardenFlag => "Warden", BeadFlag => "Beads",
+        CrucibleFlag => "Crucible", CandleFlag => "Candle", LanternFlag => "Lantern",
         _ => "Lost Note",
     };
 

@@ -11,8 +11,9 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposable
 {
     private readonly QuestRunner _runner;
-    // Asks the player a yes/no question (title, body): the client's confirm dialog.
-    private readonly Func<string, string, Task<bool>> _confirm;
+    // Asks the player a yes/no question (title, body, the yes button's label): the
+    // client's confirm dialog.
+    private readonly Func<string, string, string, Task<bool>> _confirm;
     private QuestRunPreview? _preview;
     // The latest preview asked for: an answer to an earlier one is dropped.
     private int _previewRequest;
@@ -83,7 +84,7 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     // Revalidate takes Resume's place until that has passed.
     [ObservableProperty] private bool _needsRevalidation;
 
-    public QuestRunPanelViewModel(QuestRunner runner, Func<string, string, Task<bool>> confirm)
+    public QuestRunPanelViewModel(QuestRunner runner, Func<string, string, string, Task<bool>> confirm)
     {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
         _confirm = confirm ?? throw new ArgumentNullException(nameof(confirm));
@@ -162,10 +163,25 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
             evilAgreed = await _confirm("Evil act",
                 $"This run attacks {string.Join(", ", preview.EvilActs)}, an evil act that gives your character evil points "
                 + "and can bring a dark cloud. If your evil warnings are on, the run switches them off for it and back on when "
-                + "the quest is done. Start the run?");
+                + "the quest is done. Start the run?", "Start");
             if (!evilAgreed) return;
         }
-        await _runner.StartAsync(preview.Flag, preview.Step, PickedChoices(), evilAgreed, _guideStage());
+        // "Stop before entering" on the Bosses tab is the player's rule for a boss room,
+        // and it holds on a run's walk too. Where the run's own steps are in such rooms,
+        // Start asks whether this run goes in, as an Event's walk can be told to. Any
+        // other answer keeps the rule: the run starts and pauses a room short of each.
+        bool bossRoomsAgreed = preview.BossRooms.Count > 0 && await _confirm("Boss rooms",
+            $"This run has steps in boss rooms you marked stop before entering: {string.Join(", ", preview.BossRooms)}. "
+            + "Walk in for those steps? Answer No and the run starts with your rule kept: it pauses a room short of each "
+            + "for you to go in. The Bosses tab is not changed either way.", "Walk in");
+        // Fighting a monster the player keeps a Friend or a Neutral is theirs to allow
+        // before the run gets there (user, 2026-12-04). Denied, the run starts and pauses
+        // before the farm or kill that would fight one.
+        bool preyAgreed = preview.KeptOutPrey.Count > 0 && await _confirm("Friend or Neutral monsters",
+            $"This run fights {string.Join(", ", preview.KeptOutPrey)}, which your Game Data keeps a Friend or a Neutral, "
+            + "for the items or kills its steps need. Allow it to fight them while it does? Deny and the run starts, but pauses "
+            + "before any fight with them. Game Data is not changed either way.", "Allow");
+        await _runner.StartAsync(preview.Flag, preview.Step, PickedChoices(), evilAgreed, _guideStage(), bossRoomsAgreed, preyAgreed);
         if (Active) Guides.GuideActions.Report(Guides.GuideActions.QuestRunStarted);
     }
 

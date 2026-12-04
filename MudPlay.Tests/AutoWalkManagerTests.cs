@@ -2926,6 +2926,63 @@ public sealed class AutoWalkManagerTests : IDisposable
         return (walker, events, filter);
     }
 
+    // The key-locked line (1/1 north to 1/2, `Key: 806 [or 101 picklocks]`) for a
+    // character with no key, no picklocks and no bash, the door held open or not.
+    private (AutoWalkManager Walker, List<byte[]> Sent, FakeDoorEnqueuer Door) NewKeyDoorWalker(bool heldOpen)
+    {
+        string set = Path.Combine(_root, "keydoor");
+        Directory.CreateDirectory(set);
+        File.WriteAllText(Path.Combine(set, "Rooms.json"), KeyGatedLineJson);
+        GameDataCache cache = new(_root);
+        cache.SwitchSet("keydoor");
+        RoomGraphManager graph = new(cache);
+        graph.OnActiveSetChanged("keydoor");
+        RoomTracker tracker = new(graph);
+        MovementFilter filter = new(new ProfileService())
+        {
+            InventoryReadyProbe = () => true,
+            ItemCarriedProbe = _ => false,
+            StrengthProvider = () => 50,
+            PicklocksProvider = () => 0,
+            HeldOpenProbe = (_, _) => heldOpen,
+        };
+        AutoWalkManager walker = new(graph, new BfsMapper(graph), tracker, new MovementCoordinator(), filter);
+        List<byte[]> sent = new();
+        walker.SetWireSender(sent.Add);
+        FakeDoorEnqueuer door = new();
+        walker.SetDoorEnqueuer(door.Enqueue);
+        tracker.SetLocated(new RoomKey(1, 1));
+        return (walker, sent, door);
+    }
+
+    // A quest run on a scratch realm (2026-12-04): the walk out of the dark-elf city was
+    // planned through the Dark Tower's door, which only the glowing key opens and which
+    // stood open, the character having come out through it a minute before. The step
+    // went out ahead of the room's display, so the walker asked for the door to be
+    // opened; with no key that could only fail, and the walk failed at an open door.
+    [Fact]
+    public void ADoorCountedOpenThatNothingOpens_IsWalkedThrough_NotGivenToTheDoorOpener()
+    {
+        (AutoWalkManager walker, List<byte[]> sent, FakeDoorEnqueuer door) = NewKeyDoorWalker(heldOpen: true);
+
+        Assert.True(walker.WalkTo(new RoomKey(1, 2)));
+
+        Assert.Empty(door.Calls);
+        Assert.Equal("n\r", System.Text.Encoding.Latin1.GetString(Assert.Single(sent)));
+    }
+
+    // Shut, the same door is no route at all for this character.
+    [Fact]
+    public void TheSameDoorNotCountedOpen_IsNoRoute()
+    {
+        (AutoWalkManager walker, List<byte[]> sent, FakeDoorEnqueuer door) = NewKeyDoorWalker(heldOpen: false);
+
+        Assert.False(walker.WalkTo(new RoomKey(1, 2)));
+
+        Assert.Empty(door.Calls);
+        Assert.Empty(sent);
+    }
+
     // Report paradigm-20261004-204354: a stash transfer plans through gates, and
     // that plan took a hazard room nothing was going to counter.
     [Fact]

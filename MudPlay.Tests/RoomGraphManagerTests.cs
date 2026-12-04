@@ -120,6 +120,94 @@ public sealed class RoomGraphManagerTests : IDisposable
         Assert.Equal("clear rubble", hidden.MultiAction.Actions[0].Commands[0]);
     }
 
+    // The Small Pyramid in small: from the Trader's Office the short way to the Tomb
+    // Stair is the Living Area's spoken passage, whose room command checks the
+    // Sunstone flag at 9 (`say gazmuldduhaz:checkability 134 9:remoteaction …`); the
+    // long way is round by the passages. The stair's own cell lets through the flag at
+    // 4 or more.
+    private const string PyramidRoomsJson = """
+        [
+          { "Map Number": 12, "Room Number": 1, "Name": "Trader's Office", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "0", "S": "12/2", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 2, "Name": "Passage", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "12/1", "S": "0", "E": "12/3", "W": "12/5", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 3, "Name": "Living Area", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 2621, "Lair": "", "Delay": 0,
+            "N": "12/4 (Hidden/Needs 1 Actions, any order)", "S": "0", "E": "0", "W": "12/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 4, "Name": "Concealed Chamber", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "12/9", "S": "12/3", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 5, "Name": "Passage", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "12/6", "S": "0", "E": "12/2", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 6, "Name": "Passage", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "12/7", "S": "12/5", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 7, "Name": "Passage", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "12/8", "S": "12/6", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 8, "Name": "Passage", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "0", "S": "12/7", "E": "12/9", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 9, "Name": "Tomb Stair", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "0", "S": "12/4", "E": "0", "W": "12/8", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "12/10 (Ability: 134 w/value 4 to 999)" },
+          { "Map Number": 12, "Room Number": 10, "Name": "Tomb", "Light": 0, "Shop": 0, "NPC": 0, "CMD": 0, "Lair": "", "Delay": 0,
+            "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "12/9", "D": "0" }
+        ]
+        """;
+    private const string PyramidTbInfoJson = """
+        [
+          { "Number": 2621, "LinkTo": 0,
+            "Action": "say gazmuldduhaz:checkability 134 9:remoteaction 3 2008 0 0\nspeak gazmuldduhaz:checkability 134 9:remoteaction 3 2008 0 0\n",
+            "Called From": "Room 12/3" }
+        ]
+        """;
+
+    // The walk from the Trader's Office took the spoken passage as the short way with
+    // the Sunstone flag at 2, said the phrase to "Your command had no effect." and
+    // stood there (the PR author's report, 2026-12-03). With the flag's value known the
+    // passage is no way until it is 9; not known, it is tried as before.
+    [Fact]
+    public void AHiddenExitItsRoomCommandOpensOnlyAtAQuestsLaterStage_IsNoRouteBeforeIt()
+    {
+        SeedRooms("alpha", PyramidRoomsJson);
+        SeedTable("alpha", "TBInfo", PyramidTbInfoJson);
+        GameDataCache cache = NewCache();
+        cache.SwitchSet("alpha");
+        TBInfoStore store = new(cache);
+        store.OnActiveSetChanged("alpha");
+        RoomGraphManager graph = new(cache, log: null, tbinfo: store);
+        graph.OnActiveSetChanged("alpha");
+        RoomKey office = new(12, 1), living = new(12, 3), stair = new(12, 9), tomb = new(12, 10);
+
+        Assert.True(graph.GetRoom(living)!.Exits.TryGetValue(Direction.N, out RoomExit passage));
+        ExitAction phrase = Assert.Single(passage.MultiAction!.Actions);
+        Assert.Equal("say gazmuldduhaz", phrase.Commands[0]);
+        Assert.Equal(new[] { new AbilityGate(134, 9) }, phrase.Requires);
+
+        BfsMapper bfs = new(graph);
+        MovementFilter filter = new(TestProfiles.Loaded());
+        int? flag = null;
+        bool cellsHeld = true;                                             // as on Anomaly
+        filter.AbilityValueProvider = ability => ability == 134 ? flag : null;
+        filter.AbilityCellsEnforcedProvider = () => cellsHeld;
+
+        Assert.Equal(4, bfs.FindPath(office, stair, filter)!.Count);       // not known: by the passage, as before
+
+        flag = 2;
+        IReadOnlyList<Direction> round = bfs.FindPath(office, stair, filter)!;
+        Assert.Equal(new[] { Direction.S, Direction.W, Direction.N, Direction.N, Direction.N, Direction.E }, round);
+        Assert.Null(bfs.FindPath(stair, tomb, filter));                    // the stair's cell wants 4
+
+        // On a realm not known to hold anyone to a cell's window the stair is tried; the
+        // passage's check is the room command's own line, and holds everywhere.
+        cellsHeld = false;
+        Assert.Equal(new[] { Direction.D }, bfs.FindPath(stair, tomb, filter));
+        Assert.Equal(round, bfs.FindPath(office, stair, filter));
+        cellsHeld = true;
+
+        flag = 4;
+        Assert.Equal(new[] { Direction.D }, bfs.FindPath(stair, tomb, filter));
+        Assert.Equal(6, bfs.FindPath(office, stair, filter)!.Count);
+
+        flag = 9;
+        Assert.Equal(new[] { Direction.S, Direction.E, Direction.N, Direction.N }, bfs.FindPath(office, stair, filter));
+    }
+
     // A room command the set also writes out as the exit's own action cell is one
     // action, not two: the Dark-Elf Castle wheel (8/560 N, CMD 4100) went out twice
     // per crossing and the gate stayed shut (report paradigm-20261026-150710). The
@@ -1510,6 +1598,93 @@ public sealed class RoomGraphManagerTests : IDisposable
         Assert.True(grove!.Exits.TryGetValue(Direction.W, out RoomExit ex));
         Assert.Equal(RoomExitHint.Door, ex.Hint);
         Assert.Null(ex.MultiAction);
+    }
+
+    // ----- a hidden exit a greet keyword reveals (the sphinx's ramp) ---------
+    //
+    // The stone sphinx at the Great Pyramid's top (#552, 12/2085) opens the ramp up to
+    // the Pharaoh's tomb (12/2250) when asked its riddle's answer; nothing else reveals
+    // that exit. The sphinx two floors down (#550, 12/2051) opens the way from the
+    // third floor to the fourth the same way, and that one stays the pyramid solver's.
+
+    private const string SphinxRooms = """
+        [
+          { "Map Number": 12, "Room Number": 2085, "Name": "Great Pyramid",
+            "Light": 0, "Shop": 0, "Spell": 0, "CMD": 0, "NPC": 552, "Lair": "", "Delay": 2,
+            "N": "0", "S": "0", "E": "0", "W": "12/2081",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0",
+            "U": "12/2250 (Hidden/Needs 1 Actions, any order)", "D": "0" },
+          { "Map Number": 12, "Room Number": 2081, "Name": "Great Pyramid",
+            "Light": 0, "Shop": 0, "Spell": 0, "CMD": 0, "Lair": "", "Delay": 2,
+            "N": "0", "S": "0", "E": "12/2085", "W": "0",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 2250, "Name": "Tomb Of The Pharaoh",
+            "Light": 0, "Shop": 0, "Spell": 0, "CMD": 0, "Lair": "", "Delay": 2,
+            "N": "0", "S": "0", "E": "0", "W": "0",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 12, "Room Number": 2051, "Name": "Great Pyramid",
+            "Light": 0, "Shop": 0, "Spell": 0, "CMD": 0, "NPC": 550, "Lair": "", "Delay": 3,
+            "N": "0", "S": "0", "E": "0", "W": "0",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0",
+            "U": "12/2052 (Hidden/Needs 1 Actions, any order)", "D": "0" },
+          { "Map Number": 12, "Room Number": 2052, "Name": "Great Pyramid",
+            "Light": 0, "Shop": 0, "Spell": 0, "CMD": 0, "Lair": "", "Delay": 3,
+            "N": "0", "S": "0", "E": "0", "W": "0",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+        ]
+        """;
+
+    private const string SphinxTbInfo = """
+        [
+          { "Number": 2650, "LinkTo": 2509,
+            "Action": "riddle:2509\ne:2651\nletter e:2651\nthe letter e:2651\n",
+            "Called From": "Monster #552" },
+          { "Number": 2651, "LinkTo": 2652, "Action": null, "Called From": "Textblock #2650" },
+          { "Number": 2652, "LinkTo": 0, "Action": "remoteaction 2085 0 0 8\n", "Called From": "Textblock #2651" },
+          { "Number": 2530, "LinkTo": 2507,
+            "Action": "riddle:2507\nstars:2531\nstar:2531\nthe stars:2531\n",
+            "Called From": "Monster #550" },
+          { "Number": 2531, "LinkTo": 2532, "Action": null, "Called From": "Textblock #2530" },
+          { "Number": 2532, "LinkTo": 0, "Action": "remoteaction 2051 0 0 8\n", "Called From": "Textblock #2531" }
+        ]
+        """;
+
+    private const string SphinxMonsters = """
+        [
+          { "Number": 550, "Name": "stone sphinx", "GreetTXT": 2530 },
+          { "Number": 552, "Name": "stone sphinx", "GreetTXT": 2650 }
+        ]
+        """;
+
+    [Fact]
+    public void ASphinxsAnswer_OpensTheHiddenRampToTheTomb_AndAWalkTakesIt()
+    {
+        (RoomGraphManager graph, BfsMapper bfs) =
+            BuildWithTbInfoAndMonsters("alpha", SphinxRooms, SphinxTbInfo, SphinxMonsters);
+
+        Assert.True(graph.GetRoom(new RoomKey(12, 2085))!.Exits.TryGetValue(Direction.U, out RoomExit ramp));
+        Assert.Equal(RoomExitHint.MultiActionHidden, ramp.Hint);
+        Assert.NotNull(ramp.MultiAction);
+        Assert.Single(ramp.MultiAction!.Actions);
+        Assert.Equal("ask stone sphinx e", ramp.MultiAction.Actions[0].Commands[0]);
+
+        ProfileService profile = new();
+        var path = bfs.FindPath(new RoomKey(12, 2081), new RoomKey(12, 2250), new MovementFilter(profile));
+        Assert.Equal(new[] { Direction.E, Direction.U }, path);
+    }
+
+    [Fact]
+    public void ASphinxBetweenThePyramidsFloors_IsLeftToTheSolver()
+    {
+        (RoomGraphManager graph, BfsMapper bfs) =
+            BuildWithTbInfoAndMonsters("alpha", SphinxRooms, SphinxTbInfo, SphinxMonsters);
+
+        Assert.True(graph.GetRoom(new RoomKey(12, 2051))!.Exits.TryGetValue(Direction.U, out RoomExit up));
+        Assert.Equal(RoomExitHint.MultiActionHidden, up.Hint);
+        Assert.True(up.MultiAction is null || up.MultiAction.Actions.Count == 0);
+
+        ProfileService profile = new();
+        Assert.Null(bfs.FindPath(new RoomKey(12, 2051), new RoomKey(12, 2052), new MovementFilter(profile)));
     }
 
     // ----- NPC ask-transport teleport edges (greet ports player out) ---------

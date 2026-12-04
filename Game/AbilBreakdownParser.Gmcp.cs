@@ -9,14 +9,37 @@ public sealed partial class AbilBreakdownParser
 {
     public Func<bool>? GmcpOwnsAbilities { get; set; }
     private readonly Dictionary<int, JsonElement> _serverAbilities = new();
+    // What the character was granted of each ability on the server's list; null while
+    // no list is held. Swapped in whole with every list and never changed after: routes
+    // are planned off the UI thread too, and read it there (MovementFilter).
+    private volatile IReadOnlyDictionary<int, int>? _serverGranted;
+
+    // Whether the server's own list of the character's abilities is held. It goes when
+    // the server stops owning it (the link dropped, another character came in), and
+    // until the next one nothing is known.
+    public bool ServerListHeld => _serverGranted is not null;
+
+    // What the character was granted of an ability, by the server's own list: a quest's
+    // flag is such a grant, and it is the value the game's ability checks read
+    // (GAME_MECHANICS "Quest-gated exits"). 0 for an ability the list leaves out or
+    // that only a worn item or a spell gives; null while no list is held.
+    public int? ServerGranted(int ability) =>
+        _serverGranted is { } granted ? granted.GetValueOrDefault(ability) : null;
 
     public void ApplyGmcpAbilities(JsonElement? value)
     {
         if (value is null)
         {
             _serverAbilities.Clear();
+            _serverGranted = null;
             return;
         }
+        Dictionary<int, int> grantedNow = new();
+        foreach (JsonElement row in value.Value.GetProperty("abilities").EnumerateArray())
+            grantedNow[row.GetProperty("id").GetInt32()] =
+                row.GetProperty("sources").TryGetProperty("granted", out JsonElement granted)
+                && granted.ValueKind == JsonValueKind.Number ? granted.GetInt32() : 0;
+        _serverGranted = grantedNow;
 
         HashSet<int> present = new();
         foreach (JsonElement row in value.Value.GetProperty("abilities").EnumerateArray())

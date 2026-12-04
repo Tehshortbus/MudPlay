@@ -99,6 +99,21 @@ public sealed class MovementFilter : IRoomFilter
     // provider → never gate, same rule as an unknown level.
     public Func<IReadOnlyList<int?>>? PartyAlignmentsProvider { get; set; }
 
+    // The character's own value of an ability, for the exits only some values of it
+    // open (a quest's flag: RoomExit.AbilityGate, ExitAction.Requires). Null for an
+    // ability whose value isn't known for certain, which shuts nothing: the walker
+    // then walks up to the exit and reacts to what the game says, as it always did.
+    // Wired by AppServices to the server's own ability list where there is one, and
+    // to the reading a quest run has just made of its own flag.
+    public Func<int, int?>? AbilityValueProvider { get; set; }
+
+    // Whether the realm's engine holds a character to the window on an exit's own
+    // cell ("(Ability: N w/value LO to HI)"). That is recorded for Anomaly alone
+    // (GAME_MECHANICS "Quest-gated exits"), so on any other realm such a cell shuts
+    // nothing. The check on a room command's reveal line is the script interpreter's
+    // own on every realm, and isn't asked about here. Unset → no cell shuts.
+    public Func<bool>? AbilityCellsEnforcedProvider { get; set; }
+
     // Fires the party @wealth round-trip. Wired by AppServices to
     // PartyWealthTracker.Probe. Invoked from WarmForRoute (only when the
     // tolls-permitted shortest route actually crosses a toll, so an off-path
@@ -406,7 +421,7 @@ public sealed class MovementFilter : IRoomFilter
         || IsClassGateBlocked(in exit) || IsRaceGateBlocked(in exit)
         || IsItemGateBlocked(in exit) || IsImpassableDoorBlocked(in exit)
         || (IsHazardEntryBlocked(in exit) && !SharesHazardStoodIn(in exit))
-        || IsAlignmentGateBlocked(in exit);
+        || IsAlignmentGateBlocked(in exit) || IsAbilityGateBlocked(in exit);
 
     // Whether the client has seen the door from a room into another open and it can't
     // have locked again yet (DoorsHeldOpen.IsHeldOpen). Unset → never.
@@ -444,7 +459,23 @@ public sealed class MovementFilter : IRoomFilter
         if (IsImpassableDoorBlocked(in exit)) reasons |= ExitBlockReason.Door;
         if (IsHazardEntryBlocked(in exit) && !SharesHazardStoodIn(in exit)) reasons |= ExitBlockReason.Hazard;
         if (IsAlignmentGateBlocked(in exit)) reasons |= ExitBlockReason.Alignment;
+        if (IsAbilityGateBlocked(in exit)) reasons |= ExitBlockReason.Ability;
         return reasons;
+    }
+
+    // An exit only some values of an ability open: a cell's window (the Small
+    // Pyramid's entrance, the Sunstone quest's flag at 2 or more), on a realm known to
+    // hold a character to it, or the check on the room command that reveals a hidden
+    // exit (its spoken passage, the flag at 9 or more). Shut to a character whose
+    // value is known to lie outside. The game checks each character's own, so a
+    // party member's doesn't count here: a follower is stopped at the exit by the
+    // game. An unknown value shuts nothing.
+    private bool IsAbilityGateBlocked(in RoomExit exit)
+    {
+        if (AbilityValueProvider is not { } valueOf) return false;
+        if (exit.AbilityGate is { } gate && AbilityCellsEnforcedProvider?.Invoke() == true
+            && valueOf(gate.Ability) is int value && !gate.Admits(value)) return true;
+        return exit.Hint == RoomExitHint.MultiActionHidden && exit.MultiAction?.ShutByAbility(valueOf) == true;
     }
 
     // Item / ticket / key-locked-door / action-item gates. Suspended for the

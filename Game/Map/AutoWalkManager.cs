@@ -2220,6 +2220,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
         if (reasons.HasFlag(ExitBlockReason.Item)) parts.Add(DescribeMissingItems(missingItems));
         if (reasons.HasFlag(ExitBlockReason.Hazard)) parts.Add("a room hazard you can't survive");
         if (reasons.HasFlag(ExitBlockReason.Alignment)) parts.Add("an alignment-gated entrance a party member can't enter");
+        if (reasons.HasFlag(ExitBlockReason.Ability)) parts.Add("a way only a later stage of a quest opens");
         return "all routes blocked by " + string.Join(" or ", parts);
     }
 
@@ -2922,6 +2923,23 @@ public sealed class AutoWalkManager : IRecoverableEngine
                 _recovery?.NoteEngineStepSent(step.Direction);
                 byte[] preBytes = EncodeMove(step.Direction);
                 EmitMoveBytes(preBytes, $"move {step.Direction} (door pre-open)");
+                return;
+            }
+            // A door nothing this character has opens is on the route only because it
+            // stands open (the search counts a door seen open: DoorsHeldOpen). A step
+            // sent ahead of the room's display can't see that, and an attempt to open it
+            // could only fail and take the walk with it, open door and all: the Dark
+            // Tower's glowing-key door, minutes after the character came out through it
+            // (a scratch-realm quest run, 2026-12-04). The move is sent as for a door
+            // seen open; one that has shut refuses it, which ends the door being
+            // counted on.
+            if (Filter is { } rules && rules.IsExitBlocked(in exit) && rules.IsExitHeldOpen(current.Key, in exit))
+            {
+                _log?.Info("Walker",
+                    $"step {_index + 1}/{_path!.Count}: door {step.Direction} is counted open and nothing here opens it — walking through.");
+                _tracker.NoteMoveSent(step.Direction);
+                _recovery?.NoteEngineStepSent(step.Direction);
+                EmitMoveBytes(EncodeMove(step.Direction), $"move {step.Direction} (door counted open)");
                 return;
             }
             _awaitingDoorOpen = true;

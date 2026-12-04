@@ -203,6 +203,10 @@ public static class KnownPatterns
     // changes: too evil already, lawful, or the two characters too far apart.
     public const string PlayerAttackRefused  = "pvp.attack-refused";
 
+    // The game refusing an attack on a monster only a weapon (or spell) made for it
+    // hits: "You are not using the required weapon to hit this monster!".
+    public const string RequiredToHitRefusal = "combat.required-to-hit-refusal";
+
     // `track`'s answers: "<name> went <dir> from here." and the failure line.
     public const string TrackWentFromHere    = "pvp.track-went";
     public const string TrackFailed          = "pvp.track-failed";
