@@ -9,12 +9,14 @@ using MudPlay.Services;
 
 namespace MudPlay.ViewModels.CharacterWorkshop;
 
-// Quest Status's daily and weekly tasks (Anomaly): the givers and their tasks from the
-// game data, and this character's ledger from the server's `quest` reply
-// (QuestTaskTracker): what is under way with its counts, what was done since the
-// resets, the dailies left and the time to each reset. The giver of the character's
-// level band leads; the others show on request. With a runner, each task offers Auto-run
-// (QuestTaskRunner) and the run's state shows above the givers.
+// Quest Status's daily and weekly tasks (Anomaly), listed the way its quests are: the
+// Daily and Weekly chips put the tasks' cards in the list (Kind), the search box
+// narrows them, and the picked one fills the detail pane. The cards come from the
+// givers in the game data and this character's ledger from the server's `quest` reply
+// (QuestTaskTracker); the header's tile shows the dailies left and the time to each
+// reset. Tasks of the character's level band are listed; ShowAllGivers adds the rest.
+// With a runner, each task offers Auto-run (QuestTaskRunner), whose state shows in the
+// tab's Automatic quest strip.
 public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
 {
     private readonly QuestTaskTracker _tracker;
@@ -22,12 +24,16 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     private readonly Func<RoomKey, Task>? _walk;
     private readonly Func<TimeSpan, Action, IDisposable> _schedule;
     private readonly QuestTaskRunner? _runner;
+    private readonly Func<long> _levelSpan;
+    private readonly List<QuestTaskCardViewModel> _all = new();
     private IDisposable? _tick;
     private bool _disposed;
+    private string _search = string.Empty;
 
     public QuestTasksViewModel(QuestTaskTracker tracker, Func<int> level, Func<RoomKey, Task>? walk = null,
-        Func<TimeSpan, Action, IDisposable>? schedule = null, QuestTaskRunner? runner = null)
+        Func<TimeSpan, Action, IDisposable>? schedule = null, QuestTaskRunner? runner = null, Func<long>? levelSpan = null)
     {
+        _levelSpan = levelSpan ?? (static () => 0);
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _level = level ?? throw new ArgumentNullException(nameof(level));
         _walk = walk;
@@ -39,21 +45,125 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         Tick();
     }
 
-    public ObservableCollection<QuestTaskGiverViewModel> Givers { get; } = new();
+    // The cards the list shows: the Kind picked, narrowed by the search.
+    public ObservableCollection<QuestTaskCardViewModel> Cards { get; } = new();
 
     [ObservableProperty] private bool _hasTasks;
-    [ObservableProperty] private string _summary = string.Empty;
-    [ObservableProperty] private string _underWay = string.Empty;
+    [ObservableProperty] private int _dailyCount;
+    [ObservableProperty] private int _weeklyCount;
 
-    // Off: only the giver of the character's level band (all of them while the level
-    // isn't known). On: every giver.
+    // The header tile: the dailies left today, and the time to each reset.
+    [ObservableProperty] private string _dailiesLeftText = string.Empty;
+    [ObservableProperty] private string _resetsText = string.Empty;
+
+    // Which tasks the list shows; null while the list shows quests.
+    [ObservableProperty] private QuestTaskKind? _kind;
+
+    // Off: only the tasks of the character's level band (every task while the level
+    // isn't known). On: every giver's.
     [ObservableProperty] private bool _showAllGivers;
 
-    public bool HasUnderWay => UnderWay.Length > 0;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    private QuestTaskCardViewModel? _selected;
 
-    // The task run: its state line, why it holds or ended, and why a start was refused.
-    [ObservableProperty] private string _runLine = string.Empty;
+    public bool HasSelection => Selected is not null;
+
+    public bool HasNoMatches => Kind is not null && Cards.Count == 0;
+
+    partial void OnKindChanged(QuestTaskKind? value)
+    {
+        Filter();
+        Tally(_tracker.Ledger());
+        OnPropertyChanged(nameof(RunningNotPicked));
+    }
+
+    partial void OnShowAllGiversChanged(bool value) => Rebuild();
+
+    partial void OnSelectedChanged(QuestTaskCardViewModel? oldValue, QuestTaskCardViewModel? newValue)
+    {
+        if (oldValue is not null) oldValue.IsSelected = false;
+        if (newValue is not null) newValue.IsSelected = true;
+        OnPropertyChanged(nameof(RunningNotPicked));
+    }
+
+    // The tab's search box, which narrows the tasks by name as it does the quests.
+    public void Search(string text)
+    {
+        _search = (text ?? string.Empty).Trim();
+        Filter();
+    }
+
+    [RelayCommand]
+    private void Select(QuestTaskCardViewModel? card)
+    {
+        if (card is not null) Selected = card;
+    }
+
+    // ----- The header, under a task chip ------------------------------------------------
+
+    // The picked kind's tasks by where they stand, as the header's bar counts them.
+    [ObservableProperty] private int _openCount;
+    [ObservableProperty] private int _underWayCount;
+    [ObservableProperty] private int _givenUpCount;
+    [ObservableProperty] private int _doneCount;
+
+    // The ring: the day's (or week's) slots spent, of how many there are.
+    [ObservableProperty] private int _slotsUsed;
+    [ObservableProperty] private int _slotsTotal;
+
+    // The experience the slots left pay: each task pays a share of the exp of the
+    // character's current level (GAME_MECHANICS "Anomaly daily and weekly tasks"), the
+    // dailies once a slot. Null while the level's exp isn't known.
+    [ObservableProperty] private long? _expLeft;
+
+    private void Tally(QuestTaskLedger? ledger)
+    {
+        List<QuestTaskCardViewModel> kind = Kind is { } k ? _all.Where(c => c.Task.Kind == k).ToList() : new();
+        OpenCount = kind.Count(c => c.IsOpen);
+        UnderWayCount = kind.Count(c => c.IsUnderWay);
+        GivenUpCount = kind.Count(c => c.IsGivenUp && !c.IsUnderWay);
+        DoneCount = kind.Count(c => c.IsDone && !c.IsUnderWay && !c.IsGivenUp);
+        bool daily = Kind == QuestTaskKind.Daily;
+        int left = daily
+            ? ledger?.DailiesLeft ?? QuestTaskTracker.DailiesPerDay
+            : (ledger?.WeeklyDone ?? ledger?.WeeklyAbandoned) is null ? 1 : 0;
+        SlotsTotal = daily ? QuestTaskTracker.DailiesPerDay : 1;
+        SlotsUsed = SlotsTotal - Math.Min(left, SlotsTotal);
+        long span = _levelSpan();
+        int percent = kind.Where(c => c.IsYourBand).Select(c => c.ExpPercent).DefaultIfEmpty(0).Max();
+        ExpLeft = span <= 0 || Kind is null ? null : span * percent / 100 * left;
+    }
+
+    // ----- The run ------------------------------------------------------------------
+
+    // The task run as the strip shows it: "Currently running: <task>" (or how it stands),
+    // "Current action: <what it is doing>", and why it holds, ended or didn't start.
+    [ObservableProperty] private string _runLabel = string.Empty;
+    [ObservableProperty] private string _runName = string.Empty;
+    [ObservableProperty] private string _runAction = string.Empty;
     [ObservableProperty] private string _runReason = string.Empty;
+
+    // The task the run is for, so the tab can pick its card.
+    public QuestTaskKind? RunKind { get; private set; }
+
+    public bool HasRunAction => RunAction.Length > 0;
+
+    partial void OnRunActionChanged(string value) => OnPropertyChanged(nameof(HasRunAction));
+
+    // Picks the running task's card, under its own chip; false when no listed card is it.
+    public bool SelectRunning()
+    {
+        if (RunKind is not { } kind || RunName.Length == 0) return false;
+        Kind = kind;
+        if (Cards.FirstOrDefault(c => c.Name.Equals(RunName, StringComparison.OrdinalIgnoreCase)) is not { } card) return false;
+        Selected = card;
+        return true;
+    }
+
+    // The running task isn't the card picked (or the list shows quests).
+    public bool RunningNotPicked => HasRun && RunName.Length > 0
+        && (Kind is null || !string.Equals(Selected?.Name, RunName, StringComparison.OrdinalIgnoreCase));
     [ObservableProperty] private bool _hasRun;
     [ObservableProperty] private bool _runPaused;
     [ObservableProperty] private bool _runActive;
@@ -72,16 +182,16 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     private void StopRun() => _runner?.Stop();
 
     // Why the last Auto-run pressed didn't start, shown until the run's state moves.
-    private (string Task, string Why)? _refusal;
+    private (QuestTask Task, string Why)? _refusal;
 
     private void StartRun(QuestTask task)
     {
         if (_runner?.Start(task) is not { } refused) return;
-        _refusal = (task.Name, refused);
+        _refusal = (task, refused);
         ShowRun();
     }
 
-    // The run's state line moves every few seconds; the rows, which offer Auto-run only
+    // The run's state line moves every few seconds; the cards, which offer Auto-run only
     // while no run is active, are rebuilt only when that changes.
     private void OnRunChanged()
     {
@@ -92,12 +202,41 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         if (was != RunActive) Rebuild();
     }
 
-    partial void OnUnderWayChanged(string value) => OnPropertyChanged(nameof(HasUnderWay));
+    private void ShowRun()
+    {
+        if (_runner is null) return;
+        QuestTaskRunStatus status = _runner.Status;
+        RunActive = _runner.Active;
+        RunPaused = status.State == QuestTaskRunState.Paused;
+        if (_refusal is { } refusal)
+        {
+            HasRun = true;
+            RunLabel = "Not started:";
+            RunName = refusal.Task.Name;
+            RunKind = refusal.Task.Kind;
+            RunAction = string.Empty;
+            RunReason = refusal.Why;
+            OnPropertyChanged(nameof(RunningNotPicked));
+            return;
+        }
+        if (status.State == QuestTaskRunState.Idle) return;
+        HasRun = true;
+        RunLabel = status.State switch
+        {
+            QuestTaskRunState.Running => "Currently running:",
+            QuestTaskRunState.Paused => "Paused:",
+            QuestTaskRunState.Done => "Turned in:",
+            QuestTaskRunState.Stopped => "Stopped:",
+            _ => "Couldn't run:",
+        };
+        RunName = status.Task;
+        RunKind = _runner.Task?.Kind ?? RunKind;
+        RunAction = status.State is QuestTaskRunState.Running or QuestTaskRunState.Paused ? status.Doing : string.Empty;
+        RunReason = status.Reason ?? string.Empty;
+        OnPropertyChanged(nameof(RunningNotPicked));
+    }
 
-    partial void OnShowAllGiversChanged(bool value) => Rebuild();
-
-    [RelayCommand]
-    private void Read() => _tracker.Refresh("Quest Status asked");
+    // ----- Building ------------------------------------------------------------------
 
     private void OnChanged()
     {
@@ -110,88 +249,69 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         HasTasks = givers.Count > 0;
         QuestTaskLedger? ledger = _tracker.Ledger();
         int level = _level();
-        Givers.Clear();
+        _all.Clear();
         foreach (QuestTaskGiver giver in givers)
         {
-            bool yours = level > 0 && giver.IsFor(level);
-            if (!ShowAllGivers && level > 0 && !yours) continue;
-            List<QuestTaskRowViewModel> rows = giver.Dailies.Select(t => Row(t, ledger, RunFor(t))).ToList();
-            if (giver.Weekly is { } weekly) rows.Add(Row(weekly, ledger, RunFor(weekly)));
-            IRelayCommand? walk = giver.Room is { } room && _walk is { } go ? new AsyncRelayCommand(() => go(room)) : null;
-            Givers.Add(new QuestTaskGiverViewModel(giver, yours, rows, walk));
+            bool yours = level <= 0 || giver.IsFor(level);
+            if (!ShowAllGivers && !yours) continue;
+            IRelayCommand? walk = (giver.Room ?? giver.Dailies.FirstOrDefault()?.TurnIn) is { } room && _walk is { } go
+                ? new AsyncRelayCommand(() => go(room)) : null;
+            IEnumerable<QuestTask> tasks = giver.Weekly is { } weekly ? giver.Dailies.Append(weekly) : giver.Dailies;
+            foreach (QuestTask task in tasks)
+                _all.Add(new QuestTaskCardViewModel(task, giver, yours, ledger, RunFor(task), walk));
         }
-        UnderWay = ledger is null ? string.Empty
-            : string.Join("\n", new[] { ledger.Daily, ledger.Weekly }.OfType<QuestTaskProgress>()
-                .Select(t => $"{t.Name} ({t.Giver}): {string.Join(", ", t.Goals.Select(g => $"{g.Label} {g.Done} of {g.Wanted}"))}"));
-        Summary = SummaryOf(ledger);
+        // Under way first, then open, then done or given up; within that, by level band
+        // and the giver's own order.
+        _all.Sort((a, b) =>
+        {
+            int c = Rank(a).CompareTo(Rank(b));
+            if (c != 0) return c;
+            c = a.Task.LevelFrom.CompareTo(b.Task.LevelFrom);
+            return c != 0 ? c : a.Number.CompareTo(b.Number);
+        });
+        DailyCount = _all.Count(c => c.Task.Kind == QuestTaskKind.Daily);
+        WeeklyCount = _all.Count(c => c.Task.Kind == QuestTaskKind.Weekly);
+        ShowLedger(ledger);
+        Filter();
+        Tally(ledger);
         ShowRun();
     }
+
+    private static int Rank(QuestTaskCardViewModel card) => card.IsUnderWay ? 0 : card.IsOpen ? 1 : 2;
 
     private IRelayCommand? RunFor(QuestTask task) =>
         _runner is null || _runner.Active ? null : new RelayCommand(() => StartRun(task));
 
-    private void ShowRun()
+    private void Filter()
     {
-        if (_runner is null) return;
-        QuestTaskRunStatus status = _runner.Status;
-        RunActive = _runner.Active;
-        RunPaused = status.State == QuestTaskRunState.Paused;
-        if (_refusal is { } refusal)
+        (string Name, QuestTaskKind Kind)? picked = Selected is { } sel ? (sel.Name, sel.Task.Kind) : null;
+        Cards.Clear();
+        if (Kind is { } kind)
+            foreach (QuestTaskCardViewModel card in _all)
+                if (card.Task.Kind == kind
+                    && (_search.Length == 0 || card.Name.Contains(_search, StringComparison.CurrentCultureIgnoreCase)))
+                    Cards.Add(card);
+        Selected = Cards.FirstOrDefault(c => picked == (c.Name, c.Task.Kind)) ?? Cards.FirstOrDefault();
+        OnPropertyChanged(nameof(HasNoMatches));
+    }
+
+    private void ShowLedger(QuestTaskLedger? ledger)
+    {
+        if (ledger is null)
         {
-            HasRun = true;
-            RunLine = $"Auto-run {refusal.Task}: not started";
-            RunReason = refusal.Why;
+            DailiesLeftText = "not read yet";
+            ResetsText = "read on entering the game, or type quest";
             return;
         }
-        if (status.State == QuestTaskRunState.Idle) return;
-        HasRun = true;
-        string state = status.State switch
-        {
-            QuestTaskRunState.Running => "running",
-            QuestTaskRunState.Paused => "paused",
-            QuestTaskRunState.Done => "done",
-            QuestTaskRunState.Stopped => "stopped",
-            _ => "couldn't run",
-        };
-        RunLine = status.Doing.Length > 0 ? $"Auto-run {status.Task}: {state} · {status.Doing}" : $"Auto-run {status.Task}: {state}";
-        RunReason = status.Reason ?? string.Empty;
-    }
-
-    private static QuestTaskRowViewModel Row(QuestTask task, QuestTaskLedger? ledger, IRelayCommand? run)
-    {
-        QuestTaskProgress? active = task.Kind == QuestTaskKind.Daily ? ledger?.Daily : ledger?.Weekly;
-        bool underWay = active is not null && active.Name.Equals(task.Name, StringComparison.OrdinalIgnoreCase)
-                        && active.Giver.Equals(task.Giver, StringComparison.OrdinalIgnoreCase);
-        bool daily = task.Kind == QuestTaskKind.Daily;
-        bool done = daily
-            ? ledger?.DoneToday.Contains(task.Name, StringComparer.OrdinalIgnoreCase) == true
-            : string.Equals(ledger?.WeeklyDone, task.Name, StringComparison.OrdinalIgnoreCase);
-        bool gaveUp = daily
-            ? ledger?.AbandonedToday.Contains(task.Name, StringComparer.OrdinalIgnoreCase) == true
-            : string.Equals(ledger?.WeeklyAbandoned, task.Name, StringComparison.OrdinalIgnoreCase);
-        string status = done ? (daily ? "done today" : "done this week")
-            : gaveUp ? (daily ? "given up today" : "given up this week")
-            : underWay ? "under way" : string.Empty;
-        string goals = string.Join("\n", task.Goals.Select(g =>
-        {
-            QuestTaskGoal? counted = underWay ? active!.Goals.FirstOrDefault(c => c.Label.Equals(g.Label, StringComparison.OrdinalIgnoreCase)) : null;
-            string count = counted is not null ? $" ({counted.Done} of {counted.Wanted})"
-                : g.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $" ({g.Count})") : string.Empty;
-            return $"• {g.Label}{count}";
-        }));
-        return new QuestTaskRowViewModel(task, status, goals, run);
-    }
-
-    private string SummaryOf(QuestTaskLedger? ledger)
-    {
-        if (ledger is null) return "Not read yet: press Read, or type `quest` in the game.";
         DateTimeOffset now = DateTimeOffset.Now;
-        string left = ledger.DailiesLeft is int n
-            ? string.Create(CultureInfo.InvariantCulture, $"{n} of {QuestTaskTracker.DailiesPerDay} dailies left today")
+        DailiesLeftText = ledger.DailiesLeft is int n
+            ? string.Create(CultureInfo.InvariantCulture, $"{n} of {QuestTaskTracker.DailiesPerDay} dailies left")
             : "dailies left not known";
-        string daily = ledger.DailyResetAt is { } d ? $"dailies reset in {Until(d - now)}" : string.Empty;
-        string weekly = ledger.WeeklyResetAt is { } w ? $"weekly in {Until(w - now)}" : string.Empty;
-        return string.Join(" · ", new[] { left, daily, weekly }.Where(p => p.Length > 0));
+        ResetsText = string.Join(" · ", new[]
+        {
+            ledger.DailyResetAt is { } d ? $"dailies reset in {Until(d - now)}" : string.Empty,
+            ledger.WeeklyResetAt is { } w ? $"weekly in {Until(w - now)}" : string.Empty,
+        }.Where(p => p.Length > 0));
     }
 
     // "5h 17m", "5d 5h": the way the server counts down, to the minute.

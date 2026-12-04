@@ -11,6 +11,8 @@ namespace MudPlay.Game.Quests.Tasks;
 //   Weekly: No weekly quest accepted. Type QUEST GUIDE to find a giver.
 //   Daily tasks reset in 5 hours, 17 minutes; weekly tasks in 5 days, 5 hours.
 //   You may finish 1 more daily task today.
+// With the five done, "Daily: none." and a last line of its own:
+//   You have finished all five daily tasks today.
 // A "Daily:" or "Weekly:" line that names no task with its giver is none taken, whatever
 // its words.
 public static partial class QuestTaskReplyParser
@@ -21,7 +23,8 @@ public static partial class QuestTaskReplyParser
     public static bool StartsReply(string line) => line.StartsWith("Daily: ", StringComparison.Ordinal);
 
     // The last line of a reply.
-    public static bool EndsReply(string line) => line.StartsWith("You may finish", StringComparison.Ordinal);
+    public static bool EndsReply(string line) =>
+        line.StartsWith("You may finish", StringComparison.Ordinal) || AllDoneLine().IsMatch(line.TrimEnd());
 
     public static QuestTaskReading Parse(IEnumerable<string> lines)
     {
@@ -54,9 +57,16 @@ public static partial class QuestTaskReplyParser
             }
             else if (LeftLine().Match(line) is { Success: true } count)
                 left = Int(count.Groups["left"].Value);
+            else if (AllDoneLine().IsMatch(line))
+                left = 0;
         }
         return new QuestTaskReading(daily, weekly, left, dailyReset, weeklyReset);
     }
+
+    // A giver turning an ask, an accept or a turn-in away (GAME_MECHANICS "Anomaly daily and
+    // weekly tasks", the refusals): `Noble Paladin Winterhawk says, "You have done five tasks
+    // today. Come back tomorrow."`, `No one here has offered you a task.` and the rest.
+    public static bool IsRefusal(string line) => Refusal().IsMatch(line.TrimEnd());
 
     // A step of a task counted: `giant rats killed: 19 of 25.`, flush left with a full stop.
     public static bool TryParseProgress(string line, out string label, out int done, out int wanted)
@@ -105,6 +115,12 @@ public static partial class QuestTaskReplyParser
 
     [GeneratedRegex(@"^You may finish (?<left>\d{1,9}) more daily tasks? today\.$")]
     private static partial Regex LeftLine();
+
+    [GeneratedRegex(@"^(?:.+ says, ""(?:You have not yet finished |You have done five tasks today|That is five tasks for you today|You have done this week's task|You gave up this week's task|I have no task for your level|You have not finished |You have done .+ but not handed it in)|No one here has offered you a task\.$|Accept which task\? )")]
+    private static partial Regex Refusal();
+
+    [GeneratedRegex(@"^You have finished all \w+ daily tasks today\.$")]
+    private static partial Regex AllDoneLine();
 
     [GeneratedRegex(@"(?<n>\d{1,9}) (?<unit>day|hour|minute|second)s?", RegexOptions.IgnoreCase)]
     private static partial Regex SpanPart();

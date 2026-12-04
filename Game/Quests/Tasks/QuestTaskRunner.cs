@@ -76,6 +76,7 @@ public sealed class QuestTaskRunner
         _level = level ?? throw new ArgumentNullException(nameof(level));
         _otherRun = otherRun ?? throw new ArgumentNullException(nameof(otherRun));
         _tracker.Changed += () => Guarded(Kick, "reading the ledger");
+        _tracker.Refused += line => Guarded(() => OnRefused(line), "reading a refusal");
     }
 
     public QuestTaskRunStatus Status { get; private set; } = QuestTaskRunStatus.Idle;
@@ -86,6 +87,9 @@ public sealed class QuestTaskRunner
     public bool Active => _state is QuestTaskRunState.Running or QuestTaskRunState.Paused;
 
     public bool Running => _state == QuestTaskRunState.Running;
+
+    // The task the last run was for, null before any.
+    public QuestTask? Task => _task;
 
     // Starts the run, null when it started, else why it didn't.
     public string? Start(QuestTask task)
@@ -225,9 +229,10 @@ public sealed class QuestTaskRunner
                 break;
             case Stage.ToGiver:
                 if (!At(giver.Room ?? task.TurnIn!.Value, giver.Name)) break;
-                _p.Send($"ask {giver.Name.ToLowerInvariant()} {Kind(task)}");
+                // The stage moves first: the giver's answer can come before Send returns.
                 _stage = Stage.Accepting;
                 _acceptSent = false;
+                _p.Send($"ask {giver.Name.ToLowerInvariant()} {Kind(task)}");
                 Wait(AnswerWait, $"asking {giver.Name} for a {Kind(task)} task");
                 break;
             case Stage.Accepting:
@@ -258,10 +263,10 @@ public sealed class QuestTaskRunner
                 break;
             case Stage.ToTurnIn:
                 if (!At(task.TurnIn ?? giver.Room!.Value, giver.Name)) break;
-                _p.Send("turn in");
                 _turnInSent = true;
                 _stage = Stage.TurningIn;
                 _sentAt = _p.Now();
+                _p.Send("turn in");
                 _doing = $"turning {task.Name} in";
                 Publish();
                 break;
@@ -314,6 +319,15 @@ public sealed class QuestTaskRunner
     private static bool TurnedIn(QuestTask task, QuestTaskLedger? ledger) => ledger is not null && (task.Kind == QuestTaskKind.Daily
         ? ledger.DoneToday.Contains(task.Name, StringComparer.OrdinalIgnoreCase)
         : task.Name.Equals(ledger.WeeklyDone, StringComparison.OrdinalIgnoreCase));
+
+    // The giver turned the run away: taking the task, the run ends with the giver's words
+    // (five dailies done, the wrong level, a task already held); turning it in, it holds.
+    private void OnRefused(string line)
+    {
+        if (!Running) return;
+        if (_stage is Stage.Accepting) End(QuestTaskRunState.Failed, $"the giver refused: {line}");
+        else if (_stage is Stage.TurningIn) Pause($"the giver refused the turn-in: {line}");
+    }
 
     // ----- Goals --------------------------------------------------------------------------
 

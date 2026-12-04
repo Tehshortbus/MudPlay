@@ -1,11 +1,17 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.218.0**
+> **Version 3.218.8**
 >
-> - Manage Bosses has a Find bosses to add button: the game data's boss monsters the list doesn't track (shopkeepers left out), filtered by exp and respawn, to tick and add
-> - Manage Bosses has an Anomaly column; Anomaly's game data shows the bosses ticked for Anomaly, which follows ParaMUD until changed
-> - A monster whose only room has a shop is no boss anywhere: no boss timer, and left out of route and loop exp estimates
+> - Daily and weekly tasks list under Daily and Weekly chips in Quest Status, with cards and a detail pane like quests
+> - A task run shows in the run strip; the header tile shows dailies left and the resets
+> - The run strip shows only while in use: Currently running, Current action, and Select this quest when another is picked
+> - Under a task chip the header counts the day's or week's slots, the tasks by status, and the exp the slots left pay
+> - Picking the Daily or Weekly chip no longer freezes the client
+> - Daily & weekly tasks tile drops its Read button; the ledger is read on entering the game and on every quest
+> - The quest reply with all five dailies done reads as none left
+> - Auto-run stops on a giver's refusal (five dailies done, wrong level) with the giver's words
+> - The run strip shows one run: a quest's preview replaces a finished task run, and the other way round
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

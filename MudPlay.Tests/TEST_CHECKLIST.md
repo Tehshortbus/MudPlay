@@ -25,7 +25,7 @@ How to keep it current:
 
 ### ActionEmoteClassifierTests.cs
 - Covers: Game/ActionEmoteClassifier
-- Checks: the all-green colour gate; own-POV `You <verb>` actions vs non-action `You …` lines; known-player actions vs unknown actors; movement, party and chat lines from a known player are excluded. A green line opening with the modal `You may` (Anomaly's `quest` reply: `You may finish 2 more daily tasks today.`) is no emote.
+- Checks: the all-green colour gate; own-POV `You <verb>` actions vs non-action `You …` lines; known-player actions vs unknown actors; movement, party and chat lines from a known player are excluded. A green line opening with the modal `You may` (Anomaly's `quest` reply: `You may finish 2 more daily tasks today.`), or its all-done ending `You have finished all five daily tasks today.`, is no emote.
 - Why: ChatRouter and AppServices route green action/emote lines to chat. Uses real PlayPen captures.
 
 ### AddBuffDialogViewModelTests.cs
@@ -3485,13 +3485,18 @@ How to keep it current:
 
 ### QuestTaskRunnerTests.cs
 - Covers: Game/Quests/Tasks/QuestTaskRunner on QuestTaskWorld (the walker on its map, the tracker on its feed)
-- Checks: Vermin Control from start to end (walk to the giver, `ask noble paladin winterhawk daily`, `accept 1`, a hunt through the sewer rooms until 25 are counted, the Greater Rat's room, `call rat`, one engage, the read after the fight, the walk back and `turn in`, done when the read no longer shows it); a daily repeated the same day is done only when a read after its turn-in drops it (user, 2026-12-04: one daily may fill all five slots); a task under way is carried on with no ask or accept, each command typed in its room in turn; a command the server doesn't count is typed once, read again, then held; no dailies left or another daily under way ends the run before it moves; a goal with no way to follow holds with its directions and Resume carries on to the turn-in; an accept the ledger never shows holds; Auto-combat off holds before the hunt, and a hunt the loop engine stops holds; a boss that never comes is called three times, then held; a start is refused for a quest run under way or a task outside the level band.
+- Checks: Vermin Control from start to end (walk to the giver, `ask noble paladin winterhawk daily`, `accept 1`, a hunt through the sewer rooms until 25 are counted, the Greater Rat's room, `call rat`, one engage, the read after the fight, the walk back and `turn in`, done when the read no longer shows it); a daily repeated the same day is done only when a read after its turn-in drops it (user, 2026-12-04: one daily may fill all five slots); a task under way is carried on with no ask or accept, each command typed in its room in turn; a command the server doesn't count is typed once, read again, then held; no dailies left or another daily under way ends the run before it moves; a goal with no way to follow holds with its directions and Resume carries on to the turn-in; an accept the ledger never shows holds; Auto-combat off holds before the hunt, and a hunt the loop engine stops holds; a boss that never comes is called three times, then held; the giver's five-done refusal of the ask ends the run with its words, sends no accept, and the ledger is read again; a start is refused for a quest run under way or a task outside the level band.
 - Why: auto-run dailies and weeklies (user, 2026-12-03).
 
 ### QuestTaskTrackerTests.cs
 - Covers: Game/Quests/Tasks/QuestTaskTracker and QuestTaskReplyParser on QuestTaskWorld
-- Checks: the `quest` reply (the user's screenshot, its wrapped line included) is the ledger: the daily under way with its goals' counts, no weekly, the dailies left and both resets; the same lines unasked for are no reply, the user's own `quest` is; a step's count line moves its goal; a turn-in is read 2 s after and the daily it ended is done today; one gone with no turn-in and no fewer left is not; an abandoned daily is given up, not done; the daily reset clears the day, leaves five and rolls on a day, with the client off at the reset; a reply without its last line is read when it goes quiet; entering the game reads the ledger, and nothing is sent out of the game.
+- Checks: the `quest` reply (the user's screenshot, its wrapped line included) is the ledger: the daily under way with its goals' counts, no weekly, the dailies left and both resets; the same lines unasked for are no reply, the user's own `quest` is; a step's count line moves its goal; a turn-in is read 2 s after and the daily it ended is done today; one gone with no turn-in and no fewer left is not; an abandoned daily is given up, not done; the daily reset clears the day, leaves five and rolls on a day, with the client off at the reset; a reply without its last line is read when it goes quiet; the reply with all five done (`Daily: none.`, `You have finished all five daily tasks today.`) reads none left; entering the game reads the ledger, and nothing is sent out of the game.
 - Why: tracking done-today and done-this-week from the server's own ledger (user, 2026-12-03); the client may send `quest` by itself (user, 2026-12-03).
+
+### QuestTasksViewModelTests.cs
+- Covers: ViewModels/CharacterWorkshop/QuestTasksViewModel and QuestTaskCardViewModel on QuestTaskWorld (the tracker reading `quest` replies, the task runner)
+- Checks: the list shows no task until a chip is picked, and the Daily / Weekly chips list their kind with their counts; the task under way leads, with the server's counts on its card, progress text, next goal and goal rows, and the dailies left in the header text; the tab's search narrows the tasks; another level band's tasks show only with All givers, marked Other level; Auto-run on a card starts the run, the strip reads Currently running and the task (already picked, so no Select this task), and no card offers another run meanwhile; under a task chip the header counts the slots spent, the tasks open / under way / given up / done, and what the slots left pay (a daily 20% of the level's exp, the weekly all of it; the user's 7,021 turn-in at a 35,105 level).
+- Why: the tasks were a separate collapsible panel in the middle of Quest Status; they're listed with the quests' own chips, cards and detail pane (user, 2026-12-04).
 
 ### QuestTaskWorld.cs
 - Covers: test infrastructure (the shared world for the task tracker's, planner's and runner's tests)
@@ -3612,6 +3617,11 @@ How to keep it current:
 - Covers: ViewModels/Navigation/RoomInfoFollow
 - Checks: with nothing picked the panel follows the player; a picked room holds through moves for the map's recentre hold, then the panel shows the player's room and follows again; a second pick restarts the hold; a hold of 0 keeps a pick until the next move; a collapsed panel builds nothing and opening it shows the latest room, or a pick made while collapsed; Stop cancels a hold in flight. Time runs on ManualTimers.
 - Why: ROOM INFO follows the current room, and a clicked room holds as the map holds a browsed view (user, 2026-12-03).
+
+### RunBindingModeTests.cs
+- Covers: every view and control under Views/ and Controls/ (their XAML)
+- Checks: every `<Run>` whose Text binding has a StringFormat binds Mode=OneWay.
+- Why: a Run's Text binds two-way by default, and a formatted one writes its own text back and re-reads it forever. The Daily and Weekly chips in Quest Status froze the client that way (`Hang-20261203-205305`; a real-click probe ended in a stack overflow).
 
 ### SelfRemoteCommandTests.cs
 - Covers: Game/Remote/SelfRemoteCommand

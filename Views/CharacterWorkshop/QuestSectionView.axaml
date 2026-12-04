@@ -159,57 +159,69 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="12">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
 
         <!-- Summary: how many are done, the shelves as one bar, and the experience the
              Available shelf holds. -->
         <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="18" IsVisible="{Binding HasQuests}">
             <Panel Width="68" Height="68" VerticalAlignment="Center"
-                   ToolTip.Tip="Quests done, of all the quests listed for this character.">
+                   ToolTip.Tip="{Binding HeaderRingTip}">
                 <Ellipse Stroke="{StaticResource ChromeBorderBrush}" StrokeThickness="6"/>
-                <Arc StartAngle="-90" SweepAngle="{Binding DoneSweep}"
+                <Arc StartAngle="-90" SweepAngle="{Binding HeaderRingSweep}"
                      Stroke="{StaticResource AccentVioletBrush}" StrokeThickness="6"/>
-                <TextBlock Text="{Binding DoneOfTotalText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                <TextBlock Text="{Binding HeaderRingText}" HorizontalAlignment="Center" VerticalAlignment="Center"
                            FontSize="{StaticResource FontSizeLg}" FontWeight="SemiBold"
                            Foreground="{StaticResource ChromeFgBrush}"/>
             </Panel>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
                 <StackPanel Orientation="Horizontal" Height="8">
-                    <Rectangle Width="{Binding AvailableBar}" Fill="{StaticResource AccentGreenBrush}"/>
-                    <Rectangle Width="{Binding NotYetBar}" Fill="{StaticResource AccentAmberBrush}"/>
-                    <Rectangle Width="{Binding LockedOutBar}" Fill="{StaticResource AccentRedBrush}"/>
-                    <Rectangle Width="{Binding DoneBar}" Fill="{StaticResource AccentVioletBrush}"/>
+                    <Rectangle Width="{Binding HeaderBar1}" Fill="{StaticResource AccentGreenBrush}"/>
+                    <Rectangle Width="{Binding HeaderBar2}" Fill="{StaticResource AccentAmberBrush}"/>
+                    <Rectangle Width="{Binding HeaderBar3}" Fill="{StaticResource AccentRedBrush}"/>
+                    <Rectangle Width="{Binding HeaderBar4}" Fill="{StaticResource AccentVioletBrush}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="14">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <Rectangle Width="8" Height="8" Fill="{StaticResource AccentGreenBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Classes="Muted" Text="Available"/>
-                        <TextBlock Text="{Binding AvailableCount}" Foreground="{StaticResource ChromeFgBrush}"/>
+                        <TextBlock Classes="Muted" Text="{Binding HeaderLabel1}"/>
+                        <TextBlock Text="{Binding HeaderCount1}" Foreground="{StaticResource ChromeFgBrush}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <Rectangle Width="8" Height="8" Fill="{StaticResource AccentAmberBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Classes="Muted" Text="Not yet"/>
-                        <TextBlock Text="{Binding NotYetCount}" Foreground="{StaticResource ChromeFgBrush}"/>
+                        <TextBlock Classes="Muted" Text="{Binding HeaderLabel2}"/>
+                        <TextBlock Text="{Binding HeaderCount2}" Foreground="{StaticResource ChromeFgBrush}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <Rectangle Width="8" Height="8" Fill="{StaticResource AccentRedBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Classes="Muted" Text="Locked out"/>
-                        <TextBlock Text="{Binding LockedOutCount}" Foreground="{StaticResource ChromeFgBrush}"/>
+                        <TextBlock Classes="Muted" Text="{Binding HeaderLabel3}"/>
+                        <TextBlock Text="{Binding HeaderCount3}" Foreground="{StaticResource ChromeFgBrush}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <Rectangle Width="8" Height="8" Fill="{StaticResource AccentVioletBrush}" VerticalAlignment="Center"/>
                         <TextBlock Classes="Muted" Text="Done"/>
-                        <TextBlock Text="{Binding DoneCount}" Foreground="{StaticResource ChromeFgBrush}"/>
+                        <TextBlock Text="{Binding HeaderCount4}" Foreground="{StaticResource ChromeFgBrush}"/>
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
             <Border Grid.Column="2" Classes="Panel" Padding="14,8" VerticalAlignment="Center"
-                    ToolTip.Tip="The experience the quests on the Available shelf pay between them.">
+                    ToolTip.Tip="{Binding HeaderExpTip}">
                 <StackPanel Spacing="2">
-                    <TextBlock Classes="Caps" Text="AVAILABLE QUEST EXP"/>
-                    <TextBlock Text="{Binding ExpToEarnText}" FontSize="{StaticResource FontSizeXL}"
+                    <TextBlock Classes="Caps" Text="{Binding HeaderExpCaption}"/>
+                    <TextBlock Text="{Binding HeaderExpText}" FontSize="{StaticResource FontSizeXL}"
                                FontFamily="{StaticResource FontMono}" FontWeight="SemiBold"
                                Foreground="{StaticResource AccentGreenBrush}"/>
+                </StackPanel>
+            </Border>
+            <!-- Anomaly's daily and weekly tasks: the server's ledger as last read (`quest`).
+                 Absent on data with no task givers. -->
+            <Border Grid.Column="3" Classes="Panel" Padding="14,8" VerticalAlignment="Center" HorizontalAlignment="Left"
+                    IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}"
+                    ToolTip.Tip="From the game's own quest reply: read on entering the game, when this tab opens, whenever quest is typed, and a moment after you accept, turn in or give up a task.">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="Caps" Text="DAILY &amp; WEEKLY TASKS"/>
+                    <TextBlock Text="{Binding Tasks.DailiesLeftText, FallbackValue=''}" FontWeight="SemiBold"
+                               Foreground="{StaticResource ChromeFgBrush}"/>
+                    <TextBlock Classes="Muted" Text="{Binding Tasks.ResetsText, FallbackValue=''}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
         </Grid>
@@ -250,8 +262,24 @@
                                   Command="{Binding ShowShelfCommand}" CommandParameter="Done">
                         <TextBlock Text="{Binding DoneCount, StringFormat='Done {0}'}"/>
                     </ToggleButton>
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsDailyShelf, Mode=OneWay}" Margin="10,0,0,0"
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="Daily"
+                                  IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}"
+                                  ToolTip.Tip="Anomaly's daily tasks: five a day, across every giver.">
+                        <TextBlock Text="{Binding Tasks.DailyCount, StringFormat='Daily {0}', FallbackValue='Daily'}"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsWeeklyShelf, Mode=OneWay}"
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="Weekly"
+                                  IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}"
+                                  ToolTip.Tip="Anomaly's weekly tasks: one a week, reset on Wednesday.">
+                        <TextBlock Text="{Binding Tasks.WeeklyCount, StringFormat='Weekly {0}', FallbackValue='Weekly'}"/>
+                    </ToggleButton>
                 </StackPanel>
+                <CheckBox Grid.Column="2" Content="All givers" VerticalAlignment="Center" IsVisible="{Binding IsTaskShelf}"
+                          IsChecked="{Binding Tasks.ShowAllGivers, Mode=TwoWay, FallbackValue=False}"
+                          ToolTip.Tip="Off: only the tasks of the giver for your level. On: every giver's."/>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                            IsVisible="{Binding IsQuestShelf}"
                             ToolTip.Tip="Alignment quest chains lock you in once started, so tick the path(s) this character is on. Alignment quests are listed only for a ticked path. Off by default.">
                     <TextBlock Text="Alignment paths:" VerticalAlignment="Center" Classes="Muted"/>
                     <CheckBox Content="Good" IsChecked="{Binding QuestAlignGood, Mode=TwoWay}"/>
@@ -264,25 +292,75 @@
         <!-- Automatic quest run: the picked quest's preview (what a run would do,
              before anything starts), then the run's state with its controls.
              Absent when the client has no quest runner. -->
-        <ContentControl Grid.Row="2" Content="{Binding RunPanel}" IsVisible="{Binding HasRunPanel}">
+        <ContentControl Grid.Row="2" Content="{Binding RunPanel}" IsVisible="{Binding ShowsRunStrip}">
             <ContentControl.ContentTemplate>
                 <DataTemplate DataType="vm:QuestRunPanelViewModel">
                     <Border Classes="Panel" Padding="10">
                         <StackPanel Spacing="4">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Automatic quest:"
-                                           VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Headline}" TextWrapping="Wrap"
-                                           Foreground="{StaticResource ChromeFgBrush}"
-                                           FontSize="{StaticResource FontSizeMd}" FontWeight="SemiBold"
-                                           VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
-                                            VerticalAlignment="Top">
+                            <!-- The run in two lines: what is running and what it is doing now, with
+                                 why it holds or ended below, and its controls on the right. A daily or
+                                 weekly task's run takes the strip while it holds the character. -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"
+                                  IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).ShowsTaskRun}">
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                        <TextBlock Classes="FieldLabel" Text="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunLabel, FallbackValue=''}"/>
+                                        <TextBlock Grid.Column="1" TextWrapping="Wrap" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource ChromeFgBrush}"
+                                                   Text="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunName, FallbackValue=''}"/>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6"
+                                          IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.HasRunAction, FallbackValue=False}">
+                                        <TextBlock Classes="FieldLabel" Text="Current action:"/>
+                                        <TextBlock Grid.Column="1" Classes="FieldValue" TextWrapping="Wrap"
+                                                   Text="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunAction, FallbackValue=''}"/>
+                                    </Grid>
+                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource AccentAmberBrush}"
+                                               Text="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunReason, FallbackValue=''}"
+                                               IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.HasRunReason, FallbackValue=False}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                                    <Button Content="Select this task" Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).SelectRunningTaskCommand}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunningNotPicked, FallbackValue=False}"/>
+                                    <Button Content="Pause"
+                                            Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.PauseRunCommand, FallbackValue={x:Null}}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunActive, FallbackValue=False}"
+                                            IsEnabled="{Binding !$parent[UserControl].((vm:QuestSectionViewModel)DataContext).TaskRunPaused}"
+                                            ToolTip.Tip="Hold the task run where it is: its walk and hunt stop."/>
+                                    <Button Content="Resume"
+                                            Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.ResumeRunCommand, FallbackValue={x:Null}}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).TaskRunPaused}"
+                                            ToolTip.Tip="Read the task ledger again and carry on from what it shows."/>
+                                    <Button Content="Stop"
+                                            Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.StopRunCommand, FallbackValue={x:Null}}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunActive, FallbackValue=False}"
+                                            ToolTip.Tip="End the run. The task stays taken; Auto-run it again to carry on."/>
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).ShowsQuestRun}">
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                        <TextBlock Classes="FieldLabel" Text="{Binding RunLabel}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding RunName}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource ChromeFgBrush}"/>
+                                    </Grid>
+                                    <!-- Label and value in a Grid, not a horizontal StackPanel: a StackPanel
+                                         gives its text unbounded width, so a long line never wraps. -->
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasAction}">
+                                        <TextBlock Classes="FieldLabel" Text="Current action:"/>
+                                        <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Action}" TextWrapping="Wrap"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Reason}" IsVisible="{Binding HasReason}" TextWrapping="Wrap"
+                                               Foreground="{StaticResource AccentAmberBrush}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                                    <Button Content="Select this quest" Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).SelectRunningQuestCommand}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).RunningQuestNotPicked}"/>
                                     <Button Content="Pause" Command="{Binding PauseCommand}"
                                             ToolTip.Tip="Hold the run where it is. Combat, resting and healing carry on as your settings have them."/>
                                     <Button Content="Resume" Command="{Binding ResumeCommand}"
                                             IsVisible="{Binding !NeedsRevalidation}"
-                                            ToolTip.Tip="Read the quest's flag from the server again and carry on from there."/>
+                                            ToolTip.Tip="Read the quest's flag from the server again and carry on from there. A step the run can't do is yours: do it, then Resume."/>
                                     <Button Content="Revalidate" Command="{Binding RevalidateCommand}"
                                             IsVisible="{Binding NeedsRevalidation}"
                                             ToolTip.Tip="After a reconnect: check the character, the room, the inventory and the quest's flag again. The run goes on only once that has passed and you press Resume."/>
@@ -291,35 +369,11 @@
                                 </StackPanel>
                             </Grid>
 
-                            <!-- Label and value in a Grid, not a horizontal StackPanel: a StackPanel
-                                 gives its text unbounded width, so a long reason never wraps and its
-                                 next action runs off the edge. -->
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasObjective}">
-                                <TextBlock Classes="FieldLabel" Text="Objective:"/>
-                                <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Objective}" TextWrapping="Wrap"/>
-                            </Grid>
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasAction}">
-                                <TextBlock Classes="FieldLabel" Text="Doing:"/>
-                                <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Action}" TextWrapping="Wrap"/>
-                            </Grid>
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasProgress}"
-                                  ToolTip.Tip="The quest flag's value as the server last confirmed it, and how it was read: abil on Paradigm and Anomaly, sys god abil on Stock. Saved Complete boxes and step ticks are never used.">
-                                <TextBlock Classes="FieldLabel" Text="Confirmed:"/>
-                                <TextBlock Grid.Column="1" Classes="FieldValue" Text="{Binding Progress}" TextWrapping="Wrap"/>
-                            </Grid>
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasReason}">
-                                <TextBlock Classes="FieldLabel" Text="Why:"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Reason}" TextWrapping="Wrap"
-                                           Foreground="{StaticResource AccentAmberBrush}"
-                                           FontSize="{StaticResource FontSizeMd}"/>
-                            </Grid>
-                            <TextBlock Classes="FieldLabel" Text="{Binding Hint}" IsVisible="{Binding HasHint}"
-                                       TextWrapping="Wrap"/>
-
                             <!-- The picked quest: what a run would do, and Start. What Start agrees to
                                  (buys, hand-ins) and where it will stop come ahead of the step list,
                                  so a long plan never pushes them out of sight. -->
-                            <StackPanel Spacing="3" Margin="0,4,0,0" IsVisible="{Binding HasPreview}">
+                            <StackPanel Spacing="3" Margin="0,4,0,0"
+                                        IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).ShowsQuestPreview}">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Picked:"
                                                VerticalAlignment="Center"/>
@@ -393,124 +447,28 @@
                                     </StackPanel>
                                 </ScrollViewer>
                             </StackPanel>
-
-                            <TextBlock TextWrapping="Wrap"
-                                       Foreground="{StaticResource ChromeFgMutedBrush}"
-                                       FontSize="{StaticResource FontSizeMd}"
-                                       Text="Runs quests kept in a quest flag. Anomaly's daily, weekly and board tasks are kept by the server and are not run from here: use quest, quest guide and read board in the game."/>
                         </StackPanel>
                     </Border>
                 </DataTemplate>
             </ContentControl.ContentTemplate>
         </ContentControl>
 
-        <!-- Anomaly's daily and weekly tasks: the server's ledger as last read (`quest`), and
-             the givers' tasks from the game data. Absent on data with no task givers. -->
-        <ContentControl Grid.Row="3" Content="{Binding Tasks}" IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}">
-            <ContentControl.ContentTemplate>
-                <DataTemplate DataType="vm:QuestTasksViewModel">
-                    <Expander IsExpanded="True" HorizontalAlignment="Stretch">
-                        <Expander.Header>
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <TextBlock Classes="FieldLabel" Text="Daily &amp; weekly tasks" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Classes="Muted" Text="{Binding Summary}" TextWrapping="Wrap"
-                                           VerticalAlignment="Center"/>
-                            </Grid>
-                        </Expander.Header>
-                        <StackPanel Spacing="6">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                <TextBlock Classes="FieldValue" Text="{Binding UnderWay}" TextWrapping="Wrap"
-                                           IsVisible="{Binding HasUnderWay}"/>
-                                <TextBlock Classes="Muted" Text="No task under way." IsVisible="{Binding !HasUnderWay}"/>
-                                <CheckBox Grid.Column="1" Content="All givers" IsChecked="{Binding ShowAllGivers, Mode=TwoWay}"
-                                          ToolTip.Tip="Off: only the giver for your level. On: every giver and their tasks."/>
-                                <Button Grid.Column="2" Content="Read" Command="{Binding ReadCommand}"
-                                        ToolTip.Tip="Type `quest` at the game to read your task ledger now. Also read on entering the game, when this tab opens, and after you accept, turn in or give up a task."/>
-                            </Grid>
-                            <Border Classes="Panel" Padding="8,6" IsVisible="{Binding HasRun}">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Classes="FieldValue" Text="{Binding RunLine}" TextWrapping="Wrap"/>
-                                        <TextBlock Classes="Muted" Text="{Binding RunReason}" TextWrapping="Wrap" IsVisible="{Binding HasRunReason}"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
-                                        <Button Content="Pause" Command="{Binding PauseRunCommand}"
-                                                IsVisible="{Binding RunActive}" IsEnabled="{Binding !RunPaused}"
-                                                ToolTip.Tip="Hold the run where it is: its walk and hunt stop."/>
-                                        <Button Content="Resume" Command="{Binding ResumeRunCommand}" IsVisible="{Binding RunPaused}"
-                                                ToolTip.Tip="Read the task ledger again and carry on from what it shows."/>
-                                        <Button Content="Stop" Command="{Binding StopRunCommand}" IsVisible="{Binding RunActive}"
-                                                ToolTip.Tip="End the run. The task stays accepted; Auto-run it again to carry on."/>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <ItemsControl ItemsSource="{Binding Givers}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="vm:QuestTaskGiverViewModel">
-                                            <StackPanel Spacing="2" Margin="0,4,0,2">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                                                               Foreground="{StaticResource ChromeFgBrush}" VerticalAlignment="Center"/>
-                                                    <TextBlock Classes="Muted" Text="{Binding Levels}" VerticalAlignment="Center"/>
-                                                    <Border Classes="Chip" IsVisible="{Binding IsYourBand}"><TextBlock Text="your level"/></Border>
-                                                    <Button Classes="WalkChip" IsVisible="{Binding HasRoom}" Command="{Binding WalkCommand}"
-                                                            ToolTip.Tip="Walk to the giver: ask for a task here, and turn it in here.">
-                                                        <TextBlock Text="{Binding RoomText, StringFormat='⌖ {0}'}"/>
-                                                    </Button>
-                                                </StackPanel>
-                                                <ItemsControl ItemsSource="{Binding Tasks}" Margin="12,0,0,0">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate DataType="vm:QuestTaskRowViewModel">
-                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
-                                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
-                                                                    <TextBlock Classes="Muted" Text="{Binding Number, StringFormat='{}{0}.'}" MinWidth="18"/>
-                                                                    <Border Classes="Chip"><TextBlock Text="{Binding Kind}"/></Border>
-                                                                </StackPanel>
-                                                                <StackPanel Grid.Column="1" Spacing="1">
-                                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource ChromeFgBrush}"/>
-                                                                        <Border Classes="Chip" IsVisible="{Binding HasStatus}">
-                                                                            <TextBlock Text="{Binding Status}"/>
-                                                                        </Border>
-                                                                        <Button Content="Auto-run" Padding="6,0" IsVisible="{Binding CanRun}"
-                                                                                Command="{Binding RunCommand}"
-                                                                                ToolTip.Tip="Walk to the giver, take this task, do its goals in order and turn it in. A goal the run can't do pauses it with the directions."/>
-                                                                    </StackPanel>
-                                                                    <TextBlock Classes="Muted" Text="{Binding Goals}" TextWrapping="Wrap"
-                                                                               ToolTip.Tip="{Binding Directions}"/>
-                                                                    <TextBlock Classes="Muted" Text="{Binding Reward, StringFormat='Reward: {0}'}" TextWrapping="Wrap"/>
-                                                                </StackPanel>
-                                                            </Grid>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </StackPanel>
-                    </Expander>
-                </DataTemplate>
-            </ContentControl.ContentTemplate>
-        </ContentControl>
-
         <!-- Empty-state: no visible quest resolved from the active set / character. -->
-        <TextBlock Grid.Row="4"
-                   IsVisible="{Binding !HasQuests}"
+        <TextBlock Grid.Row="3"
+                   IsVisible="{Binding !ShowsList}"
                    HorizontalAlignment="Center" VerticalAlignment="Center"
                    TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center"
                    Foreground="{StaticResource ChromeFgMutedBrush}"
                    Text="Load a character and game-data set to list its quests. Mark a quest complete (or tick every step of a followable quest) to fold its permanent bonus into Character Info. Use “Edit Quests…” to name, hide, or annotate them."/>
 
-        <Grid Grid.Row="4" ColumnDefinitions="360,*" ColumnSpacing="14" IsVisible="{Binding HasQuests}">
+        <Grid Grid.Row="3" ColumnDefinitions="360,*" ColumnSpacing="14" IsVisible="{Binding ShowsList}">
 
             <!-- The list: one compact card per quest. -->
             <TextBlock IsVisible="{Binding HasNoQuestMatches}"
                        HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0"
                        Classes="Muted" Text="No quests match."/>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding IsQuestShelf}">
                 <ItemsControl ItemsSource="{Binding Quests}" Margin="0,0,10,0">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -527,7 +485,7 @@
                                         <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                                             <Run Text="{Binding Title}" FontWeight="SemiBold"
                                                  Foreground="{StaticResource ChromeFgBrush}"/>
-                                            <Run Text="{Binding Flag, StringFormat=' ({0})'}"
+                                            <Run Text="{Binding Mode=OneWay, Path=Flag, StringFormat=' ({0})'}"
                                                  Foreground="{StaticResource ChromeFgMutedBrush}"/>
                                         </TextBlock>
                                         <Border Grid.Column="1" Classes="Chip"
@@ -573,15 +531,133 @@
             </ScrollViewer>
 
             <!-- The picked quest in full: its shelf and why, rewards, and the steps. -->
+            <!-- Under the Daily / Weekly chips: the tasks, one card each, as the quests are. -->
+            <TextBlock IsVisible="{Binding Tasks.HasNoMatches, FallbackValue=False}"
+                       HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0"
+                       Classes="Muted" Text="No tasks match."/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding IsTaskShelf}">
+                <ItemsControl ItemsSource="{Binding Tasks.Cards, FallbackValue={x:Null}}" Margin="0,0,10,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:QuestTaskCardViewModel">
+                            <Button Classes="QuestCard" Classes.selected="{Binding IsSelected}"
+                                    Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.SelectCommand, FallbackValue={x:Null}}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource ChromeFgBrush}" VerticalAlignment="Center"/>
+                                        <Border Grid.Column="1" Classes="Chip"
+                                                Classes.available="{Binding IsOpen}" Classes.notyet="{Binding IsUnderWay}"
+                                                Classes.lockedout="{Binding IsGivenUp}" Classes.done="{Binding IsDone}">
+                                            <TextBlock Text="{Binding Status}"/>
+                                        </Border>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding IsUnderWay}">
+                                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding ProgressFraction}"
+                                                     Height="6" MinHeight="6" VerticalAlignment="Center"
+                                                     Foreground="{StaticResource AccentGreenBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding ProgressText}" Classes="Muted"
+                                                   FontFamily="{StaticResource FontMono}"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding NextGoalText}" IsVisible="{Binding HasNextGoal}"
+                                               Foreground="{StaticResource ChromeFgSecBrush}"
+                                               FontSize="{StaticResource FontSizeMd}"
+                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Classes="Muted" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Mode=OneWay, Path=Giver}"/>
+                                        <Run Text="{Binding Mode=OneWay, Path=Levels, StringFormat=' · {0}'}"/>
+                                    </TextBlock>
+                                    <Border Classes="Chip gets" IsVisible="{Binding HasReward}" HorizontalAlignment="Left">
+                                        <TextBlock Text="{Binding Reward}" TextTrimming="CharacterEllipsis" MaxWidth="300"/>
+                                    </Border>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- The picked task in full: where it stands, its giver, reward and goals. -->
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          IsVisible="{Binding HasSelection}">
+                          IsVisible="{Binding ShowsTaskDetail}">
+                <StackPanel DataContext="{Binding Tasks.Selected, FallbackValue={x:Null}}" x:DataType="vm:QuestTaskCardViewModel"
+                            Spacing="10" Margin="0,0,10,0">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
+                                   Foreground="{StaticResource ChromeFgBrush}"/>
+                        <Button Grid.Column="1" Content="Auto-run" Padding="8,2" VerticalAlignment="Center"
+                                Command="{Binding RunCommand}" IsVisible="{Binding CanRun}"
+                                ToolTip.Tip="Walk to the giver, take this task, do its goals in order and turn it in. A goal the run can't do pauses it with the directions. Its state shows in the strip above."/>
+                    </Grid>
+                    <WrapPanel>
+                        <Border Classes="Chip" Margin="0,0,6,4"
+                                Classes.available="{Binding IsOpen}" Classes.notyet="{Binding IsUnderWay}"
+                                Classes.lockedout="{Binding IsGivenUp}" Classes.done="{Binding IsDone}">
+                            <TextBlock Text="{Binding Status}"/>
+                        </Border>
+                        <Border Classes="Chip" Margin="0,0,10,4">
+                            <TextBlock Text="{Binding KindText}"/>
+                        </Border>
+                        <TextBlock Classes="Muted" Margin="0,0,10,4" VerticalAlignment="Center">
+                            <Run Text="{Binding Mode=OneWay, Path=Giver, StringFormat='from {0}'}"/>
+                            <Run Text="{Binding Mode=OneWay, Path=Levels, StringFormat=' · {0}'}"/>
+                            <Run Text="{Binding Mode=OneWay, Path=Number, StringFormat=' · accept {0}'}"/>
+                        </TextBlock>
+                        <Button Classes="WalkChip" IsVisible="{Binding CanWalk}" Command="{Binding WalkCommand}" Margin="0,0,0,4"
+                                ToolTip.Tip="Walk to the giver: ask for a task here, and turn it in here.">
+                            <TextBlock Text="{Binding RoomText, StringFormat='⌖ {0}'}"/>
+                        </Button>
+                    </WrapPanel>
+                    <Border Classes="Chip gets" IsVisible="{Binding HasReward}" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding Reward}" TextWrapping="Wrap"/>
+                    </Border>
+                    <Grid ColumnDefinitions="Auto,*" Margin="0,4,0,0">
+                        <TextBlock Classes="Caps" Text="GOALS" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ProgressText}" Classes="Muted" Margin="8,0,0,0"
+                                   FontFamily="{StaticResource FontMono}" VerticalAlignment="Center"
+                                   IsVisible="{Binding IsUnderWay}"/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Goals}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="6"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:QuestTaskGoalRow">
+                                <Border Classes="StepCard" Classes.done="{Binding IsDone}">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock TextWrapping="Wrap" FontSize="{StaticResource FontSizeMd}"
+                                                   Foreground="{StaticResource ChromeFgBrush}">
+                                            <Run Text="{Binding Mode=OneWay, Path=Label}" FontWeight="SemiBold"/>
+                                            <Run Text="{Binding Mode=OneWay, Path=CountText, StringFormat='  {0}'}" FontFamily="{StaticResource FontMono}"
+                                                 Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding How}" IsVisible="{Binding HasHow}" Classes="Muted" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding ShowsQuestDetail}">
                 <StackPanel DataContext="{Binding SelectedQuest}" x:DataType="vm:QuestCardViewModel"
                             Spacing="10" Margin="0,0,10,0">
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
                         <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
                             <Run Text="{Binding Title}" FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
                                  Foreground="{StaticResource ChromeFgBrush}"/>
-                            <Run Text="{Binding Flag, StringFormat=' ({0})'}" FontSize="{StaticResource FontSizeLg}"
+                            <Run Text="{Binding Mode=OneWay, Path=Flag, StringFormat=' ({0})'}" FontSize="{StaticResource FontSizeLg}"
                                  Foreground="{StaticResource ChromeFgMutedBrush}"/>
                         </TextBlock>
                         <Button Grid.Column="1" Content="Quest Flags" Padding="8,2" VerticalAlignment="Center"
