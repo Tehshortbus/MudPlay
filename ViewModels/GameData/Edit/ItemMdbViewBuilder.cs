@@ -50,7 +50,8 @@ public sealed class ItemMdbViewBuilder
     //   4. Weapon block (ItemType==Weapon): Weapon Type, Weapon Damage, Weapon Speed, BSable
     //   5. Armour block (ItemType==Armour): Armour Type
     //   6. Accuracy Bonus / AC Bonus / Required Strength — when non-zero
-    //   7. Also Used By — one row per non-zero ClassRest-N
+    //   7. Also Used By — one row per non-zero ClassRest-N; on Anomaly, Only For Race — one
+    //      row per non-zero RaceRest-N
     //   8. Negates — one row per non-zero NegateSpell-N (resolved to Spells.Name)
     //   9. Not Droppable / Delete on Death — when set
     //  10. Ability rows — one per Abil-N with code > 0, even when AbilVal is 0 (so
@@ -192,6 +193,19 @@ public sealed class ItemMdbViewBuilder
                 otherInfo.Add(new KeyValuePair<string, string>("Also Used By",
                     ResolveClassName(classId)));
             }
+
+            // Race restriction: Anomaly's own rule (RaceRest-N, the races that may use the
+            // item). Stock's and Paradigm's data carry the column on an item or two, but
+            // those realms restrict race their own way (user, 2026-12-04), so it is shown
+            // only for Anomaly's.
+            if (_cache.ActiveSetIsAnomaly)
+                for (int i = 0; i < 10; i++)
+                {
+                    int raceId = ReadInt(el, $"RaceRest-{i}");
+                    if (raceId == 0) continue;
+                    otherInfo.Add(new KeyValuePair<string, string>("Only For Race",
+                        _cache.FindNameByNumber("Races", raceId) ?? $"race #{raceId}"));
+                }
 
             // Negated spells — one row per non-zero NegateSpell-N (10 slots).
             for (int i = 0; i < 10; i++)

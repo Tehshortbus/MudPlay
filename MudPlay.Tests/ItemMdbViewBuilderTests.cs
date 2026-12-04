@@ -70,6 +70,33 @@ public sealed class ItemMdbViewBuilderTests : IDisposable
         Assert.Contains(new KeyValuePair<string, string>("Negates", "magma heat"), info);
     }
 
+    // Anomaly restricts an item to a race (RaceRest-N); Stock and Paradigm carry the column
+    // on Caladbolg too but restrict race their own way (user, 2026-12-04), so the row
+    // shows only for Anomaly's data, told by a directive only its TBInfo uses.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARaceRestriction_ShowsOnAnomalysDataOnly(bool anomaly)
+    {
+        string set = anomaly ? "anomaly" : "paradigm";
+        string dir = Path.Combine(_root, set);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "Items.json"),
+            "[{\"Number\":1530,\"Name\":\"Caladbolg\",\"ItemType\":1,\"RaceRest-0\":5,\"ClassRest-0\":3}]");
+        File.WriteAllText(Path.Combine(dir, "Races.json"), "[{\"Number\":5,\"Name\":\"Elf\"}]");
+        File.WriteAllText(Path.Combine(dir, "Classes.json"), "[{\"Number\":3,\"Name\":\"Ranger\"}]");
+        File.WriteAllText(Path.Combine(dir, "TBInfo.json"), anomaly
+            ? "[{\"Number\":1,\"Action\":\"summon guard:checklieutenant:price 100000 318:summon 510\"}]"
+            : "[{\"Number\":1,\"Action\":\"summon guard:checkitem 1008:price 100000 318:summon 510\"}]");
+        GameDataCache cache = new(_root);
+        cache.SwitchSet(set);
+
+        IReadOnlyList<KeyValuePair<string, string>> info = new ItemMdbViewBuilder(cache, playerCharm: 50).Build("1530").OtherInfo;
+
+        Assert.Equal(anomaly, info.Contains(new KeyValuePair<string, string>("Only For Race", "Elf")));
+        Assert.Contains(new KeyValuePair<string, string>("Also Used By", "Ranger"), info);
+    }
+
     // An item `get` won't take off the floor says so; a deed, which it takes, doesn't
     // (2026-12-04 audit; GAME_MECHANICS "`get` failure responses").
     [Fact]

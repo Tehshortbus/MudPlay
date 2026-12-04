@@ -50,7 +50,9 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
     private bool _resortPending;
 
     [ObservableProperty] private BossRowViewModel? _selectedRow;
-    [ObservableProperty] private bool _isParadigmRealm;
+    // Whose respawn windows the early columns show: Stock's one, Paradigm's three,
+    // Anomaly's one (each boss's own 70% or 50%).
+    [ObservableProperty] private BossTimerRules _timerRules;
     [ObservableProperty] private bool _hasBosses;
     [ObservableProperty] private string _activeSummary = string.Empty;
     [ObservableProperty] private string _filterText = string.Empty;
@@ -208,7 +210,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
     {
         _suppress = true;
         RealmType realm = _gameData.ActiveRealm;
-        IsParadigmRealm = realm == RealmType.ParaMud;
+        TimerRules = BossTimerMath.RulesFor(_gameData);
         _allRows.Clear();
         foreach (BossDef def in _bosses.ResolveForRealm(realm)
                      .Where(b => b.ShowInTable)
@@ -221,7 +223,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
             // item; otherwise the row hides the checkbox (shows a "cannot resolve" tip).
             bool canGrabAll = BossGrabClassifier.Classify(_gameData, def) != Game.Inventory.BossGrabKind.None;
             (int hitMagic, int spellLevel) = _reach?.Invoke(def) ?? default;
-            _allRows.Add(new BossRowViewModel(def, realm, hrs, _timers, OnRowEdited, OnMarkRequested, canGrabAll)
+            _allRows.Add(new BossRowViewModel(def, TimerRules, hrs, _timers, OnRowEdited, OnMarkRequested, canGrabAll)
             {
                 HitMagicNeeded = hitMagic,
                 SpellLevelNeeded = spellLevel,

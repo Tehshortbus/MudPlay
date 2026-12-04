@@ -1,5 +1,11 @@
 # Version history
 
+## 3.219.0
+
+- Anomaly's game data is recognized by the textblock directives only its engine runs
+- Bosses tab on Anomaly: one Early column counting down to each boss's 70% or 50% point, also used by @timer, events and sounds
+- An item's Game Data page shows its race restriction on Anomaly
+
 ## 3.218.8
 
 - Daily and weekly tasks list under Daily and Weekly chips in Quest Status, with cards and a detail pane like quests

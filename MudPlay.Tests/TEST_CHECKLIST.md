@@ -489,8 +489,8 @@ How to keep it current:
 
 ### BossTimerTests.cs
 - Covers: Game/Map/BossTimerMath, Services/BossTimerStore, Game/Remote/BossTimerQueryHandler, ViewModels BossTimerSyncViewModel/BossRowViewModel/MarkTimer/ManageBosses dialogs, BossCatalog regen
-- Checks: window math per realm; mark/reset/persist across clients; kill detection (name, roster fallback, dark-den exp, a boss followed off its rooms, a room its own record spawns it in); @timer reply format and broadcast budget; the merge window end to end; cleanup bosses; summoned-loot drops.
-- Why: reports paradigm-20260928-163621, paradigm-20261028-182509 and others; user 2026-10-07 and 2026-10-17 rulings.
+- Checks: window math per realm, Anomaly's one early point by the boss's timer (70% of a 1-hour timer, 50% of a 4-hour one, the Early column); the store reading Anomaly's rules off game data whose TBInfo uses one of Anomaly's own directives (GameDataCache.ActiveSetIsAnomaly), and Paradigm's off data that doesn't; mark/reset/persist across clients; kill detection (name, roster fallback, dark-den exp, a boss followed off its rooms, a room its own record spawns it in); @timer reply format and broadcast budget; the merge window end to end; cleanup bosses; summoned-loot drops.
+- Why: reports paradigm-20260928-163621, paradigm-20261028-182509 and others; user 2026-10-07 and 2026-10-17 rulings; Anomaly's boss window (the realm's own help, user 2026-12-04).
 
 ### BoundedRun.cs
 - Test infrastructure.
@@ -1973,8 +1973,8 @@ How to keep it current:
 
 ### ItemMdbViewBuilderTests.cs
 - Covers: ViewModels/GameData/Edit/ItemMdbViewBuilder
-- Checks: flag abilities show "Yes"; shops with several rooms; casts, teleports and summons from TBInfo; leaving out blacklisted rooms; exit and action uses; a Pick Up: No row for an item `get` refuses, none for a deed.
-- Why: paradigm-20260818-080337; the 2026-12-04 audit (Gettable was read nowhere).
+- Checks: flag abilities show "Yes"; shops with several rooms; casts, teleports and summons from TBInfo; leaving out blacklisted rooms; exit and action uses; a Pick Up: No row for an item `get` refuses, none for a deed; an Only For Race row on Anomaly's data (told by its TBInfo), none on Paradigm's.
+- Why: paradigm-20260818-080337; the 2026-12-04 audit (Gettable was read nowhere); RaceRest is Anomaly's rule only (user, 2026-12-04).
 
 ### ItemNameStoreTests.cs
 - Covers: Services/ItemNameStore, Game/Inventory/ItemPickup

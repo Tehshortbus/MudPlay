@@ -29,7 +29,7 @@ public sealed partial class BossRowViewModel : ObservableObject
     // other field (rooms, override, Notes, ShowInTable, flags) is carried through
     // unchanged so a StopBefore toggle can't clobber a Manage-dialog edit.
     private readonly BossDef _def;
-    private RealmType _realm;
+    private BossTimerRules _rules;
     private int? _respawnHours;
     private bool _suppress;
 
@@ -99,7 +99,7 @@ public sealed partial class BossRowViewModel : ObservableObject
     public BossRespawnType RespawnType { get; }
 
     public BossRowViewModel(
-        BossDef def, RealmType realm, int? respawnHours, BossTimerStore timers,
+        BossDef def, BossTimerRules rules, int? respawnHours, BossTimerStore timers,
         Action onEdit, Action<BossRowViewModel> onMarkRequested, bool canGrabAll = true)
     {
         ArgumentNullException.ThrowIfNull(def);
@@ -123,15 +123,15 @@ public sealed partial class BossRowViewModel : ObservableObject
         StopBefore = def.StopBefore;
         GrabAll = def.GrabAll;
         RespawnType = def.RespawnType;
-        RefreshDisplay(realm, respawnHours);
+        RefreshDisplay(rules, respawnHours);
         _suppress = false;
     }
 
     // Recompute the static respawn column for the realm + game-data timer, then the
     // live columns.
-    public void RefreshDisplay(RealmType realm, int? respawnHours)
+    public void RefreshDisplay(BossTimerRules rules, int? respawnHours)
     {
-        _realm = realm;
+        _rules = rules;
         _respawnHours = respawnHours;
         IsCleanup = RespawnType == BossRespawnType.Cleanup;
         if (IsCleanup) { RespawnDisplay = "Cleanup"; RespawnSortKey = int.MaxValue; }
@@ -177,7 +177,7 @@ public sealed partial class BossRowViewModel : ObservableObject
         StatusDisplay = $"{BossTimerMath.FormatDuration(TimeSpan.FromSeconds(fullRem))} ({pct}%)";
         FullSortKey = (long)fullRem;
 
-        IReadOnlyList<double> fracs = BossTimerMath.EarlyFractionsInDisplayOrder(_realm);
+        IReadOnlyList<double> fracs = BossTimerMath.EarlyFractionsInDisplayOrder(_rules, full);
         (Early1Display, Early1SortKey) = Window(fracs, 0, elapsed, fullSecs);
         (Early2Display, Early2SortKey) = Window(fracs, 1, elapsed, fullSecs);
         (Early3Display, Early3SortKey) = Window(fracs, 2, elapsed, fullSecs);

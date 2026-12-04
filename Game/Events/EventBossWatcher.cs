@@ -107,17 +107,20 @@ public sealed class EventBossWatcher
         DateTimeOffset? moment = which switch
         {
             EventBossMoment.CleanupReset => def.RespawnType == BossRespawnType.Cleanup ? _timers.NextCleanupFor(def.Name) : null,
-            EventBossMoment.EarlyWindow => TimedMoment(def, killed, fraction ?? BossTimerMath.SpawnFractions(_realm())[0]),
+            EventBossMoment.EarlyWindow => TimedMoment(def, killed, fraction),
             EventBossMoment.Guaranteed => TimedMoment(def, killed, 1.0),
             _ => null,
         };
         return moment - TimeSpan.FromMinutes(Math.Max(0, leadMinutes ?? 0));
     }
 
-    private DateTimeOffset? TimedMoment(BossDef def, DateTimeOffset killed, double fraction)
+    // A null fraction is the boss's first early point, which on Anomaly depends on its
+    // own timer.
+    private DateTimeOffset? TimedMoment(BossDef def, DateTimeOffset killed, double? fraction)
         => def.RespawnType != BossRespawnType.Cleanup
            && BossCatalog.EffectiveRegenHours(_gameData, def) is { } hours && hours > 0
-            ? killed + TimeSpan.FromHours(hours * fraction)
+            ? killed + TimeSpan.FromHours(hours * (fraction
+                ?? BossTimerMath.SpawnFractions(BossTimerMath.RulesFor(_realm(), _gameData.ActiveSetIsAnomaly), hours)[0]))
             : null;
 
     private IEnumerable<ScheduledEvent> BossEvents()

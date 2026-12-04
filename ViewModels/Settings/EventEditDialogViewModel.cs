@@ -55,7 +55,7 @@ public sealed partial class EventEditDialogViewModel : ObservableObject, IDialog
         RoomSearchService? search = null,
         IReadOnlyList<string>? bossNames = null,
         IReadOnlyList<string>? eventNames = null,
-        IReadOnlyList<(string Label, double Fraction)>? bossWindows = null,
+        IReadOnlyList<(string Label, double? Fraction)>? bossWindows = null,
         // The character's stash rooms and the active set's banks, labelled, for the
         // stash-transfer action.
         IReadOnlyList<(string Label, RoomRef Room)>? stashRooms = null,
@@ -119,7 +119,7 @@ public sealed partial class EventEditDialogViewModel : ObservableObject, IDialog
         BossName = existing.BossName;
         // One option per Bosses-tab column (its early windows, then the full timer),
         // then the kill and a cleanup reset.
-        foreach ((string label, double fraction) in bossWindows ?? new[] { ("87.5%", 0.875) })
+        foreach ((string label, double? fraction) in bossWindows ?? new (string, double?)[] { ("87.5%", 0.875) })
             _bossMoments.Add(($"{label} column hits 0", EventBossMoment.EarlyWindow, fraction));
         _bossMoments.Add(("Guaranteed (full) hits 0", EventBossMoment.Guaranteed, null));
         _bossMoments.Add(("Is killed", EventBossMoment.Killed, null));
