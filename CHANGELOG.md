@@ -1,5 +1,17 @@
 # Version history
 
+## 3.216.0
+
+- Auto-run: a quest's card runs that quest start to finish on Stock, Paradigm and Anomaly, ticking its steps as they're done
+- Each step is checked with the server's flag (`abil`, or `sys god abil` on Stock), or on Stock without sysop powers by the guide and the quest's own replies
+- Items come from the quest itself, the walk's own fetches, or a farm on the item's loop or with Auto-Lair
+- Kill-count quests farm a loop through the 30 nearest rooms their monsters turn up in
+- Their checklist line says so, and clicking it lights those rooms on the map
+- Quest flag reads (login sync, `@quest`, a run) wait their turn instead of spoiling each other
+- Opening the Navigation window no longer adds redraw handlers that pile up for the session
+- Start asks before a run attacks a good monster, and puts evil warnings back when it ends
+- A walking route is offered as a card beside a teleport route whenever the teleport saves a room
+
 ## 3.215.2
 
 - Hidden monster misses on you also hide the swings a monster takes as you walk in, before the fight starts

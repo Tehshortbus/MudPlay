@@ -648,13 +648,18 @@ public static class RemoteActionPathExpander
     }
 
     // True when steps ends at destination — its last crossing (MoveStep) targets
-    // it. A remote-action detour that couldn't be routed truncates the expansion
-    // short, so this returns false and the caller can fail the walk cleanly at
+    // it, or the walk is a sys goto whose landing is the destination itself, with no
+    // step after the jump. A remote-action detour that couldn't be routed truncates the
+    // expansion short, so this returns false and the caller can fail the walk cleanly at
     // plan time instead of stranding on a partial path.
     public static bool ReachesDestination(IReadOnlyList<WalkStep> steps, RoomKey destination)
     {
         for (int i = steps.Count - 1; i >= 0; i--)
-            if (steps[i] is MoveStep ms) return ms.ExpectedTarget.Equals(destination);
+            switch (steps[i])
+            {
+                case MoveStep ms: return ms.ExpectedTarget.Equals(destination);
+                case SysGotoStep jump: return jump.LandingRoom.Equals(destination);
+            }
         return false;
     }
 }

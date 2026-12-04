@@ -15,6 +15,7 @@ public enum QuestStepLinkKind
     Gets,   // "(get …)": what the step hands over
     From,   // "(from …)": the chest an item comes out of
     Alignment, // "(alignment …)": the evil points the step admits
+    KillLoop, // "(loops the 30 nearest of N rooms …)": a chip that shows those rooms on the map
 }
 
 // One part of a quest step row: prose, a room to walk to, a command to type, or an
@@ -26,7 +27,7 @@ public sealed partial class QuestStepSegmentViewModel : ObservableObject
     // What the part shows: the prose, the room's name, the command, or the items.
     public string Text { get; }
 
-    // Non-null for a part that does something when clicked (Walk, Send).
+    // Non-null for a part that does something when clicked (Walk, Send, KillLoop).
     public IRelayCommand? Command { get; }
 
     public QuestStepLinkKind Kind { get; }
@@ -50,6 +51,7 @@ public sealed partial class QuestStepSegmentViewModel : ObservableObject
     public bool IsNeeds => Kind == QuestStepLinkKind.Needs;
     public bool IsGets => Kind == QuestStepLinkKind.Gets;
     public bool IsAlignment => Kind == QuestStepLinkKind.Alignment;
+    public bool IsKillLoop => Kind == QuestStepLinkKind.KillLoop;
     public bool IsItem => Kind is QuestStepLinkKind.Needs or QuestStepLinkKind.Gets or QuestStepLinkKind.From;
     public bool IsItemLink => IsItem && Command is not null;
     public bool IsItemPlain => IsItem && Command is null;

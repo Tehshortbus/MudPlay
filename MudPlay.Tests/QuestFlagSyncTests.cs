@@ -1,15 +1,83 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
+using MudPlay.Game;
 using MudPlay.Game.Quests;
+using MudPlay.Models.Profile;
+using MudPlay.Services;
 using Xunit;
 
 namespace MudPlay.Tests;
 
-// The pure pieces of the quest-flag completion sync: the two realm reply parsers and the
-// one-way "which quests are newly complete" decision. The wire read + profile write aren't
-// unit-tested (they need a live connection + profile), but everything they hinge on is.
+// The quest-flag completion sync: the two realm reply parsers, the one-way "which quests
+// are newly complete" decision, and the sync's own read off the server feed onto the
+// character's quest log.
 public sealed class QuestFlagSyncTests
 {
+    // The sync's own read (`@quest update`, as the login sync reads) marks from each
+    // reply's granted row: a quest whose grant has reached its complete value is marked,
+    // and one that only gear and a spell carry past it is not.
+    [Fact]
+    public async Task UpdateNow_MarksFromTheGrantedRows_NotFromWhatGearOrSpellsAdd()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-flagsync-" + Path.GetRandomFileName());
+        string dir = Path.Combine(root, "sync-set");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "TBInfo.json"), JsonSerializer.Serialize(new[]
+            {
+                new Dictionary<string, object> { ["Action"] = "giveability 500 3" },
+                new Dictionary<string, object> { ["Action"] = "giveability 501 2" },
+            }));
+            GameDataCache cache = new(root);
+            cache.SwitchSet("sync-set");
+            ProfileService profile = TestProfiles.Loaded();
+            var feed = new ServerFeed();
+            using QuestFlagProbe probe = new(command =>
+            {
+                if (command == "abil 500")
+                    feed.Rows([
+                        "granted: Quest500(500)         0003",
+                        "worn:    Quest500(500)         0000",
+                        "spells:  Quest500(500)         0000",
+                    ]);
+                else if (command == "abil 501")
+                    feed.Rows([
+                        "granted: Quest501(501)         0001",
+                        "worn:    Quest501(501)         0007",
+                        "spells:  Quest501(501)         0009",
+                    ]);
+            })
+            { PerFlagPace = TimeSpan.Zero, SettleWindow = TimeSpan.Zero };
+            probe.AttachLineExtractor(feed.Lines);
+            QuestFlagSyncManager sync = new(
+                cache, profile, new QuestStore(), probe,
+                realm: () => RealmType.ParaMud, hasSysopPowers: () => false, characterName: () => "Masta",
+                classId: () => null, enabled: () => false, isInRealm: () => true, reannounce: () => { },
+                availableQuests: () => new[] { new QuestAvailabilityInfo(500, 0, "five hundred"), new QuestAvailabilityInfo(501, 0, "five oh one") });
+
+            QuestFlagSyncManager.UpdateResult result = await sync.UpdateNowAsync();
+
+            Assert.Equal(QuestFlagSyncManager.UpdateOutcome.Done, result.Outcome);
+            Assert.Equal(new QuestFlagCompletion.QuestKey(500, 0), Assert.Single(result.Marked));
+            List<QuestProgress> log = profile.Current!.QuestLog!.ToList();
+            QuestProgress done = log.Single(q => q.Flag == 500);
+            Assert.True(done.Complete);
+            Assert.Equal(3, done.FlagValue);
+            QuestProgress open = log.Single(q => q.Flag == 501);
+            Assert.False(open.Complete);
+            Assert.Equal(1, open.FlagValue);
+            Assert.Equal(1, profile.Current.QuestFlagReads![501].Value);
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); }
+            catch (IOException) { /* best-effort cleanup of a temp folder */ }
+        }
+    }
+
     // ----- QuestFlagProbe.ParseStockBulk -----
 
     [Fact]
@@ -33,6 +101,148 @@ public sealed class QuestFlagSyncTests
     public void ParseStockBulk_IgnoresNonDumpLines(string line)
         => Assert.Empty(QuestFlagProbe.ParseStockBulk(line));
 
+    [Fact]
+    public async Task AnomalySourceRows_AutomaticProbeKeepsGrantedValuesFromTheServerFeed()
+    {
+        // Anomaly realm source-row shape; values are controlled regression inputs, not a live capture.
+        var feed = new ServerFeed();
+        using QuestFlagProbe probe = new(command =>
+        {
+            switch (command)
+            {
+                case "abil 32":
+                    feed.Rows([
+                        "granted: Smash(32)             0001",
+                        "worn:    Smash(32)             0007",
+                        "spells:  Smash(32)             0009",
+                    ]);
+                    break;
+                case "abil 57":
+                    feed.Rows([
+                        "granted: SeeHidden(57)         0003",
+                        "worn:    SeeHidden(57)         0000",
+                        "spells:  SeeHidden(57)         0000",
+                    ]);
+                    break;
+                case "abil 186":
+                    feed.Rows([
+                        "granted: PerfectStealth(186)   0000",
+                        "worn:    PerfectStealth(186)   0015",
+                        "spells:  PerfectStealth(186)   0006",
+                    ]);
+                    break;
+                case "abil 187":
+                    feed.Line("granted: Meditate(187)        0005");
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unexpected query: {command}");
+            }
+        });
+        probe.AttachLineExtractor(feed.Lines);
+        probe.PerFlagPace = TimeSpan.Zero;
+        probe.SettleWindow = TimeSpan.Zero;
+
+        IReadOnlyDictionary<int, int> values =
+            await probe.ReadParadigmAsync(new[] { 32, 57, 186, 187 });
+
+        Assert.Equal(1, values[32]);
+        Assert.Equal(3, values[57]);
+        Assert.Equal(0, values[186]);
+        Assert.Equal(5, values[187]);
+        Assert.Equal(4, values.Count);
+
+        IReadOnlyList<QuestFlagCompletion.QuestKey> completed =
+            QuestFlagCompletion.ResolveNewlyComplete(
+                new[] { T(32, 0, 1), T(57, 0, 4), T(186, 0, 1), T(187, 0, 5) },
+                values,
+                new HashSet<QuestFlagCompletion.QuestKey>());
+        Assert.Equal(new[] { 32, 187 }, completed.Select(quest => quest.Flag).OrderBy(flag => flag));
+    }
+
+    [Fact]
+    public async Task AnomalySourceRows_AutomaticProbeDoesNotInventAValueWhenNoGrantedRowArrives()
+    {
+        // Anomaly realm source-row shape; a missing grant must stay missing.
+        var feed = new ServerFeed();
+        using QuestFlagProbe probe = new(_ => feed.Rows([
+            "worn:    Smash(32)             0007",
+            "spells:  Smash(32)             0009",
+        ]));
+        probe.AttachLineExtractor(feed.Lines);
+        probe.PerFlagPace = TimeSpan.Zero;
+        probe.SettleWindow = TimeSpan.Zero;
+
+        IReadOnlyDictionary<int, int> values = await probe.ReadParadigmAsync(new[] { 32 });
+
+        Assert.Empty(values);
+    }
+
+    // Two reads at once (a quest run's and the login sync's, or `@quest`'s): the second
+    // waits for the first, so neither clears the other's replies nor cuts its gathering short.
+    [Fact]
+    public async Task TwoReadsAtOnce_EachGetsItsOwnReplies()
+    {
+        var feed = new ServerFeed();
+        using QuestFlagProbe probe = new(command => feed.Line(command == "abil 32"
+            ? "granted: Smash(32)             0001"
+            : "granted: SeeHidden(57)         0003"));
+        probe.AttachLineExtractor(feed.Lines);
+        probe.PerFlagPace = TimeSpan.Zero;
+        probe.SettleWindow = TimeSpan.FromMilliseconds(50);
+
+        Task<IReadOnlyDictionary<int, int>> first = probe.ReadParadigmAsync(new[] { 32 });
+        Task<IReadOnlyDictionary<int, int>> second = probe.ReadParadigmAsync(new[] { 57 });
+
+        Assert.Equal(new Dictionary<int, int> { [32] = 1 }, await first);
+        Assert.Equal(new Dictionary<int, int> { [57] = 3 }, await second);
+    }
+
+    [Fact]
+    public async Task AnomalyAbilityListing_DuringProbeCollectUsesOnlyCharacterOwnedSections()
+    {
+        // Anomaly realm bare-abil listing arriving during the per-flag collection window.
+        var feed = new ServerFeed();
+        using QuestFlagProbe probe = new(_ => feed.Rows([
+            "Class",
+            "Smash(32)                  1",
+            "Worn Items",
+            "Smash(32)                  7",
+            "SeeHidden(57)              1",
+            "Spell effects",
+            "Smash(32)                  9",
+            "GrantedAbilities",
+            "GoodQuest(126)             8",
+        ]));
+        probe.AttachLineExtractor(feed.Lines);
+        probe.PerFlagPace = TimeSpan.Zero;
+        probe.SettleWindow = TimeSpan.Zero;
+
+        IReadOnlyDictionary<int, int> values = await probe.ReadParadigmAsync(new[] { 32 });
+
+        Assert.Equal(1, values[32]);
+        Assert.Equal(8, values[126]);
+        Assert.DoesNotContain(57, values.Keys);
+        Assert.Equal(2, values.Count);
+    }
+
+    [Fact]
+    public async Task StockProbeKeepsBulkAbilityDumpValuesFromTheServerFeed()
+    {
+        // Stock realm: the existing real bulk-dump fixture, driven through the line feed.
+        const string dump = "User abilities: 126(17) 2(1) 129(3) 69(6) 125(3) 133(9) 187(1) 82(0)";
+        var feed = new ServerFeed();
+        using QuestFlagProbe probe = new(_ => feed.Line(dump));
+        probe.AttachLineExtractor(feed.Lines);
+        probe.SettleWindow = TimeSpan.Zero;
+
+        IReadOnlyDictionary<int, int> values = await probe.ReadStockAsync("Masta");
+
+        Assert.Equal(8, values.Count);
+        Assert.Equal(17, values[126]);
+        Assert.Equal(1, values[2]);
+        Assert.Equal(0, values[82]);
+    }
+
     // ----- QuestFlagProbe.TryParseParadigmLine -----
 
     [Theory]
@@ -51,6 +261,10 @@ public sealed class QuestFlagSyncTests
     [InlineData("")]
     [InlineData("[HP=324/MA=57]:abil 126")]        // the echoed command, not a reply
     [InlineData("You have removed griffon shield.")]
+    [InlineData("worn:    GoodQuest(126)             0007")]
+    [InlineData("spells:  GoodQuest(126)             0009")]
+    [InlineData("other:   GoodQuest(126)             0009")]
+    [InlineData(": GoodQuest(126)             8")]
     public void TryParseParadigmLine_RejectsNonReplies(string line)
         => Assert.False(QuestFlagProbe.TryParseParadigmLine(line, out _, out _));
 

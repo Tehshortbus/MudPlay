@@ -34,15 +34,16 @@ internal static partial class QuestDeathSpells
     {
         ArgumentNullException.ThrowIfNull(step);
         List<int> targets = new();
-        if (!string.IsNullOrWhiteSpace(step.Command) || string.IsNullOrWhiteSpace(step.Location)) return targets;
+        string calledFrom = QuestCalledFrom.Intact(step.Location);
+        if (!string.IsNullOrWhiteSpace(step.Command) || calledFrom.Length == 0) return targets;
         IReadOnlyDictionary<int, IReadOnlyList<int>> deaths = For(cache);
-        foreach (Match m in SpellRef().Matches(step.Location))
+        foreach (Match m in SpellRef().Matches(calledFrom))
             if (int.TryParse(m.Groups[1].Value, out int spell) && deaths.TryGetValue(spell, out IReadOnlyList<int>? monsters))
                 foreach (int id in monsters)
                     if (!targets.Contains(id)) targets.Add(id);
-        foreach (Match m in MonsterRef().Matches(step.Location))
+        foreach (Match m in MonsterRef().Matches(calledFrom))
             if (int.TryParse(m.Groups[1].Value, out int monster) && !targets.Contains(monster)
-                && RunsOnDeath(cache, monster, step.Block, step.Location))
+                && RunsOnDeath(cache, monster, step.Block, calledFrom))
                 targets.Add(monster);
         return targets;
     }
@@ -107,7 +108,7 @@ internal static partial class QuestDeathSpells
     private static IReadOnlyDictionary<int, IReadOnlyList<int>> Publish(Dictionary<int, List<int>> bySpell)
         => bySpell.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>)kv.Value);
 
-    private static int? Int(GameRow row, string property)
+    internal static int? Int(GameRow row, string property)
         => row.TryGetProperty(property, out GameValue el)
            && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out int value)
             ? value : null;

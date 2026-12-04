@@ -17,9 +17,11 @@ namespace MudPlay.Game.Quests;
 // becomes one QuestStep, ordered by the chain's give-step — the quest's own progress
 // counter. The crawl surfaces the player command, the location, and the items the
 // step checks / takes / gives; identical steps (the same chain echoed from multiple
-// rooms) collapse to one entry. A chain that checks the flag and hands an item over
-// without changing the flag is a gather step (QuestStep.Gathers), drafted ahead of
-// the step that takes the item.
+// rooms) collapse to one entry. Each step keeps the script line it was built from
+// (QuestStep.Script), so lines that differ only in a class, race or flag guard stay
+// apart. A chain that checks the flag and hands an item over without changing the
+// flag is a gather step (QuestStep.Gathers), drafted ahead of the step that takes
+// the item.
 public static class QuestStepGraph
 {
     // Build the ordered step draft for flag in the active set. Empty when no set is
@@ -75,19 +77,21 @@ public static class QuestStepGraph
             int number = block.TryGetProperty("Number", out GameValue numEl)
                 && numEl.ValueKind == JsonValueKind.Number && numEl.TryGetInt32(out int n) ? n : 0;
 
-            foreach (string raw in action.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            string[] lines = action.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            for (int at = 0; at < lines.Length; at++)
             {
+                string raw = lines[at];
                 if (!raw.Contains(flagDigits, StringComparison.Ordinal)) continue;
                 QuestStep? step = byAbilityValue ? BuildValueStep(raw, flag, location) : BuildStep(raw, flag, location);
                 if (step is null)
                 {
                     // The value axis already takes every line that gates on the flag.
                     if (!byAbilityValue && BuildGatherStep(raw, flag, location) is { } gather)
-                        gathers.Add(ResolveAsk(WithAlignment(gather with { Block = number }, raw, readsGoodability), number, cache, tbinfo));
+                        gathers.Add(ResolveAsk(WithAlignment(gather with { Block = number, Line = at }, raw, readsGoodability), number, cache, tbinfo));
                     continue;
                 }
-                step = ResolveAsk(WithAlignment(step with { Block = number }, raw, readsGoodability), number, cache, tbinfo);
-                if (seen.Add(CanonicalKey(step))) steps.Add(step);
+                step = ResolveAsk(WithAlignment(step with { Block = number, Line = at }, raw, readsGoodability), number, cache, tbinfo);
+                if (seen.Add(CanonicalKey(step, cache))) steps.Add(step);
             }
         }
 
@@ -103,7 +107,7 @@ public static class QuestStepGraph
                 .FirstOrDefault();
             if (consumer is null) continue;
             QuestStep placed = gather with { Order = consumer.Order };
-            if (seen.Add(CanonicalKey(placed))) steps.Add(placed);
+            if (seen.Add(CanonicalKey(placed, cache))) steps.Add(placed);
         }
 
         return steps
@@ -114,8 +118,10 @@ public static class QuestStepGraph
             .ToArray();
     }
 
-    // Parse one chain into a step when its terminal (last) giveability advances
-    // `flag`; else null. The give-step of that grant orders the step.
+    // Parse one chain into a step when a giveability of it sets `flag`; else null. The
+    // give-step of its last grant of that flag orders the step. A chain may set another
+    // flag after it (Anomaly's second alignment hand-in ends `giveability 128 4:giveability
+    // 251 1`, the weapon voucher, for seven of the classes): it is a step of each.
     private static QuestStep? BuildStep(string raw, int flag, string? location)
     {
         string[] segments = raw.Split(':');
@@ -136,9 +142,7 @@ public static class QuestStepGraph
             switch (p[0].ToLowerInvariant())
             {
                 case "giveability" when p.Length >= 3
-                    && int.TryParse(p[1], out int gf) && int.TryParse(p[2], out int gs):
-                    // Last grant wins: the chain belongs to the flag it terminally
-                    // advances, matching the crawler's identity rule.
+                    && int.TryParse(p[1], out int gf) && int.TryParse(p[2], out int gs) && gf == flag:
                     terminalFlag = gf; terminalStep = gs;
                     break;
                 case "class" when p.Length >= 2 && int.TryParse(p[1], out int cls):
@@ -159,7 +163,7 @@ public static class QuestStepGraph
         if (terminalFlag != flag) return null;
 
         return new QuestStep(terminalStep, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems,
-            ClassId: classId);
+            ClassId: classId, Script: raw.Trim());
     }
 
     // Value-axis variant: a chain is a step when it touches `flag` via any give/add/
@@ -207,7 +211,7 @@ public static class QuestStepGraph
 
         int value = QuestCrawler.AbilityValueOf(raw, flag);
         return new QuestStep(value <= 0 ? 1 : value, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems,
-            ClassId: classId);
+            ClassId: classId, Script: raw.Trim());
     }
 
     // A line that hands over an item for the quest, leaving the flag alone: it checks
@@ -264,7 +268,8 @@ public static class QuestStepGraph
         }
 
         if (grantedItems.Count == 0 || (floor ?? ceiling ?? (without ? 0 : null)) is not int gate) return null;
-        return new QuestStep(gate, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems, Gathers: true);
+        return new QuestStep(gate, ReadCommand(segments), location, requiredItems, turnInItems, grantedItems,
+            Gathers: true, Script: raw.Trim());
     }
 
     // The evil points the line's alignment guards admit: `evilaligned N` passes at N or
@@ -291,12 +296,17 @@ public static class QuestStepGraph
     // guard/effect directive — otherwise the chain is reached by dialogue branch. A
     // leading number is a line of a `random` roll table (the roll runs the first line
     // whose number is above it), so it isn't typed either.
+    //
+    // `summon` is both: the directive names a monster by number, so `summon avatar` and
+    // `summon zanthus` are room commands of that wording.
     internal static string? ReadCommand(string[] segments)
     {
         string first = segments[0].Trim();
         if (first.Length == 0) return null;
         if (int.TryParse(first, out _)) return null;
-        string kw = first.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToLowerInvariant() ?? "";
+        string[] words = first.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string kw = words.FirstOrDefault()?.ToLowerInvariant() ?? "";
+        if (kw == "summon" && words.Length >= 2 && !int.TryParse(words[1], out _)) return first;
         return DirectiveKeywords.Contains(kw) ? null : first;
     }
 
@@ -325,12 +335,14 @@ public static class QuestStepGraph
         var hit = ResolveAskSource(block, parent, tbinfo);
         if (hit is null) return step;
 
-        (int monster, string keyword) = hit.Value;
+        (int monster, IReadOnlyList<string> keywords) = hit.Value;
         string npc = cache.FindNameByNumber("Monsters", monster)
             ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"monster #{monster}");
+        string Ask(string keyword) => $"ask {npc.ToLowerInvariant()} {keyword}";
         return step with
         {
-            Command = $"ask {npc.ToLowerInvariant()} {keyword}",
+            Command = Ask(keywords[0]),
+            OtherCommands = keywords.Count > 1 ? keywords.Skip(1).Select(Ask).ToArray() : null,
             Location = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Monster #{monster}"),
             StraightAskFrom = ParseTextblockRef(ReadStringProp(tbinfo.FindByNumber(parent), "Called From")) is null
                 ? step.Location : null,
@@ -338,13 +350,14 @@ public static class QuestStepGraph
     }
 
     // Walk a step's Called-From textblock chain up to the NPC that dispatches into it,
-    // returning that NPC's monster number and the ask-keyword whose branch reaches the
-    // step. Null when the chain doesn't root at an askable NPC keyword — an auto-shown
+    // returning that NPC's monster number and the ask-keywords whose branch reaches the
+    // step (the first is the one a draft shows; an NPC often answers several words the
+    // same). Null when the chain doesn't root at an askable NPC keyword — an auto-shown
     // greeting textblock, a spell/room root, or an unresolvable ref.
     //
     // A block is looked up by its textblock number in the table's own index (first
     // row wins — a number is unique in practice), which every quest's draft shares.
-    private static (int Monster, string Keyword)? ResolveAskSource(int stepBlock, int parent, GameTable tbinfo)
+    private static (int Monster, IReadOnlyList<string> Keywords)? ResolveAskSource(int stepBlock, int parent, GameTable tbinfo)
     {
         int? cur = parent;
         int child = stepBlock;
@@ -358,9 +371,9 @@ public static class QuestStepGraph
             if (ParseMonsterRef(calledFrom) is int monster)
             {
                 if (child <= 0) return null;
-                string? kw = FindDispatchKeywords(ReadStringProp(block, "Action"), child).FirstOrDefault();
-                if (kw is null || IsAutoShownKeyword(kw)) return null;
-                return (monster, kw);
+                List<string> keywords = FindDispatchKeywords(ReadStringProp(block, "Action"), child);
+                if (keywords.Count == 0 || IsAutoShownKeyword(keywords[0])) return null;
+                return (monster, keywords.Where(kw => !IsAutoShownKeyword(kw)).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
             }
 
             int? parentTb = ParseTextblockRef(calledFrom);
@@ -435,14 +448,22 @@ public static class QuestStepGraph
     internal static bool IsAutoShownKeyword(string keyword) => GreetingKeywords.Contains(keyword);
 
     // Stable structural fingerprint so the same step echoed from many rooms folds
-    // to one entry (record equality is reference-based for the list fields).
-    private static string CanonicalKey(QuestStep s)
+    // to one entry (record equality is reference-based for the list fields). Two lines
+    // that read alike but differ in their script (a class, race or flag guard) are two steps.
+    private static string CanonicalKey(QuestStep s, GameDataCache cache) => ReadKey(s, cache) + "|" + s.Script;
+
+    // The same without the script: all a drafted line shows of a step, so the checklist
+    // folds steps that differ only in it (QuestItemGathering.Draft). The monsters whose
+    // death runs it are part of what it shows: a monster's greeting and its death script
+    // can carry the same line off the same `Monster #N`, and only the second is a kill.
+    internal static string ReadKey(QuestStep s, GameDataCache cache)
     {
         var sb = new StringBuilder();
         sb.Append(s.Order).Append('|').Append(s.Gathers).Append('|').Append(s.Command).Append('|').Append(s.Location).Append('|');
         sb.AppendJoin(',', s.RequiredItems).Append('|');
         sb.AppendJoin(',', s.TurnInItems).Append('|');
-        sb.AppendJoin(',', s.GrantedItems);
+        sb.AppendJoin(',', s.GrantedItems).Append('|');
+        sb.AppendJoin(',', QuestDeathSpells.KilledAt(cache, s));
         return sb.ToString();
     }
 

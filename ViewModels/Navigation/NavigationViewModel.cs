@@ -3712,14 +3712,23 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // jump. Earlier flashes stay lit until their own windows elapse; only the newest
     // reply re-centres the view. Driven by AppServices.HighlightWhereRoom while this
     // window is live, so a reply that lands with the map closed is ignored.
-    public void ShowWhereHighlight(RoomKey target)
+    public void ShowWhereHighlight(RoomKey target) => ShowHighlight(new[] { target }, WhereHighlightDuration);
+
+    // Several rooms flashed at once for duration, as one @where flash each: the map is
+    // re-rooted at the first (the caller's nearest), and MapControl then centres on the
+    // flashed room that shows the most of the others (user, 2026-12-03). A kill loop's
+    // rooms from the Quest Status checklist come this way.
+    public void ShowHighlight(IReadOnlyList<RoomKey> rooms, TimeSpan duration)
     {
+        ArgumentNullException.ThrowIfNull(rooms);
         // A room the active graph doesn't hold can't be centred or drawn — ignore it
         // rather than leave a highlight on a square that never renders.
-        if (_services.RoomGraph.GetRoom(target) is null) return;
-        _whereHighlightUntil[target] = DateTime.UtcNow + WhereHighlightDuration;
+        List<RoomKey> shown = rooms.Where(r => _services.RoomGraph.GetRoom(r) is not null).ToList();
+        if (shown.Count == 0) return;
+        DateTime until = DateTime.UtcNow + duration;
+        foreach (RoomKey room in shown) _whereHighlightUntil[room] = until;
         RebuildWhereTargets();
-        OnFloorChangeRequested(target);
+        OnFloorChangeRequested(shown[0]);
         _whereHighlightPump ??= CreateWhereHighlightPump();
         if (!_whereHighlightPump.IsEnabled) _whereHighlightPump.Start();
     }

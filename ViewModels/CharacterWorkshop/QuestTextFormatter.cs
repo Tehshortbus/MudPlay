@@ -102,14 +102,18 @@ internal static partial class QuestTextFormatter
     // Room links named on one kill line for a monster that spawns in many rooms.
     private const int MaxDropperRooms = 3;
 
+    // Room links a kill line names for monsters in no more rooms than a kill loop holds (a
+    // boss stands in a dozen rooms at most); more than that is a kill loop (KillLoopToken).
+    private const int MaxKillRooms = 12;
+
     // One followable step drafted in the hand-written guide's own shape:
     //   (map/room) (items required) `command` (get items)
     // The Called-From location's rooms become clickable (map/room) links (all of
     // them, for a multi-room list); a player command is backtick-wrapped as the
-    // literal to type; a command-less step whose script a monster's death runs is
-    // narrated "kill <monster> (get <drop>)" and a bare item grant "obtain <item>",
-    // matching how the seed guides read. Items the step needs or turns in come first,
-    // "(… required)", the way the seed guides write them.
+    // literal to type; a command-less step whose script a monster's death runs
+    // (QuestDeathSpells.KilledAt) is narrated "kill <monster> (get <drop>)" and a bare item grant
+    // "obtain <item>", matching how the seed guides read. Items the step needs or
+    // turns in come first, "(… required)", the way the seed guides write them.
     //
     // The step's followable body — room links, command, kill/obtain narration and
     // item notes joined into one line — or null when the crawl captured no action
@@ -156,19 +160,21 @@ internal static partial class QuestTextFormatter
         List<int> killTargets = QuestDeathSpells.KilledAt(gameData, s);
         if (killTargets.Count > 0 && sameStep is not null)
             foreach (QuestStep other in sameStep)
-                if (string.IsNullOrWhiteSpace(other.Command))
-                    foreach (int id in QuestDeathSpells.KilledAt(gameData, other))
-                        if (!killTargets.Contains(id)) killTargets.Add(id);
+                foreach (int id in QuestDeathSpells.KilledAt(gameData, other))
+                    if (!killTargets.Contains(id)) killTargets.Add(id);
 
         // Room link(s): a kill step links where its target stands, an ask step the NPC
         // it asks, and a room-anchored step its own Called-From room. A step that hangs
         // off an NPC with nothing to ask (a keyword the NPC shows by itself) has no room
         // to send the player to.
-        string rooms = killTargets.Count > 0
-                ? string.Join(" ", killTargets
-                    .SelectMany(m => monsterRooms is not null && monsterRooms.TryGetValue(m, out IReadOnlyList<RoomKey>? keys)
-                        ? keys : Array.Empty<RoomKey>())
-                    .Distinct()
+        List<RoomKey> killRooms = killTargets
+            .SelectMany(m => monsterRooms is not null && monsterRooms.TryGetValue(m, out IReadOnlyList<RoomKey>? keys)
+                ? keys : Array.Empty<RoomKey>())
+            .Distinct().ToList();
+        string rooms = killRooms.Count > Game.Quests.Runner.QuestKillLoop.Rooms
+                ? KillLoopToken(killRooms.Count, killTargets)
+            : killTargets.Count > 0
+                ? string.Join(" ", killRooms.Take(MaxKillRooms)
                     .Select(k => string.Create(CultureInfo.InvariantCulture, $"({k.Map}/{k.Room})")))
             : monsterLoc ? (hasCommand ? MonsterRoomLinks(monster, monsterRooms) : string.Empty)
             : RoomLinks(s.Location);
@@ -302,7 +308,7 @@ internal static partial class QuestTextFormatter
     public static IReadOnlyList<string> StepLines(GameDataCache gameData, CrawledQuest q,
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms = null,
         ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null, int? classId = null)
-        => StepEntries(gameData, q, monsterRooms, itemSources, itemDrops, classId).Select(e => e.Line).ToList();
+        => DraftLines(gameData, q, monsterRooms, itemSources, itemDrops, classId).Select(e => e.Line).ToList();
 
     // The note a later tier of a multi-part quest opens with, as the guides head one
     // ("-MUST COMPLETE MAGEBANE PORTION FIRST-"): its steps check the flag at the values
@@ -318,23 +324,69 @@ internal static partial class QuestTextFormatter
         return prior is null ? null : $"-Complete {titleOf(prior)} first-";
     }
 
-    // StepLines with each line's give-step Order alongside — the flag value that step
-    // sets, so a live flag read can say which checklist lines it proves done. A gather
-    // line carries the Order of the step it fetches for: that step done, it was too.
-    public static IReadOnlyList<(int Order, string Line)> StepEntries(GameDataCache gameData, CrawledQuest q,
+    // StepLines with what proves each line done alongside (QuestDraftLine): the give-step
+    // Order, the flag value that step sets, so a live flag read can say which checklist
+    // lines it proves. A gather line carries the Order of the step it fetches for (that
+    // step done, it was too) and what it brings, since the pack shows it done sooner; a
+    // step that moves the flag, what it wants on hand. Each carries every wording of its
+    // command, for a written guide that uses another than the one the line shows.
+    public static IReadOnlyList<QuestDraftLine> DraftLines(GameDataCache gameData, CrawledQuest q,
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms = null,
         ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null, int? classId = null)
     {
-        var lines = new List<(int Order, string Line)>();
-        foreach ((_, int order, string? body, _, _, _) in DraftSteps(gameData, q, monsterRooms, itemSources, itemDrops, classId))
+        // A pure flag-advance (no room, command, kill or item) carries nothing the
+        // player can act on, so it's dropped from the draft rather than listed as an
+        // opaque "Step N" — the seed guides list actions, not narrative ticks.
+        List<(QuestStep Step, string Body)> drafted = DraftSteps(gameData, q, monsterRooms, itemSources, itemDrops, classId)
+            .Where(d => d.Body is not null).Select(d => (d.Step, d.Body!)).ToList();
+        (int, string, int) Want(int item, int count) => (item, ItemName(gameData, item), Math.Max(1, count));
+
+        // The draft keeps one step for each give-step and one fetch for each item. What it
+        // folded into that one sets the same value, or brings the same item, in other words.
+        IReadOnlyList<QuestStep> all = QuestStepGraph.Build(gameData, q.Flag, q.ProgressByValue);
+        IReadOnlyList<string> Wordings(QuestStep step) =>
+            (q.ProgressByValue
+                ? Enumerable.Empty<QuestStep>()
+                : all.Where(o => o.Order == step.Order && o.Gathers == step.Gathers
+                    && (!step.Gathers || o.GrantedItems.Intersect(step.GrantedItems).Any())))
+            .Prepend(step)
+            .SelectMany(o => (o.OtherCommands ?? Array.Empty<string>()).Prepend(o.Command))
+            .Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        var lines = new List<QuestDraftLine>();
+        foreach ((QuestStep step, string body) in drafted)
         {
-            // A pure flag-advance (no room, command, kill or item) carries nothing the
-            // player can act on, so it's dropped from the draft rather than listed as an
-            // opaque "Step N" — the seed guides list actions, not narrative ticks.
-            if (body is null) continue;
-            lines.Add((order, string.Create(CultureInfo.InvariantCulture, $"[] {body}")));
+            var line = new QuestDraftLine(step.Order, string.Create(CultureInfo.InvariantCulture, $"[] {body}")) { Commands = Wordings(step) };
+            if (!step.Gathers)
+            {
+                lines.Add(line with
+                {
+                    Needs = step.TurnInItems.Concat(step.RequiredItems).Distinct().Select(item => Want(item, Taken(step, item))).ToList(),
+                });
+                continue;
+            }
+            lines.Add(line with
+            {
+                Fetches = step.GrantedItems.Select(item => (item, ItemName(gameData, item), Wanted(step, item))).ToList(),
+                Takes = step.TurnInItems,
+            });
         }
         return lines;
+
+        // How many of an item a fetch has to bring: as many as the step it is for takes,
+        // the hand-in or a trade on the way to it. A trade drawn from the set's indexes
+        // names the item it takes and not how many (Aldreth's token costs fifty
+        // orc-heads), so that count is 0, not known.
+        int Wanted(QuestStep fetch, int item)
+        {
+            List<QuestStep> takers = drafted.Select(d => d.Step)
+                .Where(o => !ReferenceEquals(o, fetch) && o.Order == fetch.Order
+                    && (o.TurnInItems.Contains(item) || o.RequiredItems.Contains(item)))
+                .ToList();
+            if (takers.Any(o => o.Script is null && o.TurnInItems.Contains(item))) return 0;
+            return Math.Max(1, takers.Select(o => Taken(o, item)).DefaultIfEmpty(1).Max());
+        }
     }
 
     // A guide's step lines with what the drafted step they match says and they leave
@@ -476,6 +528,14 @@ internal static partial class QuestTextFormatter
         return byName;
     }
 
+    // How many of an item a step's script line takes: a hand-in that wants ten writes its
+    // `takeitem` ten times (GAME_MECHANICS "Room-command refusals").
+    private static int Taken(QuestStep step, int item) =>
+        step.Script is null ? 0 : step.Script.Split(':').Count(segment =>
+            segment.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var verb, var id, ..]
+            && verb.Equals("takeitem", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out int taken) && taken == item);
+
     // The give-steps a tier's draft lists, inclusive; null for a single-part quest. A
     // give-step ladder's tier gate (StepRangeStart of the next tier) is the reward
     // hand-in of the tier before it — the Good ladder's `ask annora return` at 6 — so the
@@ -509,15 +569,16 @@ internal static partial class QuestTextFormatter
         };
     }
 
-    // Every step the draft considers for a quest's flag, in checklist order: its place in
+    // Every step the draft considers for a quest's flag, in checklist order, with the step
+    // itself last: its place in
     // the flag's whole draft, its body (null when it has nothing followable), whether
     // the draft had a line for it before kill steps were read off the death-spell chain,
     // whether it is a gather line (the draft had none of those before them either), and
     // whether revision 1 had a line for it: that draft read no ask straight off an NPC's
-    // keyword block (QuestStep.StraightAskFrom) and no Anomaly monster death script
-    // (QuestDeathSpells.KilledAt, off QuestStep.Block). range filters to one tier's span;
-    // null takes every step.
-    private static IEnumerable<(int Position, int Order, string? Body, bool HadLineBefore, bool Gathers, bool HadLineInRevision1)> DraftSteps(
+    // keyword block (QuestStep.StraightAskFrom), no Anomaly monster death script
+    // (QuestDeathSpells.KilledAt, off QuestStep.Block).
+    // range filters to one tier's span; null takes every step.
+    private static IEnumerable<(int Position, int Order, string? Body, bool HadLineBefore, bool Gathers, bool HadLineInRevision1, QuestStep Step)> DraftSteps(
         GameDataCache gameData, int flag, bool byAbilityValue, (int Start, int End)? range,
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms,
         ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops, int? classId = null)
@@ -536,11 +597,11 @@ internal static partial class QuestTextFormatter
                 ? s with { Command = null, Location = from, StraightAskFrom = null, Block = 0 }
                 : s with { Block = 0 };
             yield return (position, s.Order, body, !s.Gathers && HadLineBeforeKillSteps(revision1), s.Gathers,
-                StepOrNull(gameData, revision1, monsterRooms, sameStep) is not null);
+                StepOrNull(gameData, revision1, monsterRooms, sameStep) is not null, s);
         }
     }
 
-    private static IEnumerable<(int Position, int Order, string? Body, bool HadLineBefore, bool Gathers, bool HadLineInRevision1)> DraftSteps(
+    private static IEnumerable<(int Position, int Order, string? Body, bool HadLineBefore, bool Gathers, bool HadLineInRevision1, QuestStep Step)> DraftSteps(
         GameDataCache gameData, CrawledQuest q, IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms,
         ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops, int? classId = null)
         => DraftSteps(gameData, q.Flag, q.ProgressByValue, DraftRange(q), monsterRooms, itemSources, itemDrops, classId);
@@ -575,10 +636,12 @@ internal static partial class QuestTextFormatter
     // both of which ran every tier over StepRangeStart..StepRangeEnd; revision 1 added
     // the gather lines and ended each tier with its reward hand-in, which moves that line
     // onto the tier before (DraftRange); today's also reads an ask straight off an NPC's
-    // keyword block and an Anomaly monster's death script, which give a line to a step
-    // none of those drafts had one for. The
-    // gather lines count in today's numbering whatever indexes were at hand, so the
-    // caller passes the ones the Quest tab drafts with.
+    // keyword block and an Anomaly monster's death script, which give a line
+    // to a step none of those drafts had one for. A drop fetched on such a kill was a line
+    // of its own ahead of the step that takes the item; its tick is placed at the kill,
+    // which is the same number while no listed line stands between the two. The gather
+    // lines count in today's numbering whatever indexes were at hand, so the caller passes
+    // the ones the Quest tab drafts with.
     public static IReadOnlyDictionary<(int Step, int Index), (int Step, int Index)> CheckboxMoves(
         GameDataCache gameData, int flag, bool sinceKillSteps, int fromRevision,
         ItemSourceIndex? itemSources = null, MonsterDropIndex? itemDrops = null)
@@ -648,9 +711,9 @@ internal static partial class QuestTextFormatter
     // null). A coordinate whose numbers don't fit a positive int, or an empty quote,
     // is left folded into the prose. Returns a single plain segment when the label
     // holds no token, and an empty list for empty input.
-    public static IReadOnlyList<(string Text, RoomKey? Room, string? Command)> SplitStepLinks(string text)
+    public static IReadOnlyList<(string Text, RoomKey? Room, string? Command, IReadOnlyList<int>? LoopMonsters)> SplitStepLinks(string text)
     {
-        var segments = new List<(string Text, RoomKey? Room, string? Command)>();
+        var segments = new List<(string Text, RoomKey? Room, string? Command, IReadOnlyList<int>? LoopMonsters)>();
         if (string.IsNullOrEmpty(text)) return segments;
 
         int pos = 0;
@@ -665,8 +728,18 @@ internal static partial class QuestTextFormatter
                     || map <= 0 || room <= 0)
                     continue;
 
-                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null));
-                segments.Add((m.Value, new RoomKey(map, room), null));
+                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null, null));
+                segments.Add((m.Value, new RoomKey(map, room), null, null));
+                pos = m.Index + m.Length;
+            }
+            else if (m.Groups["loop"].Success)
+            {
+                List<int> monsters = m.Groups["monsters"].Value.Split(',')
+                    .Select(n => int.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : 0)
+                    .Where(id => id > 0).ToList();
+                if (monsters.Count == 0) continue;
+                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null, null));
+                segments.Add((m.Groups["loop"].Value, null, null, monsters));
                 pos = m.Index + m.Length;
             }
             else // a quoted command
@@ -674,12 +747,12 @@ internal static partial class QuestTextFormatter
                 string command = m.Groups["cmd"].Value.Trim();
                 if (command.Length == 0) continue;   // empty quote — leave in prose
 
-                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null));
-                segments.Add((m.Value, null, command));
+                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null, null));
+                segments.Add((m.Value, null, command, null));
                 pos = m.Index + m.Length;
             }
         }
-        if (pos < text.Length) segments.Add((text[pos..], null, null));
+        if (pos < text.Length) segments.Add((text[pos..], null, null, null));
         return segments;
     }
 
@@ -712,13 +785,21 @@ internal static partial class QuestTextFormatter
     [GeneratedRegex(@"\((?<needs>[^()]+?) required\)|\(get (?<gets>[^()]+)\)|\(from (?<from>[^()]+)\)|\((?<align>alignment [^()]+)\)")]
     private static partial Regex ItemNote();
 
-    // A clickable quest-step token: a (map/room) coordinate (walk link) or a quoted
-    // command (send-to-game link). A backtick run is taken whole, apostrophes and all.
+    // The kill line's place for monsters found in more rooms than a kill loop holds: the
+    // nearest of them are where a quest run loops (QuestKillLoop), and the checklist shows
+    // them on the map. The monsters' numbers ride in the token for the chip to find them.
+    public static string KillLoopToken(int rooms, IEnumerable<int> monsters) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"(loops the {Game.Quests.Runner.QuestKillLoop.Rooms} nearest of {rooms} rooms #{string.Join(",", monsters)})");
+
+    // A clickable quest-step token: a (map/room) coordinate (walk link), a quoted
+    // command (send-to-game link), or a kill loop's rooms (KillLoopToken). A backtick run is taken whole, apostrophes and all.
     // The single-quote arm requires the quotes to sit on non-letter boundaries so a
     // prose apostrophe (don't, they're, Jorah's) never opens a bogus quoted run, and
     // an internal apostrophe ends the token. The double-quote arms want a space inside
     // and no trailing . ! ? or comma (see SplitStepLinks).
     [GeneratedRegex(@"\((?<map>\d+)/(?<room>\d+)\)"
+        + @"|\((?<loop>loops the \d+ nearest of \d+ rooms) #(?<monsters>\d+(?:,\d+)*)\)"
         + @"|`(?<cmd>[^`]+)`"
         + @"|(?<![A-Za-z])'(?<cmd>[^']+?)'(?![A-Za-z])"
         + "|\"(?<cmd>[^\"\\s][^\"]*\\s[^\"]*[^\".!?,\\s])\""

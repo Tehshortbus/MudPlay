@@ -9,7 +9,7 @@ namespace MudPlay.Services;
 // their per-scope state in those handlers. There is intentionally no IoC
 // container — explicit subscription and explicit teardown beats magic
 // resolution at this scale (see CLAUDE.md "Architecture rules").
-public sealed class AppServices
+public sealed partial class AppServices
 {
     private static AppServices? _current;
 
@@ -227,6 +227,12 @@ public sealed class AppServices
     private Action<Game.Map.RoomKey>? _highlightWhereOpener;
     public void SetHighlightWhereOpener(Action<Game.Map.RoomKey> opener) => _highlightWhereOpener = opener;
     public void HighlightWhereRoom(Game.Map.RoomKey key) => _highlightWhereOpener?.Invoke(key);
+
+    // Flashes several rooms on the map, opening the Navigation window: the user asked to
+    // see them. No-op until the main VM binds it.
+    private Action<IReadOnlyList<Game.Map.RoomKey>>? _roomsOnMapOpener;
+    public void SetRoomsOnMapOpener(Action<IReadOnlyList<Game.Map.RoomKey>> opener) => _roomsOnMapOpener = opener;
+    public void ShowRoomsOnMap(IReadOnlyList<Game.Map.RoomKey> rooms) => _roomsOnMapOpener?.Invoke(rooms);
 
     // Shows another player's route from their @path reply on the Navigation map — ONLY
     // if the window is already open, like the @where flash. Driven by PathReplyTracker.
@@ -1144,6 +1150,15 @@ public sealed class AppServices
 
     // Any other `abil` the game answers (one the user typed), kept as a live flag read.
     public Game.Quests.QuestFlagReadout QuestFlagReadout { get; private set; } = null!;
+
+    // Stock's quest responses, recorded on the quest log as the steps they show done:
+    // without sys-god powers nothing else reads a Stock quest flag.
+    public Game.Quests.StockQuestResponseWatcher StockQuestResponses { get; private set; } = null!;
+
+    // The automatic quest run: one quest the player picked and started from the Quest
+    // Status tab, carried through its steps on the client's own walker, buy path and
+    // combat engine. Idle until Start is pressed there.
+    public Game.Quests.Runner.QuestRunner QuestRun { get; private set; } = null!;
 
     // Login-time quest-flag completion sync (opt-in per character): reads the flags via
     // QuestFlagReader and marks newly-complete quests. Run by MainWindowViewModel before the
@@ -5041,6 +5056,9 @@ public sealed class AppServices
             deathStall: DeathStallOf,
             autoCollectWanted: item =>
             {
+                // An item a quest run is hunting with Auto-Lair is looked for after every
+                // kill that can drop it, whatever Auto-Get is set to.
+                if (QuestRun?.Hunts(item) == true) return true;
                 if (!ReadAutoModeFlag(d => d.AutoGetItems)) return false;
                 Models.GameData.ItemOverlay overlay = ResolveItemOverlay(item);
                 return (overlay.AutoCollect ?? false) && !(overlay.CannotBeTaken ?? false);
@@ -5059,6 +5077,13 @@ public sealed class AppServices
         FloorCheck.SetAcquisitionGate(Acquisition);
         FloorCheck.SetRoomRedisplay(RoomRedisplay);
         MonsterDeath.MonsterDied += FloorCheck.OnMonsterDied;
+        // A quest run farming kills reads its flag after a death of the monsters it counts.
+        // Here for the reason the floor check is: the roster resync below drops the dead
+        // monster the attribution reads its number from.
+        MonsterDeath.MonsterDied += evt =>
+        {
+            if (QuestRun is { CountsKills: true } run) run.OnMonsterKilled(FloorCheckAttribution(evt).Monsters);
+        };
         // Ahead of the roster resync, which drops the dead monster this reads its
         // number from. PartyAilment is built further down; a death can't come first.
         MonsterDeath.MonsterDied += ClearAilmentsEndedByDeathSpell;
@@ -10404,6 +10429,14 @@ public sealed class AppServices
                 resolveName: (q, _) => ViewModels.CharacterWorkshop.QuestTextFormatter.Title(Quests, q),
                 PlayerStats.Level),
             log: Log);
+        Game.Quests.QuestResponseTable stockResponses = Game.Quests.QuestResponseTable.Load(AppPaths.BundledStockQuestResponsesFile);
+        // An empty table (the seed missing or unreadable) leaves Stock runs to the player's ticks.
+        Log.Info("QuestFlags", $"{stockResponses.Count} Stock quest response(s) loaded.");
+        StockQuestResponses = new Game.Quests.StockQuestResponseWatcher(
+            stockResponses,
+            onStock: () => GameData.ActiveRealm == Game.RealmType.Stock,
+            record: values => QuestFlagSync.MarkObserved(values),
+            log: Log);
         // An `abil` the user typed is a live read like `@quest`'s: its values are kept for
         // the quest cards and mark what they prove. The client's own reads keep theirs.
         QuestFlagReadout = new Game.Quests.QuestFlagReadout(
@@ -10661,7 +10694,7 @@ public sealed class AppServices
         Router.LineDispatched += line => PathItemGiveRouter.OnLine(line.Text);
         Router.LineDispatched += _ => Activity.LineReceived();
         LoopRunner.SetPathItemDetourRoomProbe(() => PathItemGiveRouter.LastGiverRoom);
-        LoopRunner.SetGatedApproachFetch(LoopApproachFetch);
+        LoopRunner.SetGatedApproachFetch((from, entry) => LoopApproachFetch(from, entry));
 
         // Shop-source routing. On a one-shot walk-to that needs an
         // uncarried Item/Ticket-gate item a shop sells, detour to the
@@ -11309,6 +11342,20 @@ public sealed class AppServices
         PartyPoller.AskServerForParty = Gmcp.RequestGroup;
         Gmcp.BindMilestone2(Inventory, AutoBuy, Spellbook, SpellList, Party, Chat, AbilBreakdown, CastDirector);
         Gmcp.BindQuests(Quests);
+        // Values read before a drop, another character or another data set say nothing
+        // of now: a quest run holding one reads again before it acts.
+        Profile.ProfileLoaded += _ => QuestFlagSync.Invalidate("another profile was loaded");
+        GameData.ActiveSetChanged += _ => QuestFlagSync.Invalidate("the game-data set changed");
+
+        // The quest run hears what its own walk, the pack and the character's fate
+        // come to. It starts nothing on any of these: only Start in the Quest Status
+        // tab begins a run.
+        QuestRun = BuildQuestRunner();
+        Walker.Event += e => QuestRun.OnWalkEvent(e);
+        Inventory.Changed += PerformanceMonitor.Named("quest run", () => QuestRun.OnInventoryChanged());
+        DeathWatcher.PlayerDied += () => QuestRun.OnPlayerDied();
+        Profile.ProfileLoaded += _ => QuestRun.OnIdentityChanged();
+        GameData.ActiveSetChanged += _ => QuestRun.OnIdentityChanged();
         GmcpLocator = new Game.Gmcp.GmcpPositionLocator(Gmcp, RoomTracker, Recovery, uiOneShot, Log);
         // Where reading the displays runs out with no engine driving, the server's
         // room, when it is the room shown; the gate asks for itself while one drives.
@@ -14894,7 +14941,7 @@ public sealed class AppServices
     // the following keys:" trailer (InventorySnapshot.Keys), not the pack, so
     // CountItemCarried alone under-reads them — which let the auto-get MaxToGet
     // cap collect past its limit. Backs AutoGetItemsManager's held-count seam.
-    private int CountItemHeld(int itemId) =>
+    public int CountItemHeld(int itemId) =>
         CountItemCarried(itemId) + CountOnKeyRing(Inventory.Snapshot, itemId);
 
     // Copies in the pack or on the key ring, worn ones left out: what there is to
@@ -15572,7 +15619,7 @@ public sealed class AppServices
         Models.GameData.ItemOverlay overlay = ResolveItemOverlay(number);
         bool discard = (overlay.AutoDiscard ?? false) && !(overlay.LoyalItem ?? false);
         return new Game.Inventory.AutoDiscardManager.ResolvedDiscard(
-            number, name, discard, KeepFloor(overlay));
+            number, name, discard, Math.Max(KeepFloor(overlay), QuestRunKeeps(number)));
     }
 
     // Resolve a shop stock-row name for AutoBuy: map it to an item Number, read
@@ -15606,8 +15653,12 @@ public sealed class AppServices
             && !(overlay.LoyalItem ?? false)
             && Lights.FindByName(name) is null;
         return new Game.Inventory.AutoSellManager.ResolvedSell(
-            number, name, sell, SellFloor(overlay));
+            number, name, sell, Math.Max(SellFloor(overlay), QuestRunKeeps(number)));
     }
+
+    // Copies a quest run under way still needs of an item, so auto-sell and
+    // auto-discard leave what it gathered for a hand-in alone. 0 with no run.
+    private int QuestRunKeeps(int number) => QuestRun?.KeepCountFor(number) ?? 0;
 
     // MDB ItemType for a container — the only kind auto-open acts on.
     private const int ContainerItemType = 8;
@@ -16544,18 +16595,19 @@ public sealed class AppServices
         => DoorKeyHasUntradedSource(itemId) || GiveRouterHasSource(itemId);
 
     // A loop is about to approach through gates because nothing on it can be
-    // reached as things stand. What the way in needs fetched, exactly as a go-to
+    // reached as things stand, or a quest run walks (walk names which, for the
+    // log). What the way in needs fetched, exactly as a go-to
     // over a sole gated route fetches it: only items flagged Auto-obtain for path
     // with a reliable source, and no trade, since no card is shown. Asked just
     // before the approach walk, which carries the answer and posts its needs as it
     // starts.
-    private Game.Map.JourneyFetch? LoopApproachFetch(Game.Map.RoomKey from, Game.Map.RoomKey entry)
+    private Game.Map.JourneyFetch? LoopApproachFetch(Game.Map.RoomKey from, Game.Map.RoomKey entry, string walk = "loop approach")
     {
         if (RouteChoicePlanner.Evaluate(Bfs, Movement, RoomGraph, from, entry) is not { } route) return null;
         if (!ShouldAutoObtainSoleRoute(route.Requirements)) return null;
         if (SourceableGateItems(route.Requirements) is not { Count: > 0 } items) return null;
         Log.Info(Game.Map.AutoSearchManager.LogCategory,
-            $"loop approach {from} -> {entry} needs item(s) {string.Join(", ", items)} — fetching on the way in");
+            $"{walk} {from} -> {entry} needs item(s) {string.Join(", ", items)} — fetching on the way in");
         return NewJourneyFetch(items);
     }
 

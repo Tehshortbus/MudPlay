@@ -40,6 +40,10 @@ namespace MudPlay.Game.Quests;
 //     step's own textblock with no block between, the step's Called-From before the
 //     ask re-anchored it; null otherwise. Drafts before that ask was read had no
 //     command there, so the step-tick migration rebuilds their lines from it.
+//   Script — the ':'-separated TBInfo line the step was built from, without the space
+//     round it (QuestScriptLine.Raw), so a step can be told from one that lands the flag
+//     the same way for another class, race or flag; null for a gather step QuestItemGathering
+//     draws from the set's indexes.
 public sealed record QuestStep(
     int Order,
     string? Command,
@@ -54,4 +58,16 @@ public sealed record QuestStep(
     string? StraightAskFrom = null,
     int Block = 0,
     int? EvilAtLeast = null,
-    int? EvilAtMost = null);
+    int? EvilAtMost = null,
+    string? Script = null)
+{
+    // The step's place among the lines of its textblock (Block), -1 when not known (a
+    // gather step drawn from the set's indexes). The engine tries a block's lines in order
+    // and runs the first whose checks pass, so which line a character gets depends on the
+    // lines above it (QuestRunPlanner).
+    internal int Line { get; init; } = -1;
+
+    // The other ways the data words Command, null when it has one: an NPC answers
+    // `favour` and `favor` with the same reply, so either asks the step.
+    internal IReadOnlyList<string>? OtherCommands { get; init; }
+}

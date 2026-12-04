@@ -29,9 +29,10 @@ public sealed class QuestProgress
 
     // The quest flag's value at the last live read (the login quest sync, `@quest
     // update`, `@quest <name|flag>`), null until one lands. A quest step sets the flag
-    // to its give-step order, so a read of N proves every auto-drafted step up to N is
-    // done — the Quest Status checklist pre-ticks those, showing where the character
-    // is in an unfinished quest rather than only whether it's complete.
+    // to its give-step order, so a read of N proves every drafted step up to N is done
+    // — the Quest Status checklist pre-ticks those, and the lines of a written checklist
+    // that name them, showing where the character is in an unfinished quest rather than
+    // only whether it's complete.
     public int? FlagValue { get; set; }
 
     // Per-character opt-in to keep this quest in the journal even though the

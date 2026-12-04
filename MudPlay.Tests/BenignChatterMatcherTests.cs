@@ -33,6 +33,11 @@ public sealed class BenignChatterMatcherTests
     // Regen / illumination status labels.
     [InlineData("Regen Time:            3m 30s")]
     [InlineData("Room Illu:            0 (200)")]
+    // An abil reply's rows, bare and under each source the game names.
+    [InlineData("TarlChain(210)             0")]
+    [InlineData("granted: DaoLordQuest(134)          0007")]
+    [InlineData("worn:    ManaRegen(145)             0350")]
+    [InlineData("spells:  ManaRegen(145)             -063")]
     public void IsBenign_RecognizesKnownChatter(string line)
         => Assert.True(BenignChatterMatcher.IsBenign(line));
 
@@ -88,6 +93,7 @@ public sealed class BenignChatterMatcherTests
     [InlineData("A halo appears over your head (Head)")]
     [InlineData("He is wounded by the blast.")]
     [InlineData("[ The seal breaks ]!")]
+    [InlineData("granted: a boon of DaoLordQuest(134) 7")]
     public void IsBenign_LeavesLookAlikesAlone(string line)
     {
         Assert.False(BenignChatterMatcher.IsBenign(line));

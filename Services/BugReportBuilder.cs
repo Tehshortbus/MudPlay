@@ -537,6 +537,10 @@ public static class BugReportBuilder
         // it was skipped because it already ran earlier today, not that it's broken.
         Kv(sb, "Quest flag sync last ran (date)",
             svc.QuestFlagSync.LastSyncDate?.ToString("yyyy-MM-dd") ?? "(never)");
+        // Whether a quest flag can be read now, and what an automatic quest run was doing:
+        // a "the run just sat there" report starts from these.
+        Kv(sb, "Quest flag reads", svc.QuestFlagSync.CannotRead() ?? "available");
+        Kv(sb, "Automatic quest run", svc.QuestRun.Describe());
 
         // Paradigm transport-token charges read this session (from each held token's
         // `look`) — so a "token wasn't offered / said no charges" report shows what

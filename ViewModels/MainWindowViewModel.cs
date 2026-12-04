@@ -943,6 +943,7 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.SetErrandWalkOpener(ErrandWalkToRoom);
         AppServices.Current.SetCenterNavigationIfOpenOpener(CenterNavigationOnRoomIfOpen);
         AppServices.Current.SetHighlightWhereOpener(HighlightWhereRoomIfOpen);
+        AppServices.Current.SetRoomsOnMapOpener(ShowRoomsOnMap);
         AppServices.Current.SetLeaderRouteOpener(ShowLeaderRouteIfOpen);
         AppServices.Current.SetLeaderGotoOpener(ShowLeaderGotoIfOpen);
         AppServices.Current.SetNavManagerOpener(OpenNavManager);
@@ -1248,6 +1249,10 @@ public partial class MainWindowViewModel : ObservableObject
         // Roomba sweep finished → a terminal notice, same style as the quest one.
         AppServices.Current.GhSweep.SweepCompleted += OnGhSweepCompleted;
 
+        // A quest run starting, confirming a step, pausing or ending → a terminal
+        // notice, same style, so the run shows with the Workshop closed.
+        AppServices.Current.QuestRun.StatusChanged += OnQuestRunChanged;
+
         // A gear-set slot got blocked (can't wear the item — alignment/level/class
         // or the game refused the wear) → a yellow terminal notice so the user
         // knows to adjust the set instead of the engine silently skipping it.
@@ -1389,6 +1394,7 @@ public partial class MainWindowViewModel : ObservableObject
         // The @quest command's dedicated on-demand reader shares the same reply shapes.
         AppServices.Current.QuestQueryReader.AttachLineExtractor(Lines);
         AppServices.Current.QuestFlagReadout.AttachLineExtractor(Lines);
+        AppServices.Current.StockQuestResponses.AttachLineExtractor(Lines);
         // Let a replaced / re-imported user emote image drop its cached bitmap.
         AppServices.Current.Emotes.ConversationImageInvalidate = Views.ConversationMessageInlines.InvalidateEmoteImage;
         // Token charge tracker — parses each held token's `look` "Uses remaining: N"
@@ -2342,6 +2348,20 @@ public partial class MainWindowViewModel : ObservableObject
             WriteTerminalStatus(
                 $"[{block.ItemName} skipped, unable to wear - adjust set to correct]",
                 TerminalStatusKind.Notice));
+
+    // The run's status as last announced, to tell a step confirmed or a pause from a
+    // change of what the run is doing this moment.
+    private Game.Quests.Runner.QuestRunStatus? _questRunAnnounced;
+
+    private void OnQuestRunChanged()
+        => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            Game.Quests.Runner.QuestRunStatus now = AppServices.Current.QuestRun.Status;
+            (string Text, bool Error)? notice = CharacterWorkshop.QuestRunNotice.For(_questRunAnnounced, now);
+            _questRunAnnounced = now;
+            if (notice is { } line)
+                WriteTerminalStatus(line.Text, line.Error ? TerminalStatusKind.Error : TerminalStatusKind.Notice);
+        });
 
     private void OnGhSweepCompleted(Game.Map.GhSweepReport report)
         => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -3731,6 +3751,10 @@ public partial class MainWindowViewModel : ObservableObject
                 // wire, or set off again on reconnect.
                 AppServices.Current.DeathRecovery.NotifyDisconnected();
                 AppServices.Current.CorpseHandoff.NotifyDisconnected();
+                // What the server said of the quest flags was about that session, and a
+                // quest run holds until the player has it checked again after a reconnect.
+                AppServices.Current.QuestFlagSync.Invalidate("disconnected");
+                AppServices.Current.QuestRun.OnDisconnected();
                 // A light buy's window would end in the next session and walk an
                 // errand or a bank run on from wherever the reconnect lands.
                 AppServices.Current.NotifyLightBuysDisconnected();
@@ -6149,6 +6173,17 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.Log.Info("Navigation", $"Showing {key.Map}/{key.Room} on the map.");
         vm.ShowWhereHighlight(key);
     }
+
+    // Flash several rooms on the map for a few seconds, opening or raising the Navigation
+    // window first: the user asked to see them (the Quest Status kill-loop chip).
+    private void ShowRoomsOnMap(IReadOnlyList<Game.Map.RoomKey> rooms)
+    {
+        if (rooms.Count == 0 || EnsureNavigationWindow() is not { } vm) return;
+        vm.ShowHighlight(rooms, ShownRoomsFlash);
+    }
+
+    // How long the shown rooms stay lit (user, 2026-12-03: "for 5ish seconds").
+    private static readonly TimeSpan ShownRoomsFlash = TimeSpan.FromSeconds(5);
 
     // Flash + centre an @where reply's room on the map, but only if it's open —
     // an answered "where are you?" lights up where they are without summoning the

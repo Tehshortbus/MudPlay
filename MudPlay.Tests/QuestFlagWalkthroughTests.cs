@@ -102,7 +102,9 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
     // 760 — conditions written after a give, and after the flag change.
     // 780 / 781, 782 — a random draw or a cast between a pinned value and a check on it.
     // 783 — an exact value pinned, then added to, set lower, or cleared, then checked.
-    // 801 — a second line drawing table 810. 820 → 821 → 822 — a table drawn from a drawn table.
+    // 795 — a room command gated on the alignment, written `goodability`.
+    // 801 — a second line drawing table 810. 820 → 821 → 822 — a table drawn from a drawn table;
+    //       822 also names the town crier and spell 70 (roots nothing accounts for).
     // 3323, 4703 — gives written ahead of the conditions (the two real lines, with this
     //       fixture's rooms, items and spell).
     private const string TBInfoJson = """
@@ -121,10 +123,11 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
           { "Number": 781, "Action": "50:giveability 309 9\n100:message 1\n", "Called From": "Textblock(rndm) #780" },
           { "Number": 782, "Action": "sing:failability 311:cast 60:giveability 311 1:checkability 311 3:addexp 7\nchant:cast 60:failability 312:giveability 312 1:checkability 312 3:addexp 7\n", "Called From": "Room 1/101" },
           { "Number": 783, "Action": "x1:checkability 313 2:testability 313 2:addability 313 1:checkability 313 3:addexp 1\nx2:checkability 314 5:testability 314 5:giveability 314 2:testability 314 2:addexp 1\nx3:checkability 315 1:removeability 315:failability 315:addexp 1\nx4:checkability 316 1:removeability 316:testability 316 3:addexp 1\n", "Called From": "Room 1/101" },
+          { "Number": 795, "Action": "touch gem:checkability 395 1:goodability -51 3005:giveability 395 2\n", "Called From": "Room 1/101" },
           { "Number": 801, "Action": "pull lot:minlevel 10:random 810\n", "Called From": "Room 1/101" },
           { "Number": 820, "Action": "spin:failability 317:minlevel 5:random 821\n", "Called From": "Room 1/100" },
           { "Number": 821, "Action": "100:takeitem 900:random 822\n", "Called From": "Textblock(rndm) #820" },
-          { "Number": 822, "Action": "40:message 1\n100:giveability 317 4\n", "Called From": "Monster #12, Textblock(rndm) #821" },
+          { "Number": 822, "Action": "40:message 1\n100:giveability 317 4\n", "Called From": "Monster #12, Spell #70, Textblock(rndm) #821" },
           { "Number": 3323, "Action": "text 1310:teleport 101 1:testability 128 9:checkability 128 9:evilaligned 60 865:failability 126 866:failability 127 866:checkitem 900 1684:takeitem 900:giveitem 901\n", "Called From": "Spell #60" },
           { "Number": 4703, "Action": "touch gem:nomonsters 289:message 290:cast 60:teleport 101 1:message 291:minlevel 12:failability 129:addability 70 1:giveability 129 2:addexp 250000:message 3388\n", "Called From": "Room 1/100" },
           { "Number": 750, "Action": "kneel twice:failability 350:price 5 G:text 1\n", "Called From": "Room 1/100" },
@@ -151,10 +154,11 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
             [11] = new[] { new RoomKey(1, 100) },
         };
 
-    private GameDataCache NewCache()
+    private GameDataCache NewCache(string? infoJson = null)
     {
         string dir = Path.Combine(_root, "alpha");
         Directory.CreateDirectory(dir);
+        if (infoJson is not null) File.WriteAllText(Path.Combine(dir, "Info.json"), infoJson);
         File.WriteAllText(Path.Combine(dir, "Monsters.json"), MonstersJson);
         File.WriteAllText(Path.Combine(dir, "Spells.json"), SpellsJson);
         File.WriteAllText(Path.Combine(dir, "Rooms.json"), RoomsJson);
@@ -167,9 +171,9 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
         return cache;
     }
 
-    private QuestFlagWalkthrough Walk(int flag = Flag)
+    private QuestFlagWalkthrough Walk(int flag = Flag, string? infoJson = null)
     {
-        GameDataCache cache = NewCache();
+        GameDataCache cache = NewCache(infoJson);
         return QuestFlagWalkthroughBuilder.Build(new QuestFlagIndex(cache), cache, flag, MonsterRooms);
     }
 
@@ -408,6 +412,26 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
             "Textblock #700: touch altar:checkability 300 3:nomonsters 3004:goodaligned -51 3005:needmonster 11 3006:roomitem 902 3007:removeability 300",
             "    (and 1 more line with the other wording of the command, otherwise the same)",
         }, step.Script);
+    }
+
+    [Fact]
+    public void Step_GoodAbilityGate_IsQuotedAsAnAlignmentCheck_OffStock()
+    {
+        // Off Stock goodability is goodaligned, as Anomaly's engine reads it, so the -51 is an
+        // alignment threshold to quote as written, not an ability the line checks.
+        QuestFlagStepEntry step = Walk(395, """[ { "Legit": 2 } ]""").Steps.Single();
+
+        Assert.Equal(new[] { "Alignment, as the script writes it: goodability -51" }, Needs(step));
+    }
+
+    [Fact]
+    public void Step_GoodAbilityGate_OnStock_IsNoAlignmentCheck()
+    {
+        // Stock's engine passes over the word, so it is quoted like any step it doesn't act on.
+        QuestFlagStepEntry step = Walk(395, """[ { "Legit": 1 } ]""").Steps.Single();
+
+        Assert.DoesNotContain(Needs(step), n => n.StartsWith("Alignment", StringComparison.Ordinal));
+        Assert.Contains(step.Also, l => l.Contains("goodability -51 3005", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -765,8 +789,9 @@ public sealed class QuestFlagWalkthroughTests : IDisposable
         Assert.Equal(new[]
         {
             "Type \"spin\" in Mossy Shrine (1/100)",
-            // A root none of the ways in accounts for is still named.
-            "Also reached from monster town crier (#12)",
+            // Roots none of the ways in accounts for are still named: a block a textblock
+            // also leads to is no monster's death script.
+            "Also reached from monster town crier (#12), spell fireball (#70)",
             "Then a random draw: textblock #820 draws from textblock #821 with `random 821`, and this outcome is the band up to 100 (100% of draws)",
             "Then a random draw: textblock #821 draws from textblock #822 with `random 822`, and this outcome is the band up to 100 (60% of draws)",
         }, drawn.Do);

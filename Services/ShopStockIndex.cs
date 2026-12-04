@@ -27,10 +27,15 @@ public sealed class ShopStockIndex
 {
     private const int StockSlots = 20;
     private static readonly string[] ItemFields = NumberedFields.Of("Item-", StockSlots);
+    private static readonly string[] MaxFields = NumberedFields.Of("Max-", StockSlots);
+    private static readonly string[] TimeFields = NumberedFields.Of("Time-", StockSlots);
+    private static readonly string[] AmountFields = NumberedFields.Of("Amount-", StockSlots);
+    private static readonly string[] ChanceFields = NumberedFields.Of("%-", StockSlots);
 
     private readonly GameDataCache _cache;
     private readonly LogService? _log;
     private readonly Dictionary<int, HashSet<int>> _shopsByItem = new();
+    private readonly Dictionary<int, HashSet<int>> _restockingByItem = new();
     private readonly Dictionary<int, string> _nameByShop = new();
 
     // Set the index was last built from, or null if empty.
@@ -60,6 +65,17 @@ public sealed class ShopStockIndex
             ? shops
             : Array.Empty<int>();
 
+    // Of those, the shops that restock itemId by themselves for certain: a slot with a
+    // cap, a restock time and amount, and a chance of 100, in a shop the realm has in
+    // play (GAME_MECHANICS "Shop stock & restock data"). A slot that trickles (a chance
+    // under 100: the Blue Tower's darkwood ring comes back one in twelve tries, a try
+    // every 163 minutes) or never restocks holds the item only now and then, or only
+    // once a player has sold it one, so nothing that has to have the item counts on it.
+    public IReadOnlyCollection<int> ShopsRestocking(int itemId)
+        => _restockingByItem.TryGetValue(itemId, out HashSet<int>? shops)
+            ? shops
+            : Array.Empty<int>();
+
     // The shop's own name in the table, for a shop no room of the map names it by.
     public string? ShopName(int shop) => _nameByShop.GetValueOrDefault(shop);
 
@@ -73,6 +89,7 @@ public sealed class ShopStockIndex
         GameDataCache.Load load = _cache.ActiveLoad;
         LoadedFor = GameDataCache.Load.None;
         _shopsByItem.Clear();
+        _restockingByItem.Clear();
         _nameByShop.Clear();
         ActiveSet = setName;
 
@@ -100,6 +117,8 @@ public sealed class ShopStockIndex
                 && name.GetString() is { Length: > 0 } shopName)
                 _nameByShop[shopNumber] = shopName;
 
+            // A set with no In Game column has every shop in play.
+            bool inPlay = !TryReadInt(row, "In Game", out int inGame) || inGame != 0;
             bool stockedAny = false;
             for (int slot = 0; slot < StockSlots; slot++)
             {
@@ -109,6 +128,16 @@ public sealed class ShopStockIndex
                     _shopsByItem[itemId] = set = new HashSet<int>();
                 set.Add(shopNumber);
                 stockedAny = true;
+                if (inPlay
+                    && TryReadInt(row, MaxFields[slot], out int max) && max > 0
+                    && TryReadInt(row, TimeFields[slot], out int time) && time > 0
+                    && TryReadInt(row, AmountFields[slot], out int amount) && amount > 0
+                    && TryReadInt(row, ChanceFields[slot], out int chance) && chance >= 100)
+                {
+                    if (!_restockingByItem.TryGetValue(itemId, out HashSet<int>? sure))
+                        _restockingByItem[itemId] = sure = new HashSet<int>();
+                    sure.Add(shopNumber);
+                }
             }
             if (stockedAny) stockedShops++;
         }

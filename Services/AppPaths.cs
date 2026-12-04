@@ -403,6 +403,11 @@ public static class AppPaths
     public static string BundledMessagesSeedFile(string realm) =>
         Path.Combine(BundledSeedsDir, $"Messages.{realm}.seed.json");
 
+    // The first line of each Stock quest response with the steps that print it
+    // (QuestResponseTable), generated from the 1.11p text file. Read-only.
+    public static string BundledStockQuestResponsesFile =>
+        Path.Combine(BundledSeedsDir, "QuestResponses.stock.seed.json");
+
     // User-writable Triggers seed JSON, hosted in the Global/ folder. A profile
     // that doesn't own a trigger list yet takes a copy of it
     // (TriggerEngine.TakeFirstList). Bootstrapped from BundledTriggersSeedFile on

@@ -133,13 +133,17 @@ public static class QuestCrawler
 
         // Pass 5: which alignment (if any) each flag's quest gates on — the Quest tab's
         // Evil/Neutral/Good checkboxes filter on this.
-        IReadOnlyDictionary<int, AlignmentBucket> flagAlignments = DetectFlagAlignments(rawChains);
+        IReadOnlyDictionary<int, AlignmentBucket> flagAlignments =
+            DetectFlagAlignments(rawChains, readsGoodability: cache.ActiveRealm != RealmType.Stock);
 
         // Pass 6: alignment "check" helper flags (GoodCheck/NeutralCheck/EvilCheck — 216/217/218
         // in Paradigm) — sub-markers granted only inside an alignment quest chain, never quests
         // in their own right. Dropped so they don't surface as standalone quests. See
         // DiscoverAlignmentHelperFlags.
         IReadOnlyDictionary<int, int> helperFlags = StepFlags(cache);
+
+        // What a progress mark is read from (see IsProgressMark).
+        (HashSet<int> booleanFlags, HashSet<int> takenItems) = DiscoverMarkShapes(rawChains);
 
         var quests = new List<CrawledQuest>();
         foreach (IGrouping<int, ParsedChain> flagGroup in chains.GroupBy(c => c.Flag).OrderBy(g => g.Key))
@@ -155,7 +159,8 @@ public static class QuestCrawler
             else if (ladders.TryGetValue(flag, out IReadOnlyList<(int Step, int Level)>? ladder))
                 quests.AddRange(CrawlMultiPart(flag, flagChains, ladder, classId, classRestrict, raceRestrict, classLevels, align));
             else
-                quests.Add(CrawlSinglePart(flag, flagChains, classId, classRestrict, raceRestrict, classLevels, align));
+                quests.Add(CrawlSinglePart(flag, flagChains, classId, classRestrict, raceRestrict, classLevels, align)
+                    with { IsProgressMark = IsProgressMark(flag, flagChains, booleanFlags, takenItems) });
         }
 
         // Pass 7: the flags that keep each quest from being started (DiscoverStartLocks).
@@ -219,6 +224,52 @@ public static class QuestCrawler
         return result;
     }
 
+    // A progress mark, not a quest: a flag the scripts only ever set to 1 whose own lines
+    // hand out nothing (no experience, stat bonus, or item that no line takes back) and ask
+    // for no level. That is the shape of Anomaly's kill proofs a parent quest's turn-in reads
+    // (Last March's 238 / 239, read by 209's hand-in, their hands taken there), its gryphon
+    // roost marks the flight scripts read (240–249) and its 5th-quest weapon voucher (250);
+    // Stock 1.11p and Paradigm 1.9.1 have none (GAME_MECHANICS "Quest-flag values (`abil` /
+    // `sys god abil`)"). A quest worth a card gives something or is gated on a level; a flag
+    // a line also sets above 1 (Paradigm's rune 152, `setability 152 2`) is a stage counter,
+    // not a mark.
+    private static bool IsProgressMark(int flag, List<ParsedChain> chains,
+        HashSet<int> booleanFlags, HashSet<int> takenItems) =>
+        booleanFlags.Contains(flag)
+        && chains.All(c => c.MinLevel is not > 0 && c.Bonuses.Count == 0 && c.Exp == 0
+                           && c.GiveItems.All(takenItems.Contains));
+
+    // The flags no line sets to anything but 1 (`giveability` / `setability`), advances by
+    // `addability`, or checks or tests above 1; and every item some line takes back.
+    private static (HashSet<int> BooleanFlags, HashSet<int> TakenItems) DiscoverMarkShapes(
+        IEnumerable<string> rawChains)
+    {
+        var setToOne = new HashSet<int>();
+        var notBoolean = new HashSet<int>();
+        var taken = new HashSet<int>();
+        foreach (string raw in rawChains)
+            foreach (string segment in raw.Split(':'))
+            {
+                string[] p = segment.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length < 2 || !int.TryParse(p[1], out int n)) continue;
+                int? value = p.Length >= 3 && int.TryParse(p[2], out int v) ? v : null;
+                switch (p[0].ToLowerInvariant())
+                {
+                    case "takeitem": taken.Add(n); break;
+                    case "addability": notBoolean.Add(n); break;
+                    case "giveability" or "setability" when value is int set:
+                        if (set == 1) setToOne.Add(n);
+                        else if (set > 1 || p[0].Equals("giveability", StringComparison.OrdinalIgnoreCase)) notBoolean.Add(n);
+                        break;
+                    case "checkability" or "testability" when value > 1:
+                        notBoolean.Add(n);
+                        break;
+                }
+            }
+        setToOne.ExceptWith(notBoolean);
+        return (setToOne, taken);
+    }
+
     // A flag is class-restricted only when *every real* giveability chain that grants it
     // carries a `class N` guard — then the allowed set is the union of those ids. If any
     // real granting chain is unguarded the quest is open to all classes (null). Same rule
@@ -253,16 +304,22 @@ public static class QuestCrawler
     }
 
     // The alignment each flag's quest requires, read from the goodaligned/evilaligned
-    // gate directives on the chains that build it. A chain gating good-only tags the
-    // flag Good, evil-only tags Evil, and one bracketed by BOTH (a "not too good, not
-    // too evil" neutral range) tags Neutral — using only which gate types appear, never
-    // their thresholds. Abilities 126/127/128 are the canonical Good/Neutral/Evil
-    // alignment ladders, forced to their known bucket regardless of detection quirks;
-    // the same gate-shape detection catches any other alignment-gated quest. A flag
-    // with no alignment gate is absent from the map (not alignment-restricted).
-    private static Dictionary<int, AlignmentBucket> DetectFlagAlignments(IReadOnlyList<string> rawChains)
+    // gate directives on the chains that build it. Off Stock (readsGoodability) a
+    // goodability is read as goodaligned (its first number an evil-points ceiling, not an
+    // ability): Anomaly's engine enforces it; Stock's passes over the word, as
+    // QuestStepGraph.WithAlignment reads it too. A chain gating good-only is Good, evil-only is Evil,
+    // and one bracketed by BOTH (a "not too good, not too evil" neutral range) is Neutral —
+    // using only which gate types appear, never their thresholds. A flag is tagged only when
+    // every chain that gives it is gated the same way: Blood Champ's chalice (flag 130) goes
+    // to the bishop from anyone and to the greasy thief from an evil character only, so the
+    // quest is everyone's and the thief is one way to do it. Abilities 126/127/128 are the
+    // canonical Good/Neutral/Evil alignment ladders, forced to their known bucket whenever
+    // any chain of theirs is gated. A flag with no tag is absent from the map (not
+    // alignment-restricted).
+    private static Dictionary<int, AlignmentBucket> DetectFlagAlignments(IReadOnlyList<string> rawChains, bool readsGoodability)
     {
-        var result = new Dictionary<int, AlignmentBucket>();
+        var gated = new Dictionary<int, HashSet<AlignmentBucket>>();
+        var open = new HashSet<int>();
         foreach (string raw in rawChains)
         {
             bool hasGood = false, hasEvil = false;
@@ -274,22 +331,36 @@ public static class QuestCrawler
                 switch (p[0].ToLowerInvariant())
                 {
                     case "goodaligned": hasGood = true; break;
+                    case "goodability" when readsGoodability: hasGood = true; break;
                     case "evilaligned": hasEvil = true; break;
                     case "giveability" or "addability" when p.Length >= 2 && int.TryParse(p[1], out int f):
                         flags.Add(f);
                         break;
                 }
             }
-            if ((!hasGood && !hasEvil) || flags.Count == 0) continue;
+            if (flags.Count == 0) continue;
+            if (!hasGood && !hasEvil)
+            {
+                open.UnionWith(flags);
+                continue;
+            }
             AlignmentBucket bucket = hasGood && hasEvil ? AlignmentBucket.Neutral
                                    : hasGood ? AlignmentBucket.Good
                                    : AlignmentBucket.Evil;
-            foreach (int f in flags) result[f] = bucket;
+            foreach (int f in flags)
+            {
+                if (!gated.TryGetValue(f, out HashSet<AlignmentBucket>? buckets)) gated[f] = buckets = new HashSet<AlignmentBucket>();
+                buckets.Add(bucket);
+            }
         }
+
+        var result = new Dictionary<int, AlignmentBucket>();
+        foreach ((int flag, HashSet<AlignmentBucket> buckets) in gated)
+            if (buckets.Count == 1 && !open.Contains(flag)) result[flag] = buckets.First();
         // Canonical alignment ladders win over any per-chain detection quirk.
         foreach ((int flag, AlignmentBucket canon) in
                  new[] { (126, AlignmentBucket.Good), (127, AlignmentBucket.Neutral), (128, AlignmentBucket.Evil) })
-            if (result.ContainsKey(flag)) result[flag] = canon;
+            if (gated.ContainsKey(flag)) result[flag] = canon;
         return result;
     }
 

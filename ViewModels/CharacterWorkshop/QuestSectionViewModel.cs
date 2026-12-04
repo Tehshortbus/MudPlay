@@ -22,8 +22,10 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // QUEST STATUS section — the per-character quest checklist. Crawls every quest in
 // the active set (QuestCrawler), resolves each to the character's class for
 // class-branched bonuses, and lists the visible ones (QuestStore owns names +
-// show/hide). Each card carries the quest's level gate, class-resolved bonus + award
-// labels, a manual Complete checkbox, and a followable step checklist parsed from the
+// show/hide), leaving out the flags the crawl reads as progress marks (another quest's
+// kill proof, a travel unlock, a voucher). Each card carries the quest's level gate,
+// class-resolved bonus + award labels, a manual Complete checkbox, and a followable
+// step checklist parsed from the
 // quest's step markdown — the user's edited override (QuestStore) when present, else
 // the crawler's auto-draft (QuestStepGraph, band-filtered per the crawl). Completion
 // is one-way: ticking the checkbox, or ticking every step, marks the quest done; both
@@ -37,6 +39,13 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     private readonly ProfileService _profile;
     private readonly QuestStore _quests;
     private readonly QuestBonusState _bonusState;
+    // The pack, and how many of an item the character holds: a fetch that moves no flag
+    // is shown done by what it has brought. Null in a client with no character's pack.
+    private readonly Game.Inventory.InventoryManager? _inventory;
+    private readonly Func<int, int>? _heldCount;
+    // What the proofs count with: _heldCount, or within a sweep the same counts taken once
+    // an item (counting reads the whole pack and key ring each time).
+    private Func<int, int>? _held;
     private Control? _view;
 
     // Re-entrancy guard: suppresses card/step callbacks while we hydrate or
@@ -53,6 +62,17 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // The ability a quest awards (its flag) and the level it can be done at, for the
     // quests whose reward is the ability itself — captured like _bonusesByCard.
     private readonly Dictionary<(int Flag, int Step), QuestAbilityAward> _abilityAwardByCard = new();
+    // What the flag on record and the pack prove of each card's checklist (null with no
+    // flag read to go by), asked at build time and again whenever the pack changes.
+    private readonly Dictionary<(int Flag, int Step), Func<IReadOnlySet<int>?>> _proofs = new();
+    // Each card's checklist proofs and complete value, for the stage its ticks show
+    // reached (GuideStage).
+    private readonly Dictionary<(int Flag, int Step), (QuestChecklistProofs Proofs, int? Complete)> _guides = new();
+    // The lines of each card that get what opens the way (QuestChecklistProofs.WayLines)
+    // and have been seen done, with the flag's value then. The pack shows such a line
+    // done and loses what showed it as the way is opened (a key a door takes), so a line
+    // seen done stays ticked while this character is loaded and the flag hasn't fallen back.
+    private readonly Dictionary<(int Flag, int Step), (int Stage, HashSet<int> Lines)> _waySeen = new();
 
     public override string Id => "queststatus";
     public override string Title => "Quest Status";
@@ -70,6 +90,10 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // Full sorted card set behind the QuestSearchText filter. Quests is this list
     // narrowed to the search; kept so filtering doesn't re-crawl.
     private readonly List<QuestCardViewModel> _allCards = new();
+
+    // The progress marks the last build left off the list, as logged; the log line is
+    // written again only when the set changes.
+    private string _loggedMarks = string.Empty;
 
     // Live name filter for the quest list (the search box left of "Edit Quests…").
     [ObservableProperty] private string _questSearchText = string.Empty;
@@ -109,13 +133,21 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // False when no visible quest resolves (no set / no character) — drives the empty-state hint.
     [ObservableProperty] private bool _hasQuests;
 
+    // The automatic-run strip; null when the client has no quest runner to drive
+    // (a view-model built without the app's services).
+    public QuestRunPanelViewModel? RunPanel { get; }
+    public bool HasRunPanel => RunPanel is not null;
+
     // True when quests exist but the current name filter matches none — drives a
     // "no matches" hint distinct from the "load a character" empty state.
     public bool HasNoQuestMatches => HasQuests && Quests.Count == 0;
 
     public QuestSectionViewModel(PlayerStats stats, GameDataCache gameData,
-                                 ProfileService profile, QuestStore quests, QuestBonusState bonusState)
+                                 ProfileService profile, QuestStore quests, QuestBonusState bonusState,
+                                 Game.Inventory.InventoryManager? inventory = null, Func<int, int>? held = null,
+                                 Func<TimeSpan, Action, IDisposable>? schedule = null)
     {
+        _schedule = schedule ?? DispatcherTicks.Once;
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(gameData);
         ArgumentNullException.ThrowIfNull(profile);
@@ -126,10 +158,13 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         _profile = profile;
         _quests = quests;
         _bonusState = bonusState;
+        _inventory = inventory;
+        _heldCount = _held = held;
 
         Rebuild();
 
         _stats.PropertyChanged += OnStatsChanged;
+        if (_inventory is not null) _inventory.Changed += OnPackChanged;
         _profile.ProfileLoaded += OnProfileLoaded;
         _gameData.ActiveSetChanged += OnActiveSetChanged;
         // The overlay is BBS-tier now, so re-resolve the displayed text when it
@@ -138,9 +173,67 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // The login flag-sync writes completions straight to the profile's QuestLog; reload
         // so an open tab reflects them (and doesn't overwrite them on its next Persist).
         if (AppServices.CurrentOrNull?.QuestFlagSync is { } sync) sync.Synced += OnQuestFlagsSynced;
+        if (AppServices.CurrentOrNull is { QuestRun: { } runner } services)
+            RunPanel = new QuestRunPanelViewModel(runner, (title, body) => services.Confirm.ConfirmAsync(title, body, "Start"));
     }
 
-    private void OnQuestFlagsSynced() => Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild);
+    // The picked quest's Auto-run… button: shows what a run of it would do. Starting is
+    // the strip's own Start.
+    [RelayCommand]
+    private async Task PreviewRunAsync(QuestCardViewModel? card)
+    {
+        if (card is null || RunPanel is null) return;
+        await RunPanel.PreviewAsync(card.Flag, card.Step, card.Title, () => GuideStage(card));
+    }
+
+    // The flag value the card shows reached (user, 2026-12-03: on Stock, where the flag
+    // can't be read without sys-god powers, a run starts from the guide): the value on
+    // record, the complete value for a quest marked complete, or the highest value whose
+    // lines are all ticked, whichever is highest. A value counts from the ticks only when
+    // it proves a line the value below it doesn't, so a value with no line of its own is
+    // never taken as reached.
+    internal int GuideStage(QuestCardViewModel card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        QuestProgress prog = GetOrCreateProgress(card.Flag, card.Step);
+        int stage = prog.FlagValue ?? 0;
+        if (!_guides.TryGetValue((card.Flag, card.Step), out (QuestChecklistProofs Proofs, int? Complete) guide)) return stage;
+        if (guide.Complete is int complete)
+        {
+            if (prog.Complete) return Math.Max(stage, complete);
+            HashSet<int> ticked = card.Steps.Where(r => r.IsCheckable && r.IsChecked).Select(r => r.Order).ToHashSet();
+            int below = 0;
+            // Bounded however large a complete value the data writes: no quest climbs this far.
+            for (int value = 1; value <= Math.Min(complete, MaxGuideValue); value++)
+            {
+                IReadOnlySet<int> proven = guide.Proofs.Proven(value, null);
+                if (proven.Count > below && proven.IsSubsetOf(ticked)) stage = Math.Max(stage, value);
+                below = proven.Count;
+            }
+        }
+        return stage;
+    }
+
+    // A burst of synced values (a Stock run's responses, each confirmed step) is one
+    // rebuild, not one each: the whole list is crawled and drafted again.
+    private void OnQuestFlagsSynced()
+    {
+        if (_rebuildPending) return;
+        _rebuildPending = true;
+        _schedule(SyncedRebuildDelay, () =>
+        {
+            _rebuildPending = false;
+            if (!_disposed) Rebuild();
+        });
+    }
+
+    private readonly Func<TimeSpan, Action, IDisposable> _schedule;
+    private bool _disposed;
+    private bool _rebuildPending;
+    private bool _packSweepPending;
+    private const int MaxGuideValue = 1000;
+    private static readonly TimeSpan SyncedRebuildDelay = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan PackSweepDelay = TimeSpan.FromMilliseconds(250);
 
     // ----- build ----------------------------------------------------------
 
@@ -172,19 +265,22 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             _allCards.Clear();
             _bonusesByCard.Clear();
             _abilityAwardByCard.Clear();
+            _proofs.Clear();
+            _guides.Clear();
             LoadProgressFromProfile();
 
             // Where each quest-kill / quest-NPC monster stands, resolved once (this loop
             // drafts a step checklist per quest, each kill / ask step consulting the map)
             // so a step can link to the room the quest places its target / NPC in.
             IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms =
-                AppServices.Current?.RoomSearch?.QuestKillRooms();
+                AppServices.CurrentOrNull?.RoomSearch?.QuestKillRooms();
 
             int? classId = ResolveClassId();
             int? raceId = ResolveRaceId();
             bool alGood = _profile.Current?.QuestAlignGood ?? false;
             bool alNeutral = _profile.Current?.QuestAlignNeutral ?? false;
             bool alEvil = _profile.Current?.QuestAlignEvil ?? false;
+            var marks = new SortedSet<int>();
             foreach (CrawledQuest q in QuestCrawler.Crawl(_gameData, classId))
             {
                 QuestDefinition def = _quests.Resolve(q.Flag, q.Step);
@@ -205,6 +301,11 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                 if (q.AwardsAbility)
                     _abilityAwardByCard[(q.Flag, q.Step)] =
                         new QuestAbilityAward(q.Flag, def.RequiredLevel ?? q.RequiredLevel);
+
+                // A progress mark is a step of another quest, a travel unlock or a voucher,
+                // never a quest to pick or run. Its saved progress stays in _progress, so
+                // Persist keeps it, and the flag sync still reads it.
+                if (q.IsProgressMark) { marks.Add(q.Flag); continue; }
 
                 if (ineligible) { if (!ShowsWhenIneligible(q.Flag, q.Step)) continue; }
                 else if (!def.Visible) continue;
@@ -266,16 +367,29 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
             HasQuests = _allCards.Count > 0;
             SortQuests();   // sorts _allCards, then rebuilds the filtered Quests view
+            LogMarks(marks);
         }
         finally { _suppress = false; }
 
         PublishBonuses();
     }
 
+    private void LogMarks(SortedSet<int> marks)
+    {
+        string flags = string.Join(", ", marks);
+        if (flags == _loggedMarks) return;
+        _loggedMarks = flags;
+        if (marks.Count > 0)
+            AppServices.CurrentOrNull?.Log.Info("Quests",
+                $"Quest Status leaves {marks.Count} progress mark(s) off the list, flags {flags}: their values are still read and kept.");
+    }
+
     // Order the Quest Status list by shelf (Available, Not yet, Locked out, Done);
-    // within each shelf, required level low→high, ties broken alphabetically
-    // by the user-facing quest name (case-insensitive). Re-runs live on a completion
-    // toggle so a card slides to its group as it's checked, not only on rebuild.
+    // within each shelf, required level low→high, ties broken alphabetically by the
+    // user-facing quest name (case-insensitive), then flag and step
+    // so cards of one name (the alignment flags' tiers) keep one order: List.Sort isn't
+    // stable. Re-runs live on a completion toggle so a card slides to its group as it's
+    // checked, not only on rebuild.
     private void SortQuests()
     {
         _allCards.Sort(static (a, b) =>
@@ -284,7 +398,10 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             if (c != 0) return c;
             c = a.RequiredLevel.CompareTo(b.RequiredLevel);
             if (c != 0) return c;
-            return string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
+            c = string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
+            if (c != 0) return c;
+            c = a.Flag.CompareTo(b.Flag);
+            return c != 0 ? c : a.Step.CompareTo(b.Step);
         });
         ApplyQuestFilter();
     }
@@ -428,36 +545,130 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // CheckedSteps key — stable across edits to the surrounding prose); a plain line
     // is a context label. A step is pre-ticked when its index is in saved progress.
     //
-    // On the auto-draft, a live flag read (QuestProgress.FlagValue) also ticks every step
-    // whose give-step order it has reached — the game says those are done. A user-edited
-    // checklist has no step orders to match, so it keeps only its own ticks.
+    // A live flag read (QuestProgress.FlagValue) also ticks every line the game's own
+    // state proves done (QuestChecklistProofs): a step the flag has reached, and a fetch
+    // that moves no flag while the pack holds what it brings, so a line is ticked as a
+    // quest run moves on from it. The auto-draft's lines carry what proves them; a written
+    // checklist (a shipped guide, which every alignment quest has, or the user's own)
+    // takes each line's proof from the drafted step it names, and is ticked whole once
+    // the flag is at the quest's complete value.
     private void PopulateSteps(QuestCardViewModel card, CrawledQuest q, QuestDefinition def, QuestProgress prog,
         IReadOnlyDictionary<int, IReadOnlyList<RoomKey>>? monsterRooms, ItemSourceIndex? itemSources, MonsterDropIndex? itemDrops,
         int? classId)
     {
         IReadOnlyDictionary<string, int> questItems = QuestTextFormatter.ItemNumbers(_gameData, q, itemSources, itemDrops, classId);
         int? ItemOf(string name) => questItems.TryGetValue(name, out int id) ? id : QuestTextFormatter.ItemNumber(_gameData, name);
-        if (!string.IsNullOrWhiteSpace(def.Steps))
+        IReadOnlyList<QuestDraftLine> draft = QuestTextFormatter.DraftLines(_gameData, q, monsterRooms, itemSources, itemDrops, classId);
+        bool written = !string.IsNullOrWhiteSpace(def.Steps);
+        QuestChecklistProofs proofs = written
+            ? QuestChecklistProofs.OfWritten(def.Steps!, draft,
+                name => GetInt(_gameData.FindRowByName("Items", name), "Number") is > 0 and int item ? item : null,
+                item => itemSources is null ? Array.Empty<int>() : itemSources.GiversOf(item)
+                    .SelectMany(g => (g.AlsoTaken ?? Array.Empty<(int Item, int Count)>()).Select(t => t.Item).Append(g.TakenItemId))
+                    .Where(taken => taken > 0).Distinct().ToList())
+            : QuestChecklistProofs.OfDraft(draft);
+        int? complete = def.CompleteValueOverride ?? q.CompleteValue;
+        IReadOnlySet<int>? Proven()
         {
-            AddStepRows(card, QuestTextFormatter.WithDraftNotes(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog, ItemOf);
+            // The value on record, or for a quest's first tier a read of 0: 0 proves no
+            // step, but lets the pack show what is fetched.
+            QuestProgress now = GetOrCreateProgress(q.Flag, q.Step);
+            bool first = q.BandOrdinal <= 1;
+            if ((now.FlagValue ?? (first && FlagRead(q.Flag) is { Value: 0 } ? 0 : null)) is not int stage) return null;
+            return written && complete is > 0 && stage >= complete
+                ? Enumerable.Range(0, proofs.Count).ToHashSet()
+                : WithWaySeen((q.Flag, q.Step), stage, proofs, proofs.Proven(stage, _held));
+        }
+        _proofs[(q.Flag, q.Step)] = Proven;
+        _guides[(q.Flag, q.Step)] = (proofs, complete);
+
+        if (written)
+        {
+            // The draft's notes only extend lines, so the guide's checkbox numbers hold.
+            AddStepRows(card, QuestTextFormatter.WithDraftNotes(_gameData, q, def.Steps!, itemSources, itemDrops, classId), prog, ItemOf,
+                Proven());
             return;
         }
-        IReadOnlyList<(int Order, string Line)> entries =
-            QuestTextFormatter.StepEntries(_gameData, q, monsterRooms, itemSources, itemDrops, classId);
-        // Each auto-draft line is one checkbox, so its index is the CheckedSteps key.
-        HashSet<int>? provenDone = prog.FlagValue is int value
-            ? entries.Select((e, i) => (e.Order, i)).Where(x => x.Order <= value).Select(x => x.i).ToHashSet()
-            : null;
         // A later tier opens with a plain "-Complete <tier> first-" line, which is no
-        // checkbox, so the checkbox indices above still line up.
+        // checkbox, so the draft's lines keep their checkbox indices.
         string? prior = QuestTextFormatter.PriorTierLine(_gameData, q, c => QuestTextFormatter.Title(_quests, c));
-        AddStepRows(card, string.Join("\n", new[] { prior }.OfType<string>().Concat(entries.Select(e => e.Line))),
-            prog, ItemOf, provenDone);
+        AddStepRows(card, string.Join("\n", new[] { prior }.OfType<string>().Concat(draft.Select(e => e.Line))),
+            prog, ItemOf, Proven());
+    }
+
+    // The lines proven now, and those that get what opens the way seen proven before.
+    private IReadOnlySet<int> WithWaySeen((int Flag, int Step) card, int stage, QuestChecklistProofs proofs, IReadOnlySet<int> proven)
+    {
+        IReadOnlyList<int> way = proofs.WayLines;
+        if (way.Count == 0) return proven;
+        if (!_waySeen.TryGetValue(card, out (int Stage, HashSet<int> Lines) seen) || stage < seen.Stage)
+            seen = (stage, new HashSet<int>());
+        seen.Lines.IntersectWith(way);
+        seen.Lines.UnionWith(way.Where(proven.Contains));
+        _waySeen[card] = (stage, seen.Lines);
+        return seen.Lines.IsSubsetOf(proven) ? proven : proven.Union(seen.Lines).ToHashSet();
+    }
+
+    // The pack changed: what it proves of each checklist is worked out again and shown
+    // where it moved, once for a burst of changes (looting a pile raises several a
+    // second, and the sweep goes over every card). The cards stay as they are, open or
+    // shut; only the ticks change, and a tick the pack gives or takes back is not the
+    // user's own.
+    private void OnPackChanged()
+    {
+        if (_packSweepPending) return;
+        _packSweepPending = true;
+        _schedule(PackSweepDelay, () =>
+        {
+            _packSweepPending = false;
+            if (!_disposed) SweepPackTicks();
+        });
+    }
+
+    private void SweepPackTicks()
+    {
+        _suppress = true;
+        if (_heldCount is { } count)
+        {
+            Dictionary<int, int> counted = new();
+            _held = item => counted.TryGetValue(item, out int n) ? n : counted[item] = count(item);
+        }
+        try
+        {
+            foreach (QuestCardViewModel card in _allCards)
+            {
+                if (!_proofs.TryGetValue((card.Flag, card.Step), out Func<IReadOnlySet<int>?>? proofs)) continue;
+                IReadOnlySet<int>? proven = proofs();
+                List<int>? ticked = GetOrCreateProgress(card.Flag, card.Step).CheckedSteps;
+                List<int> gained = new(), lost = new();
+                foreach (QuestStepRowViewModel row in card.Steps)
+                {
+                    if (!row.IsCheckable) continue;
+                    bool done = ticked?.Contains(row.Order) == true || proven?.Contains(row.Order) == true;
+                    if (done == row.IsChecked) continue;
+                    (done ? gained : lost).Add(row.Order + 1);
+                    row.IsChecked = done;
+                }
+                // The card's "n of m" and next-step line read the ticks.
+                if (gained.Count > 0 || lost.Count > 0) card.RefreshProgress();
+                if (gained.Count > 0)
+                    AppServices.CurrentOrNull?.Log.Info("Quests",
+                        $"{card.Title} (flag {card.Flag}): checklist line(s) {string.Join(", ", gained)} ticked by what is carried.");
+                if (lost.Count > 0)
+                    AppServices.CurrentOrNull?.Log.Info("Quests",
+                        $"{card.Title} (flag {card.Flag}): checklist line(s) {string.Join(", ", lost)} unticked, what they fetch is no longer carried.");
+            }
+        }
+        finally
+        {
+            _suppress = false;
+            _held = _heldCount;
+        }
     }
 
     // Materialize a quest's step markdown into tickable/label rows on the card. Shared by
     // crawled quests (auto-draft or edited override) and manual quests (override only).
-    // provenDone: checkbox indices a live flag read shows done, ticked on top of saved progress.
+    // provenDone: checkbox indices the game's own state shows done, ticked on top of saved progress.
     // itemOf names the item a chip's name stands for.
     private void AddStepRows(QuestCardViewModel card, string text, QuestProgress prog,
         Func<string, int?> itemOf, IReadOnlySet<int>? provenDone = null)
@@ -512,16 +723,20 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     }
 
     // Split a step label into render runs, wrapping each `(map/room)` coordinate in
-    // a walk-there command and each quoted command (QuestTextFormatter.SplitStepLinks) in a send-to-game
-    // command. Each item a note names is a chip of its own, opening the item's record
+    // a walk-there command, each quoted command (QuestTextFormatter.SplitStepLinks) in a send-to-game
+    // command, and a kill loop's rooms in a show-on-the-map command. Each item a note names is a chip of its own, opening the item's record
     // when itemOf knows it. Plain runs carry no command.
     private static IReadOnlyList<QuestStepSegmentViewModel> BuildSegments(string display, Func<string, int?> itemOf)
     {
         var segments = new List<QuestStepSegmentViewModel>();
         RoomGraphManager? graph = AppServices.CurrentOrNull?.RoomGraph;
-        foreach ((string segText, RoomKey? room, string? command) in QuestTextFormatter.SplitStepLinks(display))
+        foreach ((string segText, RoomKey? room, string? command, IReadOnlyList<int>? loopMonsters) in QuestTextFormatter.SplitStepLinks(display))
         {
-            if (room is { } key)
+            if (loopMonsters is { } monsters)
+                segments.Add(new QuestStepSegmentViewModel(
+                    segText, new RelayCommand(() => AppServices.Current.ShowKillLoopRooms(monsters)), QuestStepLinkKind.KillLoop,
+                    tip: "A quest run loops through the nearest of these rooms: click to see them on the map"));
+            else if (room is { } key)
             {
                 // The room by name, so the step reads as a place; the coordinate is in the tip.
                 string name = graph?.GetRoom(key)?.DisplayName ?? $"{key.Map}/{key.Room}";
@@ -624,15 +839,22 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     // A step ticked / unticked: capture the new checked-index set (checkable rows
     // only — plain label rows never count), and when every checkable step is ticked
-    // force the card complete (one-way — unticking never auto-clears).
-    private void OnStepToggled(QuestCardViewModel card, QuestStepRowViewModel _)
+    // force the card complete (one-way — unticking never auto-clears). A tick the flag
+    // or the pack gave is not saved as the user's own: the pack takes its ticks back.
+    private void OnStepToggled(QuestCardViewModel card, QuestStepRowViewModel row)
     {
         if (_suppress) return;
+        // Unticked by hand: a line only remembered as done is forgotten.
+        if (!row.IsChecked && _waySeen.TryGetValue((card.Flag, card.Step), out (int Stage, HashSet<int> Lines) seen))
+            seen.Lines.Remove(row.Order);
         QuestProgress prog = GetOrCreateProgress(card.Flag, card.Step);
+        IReadOnlySet<int>? proven = _proofs.TryGetValue((card.Flag, card.Step), out Func<IReadOnlySet<int>?>? proofs) ? proofs() : null;
 
         card.RefreshProgress();
         List<QuestStepRowViewModel> checkable = card.Steps.Where(s => s.IsCheckable).ToList();
-        List<int> checkedOrders = checkable.Where(s => s.IsChecked).Select(s => s.Order).ToList();
+        List<int> checkedOrders = checkable
+            .Where(s => s.IsChecked && (proven?.Contains(s.Order) != true || prog.CheckedSteps?.Contains(s.Order) == true))
+            .Select(s => s.Order).ToList();
         prog.CheckedSteps = checkedOrders.Count == 0 ? null : checkedOrders;
 
         if (checkable.Count > 0 && checkable.All(s => s.IsChecked) && !card.IsComplete)
@@ -683,11 +905,12 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         _profile.Save();
     }
 
-    // A record is worth persisting only when it carries completion, step progress, or the
+    // A record is worth persisting only when it carries completion, step progress, the
+    // flag's value at its last read (the checklist's ticks are read from it), or the
     // show-a-cannot-complete-quest opt-in; empty drafts are dropped so the log stays a
     // delta, not a full crawl mirror.
     private static bool IsMeaningful(QuestProgress p) =>
-        p.Complete || p.CheckedSteps is { Count: > 0 } || p.ShowIfIneligible;
+        p.Complete || p.CheckedSteps is { Count: > 0 } || p.FlagValue is not null || p.ShowIfIneligible;
 
     // Whether the character opted to keep this cannot-complete quest in the journal —
     // a read against the hydrated per-character progress (no entry created for a quest
@@ -747,8 +970,17 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         if (e.PropertyName is nameof(PlayerStats.Class) or nameof(PlayerStats.Race) or nameof(PlayerStats.Level)) Rebuild();
     }
 
-    private void OnProfileLoaded(CharacterProfile _) => Rebuild();
-    private void OnActiveSetChanged(string? _) => Rebuild();
+    private void OnProfileLoaded(CharacterProfile _)
+    {
+        _waySeen.Clear();
+        Rebuild();
+    }
+
+    private void OnActiveSetChanged(string? _)
+    {
+        _waySeen.Clear();
+        Rebuild();
+    }
 
     // ----- Quest Flag Steps --------------------------------------------------
 
@@ -795,10 +1027,13 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // Left open past the Workshop, the next one's cards wouldn't know the window and
         // would open a second.
         _openFlagSteps?.CloseCommand.Execute(null);
+        RunPanel?.Dispose();
         _stats.PropertyChanged -= OnStatsChanged;
         _profile.ProfileLoaded -= OnProfileLoaded;
         _gameData.ActiveSetChanged -= OnActiveSetChanged;
         _quests.Reloaded -= Rebuild;
+        if (_inventory is not null) _inventory.Changed -= OnPackChanged;
         if (AppServices.CurrentOrNull?.QuestFlagSync is { } sync) sync.Synced -= OnQuestFlagsSynced;
+        _disposed = true;
     }
 }

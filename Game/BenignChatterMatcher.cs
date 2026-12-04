@@ -208,8 +208,11 @@ public static partial class BenignChatterMatcher
         RegexOptions.CultureInvariant)]
     private static partial Regex DayCycleRx();
 
-    // A quest-flag readout row: "TarlChain(210)             0".
-    [GeneratedRegex(@"^\w+\(\d+\)\s+-?\d+$", RegexOptions.CultureInvariant)]
+    // A quest-flag readout row: "TarlChain(210)             0", and the same row under
+    // the source the game names for it ("granted: DaoLordQuest(134)          0007",
+    // "worn: …", "spells: …"). The quest-flag probe reads these itself, and a quest run
+    // asks at every step, so each value would otherwise be staged as a line never seen.
+    [GeneratedRegex(@"^(?:(?:granted|worn|spells):\s+)?\w+\(\d+\)\s+-?\d+$", RegexOptions.CultureInvariant)]
     private static partial Regex QuestFlagRowRx();
 
     // One player sizing up another, and a `get` for coins that aren't there.

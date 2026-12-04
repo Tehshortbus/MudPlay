@@ -57,14 +57,33 @@ public sealed class QuestTextFormatterTests
         Assert.Equal("b", rows[1].Text);
     }
 
+    // A segment's text, room and command: what these tests check of it.
+    private static (string, RoomKey?, string?) Links((string Text, RoomKey? Room, string? Command, IReadOnlyList<int>? LoopMonsters) seg) =>
+        (seg.Text, seg.Room, seg.Command);
+
+    // A kill line's loop token is a chip of its own: its words, and the monsters whose
+    // rooms it shows.
+    [Fact]
+    public void SplitStepLinks_KillLoopToken_IsItsOwnRun_WithTheMonsters()
+    {
+        string line = "kill cloudstair giant " + QuestTextFormatter.KillLoopToken(412, new[] { 4365, 4366 }) + " now";
+        var segs = QuestTextFormatter.SplitStepLinks(line).ToList();
+
+        Assert.Equal(3, segs.Count);
+        Assert.Equal("loops the 30 nearest of 412 rooms", segs[1].Text);
+        Assert.Equal(new[] { 4365, 4366 }, segs[1].LoopMonsters);
+        Assert.Null(segs[0].LoopMonsters);
+        Assert.Equal(" now", segs[2].Text);
+    }
+
     [Fact]
     public void SplitStepLinks_IsolatesCoordinateAsLinkBetweenProseRuns()
     {
         var segs = QuestTextFormatter.SplitStepLinks("sit throne @ (5/297) receive crown").ToList();
         Assert.Equal(3, segs.Count);
-        Assert.Equal(("sit throne @ ", (RoomKey?)null, (string?)null), segs[0]);
-        Assert.Equal(("(5/297)", (RoomKey?)new RoomKey(5, 297), (string?)null), segs[1]);
-        Assert.Equal((" receive crown", (RoomKey?)null, (string?)null), segs[2]);
+        Assert.Equal(("sit throne @ ", (RoomKey?)null, (string?)null), Links(segs[0]));
+        Assert.Equal(("(5/297)", (RoomKey?)new RoomKey(5, 297), (string?)null), Links(segs[1]));
+        Assert.Equal((" receive crown", (RoomKey?)null, (string?)null), Links(segs[2]));
     }
 
     [Fact]
@@ -72,8 +91,8 @@ public sealed class QuestTextFormatterTests
     {
         var segs = QuestTextFormatter.SplitStepLinks("(1/3) go north").ToList();
         Assert.Equal(2, segs.Count);
-        Assert.Equal(("(1/3)", (RoomKey?)new RoomKey(1, 3), (string?)null), segs[0]);
-        Assert.Equal((" go north", (RoomKey?)null, (string?)null), segs[1]);
+        Assert.Equal(("(1/3)", (RoomKey?)new RoomKey(1, 3), (string?)null), Links(segs[0]));
+        Assert.Equal((" go north", (RoomKey?)null, (string?)null), Links(segs[1]));
     }
 
     [Fact]
@@ -88,7 +107,7 @@ public sealed class QuestTextFormatterTests
     public void SplitStepLinks_NoToken_ReturnsSinglePlainRun()
     {
         var seg = Assert.Single(QuestTextFormatter.SplitStepLinks("just plain prose"));
-        Assert.Equal(("just plain prose", (RoomKey?)null, (string?)null), seg);
+        Assert.Equal(("just plain prose", (RoomKey?)null, (string?)null), Links(seg));
     }
 
     [Fact]
@@ -114,10 +133,10 @@ public sealed class QuestTextFormatterTests
     {
         var segs = QuestTextFormatter.SplitStepLinks("then 'ask jorah transport' and wait").ToList();
         Assert.Equal(3, segs.Count);
-        Assert.Equal(("then ", (RoomKey?)null, (string?)null), segs[0]);
+        Assert.Equal(("then ", (RoomKey?)null, (string?)null), Links(segs[0]));
         // The shown text keeps the quotes; the Command carries the unquoted verb.
-        Assert.Equal(("'ask jorah transport'", (RoomKey?)null, (string?)"ask jorah transport"), segs[1]);
-        Assert.Equal((" and wait", (RoomKey?)null, (string?)null), segs[2]);
+        Assert.Equal(("'ask jorah transport'", (RoomKey?)null, (string?)"ask jorah transport"), Links(segs[1]));
+        Assert.Equal((" and wait", (RoomKey?)null, (string?)null), Links(segs[2]));
     }
 
     [Fact]
@@ -162,7 +181,7 @@ public sealed class QuestTextFormatterTests
     {
         var segs = QuestTextFormatter.SplitStepLinks("(14/247) `ask renfry hands` (turn in X)").ToList();
         Assert.Equal(new RoomKey(14, 247), segs[0].Room);
-        Assert.Equal(("`ask renfry hands`", (RoomKey?)null, (string?)"ask renfry hands"), segs[2]);
+        Assert.Equal(("`ask renfry hands`", (RoomKey?)null, (string?)"ask renfry hands"), Links(segs[2]));
         Assert.Equal(" (turn in X)", segs[3].Text);
 
         Assert.Equal("ask spirit of draka's ghost",
@@ -289,6 +308,20 @@ public sealed class QuestTextFormatterTests
                 Placement(39, new RoomKey(1, 2), new RoomKey(3, 4))));
     }
 
+    // A monster in more rooms than a kill loop holds is where a quest run loops: the line
+    // says so, with the room count, instead of naming rooms (user, 2026-12-03); twelve
+    // rooms or fewer are still each a link, and no more than twelve of up to thirty.
+    [Fact]
+    public void Step_KillStep_InMoreRoomsThanAKillLoop_SaysItLoopsTheNearest()
+    {
+        RoomKey[] many = Enumerable.Range(1, 31).Select(r => new RoomKey(7, r)).ToArray();
+        Assert.Equal("(loops the 30 nearest of 31 rooms #39) kill queen ant",
+            QuestTextFormatter.StepOrNull(KillSet(), MakeStep(2, null, "Spell #611"), Placement(39, many)));
+
+        string thirty = QuestTextFormatter.StepOrNull(KillSet(), MakeStep(2, null, "Spell #611"), Placement(39, many[..30]))!;
+        Assert.Equal(12, QuestTextFormatter.SplitStepLinks(thirty).Count(seg => seg.Room is not null));
+    }
+
     [Fact]
     public void Step_KillStep_UnplacedMonster_StaysRoomless()
     {
@@ -346,14 +379,39 @@ public sealed class QuestTextFormatterTests
     [Fact]
     public void Step_CommandlessStepOffAnNpc_IsNotAKill()
     {
-        // A script that hangs off a monster with no command is that NPC's dialogue (a
-        // keyword it shows by itself), not its death: nothing to kill and no room to walk to.
+        // A script that hangs off a monster with no command, from no block known to be its
+        // death script (QuestStep.Block 0), is that NPC's dialogue (a keyword it shows by
+        // itself), not its death: nothing to kill and no room to walk to.
         GameDataCache set = KillSet();
         Assert.Equal("obtain #100",
             QuestTextFormatter.StepOrNull(set, MakeStep(2, null, "Monster #40", granted: new[] { 100 }),
                 Placement(40, new RoomKey(2, 340))));
         Assert.Null(QuestTextFormatter.StepOrNull(set, MakeStep(2, null, "Monster #40"),
             Placement(40, new RoomKey(2, 340))));
+    }
+
+    [Fact]
+    public void Step_DeathScript_NarratesKillAtTheMonstersRoom_EvenWhenItHandsNothingOver()
+    {
+        GameDataCache set = KillSet();
+        IReadOnlyDictionary<int, IReadOnlyList<RoomKey>> placement = Placement(40, new RoomKey(2, 340));
+
+        Assert.Equal("(2/340) kill old hermit (get #100)",
+            QuestTextFormatter.StepOrNull(set,
+                MakeStep(2, null, "Monster #40", granted: new[] { 100 }) with { Block = 13000 }, placement));
+        Assert.Equal("(2/340) kill old hermit",
+            QuestTextFormatter.StepOrNull(set, MakeStep(2, null, "Monster #40") with { Block = 13000 }, placement));
+    }
+
+    [Fact]
+    public void Step_KillStep_LinksOnlyTheFirstTwelveRoomsOfAMonster()
+    {
+        // A pack that roams a region stands in hundreds of rooms; one line links a dozen.
+        RoomKey[] rooms = Enumerable.Range(1, 30).Select(n => new RoomKey(4, n)).ToArray();
+
+        Assert.Equal(
+            string.Join(" ", rooms.Take(12).Select(r => $"({r.Map}/{r.Room})")) + " kill queen ant",
+            QuestTextFormatter.StepOrNull(KillSet(), MakeStep(2, null, "Spell #611"), Placement(39, rooms)));
     }
 
     [Fact]
