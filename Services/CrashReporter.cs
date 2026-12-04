@@ -112,18 +112,28 @@ public static class CrashReporter
     public static void Report(Exception? ex, string source)
     {
         if (Interlocked.Increment(ref _written) > MaxReports) return;
+        string path = Path.Combine(ReportFolder(), $"Crash-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.md");
         try
         {
-            string path = Path.Combine(ReportFolder(), $"Crash-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.md");
-            File.WriteAllText(path, Build(ex, source));
+            string text;
+            // A report that can't be built in full still goes out with the fault itself.
+            try { text = Build(ex, source); }
+            catch (Exception buildFault) { text = Minimal(ex, source, buildFault); }
+            File.WriteAllText(path, text);
+            SessionMarker.End();
         }
         catch
         {
             // The crash handler must never throw. If we can't even write the
             // report there is nothing further we can safely do — the process is
-            // already going down.
+            // already going down. The run's marker stays, so the next start reports it.
         }
     }
+
+    private static string Minimal(Exception? ex, string source, Exception buildFault) =>
+        $"# MudPlay crash report\n\n- **Version**: {Safe(() => AppInfo.Version)}\n- **Source**: {source}\n"
+        + $"- **Log folder**: {Safe(() => AppPaths.LogsDir)}\n\n## Exception\n\n```\n{ex}\n```\n\n"
+        + $"_The full report couldn't be built: {buildFault.GetType().Name}: {buildFault.Message}_\n";
 
     // The program log is written by a background task: the report names the file
     // to send (LogToSend), so the lines leading up to the crash go in first, for

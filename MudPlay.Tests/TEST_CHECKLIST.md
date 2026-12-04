@@ -4005,6 +4005,12 @@ How to keep it current:
 - Checks: Chat lines (speaker or not, colon in the body, a yell's direction, legacy time-only stamps) and transaction lines (location, keep mark) read back the way they were written; garbage is rejected.
 - Why: Restoring prior-session chat and transaction history on reconnect.
 
+### SessionMarkerTests.cs
+- Covers: Services/SessionMarker (ReportUnclean, Write) on scratch Logs and Desktop folders
+- Checks: a run's marker left behind with its process gone writes a `Crash-…-noreport.md` naming the version, process and that run's program log (no log text copied), and the marker goes; a run still up is left alone with no report; a log of the same process id from an earlier run isn't named.
+- Why: Windows players' crashes left no report at all (user, 2026-12-04).
+- Named seam: ReportUnclean takes the folders and the still-running test, so a test can leave a marker for a run that isn't up.
+
 ### SessionResetHandlerTests.cs
 - Covers: Game/Remote/SessionResetHandler (via RemoteCommandManager)
 - Checks: `@reset` from a sender with AlterSettings zeroes the activity counters, restarts the Time Analysis clock, and replies with an ack. Without permission nothing changes.

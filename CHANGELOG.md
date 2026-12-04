@@ -1,5 +1,9 @@
 # Version history
 
+## 3.219.9
+
+- A run that dies with no crash report (a native crash, a stack overflow, a forced close) is reported by the next start
+
 ## 3.219.8
 
 - Pull requests are checked by CI: zero-warning build, tests, version history, test checklist and code rules
