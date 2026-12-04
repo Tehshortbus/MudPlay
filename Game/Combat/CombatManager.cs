@@ -1958,6 +1958,17 @@ public sealed partial class CombatManager : IDisposable
         }
     }
 
+    // Our own pick after the followed player's target proved un-actionable for us.
+    // With the follow left on, a fight under way here sends the picker straight back
+    // onto that same target, which recursed until the stack overflowed.
+    private void RepickWithoutFollow(RoomEntitiesObservation obs)
+    {
+        bool followBypassWas = _followDeferBypass;
+        _followDeferBypass = true;
+        try { OnEntitiesObserved(obs); }
+        finally { _followDeferBypass = followBypassWas; }
+    }
+
     // What the arrival settle last did when its window elapsed, for the bug report:
     // its log lines are combat diagnostics, off unless the user turned them on.
     private (DateTimeOffset At, string Text)? _lastArrivalSettleDecision;
@@ -3535,7 +3546,7 @@ public sealed partial class CombatManager : IDisposable
                     "re-picking our own target");
                 _currentTarget = null;
                 if (endedHold is not null) EngageReleasedHold(liveObs, endedHold);
-                else OnEntitiesObserved(liveObs);
+                else RepickWithoutFollow(liveObs);
                 return true;
             }
 
