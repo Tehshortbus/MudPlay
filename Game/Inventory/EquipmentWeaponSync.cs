@@ -80,6 +80,13 @@ public static class EquipmentWeaponSync
     public static bool HasDefaultSet(EquipmentSettings equipment)
         => Find(equipment, EquipTriggerType.Default) is not null;
 
+    // True when any set besides Default is enabled. Weapons are then set only in the
+    // Equipment Manager, where the Backstab set's weapon sits beside the Default set's:
+    // a player who set the backstab weapon there and the fighting weapon nowhere had
+    // nothing to switch back to after the stab (report paradigm-20261203-211224).
+    public static bool OtherSetsEnabled(EquipmentSettings? equipment)
+        => equipment?.Sets.Any(s => s.Enabled && s.Trigger != EquipTriggerType.Default) == true;
+
     private static EquipmentSet? Find(EquipmentSettings equipment, EquipTriggerType trigger)
         => equipment.Sets.FirstOrDefault(s => s.Trigger == trigger);
 

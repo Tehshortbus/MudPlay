@@ -120,6 +120,17 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     [ObservableProperty] private string? _alternateWeapon;
     [ObservableProperty] private string? _alternateOffHand;
 
+    // With a gear set besides Default enabled, the weapon boxes are read-only and
+    // point to the Equipment Manager (EquipmentWeaponSync.OtherSetsEnabled).
+    public bool WeaponBoxesEditable => !EquipmentWeaponSync.OtherSetsEnabled(_profile.Current?.Equipment);
+    public bool WeaponBoxesLocked => !WeaponBoxesEditable;
+
+    private void RefreshWeaponBoxesLock()
+    {
+        OnPropertyChanged(nameof(WeaponBoxesEditable));
+        OnPropertyChanged(nameof(WeaponBoxesLocked));
+    }
+
     // Typeahead suggestions for the weapon pickers — every weapon-slot / off-hand
     // item the active game-data set ships (unfiltered by level/class/alignment; the
     // Default set the pick lands in still block-flags an unwearable choice). Weapon +
@@ -533,6 +544,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     // chip's weapons aren't in the set.
     private void OnGearSetsEdited()
     {
+        RefreshWeaponBoxesLock();
         if (_profile.Current is not { } profile || profile.Equipment is not { } eq) return;
         if (profile.CombatProfiles?.ActiveId is { } liveId && _session.Active.Id != liveId) return;
         EquipmentWeaponSync.CaptureDefaultWeapons(eq, _session.Active);
@@ -813,11 +825,13 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     private void OnProfileChanged(CharacterProfile _)
     {
         RefreshWeaponSuggestions();
+        RefreshWeaponBoxesLock();
         OnPropertyChanged(nameof(HasProfile));
         OnPropertyChanged(nameof(IsDirty));
     }
     private void OnProfileClosedExternally()
     {
+        RefreshWeaponBoxesLock();
         OnPropertyChanged(nameof(HasProfile));
         OnPropertyChanged(nameof(IsDirty));
     }
