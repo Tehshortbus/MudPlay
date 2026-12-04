@@ -41,6 +41,9 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     public bool HasAction => Action.Length > 0;
     public bool HasReason => Reason.Length > 0;
 
+    // A run is under way (starting, running or paused): it owns the strip.
+    public bool RunActive => _runActive;
+
     // The quest the run is for, (flag, step), so the tab can pick its card.
     public (int Flag, int Step)? RunQuest { get; private set; }
 
@@ -213,6 +216,7 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         // would mislead. Auto-run… lays out a fresh one, during a run too.
         if (Active && !_runActive) ClearPreview();
         _runActive = Active;
+        OnPropertyChanged(nameof(RunActive));
         Refresh();
     }
 

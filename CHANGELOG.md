@@ -1,6 +1,6 @@
 # Version history
 
-## 3.218.7
+## 3.218.8
 
 - Daily and weekly tasks list under Daily and Weekly chips in Quest Status, with cards and a detail pane like quests
 - A task run shows in the run strip; the header tile shows dailies left and the resets
@@ -10,6 +10,7 @@
 - Daily & weekly tasks tile drops its Read button; the ledger is read on entering the game and on every quest
 - The quest reply with all five dailies done reads as none left
 - Auto-run stops on a giver's refusal (five dailies done, wrong level) with the giver's words
+- The run strip shows one run: a quest's preview replaces a finished task run, and the other way round
 - bug reports addressed: Hang-20261203-205305
 
 ## 3.218.0

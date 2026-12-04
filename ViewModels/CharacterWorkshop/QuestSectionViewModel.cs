@@ -196,6 +196,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule, AppServices.CurrentOrNull?.QuestTaskRun,
                 LevelExpSpan);
             Tasks.PropertyChanged += OnTasksChanged;
+            _taskShownLast = Tasks.HasRun && RunPanel?.RunActive != true;
             tasks.Refresh("Quest Status opened");
         }
     }
@@ -537,13 +538,31 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     // A task run takes the Automatic quest strip while it holds the character, or shows
     // how it ended until a quest run starts.
-    public bool ShowsTaskRun => Tasks?.HasRun == true;
+    // The client runs one quest or task at a time, and the strip shows one: a run under
+    // way owns it; otherwise whichever was touched last, a task run's end or a quest's
+    // preview or end (a stopped task stayed up under a quest's preview).
+    private bool _taskShownLast;
 
-    // The quest run's lines show unless a task run holds the character.
-    public bool ShowsQuestRun => RunPanel?.HasRun == true && !TaskRunHolds;
+    public bool ShowsTaskRun => Tasks?.HasRun == true
+        && (Tasks.RunActive || _taskShownLast && RunPanel?.RunActive != true);
+
+    public bool ShowsQuestRun => RunPanel?.HasRun == true && !TaskRunHolds
+        && (RunPanel.RunActive || !_taskShownLast);
+
+    public bool ShowsQuestPreview => RunPanel?.HasPreview == true && !_taskShownLast;
+
+    private void ShowLastTouched(bool task)
+    {
+        _taskShownLast = task;
+        OnPropertyChanged(nameof(ShowsTaskRun));
+        OnPropertyChanged(nameof(ShowsQuestRun));
+        OnPropertyChanged(nameof(ShowsQuestPreview));
+        OnPropertyChanged(nameof(ShowsRunStrip));
+        OnPropertyChanged(nameof(RunningQuestNotPicked));
+    }
 
     // The running quest isn't the card picked: the strip offers to pick it.
-    public bool RunningQuestNotPicked => RunPanel?.RunQuest is { } run
+    public bool RunningQuestNotPicked => ShowsQuestRun && RunPanel?.RunQuest is { } run
         && (IsTaskShelf || SelectedQuest is not { } picked || (picked.Flag, picked.Step) != run);
 
     // Picks the running quest's card, listing every shelf (and clearing the search) when
@@ -580,10 +599,13 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             case nameof(QuestRunPanelViewModel.IsInUse):
                 OnPropertyChanged(nameof(ShowsRunStrip));
                 break;
-            case nameof(QuestRunPanelViewModel.HasRun):
+            case nameof(QuestRunPanelViewModel.IsPreviewing) when RunPanel?.IsPreviewing == true:
+            case nameof(QuestRunPanelViewModel.HasPreview) when RunPanel?.HasPreview == true:
             case nameof(QuestRunPanelViewModel.RunName):
-                OnPropertyChanged(nameof(ShowsQuestRun));
-                OnPropertyChanged(nameof(RunningQuestNotPicked));
+            case nameof(QuestRunPanelViewModel.RunLabel):
+            case nameof(QuestRunPanelViewModel.HasRun):
+            case nameof(QuestRunPanelViewModel.RunActive):
+                ShowLastTouched(task: false);
                 break;
         }
     }
@@ -596,13 +618,14 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             case nameof(QuestTasksViewModel.HasSelection):
                 OnPropertyChanged(nameof(ShowsTaskDetail));
                 break;
-            case nameof(QuestTasksViewModel.HasRun):
-                OnPropertyChanged(nameof(ShowsTaskRun));
-                OnPropertyChanged(nameof(ShowsRunStrip));
-                break;
             case nameof(QuestTasksViewModel.RunActive):
                 OnPropertyChanged(nameof(TaskRunHolds));
-                OnPropertyChanged(nameof(ShowsQuestRun));
+                if (Tasks?.HasRun == true) ShowLastTouched(task: true);
+                break;
+            case nameof(QuestTasksViewModel.HasRun):
+            case nameof(QuestTasksViewModel.RunLabel):
+            case nameof(QuestTasksViewModel.RunName):
+                if (Tasks?.HasRun == true) ShowLastTouched(task: true);
                 break;
             case nameof(QuestTasksViewModel.RunPaused):
                 OnPropertyChanged(nameof(TaskRunPaused));

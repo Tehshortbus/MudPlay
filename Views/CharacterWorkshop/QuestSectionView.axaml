@@ -372,7 +372,8 @@
                             <!-- The picked quest: what a run would do, and Start. What Start agrees to
                                  (buys, hand-ins) and where it will stop come ahead of the step list,
                                  so a long plan never pushes them out of sight. -->
-                            <StackPanel Spacing="3" Margin="0,4,0,0" IsVisible="{Binding HasPreview}">
+                            <StackPanel Spacing="3" Margin="0,4,0,0"
+                                        IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).ShowsQuestPreview}">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Picked:"
                                                VerticalAlignment="Center"/>
