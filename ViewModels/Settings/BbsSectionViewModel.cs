@@ -70,6 +70,39 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     public override string Title => "BBS + Status Bar";
     public override bool IsDirty => _dirty;
 
+    // A board's logon steps are walked by every character on it without steps of its
+    // own, so a step meant for one of them (its character slot) is sent for the rest
+    // too (report paradigm-20261203-190345). Asked before the save, naming them.
+    // Steps the client filled in itself aren't the player's edit, and aren't asked about.
+    public override string? SaveWarning
+    {
+        get
+        {
+            List<string> warnings = [];
+            foreach (BbsProfile board in _loaded.Values)
+            {
+                if (BuiltInBbses.AutoFilled(board) is not null || SameSteps(board.LogonSteps, _bbsStore.Peek(board.Name)?.LogonSteps))
+                    continue;
+                IReadOnlyList<string> others = _profile.OthersOnBoardLogonSteps(board.Name);
+                if (others.Count == 0) continue;
+                warnings.Add($"The logon steps you changed on {board.Name} are the board's, so {NameList(others)} "
+                    + $"will log on with them too. To change one character's logon only, go back, tick "
+                    + "\"Only for this character\" with it loaded, and edit its own steps.");
+            }
+            return warnings.Count == 0 ? null : string.Join("\n\n", warnings);
+        }
+    }
+
+    private static bool SameSteps(IReadOnlyList<MenuStep>? a, IReadOnlyList<MenuStep>? b) =>
+        (a ?? []).Select(s => (s.WaitForPattern, s.Send)).SequenceEqual((b ?? []).Select(s => (s.WaitForPattern, s.Send)));
+
+    private static string NameList(IReadOnlyList<string> names)
+    {
+        const int shown = 6;
+        if (names.Count > shown) return $"{string.Join(", ", names.Take(shown))} and {names.Count - shown} more";
+        return names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+    }
+
     public override IEnumerable<string> SearchableLabels => new[]
     {
         "GMCP", "Server data", "Shadow", "BBS", "Host", "Port", "Telnet", "Redial", "Cleanup", "Reconnect",
@@ -156,9 +189,6 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     // Max-redials / redial-pause tickers grey out while InfiniteRetries forces
     // its own count + pause; the XAML binds their IsEnabled here.
     public bool RedialTickersEnabled => !InfiniteRetries;
-
-    // First-run tour: glow the host/port fields when the tour points at them.
-    [ObservableProperty] private bool _highlightHostPort;
 
     // ----- Editable fields, populated from the selected BbsProfile -----
     [ObservableProperty] private string _name = string.Empty;
@@ -491,14 +521,11 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         _profile.ProfileLoaded += onProfileLoaded;
         _profile.ProfileClosed += RefreshProfileState;
         _profile.ProfileMutated += onProfileMutated;
-        if (AppServices.CurrentOrNull is { } svcs) svcs.TourActionChanged += OnTourActionChanged;
-        OnTourActionChanged();
         OnDispose(() =>
         {
             _profile.ProfileLoaded -= onProfileLoaded;
             _profile.ProfileClosed -= RefreshProfileState;
             _profile.ProfileMutated -= onProfileMutated;
-            if (AppServices.CurrentOrNull is { } s) s.TourActionChanged -= OnTourActionChanged;
         });
         RefreshProfileState();
         LoadConfirmFromGlobalSettings();
@@ -1515,9 +1542,6 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     }
     partial void OnHostChanged(string value)                    { PushToCache(); Dirty(); MaybeSignalHostPort(); }
     partial void OnPortChanged(int value)                       { PushToCache(); Dirty(); MaybeSignalHostPort(); }
-
-    private void OnTourActionChanged()
-        => HighlightHostPort = AppServices.CurrentOrNull?.CurrentTourAction == GuideActions.BbsHostPort;
 
     // First-run tour: the host/port line ticks once the USER enters a host (the
     // port has a sensible default). Gated on _suppressDirty so loading or

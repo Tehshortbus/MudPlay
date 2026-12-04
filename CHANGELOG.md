@@ -7,6 +7,21 @@
 - Auto-run on a daily or weekly takes it from the giver, does its goals in order (hunts, boss calls, room commands) and turns it in
 - The `quest` reply's last line no longer shows in Conversation as something you said
 
+## 3.216.4
+
+- Settings → Combat's weapon boxes lock once a gear set besides Default is enabled; weapons are then set in the Equipment Manager
+- bug reports addressed: paradigm-20261203-211224
+
+## 3.216.3
+
+- Saving a change to a board's shared logon steps first names the other characters who log on with them
+- bug reports addressed: paradigm-20261203-190345
+
+## 3.216.2
+
+- Visual Guides ring what each step wants clicked, in whichever window it's in
+- New Visual Guide: backstab gear for the opening stab, back to your fighting weapon when it fails
+
 ## 3.216.0
 
 - Auto-run: a quest's card runs that quest start to finish on Stock, Paradigm and Anomaly, ticking its steps as they're done

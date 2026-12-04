@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.Navigation"
         xmlns:ctl="using:MudPlay.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -35,7 +37,7 @@
                            Foreground="{StaticResource ChromeFgMutedBrush}"
                            VerticalAlignment="Center"/>
                 <TextBox   Grid.Column="1"
-                           Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                           gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopNameBox}" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                            FontSize="11"/>
             </Grid>
             <Grid Grid.Row="1" ColumnDefinitions="60,*" ColumnSpacing="8">
@@ -297,7 +299,7 @@
                             Command="{Binding CancelCommand}"
                             IsCancel="True" MinWidth="80"/>
                     <Button Content="Save"
-                            Command="{Binding SaveCommand}"
+                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LoopSaveButton}" Command="{Binding SaveCommand}"
                             IsDefault="True" MinWidth="80"/>
                 </StackPanel>
             </Grid>

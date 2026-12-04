@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game.Inventory;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
+using MudPlay.ViewModels.Guides;
 using MudPlay.Views.Settings;
 
 namespace MudPlay.ViewModels.Settings;
@@ -118,6 +119,17 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     [ObservableProperty] private string? _normalOffHand;
     [ObservableProperty] private string? _alternateWeapon;
     [ObservableProperty] private string? _alternateOffHand;
+
+    // With a gear set besides Default enabled, the weapon boxes are read-only and
+    // point to the Equipment Manager (EquipmentWeaponSync.OtherSetsEnabled).
+    public bool WeaponBoxesEditable => !EquipmentWeaponSync.OtherSetsEnabled(_profile.Current?.Equipment);
+    public bool WeaponBoxesLocked => !WeaponBoxesEditable;
+
+    private void RefreshWeaponBoxesLock()
+    {
+        OnPropertyChanged(nameof(WeaponBoxesEditable));
+        OnPropertyChanged(nameof(WeaponBoxesLocked));
+    }
 
     // Typeahead suggestions for the weapon pickers — every weapon-slot / off-hand
     // item the active game-data set ships (unfiltered by level/class/alignment; the
@@ -532,6 +544,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     // chip's weapons aren't in the set.
     private void OnGearSetsEdited()
     {
+        RefreshWeaponBoxesLock();
         if (_profile.Current is not { } profile || profile.Equipment is not { } eq) return;
         if (profile.CombatProfiles?.ActiveId is { } liveId && _session.Active.Id != liveId) return;
         EquipmentWeaponSync.CaptureDefaultWeapons(eq, _session.Active);
@@ -812,11 +825,13 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     private void OnProfileChanged(CharacterProfile _)
     {
         RefreshWeaponSuggestions();
+        RefreshWeaponBoxesLock();
         OnPropertyChanged(nameof(HasProfile));
         OnPropertyChanged(nameof(IsDirty));
     }
     private void OnProfileClosedExternally()
     {
+        RefreshWeaponBoxesLock();
         OnPropertyChanged(nameof(HasProfile));
         OnPropertyChanged(nameof(IsDirty));
     }
@@ -1029,7 +1044,11 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     partial void OnCycleStartOnSpellChanged(bool value)           => MarkDirty();
 
     // BS options
-    partial void OnDoBackstabChanged(bool value)                    => MarkDirty();
+    partial void OnDoBackstabChanged(bool value)
+    {
+        MarkDirty();
+        if (value) GuideActions.Report(GuideActions.BackstabTurnedOn);
+    }
     partial void OnSkipBackstabIfMultiAttackChanged(bool value)     => MarkDirty();
     partial void OnRunIfBackstabFailsChanged(bool value)            => MarkDirty();
     partial void OnHitAndRunTacticsChanged(bool value)    => MarkDirty();

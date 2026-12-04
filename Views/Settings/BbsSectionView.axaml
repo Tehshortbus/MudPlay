@@ -3,6 +3,8 @@
              xmlns:vm="using:MudPlay.ViewModels.Settings"
              xmlns:settings="using:MudPlay.Views.Settings"
              xmlns:gmcp="using:MudPlay.Game.Gmcp"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="540" d:DesignHeight="420"
@@ -28,15 +30,6 @@
         </Style>
         <Style Selector="TextBlock.CredHint.HintWarning">
             <Setter Property="Foreground" Value="#E55353"/>
-        </Style>
-        <!-- First-run tour: outline the host/port fields when the tour points here. -->
-        <Style Selector="TextBox.tutTarget">
-            <Setter Property="BorderBrush" Value="{StaticResource AccentYellowBrush}"/>
-            <Setter Property="BorderThickness" Value="2"/>
-        </Style>
-        <Style Selector="NumericUpDown.tutTarget">
-            <Setter Property="BorderBrush" Value="{StaticResource AccentYellowBrush}"/>
-            <Setter Property="BorderThickness" Value="2"/>
         </Style>
     </UserControl.Styles>
 
@@ -131,7 +124,7 @@
                         <TextBox   Grid.Row="1" Grid.Column="1"
                                    Text="{Binding Host, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                    PlaceholderText="bbs.example.com" Width="280"
-                                   Classes.tutTarget="{Binding HighlightHostPort}"
+                                   gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BbsHostPort}"
                                    HorizontalAlignment="Left"/>
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Classes="FieldLabel" Text="Port:"/>
@@ -139,7 +132,7 @@
                                        Value="{Binding Port, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                        Minimum="1" Maximum="65535" Increment="1"
                                        FormatString="0" Width="140"
-                                       Classes.tutTarget="{Binding HighlightHostPort}"
+                                       gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BbsHostPort}"
                                        HorizontalAlignment="Left"/>
                     </Grid>
 

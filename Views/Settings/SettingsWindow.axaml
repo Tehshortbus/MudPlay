@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.Settings"
         xmlns:settings="using:MudPlay.Views.Settings"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -41,7 +43,7 @@
                 BorderThickness="0,0,0,1"
                 Padding="10,6">
             <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                <TextBox x:Name="SearchBox" Grid.Column="1" Classes="clearable" MinWidth="240"
+                <TextBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SettingsSearchBox}" x:Name="SearchBox" Grid.Column="1" Classes="clearable" MinWidth="240"
                          PlaceholderText="Search settings…"
                          Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
             </Grid>
@@ -61,8 +63,8 @@
                            VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                     <Button Content="Cancel" Command="{Binding CancelCommand}"/>
-                    <Button Content="Apply"  Command="{Binding ApplyCommand}"/>
-                    <Button Content="OK"     Command="{Binding OkCommand}"/>
+                    <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SettingsApplyButton}" Content="Apply"  Command="{Binding ApplyCommand}"/>
+                    <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SettingsOkButton}" Content="OK"     Command="{Binding OkCommand}"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -79,13 +81,13 @@
                     <TextBlock DockPanel.Dock="Bottom" Margin="17,6,8,8" Opacity="0.6"
                                Text="{Binding SearchStatusText}"/>
                     <ListBox Classes="SidebarSections"
-                             ItemsSource="{Binding Sections}"
+                             gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SettingsSectionList}" ItemsSource="{Binding Sections}"
                              SelectedItem="{Binding SelectedSection, Mode=TwoWay}">
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="vm:SettingsSectionViewModel">
                                 <!-- SearchMatch: the section holds the search text. -->
                                 <Border Classes.SearchMatch="{Binding IsMatch}" CornerRadius="3" Padding="3,0">
-                                    <TextBlock Text="{Binding Title}"/>
+                                    <TextBlock gh:GuideHighlight.Key="{Binding Id, StringFormat='SettingsSection.{0}'}" Text="{Binding Title}"/>
                                 </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

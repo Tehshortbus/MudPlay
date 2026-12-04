@@ -294,8 +294,11 @@ public sealed partial class EquipmentSectionViewModel : WorkshopSectionViewModel
         row.Enabled = enabled;
         set.Enabled = enabled;
         _profile.Save();
+        if (enabled && set.Trigger == EquipTriggerType.Backstab) GuideActions.Report(GuideActions.BackstabSetEnabled);
         EnableCommand.NotifyCanExecuteChanged();
         DisableCommand.NotifyCanExecuteChanged();
+        // Settings → Combat locks or frees its weapon boxes by which sets are enabled.
+        NotifyOtherEditors();
     }
 
     // The checkbox is the inverse of the persisted flag; write it through and save,
@@ -422,6 +425,8 @@ public sealed partial class EquipmentSectionViewModel : WorkshopSectionViewModel
         if (_suppress) return;
         LoadSelectedSetIntoRows();
         ApplyStatus = string.Empty;
+        if (value?.Set.Trigger == EquipTriggerType.Default) GuideActions.Report(GuideActions.DefaultSetPicked);
+        if (value?.Set.Trigger == EquipTriggerType.Backstab) GuideActions.Report(GuideActions.BackstabSetPicked);
     }
 
     // FromWornString resolves ambiguous "Finger" / "Wrist" to slot 1; fall through
@@ -463,8 +468,15 @@ public sealed partial class EquipmentSectionViewModel : WorkshopSectionViewModel
         set.Slots = Rows.Select(r => r.ToEntry()).OfType<EquipmentSlotEntry>().ToList();
         _profile.Save();
         GuideActions.Report(GuideActions.GearSetEdited);
-        // Tell the other open editors (Settings → Combat's weapon boxes) — but not
-        // ourselves: our rows already are the new state.
+        if (set.Trigger == EquipTriggerType.Default) GuideActions.Report(GuideActions.DefaultSetEdited);
+        if (set.Trigger == EquipTriggerType.Backstab) GuideActions.Report(GuideActions.BackstabSetEdited);
+        NotifyOtherEditors();
+    }
+
+    // Tell the other open editors (Settings → Combat's weapon boxes) — but not
+    // ourselves: our rows already are the new state.
+    private void NotifyOtherEditors()
+    {
         _notifyingSetsEdited = true;
         try
         {

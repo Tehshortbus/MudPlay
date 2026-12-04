@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -220,7 +222,7 @@
             <!-- ===== Left: searchable master list ===== -->
             <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" Margin="0,0,12,0">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-                    <TextBox Grid.Column="0" Classes="clearable" Text="{Binding NameFilter, Mode=TwoWay}"
+                    <TextBox Grid.Column="0" Classes="clearable" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MonsterFilterBox}" Text="{Binding NameFilter, Mode=TwoWay}"
                              PlaceholderText="Filter by name…"/>
                     <!-- Reserve room for a 5-digit count so the label never resizes the
                          filter box as the Hits-You-% filters change the shown total.
@@ -389,7 +391,7 @@
                               ToolTip.Tip="Hide monsters that give no experience (shopkeepers, trainers, quest NPCs and the like), leaving only monsters worth killing for exp."/>
                 </WrapPanel>
 
-                <DataGrid Grid.Row="2" x:Name="MonsterGrid" ItemsSource="{Binding RowsView}"
+                <DataGrid Grid.Row="2" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MonsterGrid}" x:Name="MonsterGrid" ItemsSource="{Binding RowsView}"
                           SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
                           SelectionMode="Single"
                           DoubleTapped="OnMonsterRowDoubleTapped"

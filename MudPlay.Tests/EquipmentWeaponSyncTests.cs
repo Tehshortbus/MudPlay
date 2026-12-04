@@ -149,4 +149,33 @@ public sealed class EquipmentWeaponSyncTests
         Assert.Null(combat.AlternateOffHand);
         Assert.Null(combat.BackstabOffHand);
     }
+
+    // Settings → Combat's weapon boxes lock while any set besides Default is enabled,
+    // so the fighting weapon is set beside the Backstab set's in the Equipment
+    // Manager (report paradigm-20261203-211224: a backstab weapon set there and no
+    // fighting weapon anywhere left the spear in hand after every stab). Only Default,
+    // or no sets, leaves them free; a set filled in but disabled doesn't count.
+    [Theory]
+    [InlineData(EquipTriggerType.Backstab)]
+    [InlineData(EquipTriggerType.PreRestHp)]
+    [InlineData(EquipTriggerType.WhileMoving)]
+    [InlineData(EquipTriggerType.Bossing)]
+    public void OtherSetsEnabled_OnlyWhenASetBesidesDefaultIsEnabled(EquipTriggerType other)
+    {
+        Assert.False(EquipmentWeaponSync.OtherSetsEnabled(null));
+        Assert.False(EquipmentWeaponSync.OtherSetsEnabled(new EquipmentSettings()));
+
+        EquipmentSettings equip = new()
+        {
+            Sets =
+            {
+                SetOf(EquipTriggerType.Default, enabled: true, (EquipmentSlot.Weapon, "blades of balance")),
+                SetOf(other, enabled: false, (EquipmentSlot.Weapon, "witchwood spear")),
+            },
+        };
+        Assert.False(EquipmentWeaponSync.OtherSetsEnabled(equip));
+
+        equip.Sets[1].Enabled = true;
+        Assert.True(EquipmentWeaponSync.OtherSetsEnabled(equip));
+    }
 }

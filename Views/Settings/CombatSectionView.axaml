@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
+             xmlns:gh="using:MudPlay.Controls"
              xmlns:vm="using:MudPlay.ViewModels.Settings"
              xmlns:vmroot="using:MudPlay.ViewModels"
              xmlns:settings="using:MudPlay.Views.Settings"
@@ -95,7 +97,7 @@
                         <TextBlock Classes="FieldLabel" Text="Profile:" VerticalAlignment="Center"/>
                         <settings:CombatProfileChipBar DataContext="{Binding ChipBar}"/>
                     </StackPanel>
-                    <TextBox Text="{Binding ActiveProfileName, Mode=TwoWay}" Width="220"
+                    <TextBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.CombatProfileNameBox}" Text="{Binding ActiveProfileName, Mode=TwoWay}" Width="220"
                              HorizontalAlignment="Left" PlaceholderText="Profile name"
                              ToolTip.Tip="Name the active profile — used by @profile and the menus (saved with the tab)"/>
                 </StackPanel>
@@ -190,10 +192,20 @@
                                            TextWrapping="Wrap"
                                            Margin="0,0,0,6"/>
 
+                                <!-- With any gear set besides Default enabled, weapons are set only
+                                     in the Equipment Manager, beside the Backstab set's weapon. -->
+                                <TextBlock Text="Adjust your weapons in the Equipment Manager (Player Workshop → Equipment). You have gear sets besides Default enabled, so the weapons boxes here are locked."
+                                           IsVisible="{Binding WeaponBoxesLocked}"
+                                           Foreground="{StaticResource AccentAmberBrush}"
+                                           FontWeight="SemiBold"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,0,6"/>
+
                                 <Grid ColumnDefinitions="150,260,150,*" RowDefinitions="Auto,Auto" Margin="0,0,0,2">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Normal weapon"/>
                                     <AutoCompleteBox Grid.Row="0" Grid.Column="1"
                                                      Text="{Binding NormalWeapon, Mode=TwoWay}"
+                                                     IsEnabled="{Binding WeaponBoxesEditable}"
                                                      ItemsSource="{Binding WeaponSuggestions}"
                                                      FilterMode="ContainsOrdinal"
                                                      PlaceholderText="(bare hands)"
@@ -208,6 +220,7 @@
                                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Off-hand" Margin="0,4,0,0"/>
                                     <AutoCompleteBox Grid.Row="1" Grid.Column="1" Margin="0,4,0,0"
                                                      Text="{Binding NormalOffHand, Mode=TwoWay}"
+                                                     IsEnabled="{Binding WeaponBoxesEditable}"
                                                      ItemsSource="{Binding OffHandSuggestions}"
                                                      FilterMode="ContainsOrdinal"
                                                      PlaceholderText="(none)"
@@ -219,6 +232,7 @@
                                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Alternate weapon"/>
                                     <AutoCompleteBox Grid.Row="0" Grid.Column="1"
                                                      Text="{Binding AlternateWeapon, Mode=TwoWay}"
+                                                     IsEnabled="{Binding WeaponBoxesEditable}"
                                                      ItemsSource="{Binding WeaponSuggestions}"
                                                      FilterMode="ContainsOrdinal"
                                                      PlaceholderText="(none)"
@@ -233,6 +247,7 @@
                                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Alt off-hand" Margin="0,4,0,0"/>
                                     <AutoCompleteBox Grid.Row="1" Grid.Column="1" Margin="0,4,0,0"
                                                      Text="{Binding AlternateOffHand, Mode=TwoWay}"
+                                                     IsEnabled="{Binding WeaponBoxesEditable}"
                                                      ItemsSource="{Binding OffHandSuggestions}"
                                                      FilterMode="ContainsOrdinal"
                                                      PlaceholderText="(none)"
@@ -258,7 +273,7 @@
                             <TextBlock Classes="SectionHeader" Margin="0,2,0,4" Text="Backstab"/>
                         </DockPanel>
                         <StackPanel Spacing="2">
-                            <CheckBox Content="Do BS attacks"
+                            <CheckBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.DoBackstabBox}" Content="Do BS attacks"
                                       IsChecked="{Binding DoBackstab, Mode=TwoWay}"
                                       ToolTip.Tip="Attempt a backstab when entering a room with an eligible target. Off by default — an explicit opt-in even on stealth-capable classes."/>
                             <!-- Only meaningful with backstab on: indented under it and greyed out
@@ -267,7 +282,7 @@
                                 <CheckBox Content="Don't BS if multi-attack room spell is firing"
                                           IsChecked="{Binding SkipBackstabIfMultiAttack, Mode=TwoWay}"
                                           ToolTip.Tip="Skip the BS attempt when the multi-attack room spell is going off this round."/>
-                                <CheckBox Content="Run if BS fails"
+                                <CheckBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.RunIfBsFailsBox}" Content="Run if BS fails"
                                           IsChecked="{Binding RunIfBackstabFails, Mode=TwoWay}"
                                           IsEnabled="{Binding IsRunIfBackstabFailsEditable}"
                                           ToolTip.Tip="Run instead of fighting when your backstab opener can't work: the backstab swings without &quot;surprise&quot;, or your sneak broke on the way in (&quot;You make a sound…&quot;, or no &quot;Sneaking...&quot; on arrival). Holds back if that same round killed the target and the room is clear. Greyed out while Hit and Run tactics is on: Hit and Run already does all of this."/>

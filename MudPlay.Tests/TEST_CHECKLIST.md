@@ -398,8 +398,8 @@ How to keep it current:
 
 ### BbsSectionLogonSetupTests.cs
 - Covers: ViewModels/Settings/BbsSectionViewModel (the board's logon steps and a character's own), Services/BuiltInBbses, ViewModels/Settings/LogonStepsImportOption
-- Checks: on a new board, picking a realm set whose Info names Anomaly fills the blank host, port and the untouched Stock prefill with Anomaly's; a typed host and edited steps stay when a set is picked; Apply setup puts Paradigm's host, port and steps in over what's there, Stock replaces only the steps, and OK saves the host; a board saved with the client's Stock steps shows Anomaly's once the realm's data is Anomaly (opening the tab leaves the saved steps whole), and Stock applied by hand is saved on the board as the player's own and stays; steps set with one character loaded are saved on the board, not the character, and the next character on the board shows them with its own blank username; a character checked "only for this character" saves its own steps on its login while the board's stay as they were, another character on the board still shows the board's, and unchecking shows the board's again and drops the character's own on OK; another board's steps are offered for import (the board being edited is not) and replace these on OK; a board whose bbs.json doesn't parse is left out of the import picker and the tab still opens; a board on Anomaly's host keeps Anomaly's steps when Paradigm data is picked.
-- Why: a board's logon setup goes by its realm's game data and fills in only what isn't set, with a manual Apply setup in the Connection header (user, 2026-10-28); the steps are the board's, shared by its characters (issue #1219, report `stock-20261118-083629`, user 2026-11-19), and a character can keep its own (Paradigm accounts pick a character slot each; user, 2026-11-19); report paradigm-20261203-085942 (Anomaly's board on Paradigm data never sent the username)
+- Checks: on a new board, picking a realm set whose Info names Anomaly fills the blank host, port and the untouched Stock prefill with Anomaly's; a typed host and edited steps stay when a set is picked; Apply setup puts Paradigm's host, port and steps in over what's there, Stock replaces only the steps, and OK saves the host; a board saved with the client's Stock steps shows Anomaly's once the realm's data is Anomaly (opening the tab leaves the saved steps whole), and Stock applied by hand is saved on the board as the player's own and stays; steps set with one character loaded are saved on the board, not the character, and the next character on the board shows them with its own blank username; a character checked "only for this character" saves its own steps on its login while the board's stay as they were, another character on the board still shows the board's, and unchecking shows the board's again and drops the character's own on OK; another board's steps are offered for import (the board being edited is not) and replace these on OK; a board whose bbs.json doesn't parse is left out of the import picker and the tab still opens; a board on Anomaly's host keeps Anomaly's steps when Paradigm data is picked; changing the board's steps raises a save warning naming the other characters on the board that log on with them, leaving out the loaded one and any with steps of its own, and a character's own steps raise none.
+- Why: a board's logon setup goes by its realm's game data and fills in only what isn't set, with a manual Apply setup in the Connection header (user, 2026-10-28); the steps are the board's, shared by its characters (issue #1219, report `stock-20261118-083629`, user 2026-11-19), and a character can keep its own (Paradigm accounts pick a character slot each; user, 2026-11-19); report paradigm-20261203-085942 (Anomaly's board on Paradigm data never sent the username); report paradigm-20261203-190345 (a character-slot step put in the board's steps changed the logon of every character on it)
 
 ### BbsSectionRealmGameDataSetTests.cs
 - Covers: ViewModels/Settings/BbsSectionViewModel (realm Game data picker)
@@ -1287,9 +1287,9 @@ How to keep it current:
 - Why: Workshop equipment bonus readout.
 
 ### EquipmentWeaponSyncTests.cs
-- Covers: Game/Inventory/EquipmentWeaponSync.ApplyWeapons
-- Checks: normal/alternate weapons come from the Default set; backstab from an enabled Backstab set else Default; stale values cleared.
-- Why: gear sets are the single source of combat weapons.
+- Covers: Game/Inventory/EquipmentWeaponSync.ApplyWeapons, OtherSetsEnabled
+- Checks: normal/alternate weapons come from the Default set; backstab from an enabled Backstab set else Default; stale values cleared; OtherSetsEnabled is true only while a set besides Default (Backstab, a Pre-rest set, While Moving, Bossing) is enabled, not for no sets, only Default, or another set filled in but disabled.
+- Why: gear sets are the single source of combat weapons; Settings → Combat locks its weapon boxes on OtherSetsEnabled so weapons are set in the Equipment Manager once other sets are in use (user, 2026-12-03; report paradigm-20261203-211224).
 
 ### ErrandLightStopTests.cs
 - Covers: Game/Light/ErrandLightStop through each real errand: training (TrainerWalkManager.TrainNow), funding (Game/Train/TrainFundingRouter.Begin), stash transfer (Game/Cash/StashTransferRunner.Start), sell detour (Game/Inventory/SellDetourManager.Evaluate off a walk-to) and spell shops (Game/Train/ShopSpellErrand.Begin); the shared shop choice, purse check and back-off on Game/Light/AutoLightProvisioner, and Game/Light/LightShopBuy
@@ -4023,7 +4023,7 @@ How to keep it current:
 
 ### SetupGuideTests.cs
 - Covers: ViewModels/Guides/GuideViewModel, GuideCatalogue, GuideProbes
-- Checks: Setup-tour steps are built from missing prerequisites, with Prev/Next, finish and dismiss persisted. The demo mode starts at the first missing step and doesn't persist. Action lines tick and move the highlight; Refresh auto-advances; the character step ends when the character is loaded.
+- Checks: Setup-tour steps are built from missing prerequisites, with Prev/Next, finish and dismiss persisted. The demo mode starts at the first missing step and doesn't persist. Action lines tick and move the ring from the Profile Management menu item to the Add button; Refresh auto-advances; the character step ends when the character is loaded.
 - Why: First-run guide; the user, 2026-10-14 (a new player kept playing on the unnamed default profile).
 
 ### SharedRealmFilesTests.cs
@@ -4796,8 +4796,8 @@ How to keep it current:
 
 ### VisualGuidesTests.cs
 - Covers: ViewModels/Guides (GuideViewModel, GuidePickerViewModel, GuidePageActions, GuideCatalogue)
-- Checks: how guide lines tick (action key, probe, Next), saved progress and finishing, the picker's rows, and that every catalogue action key is one the code actually raises.
-- Why: a key nothing raises would strand a guide on that step for good.
+- Checks: how guide lines tick (action key, probe, Next), saved progress and finishing, the picker's rows, and that every catalogue action key is one the code actually raises. Which controls are ringed: the next line to do with the explanation lines leading up to it, every target on a step with nothing to tick, none once closed; every target a guide names is declared in GuideTargets and tagged on a control; every action line names what to click.
+- Why: a key nothing raises would strand a guide on that step for good; a step with no ring left the user hunting for the button it names (user, 2026-12-03).
 
 ### WalkReachTests.cs
 - Covers: Game/Map/WalkReach, RoomGraphManager.IsExitCommandSomewhere
