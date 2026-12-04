@@ -95,18 +95,18 @@ public static class AnsiPalette
             _ => s_base16[7],
         };
 
-    // Map a logical background color to its ARGB value. Once the backdrop is set to
-    // a colour of the user's own, a background the game names as black (SGR 40) is
-    // drawn in it too: boards paint black on purpose as often as they leave the
-    // default, and those blocks would stand out on any other backdrop. Black text
-    // (SGR 30) still takes colour 0.
+    // Map a logical background color to its ARGB value. A background the game names
+    // as black (SGR 40) is drawn in the backdrop, whatever colour 0 is set to: boards
+    // paint black on purpose as often as they leave the default, and those blocks
+    // would stand out from the untouched cells around them. Colour 0 is black text's
+    // (SGR 30) alone.
     public static uint ResolveBackground(TerminalColor color)
     {
         uint backdrop = s_background;
         return color.Kind switch
         {
             ColorKind.Default => backdrop,
-            ColorKind.Indexed when (color.Value & 0xFF) == 0 && backdrop != StandardBackgroundArgb => backdrop,
+            ColorKind.Indexed when (color.Value & 0xFF) == 0 => backdrop,
             ColorKind.Indexed => Indexed256((int)color.Value),
             ColorKind.Rgb     => 0xFF000000u | color.Value,
             _ => backdrop,

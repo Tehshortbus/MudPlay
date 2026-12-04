@@ -5,6 +5,7 @@
 - Anomaly's game data is recognized by the textblock directives only its engine runs
 - Bosses tab on Anomaly: one Early column counting down to each boss's 70% or 50% point, also used by @timer, events and sounds
 - An item's Game Data page shows its race restriction on Anomaly
+- A background the game paints black stays the terminal's background when the palette's Black is changed
 
 ## 3.218.8
 

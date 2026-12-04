@@ -75,8 +75,8 @@ How to keep it current:
 
 ### AnsiPaletteBaseColorTests.cs
 - Covers: Terminal/AnsiPalette
-- Checks: redrawn base colours apply to foreground, background and bold-bright; the default fg/bg follow white and the backdrop stays black; 256-colour and true-colour cells are untouched; Changed fires only on a real change; a set that isn't 16 colours falls back to the standard set. A backdrop the user sets is drawn under untouched and named-black cells but not black text, and raises Changed only when it differs.
-- Why: only how an index is drawn may change, never the index itself; the user's background (user, 2026-12-03).
+- Checks: redrawn base colours apply to foreground, background and bold-bright; the default fg/bg follow white and the backdrop stays black, and a background named black stays the backdrop whatever colour 0 is; 256-colour and true-colour cells are untouched; Changed fires only on a real change; a set that isn't 16 colours falls back to the standard set. A backdrop the user sets is drawn under untouched and named-black cells but not black text, and raises Changed only when it differs.
+- Why: only how an index is drawn may change, never the index itself; the user's background (user, 2026-12-03); colour 0 under SGR 40 striped the who list green (2026-12-04).
 
 ### AnsiPaletteCollection.cs
 - Test infrastructure.

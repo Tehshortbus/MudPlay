@@ -6,6 +6,7 @@
 > - Anomaly's game data is recognized by the textblock directives only its engine runs
 > - Bosses tab on Anomaly: one Early column counting down to each boss's 70% or 50% point, also used by @timer, events and sounds
 > - An item's Game Data page shows its race restriction on Anomaly
+> - A background the game paints black stays the terminal's background when the palette's Black is changed
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

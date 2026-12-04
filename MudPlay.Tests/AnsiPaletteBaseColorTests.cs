@@ -54,14 +54,17 @@ public sealed class AnsiPaletteBaseColorTests : IDisposable
         Assert.Equal(0xFFFFFFC0u, AnsiPalette.ResolveForeground(TerminalColor.Default, bold: true));
     }
 
+    // Black set to another colour changes black text only: a background the game names
+    // as black stays the backdrop, like the untouched cells beside it. Colour 0 drawn
+    // there left green bands across the who list (user's screenshot, 2026-12-04).
     [Fact]
     public void TheBackdrop_StaysBlack_WhateverBlackIsSetTo()
     {
-        AnsiPalette.SetBaseColors(StandardWith(0, 0xFF202040));
+        AnsiPalette.SetBaseColors(StandardWith(0, 0xFF0ACB09));
 
         Assert.Equal(AnsiPalette.StandardBackgroundArgb, AnsiPalette.ResolveBackground(TerminalColor.Default));
-        // A cell that names black as its background is drawn in the new colour.
-        Assert.Equal(0xFF202040u, AnsiPalette.ResolveBackground(TerminalColor.Indexed(0)));
+        Assert.Equal(AnsiPalette.StandardBackgroundArgb, AnsiPalette.ResolveBackground(TerminalColor.Indexed(0)));
+        Assert.Equal(0xFF0ACB09u, AnsiPalette.ResolveForeground(TerminalColor.Indexed(0), bold: false));
     }
 
     // The backdrop can be set (Settings → Display, under any choice but Default; user,

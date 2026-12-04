@@ -5793,7 +5793,7 @@ Settings → Display. How things look, in one place. The application theme, the 
 **Available options:** **Default**, **Deuteranopia**, **Protanopia**, **Tritanopia**, **Custom**.
 **What it does:** Chooses how the 16 colours the game uses are drawn in the terminal and in the Backscroll window. It also sets the **Background** the terminal is drawn on. The list under the choices shows all 16 as the choice draws them, each with a sample of text on that background.
 
-- **Background** is always black under **Default**. Under any other choice, click its swatch to pick a colour; **Reset** puts it back to black. A background the game paints black on purpose is drawn in your colour too, so a board's black blocks don't stand out on it; black text stays black.
+- **Background** is always black under **Default**. Under any other choice, click its swatch to pick a colour; **Reset** puts it back to black. A background the game paints black on purpose is drawn in the Background too, so a board's black blocks don't stand out on it. The palette's **Black** colours black text only.
 
 - **Default** draws them as the terminal always has.
 - **Deuteranopia** and **Protanopia** are for the two kinds of red-green colour blindness (green-weak and red-weak). Under the standard colours green and yellow are close to the same for both, and for protanopia red is very dim.
