@@ -3,7 +3,7 @@
 <!-- current-version:start -->
 > **Version 3.218.0**
 >
-> - Manage Bosses has a Find bosses to add button: the game data's boss monsters the list doesn't track, filtered by exp and respawn, to tick and add
+> - Manage Bosses has a Find bosses to add button: the game data's boss monsters the list doesn't track (shopkeepers left out), filtered by exp and respawn, to tick and add
 > - Manage Bosses has an Anomaly column; Anomaly's game data shows the bosses ticked for Anomaly, which follows ParaMUD until changed
 <!-- current-version:end -->
 

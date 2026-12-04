@@ -443,8 +443,8 @@ How to keep it current:
 
 ### BossFinderTests.cs
 - Covers: Game/GameData/BossCatalog.FindUntracked, ViewModels/CharacterWorkshop/ManageBossesDialogViewModel (Find bosses to add, Anomaly column), FindBossesDialogViewModel, Services/BossStore (IsOn / PutOn / OnAnomaly)
-- Checks: only in-play GameLimit 1 monsters the list doesn't cover by number (or by name, for a boss with no number) are offered, with exp × multiplier and placed/lair rooms ahead of roam rooms; a picked boss whose name the list holds gets its room after the name and keeps the game's name and its own timer; one listed for another realm comes back as that entry; Anomaly's data shows Anomaly-ticked bosses, an unstated tick following ParaMUD; the finder opens filtered to bosses worth 1,000 exp and hands back only the ticked.
-- Why: Manage Bosses' Find bosses to add and Anomaly column (user, 2026-12-03).
+- Checks: only in-play GameLimit 1 monsters the list doesn't cover by number (or by name, for a boss with no number) are offered, never one whose single room has a shop (a shop among several rooms doesn't count), with exp × multiplier and placed/lair rooms ahead of roam rooms; a picked boss whose name the list holds gets its room after the name and keeps the game's name and its own timer; one listed for another realm comes back as that entry; Anomaly's data shows Anomaly-ticked bosses, an unstated tick following ParaMUD; the finder opens filtered to bosses worth 1,000 exp and hands back only the ticked.
+- Why: Manage Bosses' Find bosses to add and Anomaly column; a shopkeeper isn't a boss (user, 2026-12-03).
 - Named seam: ManageBossesDialogViewModel.AddFound is internal, since the button that calls it opens a window first.
 
 ### BossGotoRoomsTests.cs

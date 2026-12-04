@@ -89,6 +89,27 @@ public sealed class BossFinderTests : IDisposable
     }
 
     [Fact]
+    public void FindUntracked_LeavesOutMonstersWhoseOneRoomIsAShop()
+    {
+        SeedGameData("Paradigm",
+            new Mob(60, "Mayor Godfrey", SummonedBy: "Room 1/10"),     // the shop room's NPC
+            new Mob(61, "Sheriff Lionheart", SummonedBy: "Group: 1/10"), // assigned to the shop room
+            new Mob(62, "Hidden Aiken"),                               // NPC of a shop room, no token
+            new Mob(63, "ogre king", SummonedBy: "Room 1/11"),          // NPC of a room with no shop
+            new Mob(64, "Madame Madison", SummonedBy: "Group: 1/10,Group: 1/11"));   // a shop among several rooms
+        File.WriteAllText(Path.Combine(AppPaths.GameDataSetDir(_set), "Rooms.json"), JsonSerializer.Serialize(new[]
+        {
+            new Dictionary<string, object> { ["Map Number"] = 1, ["Room Number"] = 10, ["Shop"] = 115, ["NPC"] = 60 },
+            new Dictionary<string, object> { ["Map Number"] = 1, ["Room Number"] = 12, ["Shop"] = 7, ["NPC"] = 62 },
+            new Dictionary<string, object> { ["Map Number"] = 1, ["Room Number"] = 11, ["Shop"] = 0, ["NPC"] = 63 },
+        }));
+        SeedBosses();
+        (BossStore bosses, GameDataCache cache) = NewStores();
+
+        Assert.Equal(new[] { 63, 64 }, BossCatalog.FindUntracked(cache, bosses.Resolve()).Select(c => c.Number));
+    }
+
+    [Fact]
     public void AddFound_ANameTheListHolds_GetsItsRoomAndKeepsTheGameName()
     {
         SeedGameData("Paradigm",
