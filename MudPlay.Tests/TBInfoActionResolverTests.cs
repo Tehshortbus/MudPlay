@@ -88,6 +88,27 @@ public sealed class TBInfoActionResolverTests : IDisposable
         Assert.Equal(new[] { "take gem" }, kws);
     }
 
+    // The Small Pyramid's spoken passage (12/1188, CMD 2621): the phrase reveals the
+    // north exit only for a character whose Sunstone flag stands at 9 or more. The
+    // reveal carries that window, and one a `testability` caps.
+    [Fact]
+    public void RemoteActions_CarryTheAbilityWindowsTheirLineChecks()
+    {
+        TBInfoStore store = NewStore("""
+            [ { "Number": 2621, "LinkTo": 0,
+                "Action": "say gazmuldduhaz:checkability 134 9:remoteaction 1188 2008 0 0\nturn dial:checkability 152 1 77:testability 152 2 78:remoteaction 1188 2009 0 2\nclear rubble:testskill strength 0 1423:remoteaction 1188 1840 0 1\n",
+                "Called From": "Room 12/1188" } ]
+            """);
+
+        TBInfoActionResolver.RemoteActionExit[] reveals = TBInfoActionResolver.EnumerateRemoteActions(store, 2621).ToArray();
+
+        Assert.Equal(new[] { "say gazmuldduhaz", "turn dial", "clear rubble" }, reveals.Select(r => r.Keyword));
+        Assert.Equal(new[] { new AbilityGate(134, 9) }, reveals[0].Requires);
+        Assert.Equal(new[] { new AbilityGate(152, 1, 2) }, reveals[1].Requires);
+        Assert.Null(reveals[2].Requires);
+        Assert.True(reveals[2].Rolled);
+    }
+
     [Fact]
     public void RemoteActionKeywords_IgnoreMineGatherLines()
     {

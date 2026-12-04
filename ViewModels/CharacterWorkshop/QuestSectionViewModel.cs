@@ -193,7 +193,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // so an open tab reflects them (and doesn't overwrite them on its next Persist).
         if (AppServices.CurrentOrNull?.QuestFlagSync is { } sync) sync.Synced += OnQuestFlagsSynced;
         if (AppServices.CurrentOrNull is { QuestRun: { } runner } services)
-            RunPanel = new QuestRunPanelViewModel(runner, (title, body) => services.Confirm.ConfirmAsync(title, body, "Start"));
+            RunPanel = new QuestRunPanelViewModel(runner, services.Confirm.ConfirmAsync);
         if (RunPanel is not null) RunPanel.PropertyChanged += OnRunPanelChanged;
         // Anomaly's daily and weekly tasks. Opening the tab sends nothing: the ledger is read
         // on entering the game and after each accept, turn-in and give-up (user, 2026-12-04).

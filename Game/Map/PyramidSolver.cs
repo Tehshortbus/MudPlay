@@ -1245,9 +1245,14 @@ public sealed class PyramidSolver : IPyramidSolver, IDisposable
 
     // Fed every parsed room display (RoomDisplayParser.RoomParsed). Catches a
     // scatter by room name.
+    //
+    // Not before the climb is on the first floor: it starts from the firepit, a scatter
+    // room by its name, and where the server's room snapshot confirms an arrival ahead
+    // of the room's text, a climb begun on that arrival (a quest run's walk to the
+    // firepit, then the climb) is handed the firepit's own display a moment later.
     public void OnRoomObserved(RoomObservation obs)
     {
-        if (Active && IsScatterName(obs.Name))
+        if (Active && _floor is not (PyramidFloor.None or PyramidFloor.Firepit) && IsScatterName(obs.Name))
             FailSolve($"scattered to '{obs.Name}' — climb failed");
     }
 

@@ -733,6 +733,21 @@ public sealed class PyramidSolverTests : IDisposable
 
     // ----- ends ------------------------------------------------------
 
+    // The firepit is a scatter room by name. Its own display, read as the climb begins
+    // there, is not the timer throwing the party back.
+    [Fact]
+    public void TheFirepitsOwnDisplay_AsTheClimbBegins_IsNoScatter()
+    {
+        using Harness h = Begin(NewHarness());
+
+        h.Solver.OnRoomObserved(new RoomObservation("Scorched Cavern, Firepit",
+            new HashSet<Direction> { Direction.S, Direction.W, Direction.U }));
+
+        Assert.True(h.Solver.Active);
+        Assert.DoesNotContain(h.Events, e => e.Kind == WalkEventKind.Failed);
+        RunUntil(h, () => h.Solver.FloorName == "F1");
+    }
+
     [Fact]
     public void Scatter_HaltsAndReportsFailure()
     {

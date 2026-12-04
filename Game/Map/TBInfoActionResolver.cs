@@ -63,7 +63,10 @@ public static class TBInfoActionResolver
     // types, the room whose exit it opens, and the direction index of that exit
     // (0..9 = N,S,E,W,NE,NW,SE,SW,U,D — the RemoteAction arg order the game uses).
     // Rolled: a `testskill` stands between the keyword and the remoteaction.
-    public readonly record struct RemoteActionExit(string Keyword, int RoomNumber, int DirectionIndex, bool Rolled = false);
+    // Requires: the ability windows the line checks before it (`checkability`, at
+    // least; `testability`, at most), null with none.
+    public readonly record struct RemoteActionExit(string Keyword, int RoomNumber, int DirectionIndex, bool Rolled = false,
+        IReadOnlyList<AbilityGate>? Requires = null);
 
     // Yields each `<keyword>:…:remoteaction <room> <msg> <var> <dir>` line in a
     // room's CMD chain as a RemoteActionExit. Unlike EnumerateRemoteActionKeywords
@@ -92,15 +95,34 @@ public static class TBInfoActionResolver
             if (string.IsNullOrWhiteSpace(keyword)) continue;
 
             bool rolled = false;
+            Dictionary<int, AbilityGate>? gates = null;
             for (int i = 1; i < parts.Length; i++)
             {
                 if (parts[i].StartsWith("testskill", StringComparison.OrdinalIgnoreCase)) rolled = true;
+                if (TryParseAbilityCheck(parts[i], out int ability, out int value, out bool atLeast))
+                {
+                    gates ??= new();
+                    AbilityGate had = gates.TryGetValue(ability, out AbilityGate known) ? known : new AbilityGate(ability, 0);
+                    gates[ability] = atLeast ? had with { Min = Math.Max(had.Min, value) } : had with { Max = Math.Min(had.Max, value) };
+                }
                 if (!parts[i].StartsWith("remoteaction", StringComparison.OrdinalIgnoreCase)) continue;
                 if (TryParseRemoteAction(parts[i], out int room, out int dir) && room > 0 && dir is >= 0 and <= 9)
-                    yield return new RemoteActionExit(keyword, room, dir, rolled);
+                    yield return new RemoteActionExit(keyword, room, dir, rolled, gates?.Values.ToList());
                 break;
             }
         }
+    }
+
+    // `checkability <ability> <value> [failTB]` lets a line go on for a character whose
+    // own value of the ability is at least value; `testability <ability> <value>
+    // [failTB]` for one at most value (GAME_MECHANICS "Quest-gated exits").
+    private static bool TryParseAbilityCheck(string token, out int ability, out int value, out bool atLeast)
+    {
+        ability = value = 0;
+        atLeast = token.StartsWith("checkability ", StringComparison.OrdinalIgnoreCase);
+        if (!atLeast && !token.StartsWith("testability ", StringComparison.OrdinalIgnoreCase)) return false;
+        string[] w = token.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return w.Length >= 3 && int.TryParse(w[1], out ability) && ability > 0 && int.TryParse(w[2], out value);
     }
 
     // `remoteaction <room> <message> <var> <direction> …` — the room is the first

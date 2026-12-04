@@ -65,6 +65,33 @@ public sealed class QuestRunnerTests : IDisposable
         _w.AssertNothingMoreHappens();
     }
 
+    // Each value a run reads off the server is kept on the quest log, as an `abil` the
+    // player types is: the quest's card is ticked from it as each step is confirmed, and
+    // marked complete at the last value.
+    [Fact]
+    public async Task EachValueTheRunReads_IsKeptOnTheQuestLog_AndTheLastMarksTheQuestComplete()
+    {
+        ServerPlaysTheRingQuest();
+        MudPlay.Models.Profile.QuestProgress? Logged() =>
+            _w.Profile.Current?.QuestLog?.FirstOrDefault(p => p.Flag == RingFlag);
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+        _w.WalkThere();
+        _w.Wait(Settle);                      // 0 → 1
+        Assert.Equal(1, Logged()?.FlagValue);
+        Assert.False(Logged()!.Complete);
+
+        _w.WalkThere();
+        _w.Wait(Settle);                      // 1 → 2
+        Assert.Equal(2, Logged()?.FlagValue);
+
+        _w.Carry("sealed letter", "silver ring");
+        _w.WalkThere();
+        _w.Wait(Settle);                      // 2 → 3, complete
+        Assert.Equal(3, Logged()?.FlagValue);
+        Assert.True(Logged()!.Complete);
+    }
+
     // Stock has no `abil` for a quest flag: with sys-god powers for the BBS each read is
     // the god dump, the way the login sync reads (user, 2026-12-03: runs on every realm).
     [Fact]

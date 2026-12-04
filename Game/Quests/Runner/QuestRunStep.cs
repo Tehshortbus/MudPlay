@@ -64,6 +64,17 @@ public sealed record QuestRunStep(
     // the code over); null when it leaves them where they stand.
     public RoomKey? LandsIn { get; init; }
 
+    // How long the step's own line holds the rest of itself back (`adddelay 10` ahead of
+    // the `giveability`: the Secret Library's red book is read for ten seconds before
+    // the flag moves, and the character's next command waits as long): the flag is read
+    // once it has passed. Zero for a line with none.
+    public TimeSpan Delay { get; init; }
+
+    // The step's line rolls against a skill before it moves the flag (`testskill
+    // intellect 30` on the red book), so a try can miss with nothing wrong: it is sent
+    // again, more times than a step whose answer is certain.
+    public bool Rolled { get; init; }
+
     public bool OpenAt(int stage) => OpenStages is null || OpenStages.Contains(stage);
 
     public int Need(int item) => Counts is { } counts && counts.TryGetValue(item, out int n) ? n : 1;

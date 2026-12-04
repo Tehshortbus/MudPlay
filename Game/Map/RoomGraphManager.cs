@@ -1018,12 +1018,21 @@ public sealed class RoomGraphManager
             RoomExitSet exits = ExitsOf(_rooms[key]);
             foreach (GuardDoorCommandResolver.GuardDoorCommand cmd in doors.For(key.Room))
             {
-                // Only a pick/bash-proof door needs the promotion; a normal
-                // exit that happens to share the direction is left untouched.
+                // Only a pick/bash-proof door needs the promotion, or a hidden exit
+                // nothing else is known to reveal (the ramp from the Great Pyramid's
+                // top, 12/2085, up to the Pharaoh's tomb, which opens when the stone
+                // sphinx is asked its riddle's answer); a normal exit that happens to
+                // share the direction is left untouched. The sphinxes between the
+                // pyramid's own floors are left as they are: a plain walk through
+                // them would take the timed first floor and the trapped second at a
+                // walk's pace, and the climb is the pyramid solver's (GAME_MECHANICS
+                // "Great Pyramid puzzle climb").
                 if (!exits.TryGetValue(cmd.Direction, out RoomExit exit)) continue;
-                if (exit.Hint is not (RoomExitHint.Door or RoomExitHint.KeyLocked)) continue;
-
                 var exitKey = (key, cmd.Direction);
+                bool revealedByAsking = exit.Hint == RoomExitHint.MultiActionHidden && !byExit.ContainsKey(exitKey)
+                    && PyramidScript.FloorOf(exit.Target.Map, exit.Target.Room) is PyramidFloor.None;
+                if (exit.Hint is not (RoomExitHint.Door or RoomExitHint.KeyLocked) && !revealedByAsking) continue;
+
                 if (!guardExits.TryGetValue(exitKey, out (List<string> Commands, int AbilityGate, RoomKey Target) acc))
                     guardExits[exitKey] = acc = (new List<string>(), cmd.AbilityGate, exit.Target);
                 if (!acc.Commands.Any(c => string.Equals(c, cmd.Command, StringComparison.OrdinalIgnoreCase)))
@@ -1095,17 +1104,24 @@ public sealed class RoomGraphManager
             // Collapse synonyms (clear/move/push × rubble/mound/rock all reveal the
             // same exit) to the first keyword per (target room, direction), keeping
             // every synonym to tell whether the exit's own cell already lists one.
-            Dictionary<(int Room, int Dir), (string Keyword, bool Rolled, List<string> Synonyms)>? firstByExit = null;
+            // A synonym whose line checks no ability is taken ahead of one that does:
+            // it opens the exit for everybody.
+            Dictionary<(int Room, int Dir), (string Keyword, bool Rolled, IReadOnlyList<AbilityGate>? Requires, List<string> Synonyms)>? firstByExit = null;
             foreach (TBInfoActionResolver.RemoteActionExit ra in
                      TBInfoActionResolver.EnumerateRemoteActions(_tbinfo, room.Cmd))
             {
                 firstByExit ??= new();
-                if (firstByExit.TryGetValue((ra.RoomNumber, ra.DirectionIndex), out var first)) first.Synonyms.Add(ra.Keyword);
-                else firstByExit[(ra.RoomNumber, ra.DirectionIndex)] = (ra.Keyword, ra.Rolled, new List<string> { ra.Keyword });
+                if (firstByExit.TryGetValue((ra.RoomNumber, ra.DirectionIndex), out var first))
+                {
+                    first.Synonyms.Add(ra.Keyword);
+                    if (first.Requires is not null && ra.Requires is null)
+                        firstByExit[(ra.RoomNumber, ra.DirectionIndex)] = (ra.Keyword, ra.Rolled, null, first.Synonyms);
+                }
+                else firstByExit[(ra.RoomNumber, ra.DirectionIndex)] = (ra.Keyword, ra.Rolled, ra.Requires, new List<string> { ra.Keyword });
             }
             if (firstByExit is null) continue;
 
-            foreach (((int roomNum, int dirIdx), (string keyword, bool rolled, List<string> synonyms)) in firstByExit)
+            foreach (((int roomNum, int dirIdx), (string keyword, bool rolled, IReadOnlyList<AbilityGate>? requires, List<string> synonyms)) in firstByExit)
             {
                 Direction dir = s_directions[dirIdx];
                 RoomKey target = new(key.Map, roomNum);
@@ -1129,16 +1145,21 @@ public sealed class RoomGraphManager
                     && a.Commands.Any(c => synonyms.Contains(c, StringComparer.OrdinalIgnoreCase)));
                 if (listed >= 0)
                 {
-                    if (rolled) list[listed] = list[listed] with { Rolled = true };
+                    if (rolled || requires is not null)
+                        list[listed] = list[listed] with { Rolled = rolled || list[listed].Rolled, Requires = requires };
                     _log?.Log(LogSeverity.Debug, "RoomGraph",
                         $"Room {target} {dir}: room-CMD action '{keyword}' is already the exit's action cell; not added twice.");
                     continue;
                 }
-                list.Add(new ExitAction(StepNumber: 1, new[] { keyword }, remote, Rolled: rolled));
+                list.Add(new ExitAction(StepNumber: 1, new[] { keyword }, remote, Rolled: rolled, Requires: requires));
 
                 _log?.Log(LogSeverity.Info, "RoomGraph",
                     $"Room {target} {dir}: hidden exit revealed by room-CMD action '{keyword}'"
-                    + (remote is { } r ? $" (issued from {r})" : "") + ".");
+                    + (remote is { } r ? $" (issued from {r})" : "")
+                    + (requires is { Count: > 0 }
+                        ? ", for a character with " + string.Join(" and ", requires.Select(g =>
+                            $"{AbilityNames.GetName(g.Ability) ?? $"ability {g.Ability}"} {g.Describe()}"))
+                        : "") + ".");
             }
         }
     }

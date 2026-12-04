@@ -5,8 +5,8 @@ namespace MudPlay.Game.Quests.Runner;
 
 // The existing client services a quest run drives, each reached through one delegate
 // so the run uses the walker (and the path-item engines its walks fetch with), the loop
-// engine and Auto-Lair, the combat engine and the quest-flag reader the rest of the client uses. AppServices
-// binds them.
+// engine, the combat engine and the quest-flag reader the rest of the client uses.
+// AppServices binds them.
 public sealed class QuestRunPorts
 {
     public required GameDataCache GameData { get; init; }
@@ -75,19 +75,59 @@ public sealed class QuestRunPorts
     // ----- Movement ------------------------------------------------------------
     // Starts a walk that gets the given items on its way (item → copies) through the
     // client's path-item engines, as well as what its own gates need: null when it is
-    // under way, else the walker's own reason it isn't (QuestRunWalkStart). throughGates:
-    // the walk is planned through the gates whose items the fetch carries, the run having
-    // seen to every one of them (QuestRunner.TravelTo).
-    public required Func<RoomKey, IReadOnlyDictionary<int, int>, bool, string?> WalkTo { get; init; }
+    // under way, else the walker's own reason it isn't (QuestRunWalkStart). goesRound:
+    // null for a walk like any other; else the walk is planned through the gates whose
+    // items the fetch carries, the run having seen to every one of them (QuestRunner
+    // .TravelTo), and round the gates of the items listed (QuestRunWay.GoesRound).
+    // enterBossRoom: the walk ends inside a room that is a boss room marked "stop before
+    // entering", the player having agreed to that at Start; without it the walker ends
+    // such a walk a room short.
+    public required Func<RoomKey, IReadOnlyDictionary<int, int>, IReadOnlyCollection<int>?, bool, string?> WalkTo { get; init; }
+    // The boss whose room this is when the room is marked "stop before entering" (the
+    // Bosses tab); null for any other room.
+    public Func<RoomKey, string?> StopBeforeBoss { get; init; } = static _ => null;
+    // Where the walk under way is going: the walker's destination or, while the walker
+    // has handed the walk to its maze or pyramid solver, the room that solve is for.
     public required Func<RoomKey?> WalkDestination { get; init; }
     // Where the journey the walker is on is going, across the legs it makes it in (a side
     // trip to a giver or a shop, then the leg on): AutoWalkManager.Journey's destination.
     // Null with no journey standing.
     public Func<RoomKey?> WalkJourney { get; init; } = static () => null;
-    // Stops the walker. Called only while the walk under way is the run's own.
+    // Stops the walker, and a solve it handed the walk to. Called only while the walk
+    // under way is the run's own.
     public required Action<string> StopWalk { get; init; }
     // Why movement belongs to something else right now (a loop, Auto-Lair, an errand), or null.
     public required Func<string?> MovementBusy { get; init; }
+
+    // For a room inside a maze of random teleports (the Warped Asylum), the room outside
+    // it whose exit is the maze's one-way mouth (TeleportMazeIndex.TryGetEntrance); null
+    // for any other room. No walk is planned into such a maze or out of it: the walker's
+    // maze solver takes a character in from the mouth, and the way out, on a realm known
+    // to have it, is to leave the game (LeavingExitsMaze).
+    public Func<RoomKey, RoomKey?> MazeMouth { get; init; } = static _ => null;
+    // Whether the maze solver takes such a walk: Settings → Other's "Enable the asylum
+    // (random-teleport maze) solver".
+    public Func<bool> MazeSolverOn { get; init; } = static () => true;
+    // Whether leaving the game inside such a maze is a way out of it: the game puts the
+    // character at the maze's exit room on the way back in. Recorded for Anomaly alone
+    // (GAME_MECHANICS "Random-teleport maze (the Warped Asylum)"); on a realm it isn't
+    // known of, getting out is left to the player.
+    public Func<bool> LeavingExitsMaze { get; init; } = static () => false;
+    // For a room no walk leads to that lies one step past a room the walker's pyramid
+    // solver climbs to (the Pharaoh's tomb, above the Great Pyramid's top, 12/2085): the
+    // room to walk to next from where the character stands. That is the firepit the
+    // climb starts from (12/1239) from anywhere outside the pyramid, and its top from
+    // the firepit or a floor of it; the step on from the top is the walker's own. Null
+    // for any other room, at the top itself, and while that solver is switched off.
+    public Func<RoomKey, RoomKey, RoomKey?> ClimbTo { get; init; } = static (_, _) => null;
+    // Where a room throws whoever stands in it once it holds no monster (the Elemental
+    // Plane of Earth after the Dao Lord): a plan's walks after a kill there are laid out
+    // from that room. Null for any other room.
+    public Func<RoomKey, RoomKey?> EmptiedRoomLanding { get; init; } = static _ => null;
+    // Sends the game's exit with the client's entry at the realm's menu armed first, so
+    // the character leaves the game and comes straight back in (the way out of such a
+    // maze): null when the exit is on its way, else why it isn't.
+    public Func<string?> LeaveAndEnterGame { get; init; } = static () => "this client has no way to enter the game again by itself";
 
     // ----- Items ---------------------------------------------------------------
     // Whether the client gets the item for a walk by itself with nothing left to chance: a
@@ -98,17 +138,47 @@ public sealed class QuestRunPorts
     public Func<int, string?> FarmLoop { get; init; } = static _ => null;
     // The lairs the item's droppers spawn in that a walk reaches, nearest first.
     public Func<int, IReadOnlyList<RoomKey>> DropperLairs { get; init; } = static _ => Array.Empty<RoomKey>();
-    // The items gating the only way from one room to another (a door's key, an `(Item:
-    // N)` exit's, the potion an item-use teleport is used with), carried or not; empty
-    // when a way is open without them, or when the way also crosses a room hazard,
-    // which the walk sees to itself. The run gets each before it walks.
-    public Func<RoomKey, RoomKey, IReadOnlyList<int>> GateItems { get; init; } = static (_, _) => Array.Empty<int>();
+    // The monsters that drop an item: a farm's prey (QuestRunHunt.Monsters), fought for
+    // as long as the farm lasts whatever relationship the player has them at.
+    public Func<int, IReadOnlyList<int>> Droppers { get; init; } = static _ => Array.Empty<int>();
+    // The rooms an item's droppers stand in for sure, each with the dropper and its
+    // chance: where the dropper is the room's own placed monster, or a lair of it. A
+    // dropper met only roaming has no such room. A run kills one that always carries
+    // the item there, when nothing else gives it for certain and no farm on a loop
+    // fits (the wererat emissary's greasy leather bracelet, in the Guest Quarters).
+    public Func<int, IReadOnlyList<MonsterDropSpawn>> DropKills { get; init; } = static _ => Array.Empty<MonsterDropSpawn>();
+    // Whether an item lies on the floor of the room the character stands in, by the
+    // last survey of it ("You notice … here.").
+    public Func<int, bool> ItemOnFloor { get; init; } = static _ => false;
+    // The trades the game data has for a key nothing gives for certain: an NPC's keyword
+    // that hands it over for another item (the sleazy shopkeeper's moldy key for the
+    // dark blue orb), as a hand-over that takes that item. A run makes one only when the
+    // plan shown before Start listed what it hands over, and gets that first.
+    public Func<int, IReadOnlyList<QuestItemSource>> Trades { get; init; } = static _ => Array.Empty<QuestItemSource>();
+    // Whether the player's Game Data keeps a monster out of fights, as a Friend or a
+    // Neutral. A farm fights its prey all the same, so the plan shown before Start names
+    // the ones it does that to.
+    public Func<int, bool> KeptOutOfFights { get; init; } = static _ => false;
+    // The ways from one room to another when none is open as things stand, each with the
+    // items gating it (a door's key, an `(Item: N)` exit's, the potion an item-use
+    // teleport is used with), carried or not, and the counter of a room hazard on it when
+    // something gives one for certain (QuestRunGates). Empty when a way is open without
+    // any, or when a hazard on the way has no such counter, which leaves the whole way to
+    // the walker. The run takes one whose items it can get, and gets each before it walks.
+    public Func<RoomKey, RoomKey, IReadOnlyList<QuestRunWay>> GateWays { get; init; } = static (_, _) => Array.Empty<QuestRunWay>();
+    // Where the run goes for an item before a walk from one room to another that is to
+    // get it on its way, when that can't be left to the walk. A walk turns aside to the
+    // source that adds the fewest steps with every gate taken for open (a free
+    // hand-over, else a shop, else a summon), and stands at the first gate on that side
+    // trip it can't cross. Null while a walk reaches that source as things stand, and
+    // when nothing certain gives the item; else the nearest source a walk does reach,
+    // or failing that the nearest that isn't behind a gate the item itself opens.
+    public Func<int, RoomKey, RoomKey, RoomKey?> FetchFirst { get; init; } = static (_, _, _) => null;
     // The copies a gate item is wanted in: one for each member of the party this
     // character leads, 1 alone.
     public Func<int> PartyCopies { get; init; } = static () => 1;
-    // Farms with the loop engine (a library loop, or one through the hunt's Circuit) or
-    // Auto-Lair (the player's own marks set aside until StopHunt puts them back): null
-    // when it started, else why it didn't.
+    // Farms with the loop engine (a library loop, or one through the hunt's Circuit):
+    // null when it started, else why it didn't.
     public Func<QuestRunHunt, string?> StartHunt { get; init; } = static _ => "this client has no hunting engine";
     public Action<string> StopHunt { get; init; } = static _ => { };
 
@@ -124,6 +194,9 @@ public sealed class QuestRunPorts
     public required Func<int, string?> MonsterHere { get; init; }
     // Engages a named monster through the combat engine's own chooser (the @kill path).
     public required Action<string> Engage { get; init; }
+    // The name of the weapon in the character's hand, null with none or unknown: the
+    // plan says so when a step's monster is hit only by another (QuestKillWeapons).
+    public Func<string?> WieldedWeapon { get; init; } = static () => null;
 
     // ----- Commands, inventory -------------------------------------------------
     public required Action<string> Send { get; init; }

@@ -101,6 +101,29 @@ public sealed partial class GmcpIntegrationTests
         Assert.Equal(5, events.Single(e => e.Code == 101).From("worn"));
     }
 
+    // A quest's flag is an ability the character was granted, and the walker closes the
+    // ways a quest's stage hasn't opened by the server's list of them: the granted value,
+    // 0 for an ability the list leaves out or that only gear or a spell gives, and nothing
+    // known before the first list or once the server no longer owns it.
+    [Fact]
+    public void AbilityOwner_AnswersWhatWasGranted_OnlyWhileTheServersListIsHeld()
+    {
+        using Session s = new();
+        Assert.False(s.Abilities.ServerListHeld);
+        Assert.Null(s.Abilities.ServerGranted(36));
+
+        EnterMilestone2(s);
+        s.Gmcp.Receive(new("Anomaly.Char.Abilities", GmcpMilestone2StateTests.Example("Anomaly.Char.Abilities")));
+        Assert.True(s.Abilities.ServerListHeld);
+        Assert.Equal(50, s.Abilities.ServerGranted(36));    // MagicRes: 50 granted, 2 more from a spell
+        Assert.Equal(0, s.Abilities.ServerGranted(2));      // AC: worn only
+        Assert.Equal(0, s.Abilities.ServerGranted(134));    // not on the list: not held
+
+        s.Gmcp.Disconnected();
+        Assert.False(s.Abilities.ServerListHeld);
+        Assert.Null(s.Abilities.ServerGranted(36));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

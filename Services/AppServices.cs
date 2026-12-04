@@ -4595,12 +4595,16 @@ public sealed partial class AppServices
                 && raceNumber.TryGetInt32(out int n) && n > 0 ? n : (int?)null;
         };
         Movement.PartyAlignmentsProvider = PartyAlignmentValues;
+        Movement.AbilityValueProvider = KnownAbilityValue;
+        Movement.AbilityCellsEnforcedProvider = () => GameData.ActiveSetIsAnomaly;
         // Acquirable-gate providers — feed inventory / stats / hazard data into
         // item, ticket, locked-door, and hazard-room routing. Inventory readiness
         // and stat parsing gate each check so an unknown build walks unrestricted
         // (same rule as level / wealth / class above).
         Movement.InventoryReadyProbe = () => Inventory.IsLoaded;
-        Movement.ItemCarriedProbe = IsItemCarried;
+        // While a quest's plan is laid out on paper, an item it has got or handed in by
+        // the step looked at is held or gone as the plan has it (QuestRunner.HeldOnPaper).
+        Movement.ItemCarriedProbe = id => QuestRun?.HeldOnPaper(id) ?? IsItemCarried(id);
         Movement.NegatingItemUsableProbe = NegatingItemUsable;
         Movement.StandingRoomProbe = () => RoomTracker.State.Confidence == Game.Map.RoomConfidence.Confirmed
             ? RoomTracker.State.CurrentRoom?.Key
@@ -12487,8 +12491,24 @@ public sealed partial class AppServices
     // combat-state tracker, the monster-relationship watcher, the loop
     // simulation and the lair-fight ETA predicate — so the engageable decision
     // can't diverge on the same room state.
-    private Models.GameData.MonsterOverlay ResolveMonsterOverlay(int number) =>
-        MonsterOverlaySeed.Resolve(Resolver, number);
+    //
+    // The prey of a quest run's farm reads as an Enemy while the farm lasts, where the
+    // player (or the shipped seed) keeps it a Friend or a Neutral: the run's Start is
+    // the player's word for the fight, and a farm that left its prey alone found every
+    // lair "empty" (the woodelves of the evil 2nd Alignment Quest ship as Friends). A
+    // monster set to Flee or Hangup stays as set.
+    private Models.GameData.MonsterOverlay ResolveMonsterOverlay(int number)
+    {
+        Models.GameData.MonsterOverlay overlay = MonsterOverlaySeed.Resolve(Resolver, number);
+        return IsQuestFarmPrey(number) && KeepsOutOfFights(overlay)
+            ? overlay with { Relationship = Models.GameData.MonsterRelationship.Enemy }
+            : overlay;
+    }
+
+    // A Friend (never attacked) or a Neutral (attacked only once it attacks): a monster
+    // the combat engine picks no fight with.
+    private static bool KeepsOutOfFights(Models.GameData.MonsterOverlay overlay) =>
+        overlay.Relationship is Models.GameData.MonsterRelationship.Friend or Models.GameData.MonsterRelationship.Neutral;
 
     // Seconds per room the character walks right now, with lagSeconds of lag on
     // Paradigm: the server move timer from live encumbrance and gear quickness there;
@@ -14800,6 +14820,27 @@ public sealed partial class AppServices
     // stat alternative. Delegates to CountItemHeld so the key-ring logic
     // lives in one place.
     public bool IsItemCarried(int itemId) => CountItemHeld(itemId) > 0;
+
+    // The ability numbers the game answers from a stat it computes (stealth, light,
+    // perception, the martial-arts moves, see hidden) rather than from what a
+    // character was granted (GAME_MECHANICS "Quest-gated exits"): the client has no
+    // sure reading of those for an exit's check.
+    private static readonly HashSet<int> ComputedAbilities = new() { 9, 13, 14, 27, 29, 30, 31, 35, 57, 77, 102, 103, 186 };
+
+    // The character's own value of an ability, when the client knows it for certain: what
+    // a quest run under way has just read of its own flag (the newest word on it: the
+    // server's list can trail the step that moved the flag by a moment, and the run plans
+    // its next walk on the spot), else the server's own list of what the character was
+    // granted (Anomaly). Null otherwise, which shuts no exit
+    // (MovementFilter.AbilityValueProvider). While a quest's plan is laid out on paper
+    // it is the value its flag has by the step looked at.
+    private int? KnownAbilityValue(int ability)
+    {
+        if (ComputedAbilities.Contains(ability)) return null;
+        // Both are built after the movement filter that asks: null until they are.
+        return (QuestRun is { } run ? run.StageOnPaper(ability) ?? run.StageOf(ability) : null)
+            ?? (AbilBreakdown is { } abilities ? abilities.ServerGranted(ability) : null);
+    }
 
     // Numeric alignment of every crosser for an "(Alignment: X to Y)" exit gate:
     // the controlling character always, plus each follower when we LEAD the party

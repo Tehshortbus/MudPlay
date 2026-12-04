@@ -35,9 +35,15 @@ namespace MudPlay.Game.Map;
 // rolls against a stat before the reveal fires, so the command can be answered
 // and the exit still stay shut. The engines send such a step again when the
 // move after it bonks.
+//
+// Requires lists the ability windows the room command's own line checks before its
+// reveal fires (`say gazmuldduhaz:checkability 134 9:remoteaction …`): for a
+// character outside one the game answers "Your command had no effect." and the exit
+// stays shut, so MovementFilter closes the exit to a character known to be outside.
 public sealed record ExitAction(
     int StepNumber,
     IReadOnlyList<string> Commands,
     RoomKey? RemoteSourceRoom,
     int RequiredItemId = 0,
-    bool Rolled = false);
+    bool Rolled = false,
+    IReadOnlyList<AbilityGate>? Requires = null);

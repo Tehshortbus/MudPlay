@@ -54,6 +54,15 @@ public sealed class QuestKillTerms
         return new QuestKillTerms(monsters, flag, from, to, items);
     }
 
+    // The terms of a monster that carries the item and drops it as it dies: no line of
+    // the quest stands between the kill and the item, so it is open at every value of
+    // the flag and nothing carried stops it.
+    public static QuestKillTerms Drop(IReadOnlyList<int> monsters, int flag, int item)
+    {
+        ArgumentNullException.ThrowIfNull(monsters);
+        return new QuestKillTerms(monsters, flag, 0, int.MaxValue, new[] { (item, false) });
+    }
+
     public bool OpenAt(int stage) => stage >= FromStage && stage <= ToStage;
 
     // What one kill hands to a character carrying what carried counts.

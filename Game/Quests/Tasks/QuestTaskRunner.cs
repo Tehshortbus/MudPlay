@@ -449,7 +449,7 @@ public sealed class QuestTaskRunner
             Pause($"no rooms to hunt in for {_goal} that a walk reaches; {plan.Goal.How}");
             return;
         }
-        QuestRunHunt hunt = new(0, 0, null, Array.Empty<RoomKey>(), $"{_task!.Name}: {_goal}") { Circuit = circuit, Monsters = plan.Monsters };
+        QuestRunHunt hunt = new(0, 0, null, $"{_task!.Name}: {_goal}") { Circuit = circuit, Monsters = plan.Monsters };
         if (_p.StartHunt(hunt) is { } refused)
         {
             Pause($"couldn't start the hunt for {_goal}: {refused}");
@@ -767,7 +767,7 @@ public sealed class QuestTaskRunner
             Pause($"movement belongs to {busy}");
             return false;
         }
-        if (_p.WalkTo(target, fetch ?? NoItems, false) is { } refused)
+        if (_p.WalkTo(target, fetch ?? NoItems, null, false) is { } refused)
         {
             Pause($"couldn't walk to {where}: {refused}");
             return false;

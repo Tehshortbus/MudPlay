@@ -467,6 +467,8 @@ public static class DefaultPatterns
             @"^(?<why>You have progressed too far to the evil side to do this action\."
           + @"|You have chosen a way of life which does not allow this action\."
           + @"|Such an attack would result in a very unbalanced combat round\.)");
+        yield return new RegexPattern(KnownPatterns.RequiredToHitRefusal,
+            @"^You are not using the required (?<kind>weapon|spell) to hit this monster!");
         yield return new RegexPattern(KnownPatterns.TrackWentFromHere,
             @"^(?<name>\w+) went (?<direction>[\w-]+) from here\.");
         yield return new RegexPattern(KnownPatterns.TrackFailed,
