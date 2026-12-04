@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game.Map;
+using MudPlay.Game.Quests;
 using MudPlay.Game.Quests.Tasks;
 using MudPlay.Models.Profile;
 
@@ -11,11 +12,12 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // under the Daily or Weekly chip, and in full in the detail pane. Where it stands for
 // this character comes from the server's ledger (done since the reset, given up, under
 // way with its counts, or open). Run is its Auto-run, null while one can't be offered
-// (no runner, or a run under way); Walk takes the character to its giver.
+// (no runner, a run under way, or no slot of its kind left); Walk takes the character to
+// its giver. spent: no slot of its kind is left (five dailies today, this week's weekly).
 public sealed partial class QuestTaskCardViewModel : ObservableObject
 {
     public QuestTaskCardViewModel(QuestTask task, QuestTaskGiver giver, bool yourBand, QuestTaskLedger? ledger,
-        IRelayCommand? run, IRelayCommand? walk)
+        IRelayCommand? run, IRelayCommand? walk, bool spent = false)
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(giver);
@@ -38,11 +40,24 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
         IsGivenUp = daily
             ? ledger?.AbandonedToday.Contains(task.Name, StringComparer.OrdinalIgnoreCase) == true
             : string.Equals(ledger?.WeeklyAbandoned, task.Name, StringComparison.OrdinalIgnoreCase);
+        // An open task with no slot of its kind left can be looked at but not run (user,
+        // 2026-12-04).
+        IsSpent = spent && !IsUnderWay;
         // A daily may be taken again the same day (user, 2026-12-04): under way wins.
         Status = IsUnderWay ? "Under way"
             : IsDone ? (daily ? "Done today" : "Done this week")
             : IsGivenUp ? (daily ? "Given up today" : "Given up this week")
-            : yourBand ? "Open" : "Other level";
+            : !yourBand ? "Other level"
+            : IsSpent ? (daily ? "✕ No dailies left" : "✕ Weekly spent")
+            : "Open";
+        // Where it stands on Quest Status's shelves, beside the quests: taken or open to
+        // take is Available, no slot left Locked out, another band Not yet, done or given
+        // up Done.
+        Shelf = IsUnderWay ? QuestShelf.Available
+            : IsDone || IsGivenUp ? QuestShelf.Done
+            : !yourBand ? QuestShelf.NotYet
+            : IsSpent ? QuestShelf.LockedOut
+            : QuestShelf.Available;
 
         List<QuestTaskGoalRow> goals = new();
         int done = 0, wanted = 0;
@@ -77,6 +92,18 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
 
     public string KindText => Task.Kind == QuestTaskKind.Daily ? "Daily" : "Weekly";
 
+    public bool IsDaily => Task.Kind == QuestTaskKind.Daily;
+
+    public bool IsWeekly => Task.Kind == QuestTaskKind.Weekly;
+
+    public QuestShelf Shelf { get; }
+
+    // No slot of its kind is left: Auto-run is crossed out.
+    public bool IsSpent { get; }
+
+    // Open but for the slot: the card's status is crossed out too.
+    public bool IsLockedOut => Shelf == QuestShelf.LockedOut;
+
     public string Giver => Task.Giver;
 
     public string Levels { get; }
@@ -103,7 +130,7 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
 
     public bool IsGivenUp { get; }
 
-    public bool IsOpen => !IsUnderWay && !IsDone && !IsGivenUp;
+    public bool IsOpen => !IsUnderWay && !IsDone && !IsGivenUp && !IsSpent;
 
     public IReadOnlyList<QuestTaskGoalRow> Goals { get; }
 

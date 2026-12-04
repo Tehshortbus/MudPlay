@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game.Map;
+using MudPlay.Game.Quests;
 using MudPlay.Game.Quests.Tasks;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
@@ -45,37 +46,55 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         Tick();
     }
 
-    // The cards the list shows: the Kind picked, narrowed by the search.
+    // The task cards Quest Status lists beside its quests: none while Listed is off, else
+    // the Kind picked (both kinds with none), narrowed to the Shelf picked and the search.
     public ObservableCollection<QuestTaskCardViewModel> Cards { get; } = new();
+
+    // Cards was filled again.
+    public event Action? Filtered;
 
     [ObservableProperty] private bool _hasTasks;
     [ObservableProperty] private int _dailyCount;
     [ObservableProperty] private int _weeklyCount;
 
-    // The header tile: the dailies left today, and the time to each reset.
+    // The header tile: the dailies and the weekly left, each red with none left, and the
+    // time to each reset.
     [ObservableProperty] private string _dailiesLeftText = string.Empty;
+    [ObservableProperty] private bool _noDailiesLeft;
+    [ObservableProperty] private string _weeklyLeftText = string.Empty;
+    [ObservableProperty] private bool _noWeeklyLeft;
     [ObservableProperty] private string _resetsText = string.Empty;
 
-    // Which tasks the list shows; null while the list shows quests.
+    // The task chip picked (Daily or Weekly), which the header counts; null with none.
     [ObservableProperty] private QuestTaskKind? _kind;
+
+    // Whether tasks are listed at all: off under the Standard chip, which lists the
+    // one-time quests alone.
+    [ObservableProperty] private bool _listed = true;
+
+    // The shelf the list is narrowed to; null for every shelf.
+    [ObservableProperty] private QuestShelf? _shelf;
+
+    partial void OnListedChanged(bool value) => Filter();
+
+    partial void OnShelfChanged(QuestShelf? value) => Filter();
 
     // Off: only the tasks of the character's level band (every task while the level
     // isn't known). On: every giver's.
     [ObservableProperty] private bool _showAllGivers;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
     private QuestTaskCardViewModel? _selected;
 
-    public bool HasSelection => Selected is not null;
-
-    public bool HasNoMatches => Kind is not null && Cards.Count == 0;
+    // How many tasks a shelf (null: every shelf) holds of those listed, the search aside:
+    // the count on the shelf's chip.
+    public int CountOn(QuestShelf? shelf) =>
+        Listed ? _all.Count(c => (Kind is not { } kind || c.Task.Kind == kind) && (shelf is null || c.Shelf == shelf)) : 0;
 
     partial void OnKindChanged(QuestTaskKind? value)
     {
         Filter();
         Tally(_tracker.Ledger());
-        OnPropertyChanged(nameof(RunningNotPicked));
     }
 
     partial void OnShowAllGiversChanged(bool value) => Rebuild();
@@ -84,7 +103,6 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     {
         if (oldValue is not null) oldValue.IsSelected = false;
         if (newValue is not null) newValue.IsSelected = true;
-        OnPropertyChanged(nameof(RunningNotPicked));
     }
 
     // The tab's search box, which narrows the tasks by name as it does the quests.
@@ -92,12 +110,6 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     {
         _search = (text ?? string.Empty).Trim();
         Filter();
-    }
-
-    [RelayCommand]
-    private void Select(QuestTaskCardViewModel? card)
-    {
-        if (card is not null) Selected = card;
     }
 
     // ----- The header, under a task chip ------------------------------------------------
@@ -120,7 +132,7 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     private void Tally(QuestTaskLedger? ledger)
     {
         List<QuestTaskCardViewModel> kind = Kind is { } k ? _all.Where(c => c.Task.Kind == k).ToList() : new();
-        OpenCount = kind.Count(c => c.IsOpen);
+        OpenCount = kind.Count(c => c.IsOpen || c.IsSpent);
         UnderWayCount = kind.Count(c => c.IsUnderWay);
         GivenUpCount = kind.Count(c => c.IsGivenUp && !c.IsUnderWay);
         DoneCount = kind.Count(c => c.IsDone && !c.IsUnderWay && !c.IsGivenUp);
@@ -151,19 +163,7 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
 
     partial void OnRunActionChanged(string value) => OnPropertyChanged(nameof(HasRunAction));
 
-    // Picks the running task's card, under its own chip; false when no listed card is it.
-    public bool SelectRunning()
-    {
-        if (RunKind is not { } kind || RunName.Length == 0) return false;
-        Kind = kind;
-        if (Cards.FirstOrDefault(c => c.Name.Equals(RunName, StringComparison.OrdinalIgnoreCase)) is not { } card) return false;
-        Selected = card;
-        return true;
-    }
 
-    // The running task isn't the card picked (or the list shows quests).
-    public bool RunningNotPicked => HasRun && RunName.Length > 0
-        && (Kind is null || !string.Equals(Selected?.Name, RunName, StringComparison.OrdinalIgnoreCase));
     [ObservableProperty] private bool _hasRun;
     [ObservableProperty] private bool _runPaused;
     [ObservableProperty] private bool _runActive;
@@ -216,7 +216,6 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
             RunKind = refusal.Task.Kind;
             RunAction = string.Empty;
             RunReason = refusal.Why;
-            OnPropertyChanged(nameof(RunningNotPicked));
             return;
         }
         if (status.State == QuestTaskRunState.Idle) return;
@@ -233,7 +232,6 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         RunKind = _runner.Task?.Kind ?? RunKind;
         RunAction = status.State is QuestTaskRunState.Running or QuestTaskRunState.Paused ? status.Doing : string.Empty;
         RunReason = status.Reason ?? string.Empty;
-        OnPropertyChanged(nameof(RunningNotPicked));
     }
 
     // ----- Building ------------------------------------------------------------------
@@ -249,6 +247,8 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         HasTasks = givers.Count > 0;
         QuestTaskLedger? ledger = _tracker.Ledger();
         int level = _level();
+        bool dailiesSpent = ledger?.DailiesLeft == 0;
+        bool weeklySpent = (ledger?.WeeklyDone ?? ledger?.WeeklyAbandoned) is not null;
         _all.Clear();
         foreach (QuestTaskGiver giver in givers)
         {
@@ -258,7 +258,10 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
                 ? new AsyncRelayCommand(() => go(room)) : null;
             IEnumerable<QuestTask> tasks = giver.Weekly is { } weekly ? giver.Dailies.Append(weekly) : giver.Dailies;
             foreach (QuestTask task in tasks)
-                _all.Add(new QuestTaskCardViewModel(task, giver, yours, ledger, RunFor(task), walk));
+            {
+                bool spent = task.Kind == QuestTaskKind.Daily ? dailiesSpent : weeklySpent;
+                _all.Add(new QuestTaskCardViewModel(task, giver, yours, ledger, spent ? null : RunFor(task), walk, spent));
+            }
         }
         // Under way first, then open, then done or given up; within that, by level band
         // and the giver's own order.
@@ -286,13 +289,14 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     {
         (string Name, QuestTaskKind Kind)? picked = Selected is { } sel ? (sel.Name, sel.Task.Kind) : null;
         Cards.Clear();
-        if (Kind is { } kind)
+        if (Listed)
             foreach (QuestTaskCardViewModel card in _all)
-                if (card.Task.Kind == kind
+                if ((Kind is not { } kind || card.Task.Kind == kind)
+                    && (Shelf is not { } shelf || card.Shelf == shelf)
                     && (_search.Length == 0 || card.Name.Contains(_search, StringComparison.CurrentCultureIgnoreCase)))
                     Cards.Add(card);
         Selected = Cards.FirstOrDefault(c => picked == (c.Name, c.Task.Kind)) ?? Cards.FirstOrDefault();
-        OnPropertyChanged(nameof(HasNoMatches));
+        Filtered?.Invoke();
     }
 
     private void ShowLedger(QuestTaskLedger? ledger)
@@ -300,6 +304,8 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         if (ledger is null)
         {
             DailiesLeftText = "not read yet";
+            WeeklyLeftText = string.Empty;
+            NoDailiesLeft = NoWeeklyLeft = false;
             ResetsText = "read on entering the game, or type quest";
             return;
         }
@@ -307,6 +313,9 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         DailiesLeftText = ledger.DailiesLeft is int n
             ? string.Create(CultureInfo.InvariantCulture, $"{n} of {QuestTaskTracker.DailiesPerDay} dailies left")
             : "dailies left not known";
+        NoDailiesLeft = ledger.DailiesLeft == 0;
+        NoWeeklyLeft = (ledger.WeeklyDone ?? ledger.WeeklyAbandoned) is not null;
+        WeeklyLeftText = NoWeeklyLeft ? "0 of 1 weekly left" : "1 of 1 weekly left";
         ResetsText = string.Join(" · ", new[]
         {
             ledger.DailyResetAt is { } d ? $"dailies reset in {Until(d - now)}" : string.Empty,

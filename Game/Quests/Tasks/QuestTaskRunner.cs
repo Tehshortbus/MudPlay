@@ -406,9 +406,11 @@ public sealed class QuestTaskRunner
             return;
         }
         List<RoomKey> rooms = plan.Rooms.Count > 0 ? plan.Rooms.ToList() : plan.Monsters.SelectMany(_p.MonsterRooms).Distinct().ToList();
-        IReadOnlyList<RoomKey> circuit = _p.CurrentRoom() is { } here
-            ? QuestKillLoop.Tour(here, rooms, QuestKillLoop.Rooms, _p.Distances)
-            : Array.Empty<RoomKey>();
+        List<RoomKey> lairs = Lairs(plan, rooms);
+        RoomKey? here = _p.CurrentRoom();
+        IReadOnlyList<RoomKey> circuit = here is null ? Array.Empty<RoomKey>()
+            : QuestKillLoop.LairLoop(here.Value, lairs, _p.Distances) is { Count: > 0 } lap ? lap
+            : QuestKillLoop.Tour(here.Value, rooms, QuestKillLoop.Rooms, _p.Distances);
         if (circuit.Count == 0)
         {
             Pause($"no rooms to hunt in for {_goal} that a walk reaches; {plan.Goal.How}");
@@ -423,9 +425,24 @@ public sealed class QuestTaskRunner
         _hunting = hunt;
         _huntReadAt = _p.Now() + HuntReadInterval;
         _doing = $"hunting for {_goal} ({count})";
+        int lairsOnIt = circuit.Count(lairs.Contains);
         _p.Log?.Info(QuestTaskTracker.LogCategory,
-            $"Task run: hunting for {_goal} on a loop through {circuit.Count} room(s) ({string.Join(", ", circuit)}).");
+            $"Task run: hunting for {_goal} on a loop through {circuit.Count} room(s), {lairsOnIt} of {lairs.Count} lair(s) ({string.Join(", ", circuit)}).");
         Publish();
+    }
+
+    // The lairs a kill goal's loop runs through: those of its monsters, kept to the area the
+    // note names; for "any monsters" in an area, every lair in it.
+    private List<RoomKey> Lairs(QuestTaskGoalPlan plan, List<RoomKey> rooms)
+    {
+        if (plan.Monsters.Count == 0) return rooms.Where(_p.HasLair).ToList();
+        IEnumerable<RoomKey> lairs = plan.Monsters.SelectMany(_p.LairRooms).Distinct();
+        if (plan.Rooms.Count > 0)
+        {
+            HashSet<RoomKey> area = plan.Rooms.ToHashSet();
+            lairs = lairs.Where(area.Contains);
+        }
+        return lairs.ToList();
     }
 
     private void EndHunt(string reason)

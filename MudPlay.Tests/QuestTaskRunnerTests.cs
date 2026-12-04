@@ -41,7 +41,8 @@ public sealed class QuestTaskRunnerTests : IDisposable
         _w.Wait(TimeSpan.FromSeconds(4));
         _w.Wait(Poll);
 
-        AssertHunting(Sewer, SewerBend, DeadEnd);
+        // The lap through the sewer's three lairs: out to the dead end and back.
+        AssertHunting(Sewer, DeadEnd, SewerBend);
         _w.Feed.Line("giant rats killed: 25 of 25.");
         _w.Wait(Poll);
         Assert.Single(_w.HuntsStopped);

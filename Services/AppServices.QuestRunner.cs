@@ -80,6 +80,8 @@ public sealed partial class AppServices
         Distance = (a, b) => Bfs.DistanceBetween(a, b, Walker.AutomaticWalkFilter()),
         Distances = QuestRunDistances,
         RoomsNamed = QuestRunRoomsNamed,
+        LairRooms = RoomSearch.LairRooms,
+        HasLair = QuestRunHasLair,
         // The jump a walk takes when no walking route leads there (Walker.WalkTo plans it
         // the same way): Rhudaur's rooms lie behind a key-or-picklocks door, so the walk in
         // is a `sys goto rhudaur` for a character with the goto power.
@@ -129,6 +131,13 @@ public sealed partial class AppServices
         .Where(r => r.Name.Equals(area, StringComparison.OrdinalIgnoreCase)
             || r.Name.StartsWith(area + ",", StringComparison.OrdinalIgnoreCase))
         .Select(r => r.Key).ToList();
+
+    private bool QuestRunHasLair(RoomKey key)
+    {
+        if (RoomGraph.GetRoom(key) is not { RawLairTag: { Length: > 0 } tag }) return false;
+        Game.Map.RoomTooltipBuilder.ParseLairTag(tag, out _, out IReadOnlyList<int> monsters);
+        return monsters.Count > 0;
+    }
 
     private IReadOnlyList<RoomKey> QuestRunMonsterRooms(int monster) =>
         RoomSearch.QuestKillRooms().TryGetValue(monster, out IReadOnlyList<RoomKey>? rooms) ? rooms : Array.Empty<RoomKey>();

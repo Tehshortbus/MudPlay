@@ -1,12 +1,15 @@
 # Version history
 
-## 3.219.5
+## 3.219.7
 
 - A task run's hunt reads `quest` only after 5 minutes with no kill count, not every 2 minutes
 - A task's finishing count and its "is done, return to…" line are read, so the run turns in after the boss
 - The exp the dailies and weekly still pay is a share of the level's span, not the next level's total
 - The game's bright-green task text is no longer queued as unknown messages
-- bug reports addressed: paradigm-20261204-060526, paradigm-20261204-062632, paradigm-20261204-062806
+- A task's kill loop goes through the most lairs within ~30 rooms on a lap of up to 50, round rather than back and forth
+- Quest Status lists tasks beside quests on every shelf; a Standard chip lists the one-time quests alone
+- Daily and weekly cards are edged blue and yellow with a badge; with no slot left they show ✕, their Auto-run crossed out, and the header count turns red
+- bug reports addressed: paradigm-20261204-060210, paradigm-20261204-060526, paradigm-20261204-060805, paradigm-20261204-062632, paradigm-20261204-062806
 
 ## 3.219.1
 

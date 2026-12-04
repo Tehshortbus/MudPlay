@@ -223,7 +223,7 @@ public sealed class QuestSectionViewModelTests : IDisposable
         using var vm = new QuestSectionViewModel(new PlayerStats(), cache, _profile, quests, new QuestBonusState(),
             inventory, item => cache.FindNameByNumber("Items", item) is { } name ? inventory.Snapshot.PackCount(name) : 0, timers.Arm);
         QuestCardViewModel card = vm.Quests.Single(c => c.Flag == 310);
-        vm.SelectQuestCommand.Execute(card);
+        vm.SelectEntryCommand.Execute(card);
         bool[] Ticks() => vm.Quests.Single(c => c.Flag == 310).Steps.Where(r => r.IsCheckable).Select(r => r.IsChecked).ToArray();
 
         Assert.Equal(new[] { true, false, false, false, false }, Ticks());

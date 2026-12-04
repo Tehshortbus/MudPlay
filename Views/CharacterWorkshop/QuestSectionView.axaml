@@ -94,6 +94,44 @@
             <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
             <Setter Property="BorderThickness" Value="2"/>
         </Style>
+        <!-- Anomaly's tasks: dailies edged in blue, weeklies in yellow, one-time quests
+             keep the green (user, 2026-12-04). -->
+        <Style Selector="Button.QuestCard.daily">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentCyanBrush}"/>
+        </Style>
+        <Style Selector="Button.QuestCard.weekly">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentYellowBrush}"/>
+        </Style>
+        <Style Selector="Button.QuestCard.daily.selected">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentCyanBrush}"/>
+        </Style>
+        <Style Selector="Button.QuestCard.weekly.selected">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentYellowBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.daily">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentCyanBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.daily > TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.weekly">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentYellowBrush}"/>
+        </Style>
+        <Style Selector="Border.Chip.weekly > TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource AccentYellowBrush}"/>
+        </Style>
+        <!-- No slot of its kind left: the task reads, but its run is crossed out. -->
+        <Style Selector="TextBlock.SpentMark">
+            <Setter Property="Foreground" Value="{StaticResource AccentRedBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="TextBlock.TileValue">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.TileValue.NoneLeft">
+            <Setter Property="Foreground" Value="{StaticResource AccentRedBrush}"/>
+        </Style>
 
         <!-- Step parts that do something: a room to walk to, a command to type. -->
         <Style Selector="Button.WalkChip, Button.SendChip">
@@ -216,11 +254,14 @@
                  Absent on data with no task givers. -->
             <Border Grid.Column="3" Classes="Panel" Padding="14,8" VerticalAlignment="Center" HorizontalAlignment="Left"
                     IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}"
-                    ToolTip.Tip="From the game's own quest reply: read on entering the game, when this tab opens, whenever quest is typed, and a moment after you accept, turn in or give up a task.">
+                    ToolTip.Tip="From the game's own quest reply: read on entering the game, whenever quest is typed, and a moment after you accept, turn in or give up a task.">
                 <StackPanel Spacing="2">
                     <TextBlock Classes="Caps" Text="DAILY &amp; WEEKLY TASKS"/>
-                    <TextBlock Text="{Binding Tasks.DailiesLeftText, FallbackValue=''}" FontWeight="SemiBold"
-                               Foreground="{StaticResource ChromeFgBrush}"/>
+                    <TextBlock Classes="TileValue" Text="{Binding Tasks.DailiesLeftText, FallbackValue=''}"
+                               Classes.NoneLeft="{Binding Tasks.NoDailiesLeft, FallbackValue=False}"/>
+                    <TextBlock Classes="TileValue" Text="{Binding Tasks.WeeklyLeftText, FallbackValue=''}"
+                               IsVisible="{Binding Tasks.WeeklyLeftText.Length, FallbackValue=False}"
+                               Classes.NoneLeft="{Binding Tasks.NoWeeklyLeft, FallbackValue=False}"/>
                     <TextBlock Classes="Muted" Text="{Binding Tasks.ResetsText, FallbackValue=''}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
@@ -241,37 +282,43 @@
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsAllShelves, Mode=OneWay}"
                                   Command="{Binding ShowShelfCommand}" CommandParameter="All">
-                        <TextBlock Text="{Binding TotalCount, StringFormat='All {0}'}"/>
+                        <TextBlock Text="{Binding AllChipCount, StringFormat='All {0}'}"/>
                     </ToggleButton>
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsAvailableShelf, Mode=OneWay}"
                                   Command="{Binding ShowShelfCommand}" CommandParameter="Available"
-                                  ToolTip.Tip="Quests you can take on now.">
-                        <TextBlock Text="{Binding AvailableCount, StringFormat='Available {0}'}"/>
+                                  ToolTip.Tip="Quests you can take on now, and the tasks you are on or can take today.">
+                        <TextBlock Text="{Binding AvailableChipCount, StringFormat='Available {0}'}"/>
                     </ToggleButton>
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsNotYetShelf, Mode=OneWay}"
                                   Command="{Binding ShowShelfCommand}" CommandParameter="NotYet"
                                   ToolTip.Tip="Quests something you can still change keeps you from: a level, an item you need to start them.">
-                        <TextBlock Text="{Binding NotYetCount, StringFormat='Not yet {0}'}"/>
+                        <TextBlock Text="{Binding NotYetChipCount, StringFormat='Not yet {0}'}"/>
                     </ToggleButton>
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsLockedOutShelf, Mode=OneWay}"
                                   Command="{Binding ShowShelfCommand}" CommandParameter="LockedOut"
-                                  ToolTip.Tip="Quests you can never do: you started one that shuts them (another alignment path), or a quest not for your class, race or path that you chose to list.">
-                        <TextBlock Text="{Binding LockedOutCount, StringFormat='Locked out {0}'}"/>
+                                  ToolTip.Tip="Quests you can never do: you started one that shuts them (another alignment path), or a quest not for your class, race or path that you chose to list. Tasks with no slot of their kind left until the reset.">
+                        <TextBlock Text="{Binding LockedOutChipCount, StringFormat='Locked out {0}'}"/>
                     </ToggleButton>
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsDoneShelf, Mode=OneWay}"
                                   Command="{Binding ShowShelfCommand}" CommandParameter="Done">
-                        <TextBlock Text="{Binding DoneCount, StringFormat='Done {0}'}"/>
+                        <TextBlock Text="{Binding DoneChipCount, StringFormat='Done {0}'}"/>
                     </ToggleButton>
-                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsDailyShelf, Mode=OneWay}" Margin="10,0,0,0"
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsStandardKind, Mode=OneWay}" Margin="10,0,0,0"
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="Standard"
+                                  IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}"
+                                  ToolTip.Tip="The one-time quests alone. Press again to list the tasks too.">
+                        <TextBlock Text="{Binding TotalCount, StringFormat='Standard {0}'}"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsDailyShelf, Mode=OneWay}"
                                   Command="{Binding ShowShelfCommand}" CommandParameter="Daily"
                                   IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}"
-                                  ToolTip.Tip="Anomaly's daily tasks: five a day, across every giver.">
+                                  ToolTip.Tip="Anomaly's daily tasks: five a day, across every giver. Press again to list every kind.">
                         <TextBlock Text="{Binding Tasks.DailyCount, StringFormat='Daily {0}', FallbackValue='Daily'}"/>
                     </ToggleButton>
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsWeeklyShelf, Mode=OneWay}"
                                   Command="{Binding ShowShelfCommand}" CommandParameter="Weekly"
                                   IsVisible="{Binding Tasks.HasTasks, FallbackValue=False}"
-                                  ToolTip.Tip="Anomaly's weekly tasks: one a week, reset on Wednesday.">
+                                  ToolTip.Tip="Anomaly's weekly tasks: one a week, reset on Wednesday. Press again to list every kind.">
                         <TextBlock Text="{Binding Tasks.WeeklyCount, StringFormat='Weekly {0}', FallbackValue='Weekly'}"/>
                     </ToggleButton>
                 </StackPanel>
@@ -321,7 +368,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
                                     <Button Content="Select this task" Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).SelectRunningTaskCommand}"
-                                            IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunningNotPicked, FallbackValue=False}"/>
+                                            IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).RunningTaskNotPicked, FallbackValue=False}"/>
                                     <Button Content="Pause"
                                             Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.PauseRunCommand, FallbackValue={x:Null}}"
                                             IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunActive, FallbackValue=False}"
@@ -464,21 +511,21 @@
         <Grid Grid.Row="3" ColumnDefinitions="360,*" ColumnSpacing="14" IsVisible="{Binding ShowsList}">
 
             <!-- The list: one compact card per quest. -->
-            <TextBlock IsVisible="{Binding HasNoQuestMatches}"
+            <TextBlock IsVisible="{Binding HasNoMatches}"
                        HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0"
-                       Classes="Muted" Text="No quests match."/>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          IsVisible="{Binding IsQuestShelf}">
-                <ItemsControl ItemsSource="{Binding Quests}" Margin="0,0,10,0">
+                       Classes="Muted" Text="Nothing matches."/>
+            <!-- The list: one compact card per quest, and per Anomaly task beside them. -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Entries}" Margin="0,0,10,0">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="8"/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
+                    <ItemsControl.DataTemplates>
                         <DataTemplate DataType="vm:QuestCardViewModel">
                             <Button Classes="QuestCard" Classes.selected="{Binding IsSelected}"
-                                    Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).SelectQuestCommand}"
+                                    Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).SelectEntryCommand}"
                                     CommandParameter="{Binding}">
                                 <StackPanel Spacing="6">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -526,35 +573,22 @@
                                 </StackPanel>
                             </Button>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-
-            <!-- The picked quest in full: its shelf and why, rewards, and the steps. -->
-            <!-- Under the Daily / Weekly chips: the tasks, one card each, as the quests are. -->
-            <TextBlock IsVisible="{Binding Tasks.HasNoMatches, FallbackValue=False}"
-                       HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0"
-                       Classes="Muted" Text="No tasks match."/>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          IsVisible="{Binding IsTaskShelf}">
-                <ItemsControl ItemsSource="{Binding Tasks.Cards, FallbackValue={x:Null}}" Margin="0,0,10,0">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="8"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vm:QuestTaskCardViewModel">
                             <Button Classes="QuestCard" Classes.selected="{Binding IsSelected}"
-                                    Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.SelectCommand, FallbackValue={x:Null}}"
+                                    Classes.daily="{Binding IsDaily}" Classes.weekly="{Binding IsWeekly}"
+                                    Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).SelectEntryCommand}"
                                     CommandParameter="{Binding}">
                                 <StackPanel Spacing="6">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                    Foreground="{StaticResource ChromeFgBrush}" VerticalAlignment="Center"/>
                                         <Border Grid.Column="1" Classes="Chip"
+                                                Classes.daily="{Binding IsDaily}" Classes.weekly="{Binding IsWeekly}">
+                                            <TextBlock Text="{Binding KindText}"/>
+                                        </Border>
+                                        <Border Grid.Column="2" Classes="Chip"
                                                 Classes.available="{Binding IsOpen}" Classes.notyet="{Binding IsUnderWay}"
-                                                Classes.lockedout="{Binding IsGivenUp}" Classes.done="{Binding IsDone}">
+                                                Classes.lockedout="{Binding IsLockedOut}" Classes.done="{Binding IsDone}">
                                             <TextBlock Text="{Binding Status}"/>
                                         </Border>
                                     </Grid>
@@ -579,7 +613,7 @@
                                 </StackPanel>
                             </Button>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
+                    </ItemsControl.DataTemplates>
                 </ItemsControl>
             </ScrollViewer>
 
@@ -595,14 +629,21 @@
                         <Button Grid.Column="1" Content="Auto-run" Padding="8,2" VerticalAlignment="Center"
                                 Command="{Binding RunCommand}" IsVisible="{Binding CanRun}"
                                 ToolTip.Tip="Walk to the giver, take this task, do its goals in order and turn it in. A goal the run can't do pauses it with the directions. Its state shows in the strip above."/>
+                        <Panel Grid.Column="1" VerticalAlignment="Center" IsVisible="{Binding IsSpent}"
+                               ToolTip.Tip="No slot of this kind is left until the reset: the task can be read, not run.">
+                            <Button Content="Auto-run" Padding="8,2" IsEnabled="False"/>
+                            <TextBlock Classes="SpentMark" Text="✕" FontSize="{StaticResource FontSizeXL}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        </Panel>
                     </Grid>
                     <WrapPanel>
                         <Border Classes="Chip" Margin="0,0,6,4"
                                 Classes.available="{Binding IsOpen}" Classes.notyet="{Binding IsUnderWay}"
-                                Classes.lockedout="{Binding IsGivenUp}" Classes.done="{Binding IsDone}">
+                                Classes.lockedout="{Binding IsLockedOut}" Classes.done="{Binding IsDone}">
                             <TextBlock Text="{Binding Status}"/>
                         </Border>
-                        <Border Classes="Chip" Margin="0,0,10,4">
+                        <Border Classes="Chip" Margin="0,0,10,4"
+                                Classes.daily="{Binding IsDaily}" Classes.weekly="{Binding IsWeekly}">
                             <TextBlock Text="{Binding KindText}"/>
                         </Border>
                         <TextBlock Classes="Muted" Margin="0,0,10,4" VerticalAlignment="Center">

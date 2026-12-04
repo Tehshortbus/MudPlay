@@ -56,6 +56,10 @@ public sealed class QuestRunPorts
     // with no way to it is left out.
     public Func<RoomKey, IReadOnlyCollection<RoomKey>, IReadOnlyDictionary<RoomKey, int>> Distances { get; init; } =
         static (_, _) => new Dictionary<RoomKey, int>();
+    // The rooms whose lair spawns a monster (RoomSearchService.LairRooms), and whether a
+    // room has a lair of any monster: a task hunt loops through lairs.
+    public Func<int, IReadOnlyList<RoomKey>> LairRooms { get; init; } = static _ => Array.Empty<RoomKey>();
+    public Func<RoomKey, bool> HasLair { get; init; } = static _ => false;
     // The rooms of an area a task's note names ("every Sewer Tunnel room counts"): those
     // of that name and those it heads (QuestTaskGoalPlanner).
     public Func<string, IReadOnlyList<RoomKey>> RoomsNamed { get; init; } = static _ => Array.Empty<RoomKey>();
