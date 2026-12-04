@@ -134,6 +134,9 @@ public partial class App : Application
             AppServices.Current.Dialogs.RegisterWindow<
                 MudPlay.ViewModels.CharacterWorkshop.ManageBossesDialogViewModel,
                 MudPlay.Views.CharacterWorkshop.ManageBossesDialog>();
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.CharacterWorkshop.FindBossesDialogViewModel,
+                MudPlay.Views.CharacterWorkshop.FindBossesDialog>();
             // @timer sync merge window.
             AppServices.Current.Dialogs.RegisterWindow<
                 MudPlay.ViewModels.CharacterWorkshop.BossTimerSyncViewModel,

@@ -115,12 +115,18 @@ public sealed class BossStore
     }
 
     // New game data under the same boss list: what consumers derive from both (the
-    // realm's bosses, their timers) has to be worked out again.
-    public void NoteGameDataChanged()
+    // realm's bosses, their timers) has to be worked out again. board is the board
+    // the new set was exported for (GameDataRealm.BoardName): Anomaly's data shows
+    // the bosses ticked for Anomaly rather than those ticked for Paradigm.
+    public void NoteGameDataChanged(string? board)
     {
+        OnAnomaly = string.Equals(board, "Anomaly", StringComparison.OrdinalIgnoreCase);
         _current = null;
         Changed?.Invoke();
     }
+
+    // Whether the loaded game data is Anomaly's.
+    public bool OnAnomaly { get; private set; }
 
     // Re-read the list when another client on the realm has saved it. Called on the
     // heartbeat and before a save. True when anything was re-read.
@@ -247,7 +253,25 @@ public sealed class BossStore
 
     // Bosses visible on the given realm (Stock hides Paradigm-only entries).
     public IReadOnlyList<BossDef> ResolveForRealm(RealmType realm)
-        => Resolve().Where(b => realm == RealmType.ParaMud ? b.InParadigm : b.InStock).ToList();
+        => Resolve().Where(b => IsOn(b, realm)).ToList();
+
+    // Whether a boss is ticked for the realm the loaded game data is: Stock, or on a
+    // Paradigm-family set, Anomaly when the set is Anomaly's and Paradigm otherwise.
+    public bool IsOn(BossDef boss, RealmType realm)
+    {
+        ArgumentNullException.ThrowIfNull(boss);
+        if (realm != RealmType.ParaMud) return boss.InStock;
+        return OnAnomaly ? boss.OnAnomaly : boss.InParadigm;
+    }
+
+    // Tick a boss for the realm IsOn reads, leaving its other realms as they are.
+    public void PutOn(BossDef boss, RealmType realm)
+    {
+        ArgumentNullException.ThrowIfNull(boss);
+        if (realm != RealmType.ParaMud) boss.InStock = true;
+        else if (OnAnomaly) boss.InAnomaly = true;
+        else boss.InParadigm = true;
+    }
 
     // Find a boss ANYWHERE in the catalog — the user's overlay additions AND the seed,
     // INCLUDING a seed boss the user removed from their list (which Resolve() hides) —

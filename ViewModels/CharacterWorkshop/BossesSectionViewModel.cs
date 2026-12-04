@@ -367,7 +367,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
     {
         bool saved = await AppServices.Current.Dialogs
             .OpenWindowAsync<ManageBossesDialogViewModel, bool>(
-                new ManageBossesDialogViewModel(_bosses, _gameData));
+                new ManageBossesDialogViewModel(_bosses, _gameData, AppServices.Current.Log));
         if (saved) Rebuild();
     }
 

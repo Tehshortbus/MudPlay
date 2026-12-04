@@ -2675,6 +2675,12 @@ public static class BugReportBuilder
             sb.Append('\n');
         }
 
+        // Which realm column the list is read by: a boss missing from the list may
+        // just be unticked for it.
+        Game.RealmType bossRealm = svc.GameData.ActiveRealm;
+        Kv(sb, "Boss list", $"{svc.Bosses.ResolveForRealm(bossRealm).Count} boss(es) ticked for "
+            + (bossRealm != Game.RealmType.ParaMud ? "Stock" : svc.Bosses.OnAnomaly ? "Anomaly" : "ParaMUD"));
+
         // Active boss timers at capture — a "boss timer / @timer looks wrong"
         // report needs the tracked set (name + time-to-full + next window).
         var bossTimers = svc.BossTimers.ActiveTimers(svc.GameData.ActiveRealm);

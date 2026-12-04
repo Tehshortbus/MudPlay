@@ -3,11 +3,11 @@
         xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="1440" d:DesignHeight="560"
+        mc:Ignorable="d" d:DesignWidth="1520" d:DesignHeight="560"
         x:Class="MudPlay.Views.CharacterWorkshop.ManageBossesDialog"
         x:DataType="vm:ManageBossesDialogViewModel"
         Title="Manage bosses"
-        Width="1440" Height="560"
+        Width="1520" Height="560"
         MinWidth="560" MinHeight="360"
         WindowStartupLocation="CenterOwner">
 
@@ -44,6 +44,8 @@
                                         Binding="{ReflectionBinding InStock, Mode=TwoWay}" Width="70"/>
                 <DataGridCheckBoxColumn Header="ParaMUD"
                                         Binding="{ReflectionBinding InParadigm, Mode=TwoWay}" Width="80"/>
+                <DataGridCheckBoxColumn Header="Anomaly"
+                                        Binding="{ReflectionBinding InAnomaly, Mode=TwoWay}" Width="80"/>
                 <DataGridCheckBoxColumn Header="Show in Table"
                                         Binding="{ReflectionBinding ShowInTable, Mode=TwoWay}" Width="110"/>
                 <!-- What the Bosses tab's "Reset to default" restores for this boss. -->
@@ -69,11 +71,13 @@
             </DataGrid.Columns>
         </DataGrid>
 
-        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="0,12,0,0">
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="0,12,0,0">
             <Button Grid.Column="0" Content="Add boss" Command="{Binding AddRowCommand}" Margin="0,0,8,0"/>
-            <Button Grid.Column="1" Content="Remove selected" Command="{Binding RemoveRowCommand}"/>
-            <Button Grid.Column="3" Content="Cancel" Command="{Binding CancelCommand}" MinWidth="80" Margin="0,0,8,0"/>
-            <Button Grid.Column="4" Content="Save" Command="{Binding SaveCommand}" MinWidth="80" IsDefault="True"/>
+            <Button Grid.Column="1" Content="Remove selected" Command="{Binding RemoveRowCommand}" Margin="0,0,8,0"/>
+            <Button Grid.Column="2" Content="Find bosses to add" Command="{Binding FindBossesCommand}"
+                    ToolTip.Tip="List the game data's boss monsters this list doesn't track yet, to add them"/>
+            <Button Grid.Column="4" Content="Cancel" Command="{Binding CancelCommand}" MinWidth="80" Margin="0,0,8,0"/>
+            <Button Grid.Column="5" Content="Save" Command="{Binding SaveCommand}" MinWidth="80" IsDefault="True"/>
         </Grid>
     </Grid>
 </Window>

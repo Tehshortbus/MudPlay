@@ -755,7 +755,7 @@ public sealed partial class BossTimerSyncViewModel : ObservableObject, IDialogVi
             if (row.SentName is not { Length: > 0 } sent) return null;
             def = new BossDef { Name = sent, MonsterNumber = row.MonsterNumber };
         }
-        if (_realm == RealmType.ParaMud) def.InParadigm = true; else def.InStock = true;
+        _bosses.PutOn(def, _realm);
 
         List<BossDef> list = _bosses.Resolve()
             .Where(b => !string.Equals(b.Name, def.Name, StringComparison.OrdinalIgnoreCase))

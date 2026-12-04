@@ -69,6 +69,60 @@ public static class BossCatalog
         return def.RespawnHoursOverride ?? ResolveRegenHours(gameData, def);
     }
 
+    // Every boss monster in the loaded set that tracked doesn't cover, in table order.
+    // A boss that names its record covers that record only, since records that share a
+    // name are separate bosses with their own timers (the two Nahrs); one that names
+    // none covers every record of its name, as kill detection matches it by name.
+    // Monsters the set marks out of play are left out.
+    public static IReadOnlyList<BossCandidate> FindUntracked(GameDataCache gameData, IEnumerable<BossDef> tracked)
+    {
+        ArgumentNullException.ThrowIfNull(gameData);
+        ArgumentNullException.ThrowIfNull(tracked);
+        var numbers = new HashSet<int>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (BossDef def in tracked)
+        {
+            if (def.MonsterNumber is { } n) numbers.Add(n);
+            else if (!string.IsNullOrWhiteSpace(def.MatchName)) names.Add(def.MatchName.Trim());
+        }
+
+        var found = new List<BossCandidate>();
+        if (gameData.GetTable("Monsters") is not { } doc) return found;
+        foreach (GameRow row in doc.Rows)
+        {
+            if (!IsBoss(GetInt(row, "GameLimit")) || InGameFlag.IsOutOfPlay(row)) continue;
+            int number = GetInt(row, "Number");
+            string name = GetString(row, "Name").Trim();
+            if (name.Length == 0 || numbers.Contains(number) || names.Contains(name)) continue;
+            int multi = GetInt(row, "ExpMulti");
+            long exp = (long)GetInt(row, "EXP") * (multi > 0 ? multi : 1);
+            string summonedBy = GetString(row, "Summoned By").Trim();
+            found.Add(new BossCandidate(number, name, Math.Max(0, GetInt(row, "RegenTime")), exp,
+                SpawnRooms(summonedBy), summonedBy));
+        }
+        return found;
+    }
+
+    // The rooms a boss is placed in ("Room m/r") or lairs in ("Group(lair): m/r"), the
+    // ones a walk to it should aim at; failing those, the rooms it's assigned to roam
+    // ("Group: m/r").
+    private static List<string> SpawnRooms(string summonedBy)
+    {
+        var fixedRooms = new List<string>();
+        var assigned = new List<string>();
+        foreach (string part in summonedBy.Split(','))
+        {
+            int at = 0;
+            if (!RoomTokens.TryNext(part, ref at, out int map, out int room) || map <= 0 || room <= 0) continue;
+            string key = $"{map}/{room}";
+            bool roams = part.Contains("Group", StringComparison.OrdinalIgnoreCase)
+                         && !part.Contains("(lair)", StringComparison.OrdinalIgnoreCase);
+            List<string> into = roams ? assigned : fixedRooms;
+            if (!into.Contains(key)) into.Add(key);
+        }
+        return fixedRooms.Count > 0 ? fixedRooms : assigned;
+    }
+
     private static int GetInt(GameRow el, string prop)
         => el.TryGetProperty(prop, out GameValue v) && v.TryGetInt32(out int i) ? i : 0;
 

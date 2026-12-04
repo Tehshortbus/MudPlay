@@ -22,6 +22,7 @@ public sealed partial class ManageBossRowViewModel : ObservableObject
     [ObservableProperty] private bool _isCleanup;
     [ObservableProperty] private bool _inStock;
     [ObservableProperty] private bool _inParadigm;
+    [ObservableProperty] private bool _inAnomaly;
     [ObservableProperty] private bool _showInTable = true;
     // What the Bosses tab's "Reset to default" puts Stop before / Grab All back to.
     [ObservableProperty] private bool _defaultStopBefore = true;
@@ -39,8 +40,11 @@ public sealed partial class ManageBossRowViewModel : ObservableObject
 
     public ManageBossRowViewModel() { _isNew = true; }
 
-    public ManageBossRowViewModel(BossDef def, int? gameDataHours)
+    // isNew: the boss isn't on the list yet (one the finder offered), so its live
+    // flags start on the defaults ticked here, as a blank Add boss row's do.
+    public ManageBossRowViewModel(BossDef def, int? gameDataHours, bool isNew = false)
     {
+        _isNew = isNew;
         _gameDataHours = gameDataHours;
         Name = def.Name;
         Rooms = BossRoomText.Format(def.Rooms);
@@ -54,6 +58,7 @@ public sealed partial class ManageBossRowViewModel : ObservableObject
         DefaultGrabAll = def.ResetGrabAll;
         InStock = def.InStock;
         InParadigm = def.InParadigm;
+        InAnomaly = def.OnAnomaly;
         ShowInTable = def.ShowInTable;
         MonsterNumber = def.MonsterNumber;
         _gameName = def.GameName;
@@ -67,6 +72,9 @@ public sealed partial class ManageBossRowViewModel : ObservableObject
         Rooms = BossRoomText.Parse(Rooms),
         InStock = InStock,
         InParadigm = InParadigm,
+        // Left unstated while it agrees with Paradigm, so an unedited boss still
+        // matches the seed and the list stays a delta.
+        InAnomaly = InAnomaly == InParadigm ? null : InAnomaly,
         RespawnType = IsCleanup ? BossRespawnType.Cleanup : BossRespawnType.Timed,
         StopBefore = _isNew ? DefaultStopBefore : _stopBefore,
         GrabAll = _isNew ? DefaultGrabAll : _grabAll,
