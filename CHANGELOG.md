@@ -1,5 +1,9 @@
 # Version history
 
+## 3.219.8
+
+- Pull requests are checked by CI: zero-warning build, tests, version history, test checklist and code rules
+
 ## 3.219.7
 
 - A task run's hunt reads `quest` only after 5 minutes with no kill count, not every 2 minutes

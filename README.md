@@ -1,15 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.219.7**
+> **Version 3.219.8**
 >
-> - A task run's hunt reads `quest` only after 5 minutes with no kill count, not every 2 minutes
-> - A task's finishing count and its "is done, return to…" line are read, so the run turns in after the boss
-> - The exp the dailies and weekly still pay is a share of the level's span, not the next level's total
-> - The game's bright-green task text is no longer queued as unknown messages
-> - A task's kill loop goes through the most lairs within ~30 rooms on a lap of up to 50, round rather than back and forth
-> - Quest Status lists tasks beside quests on every shelf; a Standard chip lists the one-time quests alone
-> - Daily and weekly cards are edged blue and yellow with a badge; with no slot left they show ✕, their Auto-run crossed out, and the header count turns red
+> - Pull requests are checked by CI: zero-warning build, tests, version history, test checklist and code rules
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

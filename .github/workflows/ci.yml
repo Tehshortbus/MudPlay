@@ -1,0 +1,55 @@
+name: CI
+
+# Every pull request is built with zero warnings, tested, and checked against the rules in
+# CLAUDE.md that a script can check (.github/scripts/check_pr_standards.py). Pushes to main
+# are built and tested.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # TreatWarningsAsErrors is on in the project files: a warning fails here.
+      - name: Build
+        run: dotnet build
+
+      # Tests that delete folders through the app's stores need a scratch data root.
+      - name: Test
+        run: mkdir -p "$MUDPLAY_DATA_ROOT" && dotnet test --no-build
+        env:
+          MUDPLAY_DATA_ROOT: ${{ runner.temp }}/mudplay-data
+          TZ: UTC
+
+  standards:
+    name: Project standards
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the PR against CLAUDE.md's rules
+        run: python3 .github/scripts/check_pr_standards.py "origin/${{ github.base_ref }}"
