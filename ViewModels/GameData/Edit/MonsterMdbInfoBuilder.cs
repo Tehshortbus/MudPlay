@@ -158,6 +158,7 @@ public sealed class MonsterMdbInfoBuilder
                     kv.Add(new MdbInfoRow("Greet", $"Textblock #{greetTxt}", Greet: new GreetTree(keywords)));
                 else
                     AddRow(kv, "Greet", $"Textblock #{greetTxt}");
+                AddTransports(kv, greetTxt, ReadString(el, "Name"));
             }
 
             AddRowIfNonZero(kv, "BS Defense", ReadInt(el, "BSDefense"));
@@ -597,6 +598,26 @@ public sealed class MonsterMdbInfoBuilder
         string list = string.Join(", ", items.Select(i => i.Text));
         IReadOnlyList<ItemLink> links = items.Select(i => new ItemLink(i.Text, i.Id)).ToList();
         kv.Add(new MdbInfoRow($"{label} ({items.Count})", list, Items: links));
+    }
+
+    // Where the NPC takes a player who asks it: one row a destination, with every keyword
+    // that goes there, worded as the map tooltip words its one (the shortest). A row opens
+    // the map on its destination.
+    private void AddTransports(List<MdbInfoRow> kv, int greetTxt, string name)
+    {
+        if (_roomGraph is null) return;
+        bool first = true;
+        foreach (var ride in GreetTeleportResolver.Resolve(_tb, greetTxt, name)
+                     .GroupBy(t => (t.Destination, t.MinLevel, t.RequiredClass, t.CostText)))
+        {
+            GreetTeleportResolver.GreetTeleport one = ride.First();
+            RoomTooltipBuilder.NpcTransport all = new(0, string.Join(" / ", ride.Select(t => t.Command).Distinct()),
+                one.Destination, one.MinLevel, one.RequiredClass, one.CostText);
+            string text = RoomTooltipBuilder.FormatNpcTransport(all, _roomGraph, _cache);
+            kv.Add(new MdbInfoRow(first ? "Transports" : string.Empty, string.Empty,
+                Inlines: new[] { new MdbInline(text, new RoomLink(text, one.Destination).Open) }));
+            first = false;
+        }
     }
 
     // Rebuild the flat, depth-tagged greet decode as a tree: a depth-0 line opens a keyword

@@ -170,6 +170,21 @@ public static class RoomTooltipBuilder
         return result;
     }
 
+    // One transport a destination, worded the shortest way to type it: an NPC that
+    // answers several keywords for the same ride ("ask Corla lost city" / "ask Corla
+    // lost") crowded the tooltip and Room Info. The Game Data page of the NPC lists every
+    // wording.
+    public static IReadOnlyList<NpcTransport> ShortestNpcTransports(
+        Room room, GameDataCache? data, MonsterSpawnIndex? spawnIndex, TBInfoStore? tbinfo) =>
+        ResolveNpcTransports(room, data, spawnIndex, tbinfo)
+            .GroupBy(t => (t.MonsterId, t.Destination, t.MinLevel, t.RequiredClass, t.CostText))
+            .Select(g => g.MinBy(t => t.Command.Length))
+            .ToList();
+
+    // The shortest of a command's wordings; the first listed among equals.
+    public static string ShortestWording(IEnumerable<string> wordings) =>
+        wordings.MinBy(w => w.Length) ?? string.Empty;
+
     // "ask Seher'Sahham activate → Damp Cavern, Wellspring (16/637) — 1 runic"
     public static string FormatNpcTransport(NpcTransport t, RoomGraphManager graph, GameDataCache? data)
     {
@@ -184,7 +199,7 @@ public static class RoomTooltipBuilder
     private static string BuildNpcTransportsBlock(Room room, RoomGraphManager graph,
         GameDataCache? data, MonsterSpawnIndex? spawnIndex, TBInfoStore? tbinfo)
     {
-        IReadOnlyList<NpcTransport> transports = ResolveNpcTransports(room, data, spawnIndex, tbinfo);
+        IReadOnlyList<NpcTransport> transports = ShortestNpcTransports(room, data, spawnIndex, tbinfo);
         if (transports.Count == 0) return string.Empty;
         StringBuilder sb = new("NPC transports:");
         foreach (NpcTransport t in transports) sb.Append("\n  ").Append(FormatNpcTransport(t, graph, data));
@@ -858,8 +873,8 @@ public static class RoomTooltipBuilder
 
         // Literal teleports (`teleport <room> <map>`): group destination →
         // list of keywords so multi-synonym CMDs ("use chime" / "ring
-        // chime" both teleporting to 1/65) render as one line instead of
-        // cluttering the tooltip.
+        // chime" both teleporting to 1/65) render as one line, worded the
+        // shortest way; the room's Game Data page lists every wording.
         Dictionary<RoomKey, List<string>> byDest = new();
         Dictionary<RoomKey, int> minLevelByDest = new();
         foreach ((string keyword, RoomKey dest, int minLevel)
@@ -963,7 +978,7 @@ public static class RoomTooltipBuilder
         foreach (KeyValuePair<RoomKey, List<string>> entry in byDest)
         {
             StringBuilder sb = new();
-            sb.Append(string.Join(" / ", entry.Value))
+            sb.Append(ShortestWording(entry.Value))
               .Append(" → ").Append(FormatDest(graph, entry.Key));
             int ml = minLevelByDest.GetValueOrDefault(entry.Key);
             if (ml > 0)
@@ -975,7 +990,7 @@ public static class RoomTooltipBuilder
         {
             string castCost = CostSuffix(g.Keywords, levelShown: g.MinLevel > 0);
             StringBuilder sb = new();
-            sb.Append(string.Join(" / ", g.Keywords)).Append(" → ");
+            sb.Append(ShortestWording(g.Keywords)).Append(" → ");
             if (g.Destinations.Count == 1)
             {
                 sb.Append(FormatDest(graph, g.Destinations[0]));

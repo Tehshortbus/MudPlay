@@ -70,6 +70,24 @@ public sealed class ItemMdbViewBuilderTests : IDisposable
         Assert.Contains(new KeyValuePair<string, string>("Negates", "magma heat"), info);
     }
 
+    // An item `get` won't take off the floor says so; a deed, which it takes, doesn't
+    // (2026-12-04 audit; GAME_MECHANICS "`get` failure responses").
+    [Fact]
+    public void AnItemGetRefuses_SaysItCantBePickedUp()
+    {
+        string dir = Path.Combine(_root, "pickup");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "Items.json"),
+            "[{\"Number\":966,\"Name\":\"acid gland\",\"ItemType\":10,\"Gettable\":0}," +
+            "{\"Number\":1008,\"Name\":\"red parchment deed\",\"ItemType\":0,\"Gettable\":0,\"Abil-0\":181,\"AbilVal-0\":1}]");
+        GameDataCache cache = new(_root);
+        cache.SwitchSet("pickup");
+
+        Assert.Contains(new KeyValuePair<string, string>("Pick Up", "No: `get` won't take it off the floor"),
+            new ItemMdbViewBuilder(cache, playerCharm: 50).Build("966").OtherInfo);
+        Assert.DoesNotContain(new ItemMdbViewBuilder(cache, playerCharm: 50).Build("1008").OtherInfo, kv => kv.Key == "Pick Up");
+    }
+
     // A shop that operates from more than one room must surface EVERY room as its own
     // buy location, not just the first (report paradigm-20260818-080337: the silverbark
     // canoe's Boat Launch runs from Arlysia City Docks AND the Pier; only the first showed).

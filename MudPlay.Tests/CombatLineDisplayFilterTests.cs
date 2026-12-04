@@ -1,4 +1,5 @@
 using MudPlay.Game.Combat;
+using MudPlay.Game.Spells;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
 using MudPlay.Services.Patterns;
@@ -12,7 +13,7 @@ namespace MudPlay.Tests;
 // bytes with the game's colours, through the emulator the filter is hooked to.
 public sealed class CombatLineDisplayFilterTests
 {
-    private const int Red = 1, Green = 2, Cyan = 6, White = 7;
+    private const int Red = 1, Green = 2, Cyan = 6, Magenta = 5, White = 7;
 
     private sealed class Harness : IDisposable
     {
@@ -31,8 +32,9 @@ public sealed class CombatLineDisplayFilterTests
         {
             DefaultPatterns.Seed(Router);
             Feed = new ServerFeed(Router);
+            // The spell table's own recognizer stands for the listings AppServices names.
             Filter = new CombatLineDisplayFilter(Router, () => Party, Players.Contains, () => Unrecognized, DeathTexts.Contains,
-                () => RoomMonsters);
+                () => RoomMonsters, SpellListParser.IsSpellListLine);
             Filter.SetHidden(hidden);
             Feed.Emulator.FinishedRowFate = Filter.TakeRowFate;
             Feed.Emulator.HeldRowHidden = Filter.HeldRowHidden;
@@ -164,6 +166,25 @@ public sealed class CombatLineDisplayFilterTests
 
         Assert.Equal(new[] { "The giant rat lunges at you!" }, h.Screen());
         Assert.Contains("MonsterMissesOnYou 2", h.Filter.Summary());
+    }
+
+    // `spells` typed mid-fight: its rows are dark cyan, a miss's colour, and every one
+    // went with the misses box ticked (user, 2026-12-04, screenshots in and out of combat).
+    [Fact]
+    public void TheSpellTable_ShowsInAFight_ThoughItsRowsAreAMissesColour()
+    {
+        using Harness h = new(Enum.GetValues<CombatLineCategory>());
+        h.Engage();
+
+        h.Say("You have the following spells:");
+        h.Say("Level Mana Short Spell Name", Magenta);
+        h.Say("  1   1    mmis  magic missile", Cyan);
+        h.Say("  8   10   stnk  stinking cloud", Cyan);
+        h.Say("The orc rogue lunges at you!", Cyan);
+
+        Assert.Contains("  1   1    mmis  magic missile", h.Screen());
+        Assert.Contains("  8   10   stnk  stinking cloud", h.Screen());
+        Assert.DoesNotContain("The orc rogue lunges at you!", h.Screen());
     }
 
     [Fact]

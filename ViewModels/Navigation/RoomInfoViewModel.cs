@@ -220,7 +220,7 @@ public sealed partial class RoomInfoViewModel : ObservableObject
             RoomCommands.Add(new RoomDetailLink(text, null, RoomCommandLineCommand(line)));
         }
 
-        foreach (RoomTooltipBuilder.NpcTransport t in RoomTooltipBuilder.ResolveNpcTransports(
+        foreach (RoomTooltipBuilder.NpcTransport t in RoomTooltipBuilder.ShortestNpcTransports(
                      room, _services.GameData, _services.MonsterSpawns, _services.TBInfo))
         {
             RoomKey dest = t.Destination;

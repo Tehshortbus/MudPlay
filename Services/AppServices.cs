@@ -1309,6 +1309,17 @@ public sealed partial class AppServices
     public Game.Combat.CombatLineDisplayFilter CombatLineDisplay { get; private set; } = null!;
 
     // Read on a change rather than per line: a section read parses its JSON.
+    // A row of an info command's listing the client reads block by block, with no router
+    // pattern per row: the `par` roster, the stat sheet, the `spells` / `pow` table and
+    // the full `i` dump (its "You are carrying …" anchor, then every wrapped row while
+    // InventoryManager captures; the flag isn't set yet on the anchor itself).
+    private bool IsInfoListingRow(string text) =>
+        Game.PartyManager.IsRosterRow(text)
+        || Game.StatParser.IsStatScreenLine(text)
+        || Game.Spells.SpellListParser.IsSpellListLine(text)
+        || text.StartsWith("You are carrying ", StringComparison.Ordinal)
+        || Inventory.IsCapturing;
+
     private void ReadHiddenCombatLines() => CombatLineDisplay.SetHidden(
         ReadSection<Models.Profile.CombatSettings>(Profile.Current, "Combat").HiddenCombatLines);
 
@@ -5056,7 +5067,8 @@ public sealed partial class AppServices
                 if (QuestRun?.Hunts(item) == true) return true;
                 if (!ReadAutoModeFlag(d => d.AutoGetItems)) return false;
                 Models.GameData.ItemOverlay overlay = ResolveItemOverlay(item);
-                return (overlay.AutoCollect ?? false) && !(overlay.CannotBeTaken ?? false);
+                return (overlay.AutoCollect ?? false)
+                    && !(overlay.CannotBeTaken ?? (ItemNames.GetName(item) is { } name && ItemNames.GetRefuses(name)));
             },
             lookForAnyDrop: () =>
                 ReadSection<Models.Profile.CashSettings>(Profile.Current, "Cash").LookAfterKillingDropper,
@@ -5596,16 +5608,7 @@ public sealed partial class AppServices
             // are read by their watchers, not by a router pattern either.
             isRecognizedByDirectParser: text =>
                 RealmEvents.IsKnown(text)
-                || Game.PartyManager.IsRosterRow(text)
-                || Game.StatParser.IsStatScreenLine(text)
-                || Game.Spells.SpellListParser.IsSpellListLine(text)
-                // The full-'i' inventory dump: its "You are carrying …" anchor plus every
-                // word-wrapped continuation row (items / keys / wealth), which InventoryManager
-                // consumes as a gated block with no per-row router pattern. Anchor by prefix
-                // (the flag isn't set yet on that first line — see IsCapturing) and let the
-                // live capture flag cover the rest.
-                || text.StartsWith("You are carrying ", StringComparison.Ordinal)
-                || Inventory.IsCapturing
+                || IsInfoListingRow(text)
                 // Another character handing us an item or coins: InventoryManager
                 // reads the line itself and files it.
                 || Inventory.IsReceivedHandOverLine(text)
@@ -5651,6 +5654,7 @@ public sealed partial class AppServices
                 .Where(e => e.Kind == Game.Combat.EntityKind.Monster)
                 .SelectMany(e => new[] { e.RawName, e.ResolvedName })
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [],
+            isListingRow: IsInfoListingRow,
             log: Log);
         MessageCandidateWatcher.ReadsForDisplay = () => CombatLineDisplay.ReadsUnknownLines;
         Profile.ProfileLoaded += _ => ReadHiddenCombatLines();
@@ -15592,7 +15596,8 @@ public sealed partial class AppServices
     // (Defaults seed → Global → BBS → Char). Returns null when
     // the entry isn't an item in the active set (cash, scenery), so the
     // engine skips it. AutoCollect defaults to false — pickup is
-    // opt-in per item.
+    // opt-in per item. CannotBeTaken defaults to what the record says of `get`
+    // (ItemPickup): an overlay's own value wins either way.
     private Game.Inventory.AutoGetItemsManager.ResolvedItem? ResolveAutoGetItem(string entry)
     {
         if (ItemNames.FindByName(entry) is not int number) return null;
@@ -15601,7 +15606,7 @@ public sealed partial class AppServices
 
         Models.GameData.ItemOverlay overlay = ResolveItemOverlay(number);
         return new Game.Inventory.AutoGetItemsManager.ResolvedItem(
-            number, name, overlay.AutoCollect ?? false, overlay.CannotBeTaken ?? false,
+            number, name, overlay.AutoCollect ?? false, overlay.CannotBeTaken ?? ItemNames.GetRefuses(name),
             MaxCap(overlay), ItemNames.WeightOf(name) ?? 0,
             AutoSell: ResolveAutoSellItem(name) is { Sell: true },
             AutoDiscard: overlay.AutoDiscard ?? false);

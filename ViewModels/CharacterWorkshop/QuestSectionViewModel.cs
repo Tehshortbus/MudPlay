@@ -437,11 +437,12 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
 
     // ----- shelves, summary and selection -----------------------------------
 
-    // The shelf the list is narrowed to; null lists every shelf.
+    // The shelf the list is narrowed to; null lists every shelf. The tab opens on what
+    // the character can take now (user, 2026-12-04).
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAllShelves), nameof(IsAvailableShelf), nameof(IsNotYetShelf),
         nameof(IsLockedOutShelf), nameof(IsDoneShelf))]
-    private QuestShelf? _shelfFilter;
+    private QuestShelf? _shelfFilter = QuestShelf.Available;
 
     partial void OnShelfFilterChanged(QuestShelf? value) => ApplyQuestFilter();
 
