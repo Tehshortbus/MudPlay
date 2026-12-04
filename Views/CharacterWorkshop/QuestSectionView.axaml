@@ -298,11 +298,12 @@
                     </ToggleButton>
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsLockedOutShelf, Mode=OneWay}"
                                   Command="{Binding ShowShelfCommand}" CommandParameter="LockedOut"
-                                  ToolTip.Tip="Quests you can never do: you started one that shuts them (another alignment path), or a quest not for your class, race or path that you chose to list. Tasks with no slot of their kind left until the reset.">
+                                  ToolTip.Tip="Quests you can never do: you started one that shuts them (another alignment path), or a quest not for your class, race or path that you chose to list.">
                         <TextBlock Text="{Binding LockedOutChipCount, StringFormat='Locked out {0}'}"/>
                     </ToggleButton>
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsDoneShelf, Mode=OneWay}"
-                                  Command="{Binding ShowShelfCommand}" CommandParameter="Done">
+                                  Command="{Binding ShowShelfCommand}" CommandParameter="Done"
+                                  ToolTip.Tip="Quests you have done, and tasks done or given up, or all of a kind once its slots are spent until the reset.">
                         <TextBlock Text="{Binding DoneChipCount, StringFormat='Done {0}'}"/>
                     </ToggleButton>
                     <ToggleButton Classes="ShelfChip" IsChecked="{Binding IsStandardKind, Mode=OneWay}" Margin="10,0,0,0"
