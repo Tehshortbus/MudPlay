@@ -1026,10 +1026,16 @@ public sealed class MapControl : Control
 
     // ----- lifecycle -------------------------------------------------
 
-    // What redraws the map and the class handlers, registered once for the type: in the
-    // instance constructor every map opened added another copy of each, for good.
-    static MapControl()
+    // What redraws the map and the class handlers are the type's, registered by the first
+    // map made: registered by each, every map opened added another copy of each for the
+    // rest of the session. (Not a static constructor: that moves when the type's static
+    // brushes are made, and they belong to the thread that makes them.)
+    private static bool _typeHandlersRegistered;
+
+    private static void RegisterTypeHandlers()
     {
+        if (_typeHandlersRegistered) return;
+        _typeHandlersRegistered = true;
         AffectsRender<MapControl>(LayoutProperty, CurrentRoomKeyProperty, DestinationRoomKeyProperty, GraphProperty,
             LairModeProperty, LairRespawnSecondsProperty, LairMaxRespawnSecondsProperty, LairMonsterCountsProperty,
             HighlightShopsProperty, SpellModeProperty, SpellTeleportClassesProperty,
@@ -1127,6 +1133,7 @@ public sealed class MapControl : Control
         VisualChildren.Add(_staticLayer);
         VisualChildren.Add(_dynamicLayer);
         InvalidateStatic("first draw");
+        RegisterTypeHandlers();
     }
 
     // Centres on the room of rooms with the most of the others inside the view around it
