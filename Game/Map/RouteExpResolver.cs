@@ -45,9 +45,12 @@ public sealed class RouteExpResolver : IDisposable
     // regen, so it's pulled out of the lair average and amortised over RegenHours.
     // DeathSpell is the spell fired when it dies (0 = none) — the summon-cascade root.
     // HasRegenWait is the raw RegenTime > 0 (RegenHours is floored at 1 for the
-    // amortising maths and so can't tell a regen of 0).
+    // amortising maths and so can't tell a regen of 0). A shopkeeper
+    // (BossCatalog.ShopMonsters) is no boss, and its shop room brings it back only on
+    // the room reset on Stock and Paradigm (GAME_MECHANICS "Monster roaming and following", room type 1),
+    // so it is no every-pass fixture either: it is left out of the estimate.
     private readonly record struct MonsterInfo(
-        int Exp, bool IsBoss, int RegenHours, string Name, int DeathSpell, bool HasRegenWait);
+        int Exp, bool IsBoss, int RegenHours, string Name, int DeathSpell, bool HasRegenWait, bool Shopkeeper = false);
 
     public RouteExpResolver(
         RoomGraphManager graph, BfsMapper bfs, LairTimerStore timers, GameDataCache cache, LogService? log = null)
@@ -129,7 +132,7 @@ public sealed class RouteExpResolver : IDisposable
     private Simulation.SimRoom SimRoomAt(RoomKey key, double pause)
     {
         Room? room = _graph.GetRoom(key);
-        bool Known(int id) => Monsters().ContainsKey(id);
+        bool Known(int id) => Monsters().ContainsKey(id) && !Monster(id).Shopkeeper;
         int npc = room is { Npc: > 0 } && Known(room.Npc) && !Monster(room.Npc).IsBoss ? room.Npc : 0;
         var bosses = new List<int>();
         if (room is { Npc: > 0 } && Known(room.Npc) && Monster(room.Npc).IsBoss) bosses.Add(room.Npc);
@@ -162,7 +165,7 @@ public sealed class RouteExpResolver : IDisposable
         foreach (Room room in _graph.Rooms)
         {
             if (!room.HasLair || ParseLair(room.RawLairTag) is not (int _, List<int> ids)) continue;
-            List<int> regular = ids.Where(id => Monsters().ContainsKey(id) && !Monster(id).IsBoss).ToList();
+            List<int> regular = ids.Where(id => Monsters().ContainsKey(id) && !Monster(id).IsBoss && !Monster(id).Shopkeeper).ToList();
             if (regular.Count > 0) yield return (room.Key, regular);
         }
     }
@@ -296,7 +299,7 @@ public sealed class RouteExpResolver : IDisposable
         if (room.Npc > 0)
         {
             MonsterInfo npc = Monster(room.Npc);
-            if (npc.Exp > 0)
+            if (npc.Exp > 0 && !npc.Shopkeeper)
             {
                 if (npc.IsBoss)
                     // A PLACED boss (GameLimit 1 / regen ≥ 1h) is killable only once
@@ -330,7 +333,7 @@ public sealed class RouteExpResolver : IDisposable
             foreach (int id in ids)
             {
                 MonsterInfo m = Monster(id);
-                if (m.Exp <= 0) continue;
+                if (m.Exp <= 0 || m.Shopkeeper) continue;
                 if (m.IsBoss)
                 {
                     (targets ??= new List<ExpTarget>()).Add(new ExpTarget(
@@ -388,6 +391,7 @@ public sealed class RouteExpResolver : IDisposable
     {
         if (_monsters is not null) return _monsters;
         var map = new Dictionary<int, MonsterInfo>();
+        IReadOnlySet<int> shops = Game.GameData.BossCatalog.ShopMonsters(_cache);
         if (_cache.GetTable("Monsters") is { } doc)
         {
             foreach (GameRow row in doc.Rows)
@@ -403,8 +407,9 @@ public sealed class RouteExpResolver : IDisposable
                 string name = row.TryGetProperty("Name", out GameValue nm) && nm.ValueKind == JsonValueKind.String
                     ? nm.GetString() ?? string.Empty : string.Empty;
                 int deathSpell = row.TryGetProperty("DeathSpell", out GameValue ds) && ds.TryGetInt32(out int dv) ? dv : 0;
-                bool isBoss = Game.GameData.BossCatalog.IsBoss(limit);
-                map[id] = new MonsterInfo(baseExp * multi, isBoss, Math.Max(1, regen), name, deathSpell, regen > 0);
+                bool isBoss = Game.GameData.BossCatalog.IsBoss(_cache, id, limit);
+                map[id] = new MonsterInfo(baseExp * multi, isBoss, Math.Max(1, regen), name, deathSpell, regen > 0,
+                    Shopkeeper: shops.Contains(id));
             }
         }
         return _monsters = map;

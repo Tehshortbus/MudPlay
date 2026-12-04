@@ -1,14 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.217.6**
+> **Version 3.218.0**
 >
-> - `spells` typed mid-fight shows its whole table with combat lines hidden; listing rows are never read as fight lines
-> - Map tooltip and Room Info list one wording per teleport, the shortest; a monster's Game Data page lists every keyword per destination
-> - A room spell that sets a quest flag reads as that, with the rooms the flag opens, instead of "nothing"
-> - A spell's effect tree shows every step: items given and taken, coins, experience, prices, flags and every roll of a chest
-> - Quest Status opens on the Available chip
-> - Items the game won't let you `get` (scenery, script-given quest items) are marked and left by Auto-Get
+> - Manage Bosses has a Find bosses to add button: the game data's boss monsters the list doesn't track (shopkeepers left out), filtered by exp and respawn, to tick and add
+> - Manage Bosses has an Anomaly column; Anomaly's game data shows the bosses ticked for Anomaly, which follows ParaMUD until changed
+> - A monster whose only room has a shop is no boss anywhere: no boss timer, and left out of route and loop exp estimates
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

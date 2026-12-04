@@ -18,7 +18,7 @@ public sealed class BossCatalogTests
     [InlineData(5, false)]   // the stock barmaid: GameLimit 5, RegenTime 1 — not a boss
     [InlineData(0, false)]   // ordinary mob
     public void IsBoss_IsExactlyGameLimitOne(int gameLimit, bool expected)
-        => Assert.Equal(expected, BossCatalog.IsBoss(gameLimit));
+        => Assert.Equal(expected, BossCatalog.IsBoss(new GameDataCache(), 1, gameLimit));   // no set loaded, so no shops
 
     [Fact]
     public void BundledSeed_ParsesWithExpectedShape()

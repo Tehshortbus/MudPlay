@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
@@ -11,9 +12,77 @@ namespace MudPlay.Game.GameData;
 // Mirrors BankCatalog: the "what is a boss" rule lives in one place.
 public static class BossCatalog
 {
-    // A boss is exactly GameLimit 1. A long RegenTime alone doesn't make one — a placed
+    // GameLimit 1 is what a boss has. A long RegenTime alone doesn't make one — a placed
     // GameLimit-5 barmaid with RegenTime 1 still respawns the moment you re-enter.
-    public static bool IsBoss(int gameLimit) => gameLimit == 1;
+    private static bool IsGameLimited(int gameLimit) => gameLimit == 1;
+
+    // A boss is a GameLimit 1 monster that isn't a shopkeeper (ShopMonsters).
+    public static bool IsBoss(GameDataCache gameData, int number, int gameLimit)
+        => IsGameLimited(gameLimit) && !ShopMonsters(gameData).Contains(number);
+
+    // The monsters whose one room has a shop: not bosses, whatever their GameLimit
+    // (user, 2026-12-03). A monster's rooms are its Summoned By rooms and any room that
+    // holds it as its NPC; with more than one, a shop among them doesn't count (Mayor
+    // Godfrey). Built once per load of the game data.
+    public static IReadOnlySet<int> ShopMonsters(GameDataCache gameData)
+    {
+        ArgumentNullException.ThrowIfNull(gameData);
+        ShopMonsterSet held = ShopSets.GetOrCreateValue(gameData);
+        lock (held)
+        {
+            GameDataCache.Load load = gameData.ActiveLoad;
+            if (held.Load != load || held.Numbers is null)
+            {
+                held.Numbers = BuildShopMonsters(gameData);
+                held.Load = load;
+            }
+            return held.Numbers;
+        }
+    }
+
+    private sealed class ShopMonsterSet
+    {
+        public GameDataCache.Load Load;
+        public HashSet<int>? Numbers;
+    }
+
+    private static readonly ConditionalWeakTable<GameDataCache, ShopMonsterSet> ShopSets = new();
+
+    private static HashSet<int> BuildShopMonsters(GameDataCache gameData)
+    {
+        var shops = new HashSet<int>();
+        if (gameData.GetTable("Rooms") is not { } rooms || gameData.GetTable("Monsters") is not { } monsters)
+            return shops;
+
+        // Each shop room, and each NPC of one with its shop room ((0, 0) once a second
+        // shop room holds the same NPC, which gives it two rooms).
+        var shopRooms = new HashSet<(int, int)>();
+        var npcOf = new Dictionary<int, (int, int)>();
+        foreach (GameRow row in rooms.Rows)
+        {
+            if (GetInt(row, "Shop") == 0) continue;
+            (int, int) key = (GetInt(row, "Map Number"), GetInt(row, "Room Number"));
+            shopRooms.Add(key);
+            if (GetInt(row, "NPC") is var npc and > 0)
+                npcOf[npc] = npcOf.TryGetValue(npc, out (int, int) had) && had != key ? (0, 0) : key;
+        }
+
+        foreach (GameRow row in monsters.Rows)
+        {
+            int number = GetInt(row, "Number");
+            (int, int)? only = npcOf.TryGetValue(number, out (int, int) shopRoom) ? shopRoom : null;
+            bool several = false;
+            string summonedBy = GetString(row, "Summoned By");
+            int at = 0;
+            while (!several && RoomTokens.TryNext(summonedBy, ref at, out int map, out int room))
+            {
+                if (only is null) only = (map, room);
+                else if (only != (map, room)) several = true;
+            }
+            if (!several && only is { } one && shopRooms.Contains(one)) shops.Add(number);
+        }
+        return shops;
+    }
 
     // Respawn hours for a boss by its (game-data) name, or null if the active set
     // has no such boss monster. This is the version-proof timer: the value comes
@@ -30,7 +99,7 @@ public static class BossCatalog
         {
             if (!string.Equals(GetString(el, "Name"), bossName, StringComparison.OrdinalIgnoreCase)) continue;
             int regen = GetInt(el, "RegenTime");
-            if (IsBoss(GetInt(el, "GameLimit"))) return Math.Max(0, regen);
+            if (IsBoss(gameData, GetInt(el, "Number"), GetInt(el, "GameLimit"))) return Math.Max(0, regen);
         }
         return null;
     }
@@ -51,7 +120,7 @@ public static class BossCatalog
             foreach (GameRow el in doc.Rows)
             {
                 if (GetInt(el, "Number") != number) continue;
-                if (IsBoss(GetInt(el, "GameLimit"))
+                if (IsBoss(gameData, number, GetInt(el, "GameLimit"))
                     && string.Equals(GetString(el, "Name"), def.MatchName, StringComparison.OrdinalIgnoreCase))
                     return Math.Max(0, GetInt(el, "RegenTime"));
                 break;
@@ -67,6 +136,60 @@ public static class BossCatalog
     {
         ArgumentNullException.ThrowIfNull(def);
         return def.RespawnHoursOverride ?? ResolveRegenHours(gameData, def);
+    }
+
+    // Every boss monster in the loaded set that tracked doesn't cover, in table order.
+    // A boss that names its record covers that record only, since records that share a
+    // name are separate bosses with their own timers (the two Nahrs); one that names
+    // none covers every record of its name, as kill detection matches it by name.
+    // Monsters the set marks out of play are left out.
+    public static IReadOnlyList<BossCandidate> FindUntracked(GameDataCache gameData, IEnumerable<BossDef> tracked)
+    {
+        ArgumentNullException.ThrowIfNull(gameData);
+        ArgumentNullException.ThrowIfNull(tracked);
+        var numbers = new HashSet<int>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (BossDef def in tracked)
+        {
+            if (def.MonsterNumber is { } n) numbers.Add(n);
+            else if (!string.IsNullOrWhiteSpace(def.MatchName)) names.Add(def.MatchName.Trim());
+        }
+
+        var found = new List<BossCandidate>();
+        if (gameData.GetTable("Monsters") is not { } doc) return found;
+        foreach (GameRow row in doc.Rows)
+        {
+            int number = GetInt(row, "Number");
+            if (!IsBoss(gameData, number, GetInt(row, "GameLimit")) || InGameFlag.IsOutOfPlay(row)) continue;
+            string name = GetString(row, "Name").Trim();
+            if (name.Length == 0 || numbers.Contains(number) || names.Contains(name)) continue;
+            string summonedBy = GetString(row, "Summoned By").Trim();
+            int multi = GetInt(row, "ExpMulti");
+            long exp = (long)GetInt(row, "EXP") * (multi > 0 ? multi : 1);
+            found.Add(new BossCandidate(number, name, Math.Max(0, GetInt(row, "RegenTime")), exp,
+                SpawnRooms(summonedBy), summonedBy));
+        }
+        return found;
+    }
+
+    // The rooms a boss is placed in ("Room m/r") or lairs in ("Group(lair): m/r"), the
+    // ones a walk to it should aim at; failing those, the rooms it's assigned to roam
+    // ("Group: m/r").
+    private static List<string> SpawnRooms(string summonedBy)
+    {
+        var fixedRooms = new List<string>();
+        var assigned = new List<string>();
+        foreach (string part in summonedBy.Split(','))
+        {
+            int at = 0;
+            if (!RoomTokens.TryNext(part, ref at, out int map, out int room) || map <= 0 || room <= 0) continue;
+            string key = $"{map}/{room}";
+            bool roams = part.Contains("Group", StringComparison.OrdinalIgnoreCase)
+                         && !part.Contains("(lair)", StringComparison.OrdinalIgnoreCase);
+            List<string> into = roams ? assigned : fixedRooms;
+            if (!into.Contains(key)) into.Add(key);
+        }
+        return fixedRooms.Count > 0 ? fixedRooms : assigned;
     }
 
     private static int GetInt(GameRow el, string prop)

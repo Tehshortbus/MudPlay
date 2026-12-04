@@ -4289,7 +4289,8 @@ public sealed partial class AppServices
                 profile.BossFlags = choices;
                 Profile.Save();
             });
-        GameData.ActiveSetChanged += _ => Bosses.NoteGameDataChanged();
+        GameData.ActiveSetChanged += set => Bosses.NoteGameDataChanged(GameDataRealm.BoardName(set));
+        Bosses.NoteGameDataChanged(GameDataRealm.BoardName(GameData.ActiveSet));
         Tick.HeartbeatElapsed += () => Bosses.TakeInOutsideChanges();
 
         // Persisted boss kill-times, per realm. Kill detection is wired later (needs

@@ -1,5 +1,11 @@
 # Version history
 
+## 3.218.0
+
+- Manage Bosses has a Find bosses to add button: the game data's boss monsters the list doesn't track (shopkeepers left out), filtered by exp and respawn, to tick and add
+- Manage Bosses has an Anomaly column; Anomaly's game data shows the bosses ticked for Anomaly, which follows ParaMUD until changed
+- A monster whose only room has a shop is no boss anywhere: no boss timer, and left out of route and loop exp estimates
+
 ## 3.217.6
 
 - `spells` typed mid-fight shows its whole table with combat lines hidden; listing rows are never read as fight lines

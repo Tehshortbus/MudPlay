@@ -13,7 +13,7 @@ public enum BossRespawnType { Timed, Cleanup }
 // spelling too, which the timer lookup (Monsters.RegenTime, in hours) and kill
 // detection match on; GameName says otherwise. Rooms are "map/room" strings; a boss
 // may be placed in several.
-// InStock/InParadigm gate visibility per active realm. Timer VALUES are NOT stored
+// InStock/InParadigm/InAnomaly gate visibility per active realm. Timer VALUES are NOT stored
 // here — resolved from game data so they stay correct across game versions.
 // StopBefore is a user flag: walk-to halts one room short of this boss's rooms. On
 // by default, so a seed boss or an entry stored without the flag stops short.
@@ -39,6 +39,12 @@ public sealed class BossDef
     public List<string> Rooms { get; set; } = new();
     public bool InStock { get; set; }
     public bool InParadigm { get; set; }
+    // Anomaly runs on Paradigm's game data, so a boss that doesn't say (null, every
+    // list from before Anomaly had a column of its own) is on Anomaly when it's on
+    // Paradigm.
+    public bool? InAnomaly { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool OnAnomaly => InAnomaly ?? InParadigm;
     public BossRespawnType RespawnType { get; set; } = BossRespawnType.Timed;
     public bool StopBefore { get; set; } = true;
     // When set, the moment this boss dies the client blindly fires a `get <item>`
@@ -69,7 +75,7 @@ public sealed class BossDef
     public BossDef Clone() => new()
     {
         Name = Name, GameName = GameName, MonsterNumber = MonsterNumber, Rooms = new List<string>(Rooms),
-        InStock = InStock, InParadigm = InParadigm, RespawnType = RespawnType,
+        InStock = InStock, InParadigm = InParadigm, InAnomaly = InAnomaly, RespawnType = RespawnType,
         StopBefore = StopBefore, GrabAll = GrabAll,
         DefaultStopBefore = DefaultStopBefore, DefaultGrabAll = DefaultGrabAll,
         RespawnHoursOverride = RespawnHoursOverride,
@@ -82,7 +88,7 @@ public sealed class BossDef
         string.Equals(Name, seed.Name, StringComparison.OrdinalIgnoreCase)
         && string.Equals(MatchName, seed.MatchName, StringComparison.OrdinalIgnoreCase)
         && MonsterNumber == seed.MonsterNumber
-        && InStock == seed.InStock && InParadigm == seed.InParadigm
+        && InStock == seed.InStock && InParadigm == seed.InParadigm && OnAnomaly == seed.OnAnomaly
         && RespawnType == seed.RespawnType
         && StopBefore == seed.StopBefore && GrabAll == seed.GrabAll
         && ResetStopBefore == seed.ResetStopBefore && ResetGrabAll == seed.ResetGrabAll
