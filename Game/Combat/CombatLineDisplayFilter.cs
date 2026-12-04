@@ -22,6 +22,7 @@ public sealed class CombatLineDisplayFilter : IDisposable
     private readonly Func<bool> _lastLineUnrecognized;
     private readonly Func<string, bool> _isDeathText;
     private readonly Func<IReadOnlyCollection<string>> _roomMonsterNames;
+    private readonly Func<string, bool> _isListingRow;
     private readonly LogService? _log;
 
     private HashSet<CombatLineCategory> _hidden = new();
@@ -39,6 +40,7 @@ public sealed class CombatLineDisplayFilter : IDisposable
         Func<bool> lastLineUnrecognized,
         Func<string, bool> isDeathText,
         Func<IReadOnlyCollection<string>> roomMonsterNames,
+        Func<string, bool> isListingRow,
         LogService? log = null)
     {
         ArgumentNullException.ThrowIfNull(router);
@@ -47,12 +49,14 @@ public sealed class CombatLineDisplayFilter : IDisposable
         ArgumentNullException.ThrowIfNull(lastLineUnrecognized);
         ArgumentNullException.ThrowIfNull(isDeathText);
         ArgumentNullException.ThrowIfNull(roomMonsterNames);
+        ArgumentNullException.ThrowIfNull(isListingRow);
         _router = router;
         _partyNames = partyNames;
         _isPlayer = isPlayer;
         _lastLineUnrecognized = lastLineUnrecognized;
         _isDeathText = isDeathText;
         _roomMonsterNames = roomMonsterNames;
+        _isListingRow = isListingRow;
         _log = log;
         _router.LineDispatched += OnLine;
     }
@@ -149,6 +153,9 @@ public sealed class CombatLineDisplayFilter : IDisposable
     {
         string text = line.Text.Trim();
         if (text.Length == 0 || ClientNotice.IsNotice(text)) return null;
+        // A row of a listing the client reads (`spells`, `i`, `st`, `par`) is no fight's
+        // line, whatever its colour: the spell table's rows are dark cyan, a miss's colour.
+        if (_isListingRow(text)) return null;
         if (Matches(KnownPatterns.UserGainExperience, line)) return CombatLineCategory.Experience;
         if (Matches(KnownPatterns.CashFromKill, line)) return CombatLineCategory.CoinDrops;
         if (_isDeathText(text)) return CombatLineCategory.DeathMessages;

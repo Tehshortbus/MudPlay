@@ -800,6 +800,66 @@ public sealed class RoomTooltipBuilderTests : IDisposable
         Assert.DoesNotContain("class 9", tip);
     }
 
+    // An NPC that flies you to the same place for several keywords (Anomaly's Corla at
+    // the Stormwatch Outpost answers `lost city` and `lost`, `vales` and `eyrie`): the
+    // tooltip shows one, the shortest, and the NPC's Game Data page every one (user,
+    // 2026-12-04).
+    private (RoomGraphManager Graph, GameDataCache Cache, TBInfoStore Tb) CorlaRoost()
+    {
+        const string rooms = """
+            [
+              { "Map Number": 112, "Room Number": 1, "Name": "Stormwatch Outpost", "NPC": 3430, "CMD": 0,
+                "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+                "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+              { "Map Number": 16, "Room Number": 426, "Name": "Well Lit Alley, Dead End", "NPC": 0, "CMD": 0,
+                "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+                "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+              { "Map Number": 135, "Room Number": 1, "Name": "The Drover's Eyrie", "NPC": 0, "CMD": 0,
+                "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+                "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            ]
+            """;
+        const string tbInfoRows = """
+            [
+              { "Number": 12078, "LinkTo": 0, "Action": "lost city:12090\nlost:12090\nvales:12091\neyrie:12091\n", "Called From": "Monster #3430" },
+              { "Number": 12090, "LinkTo": 0, "Action": "teleport 426 16", "Called From": "Textblock #12078" },
+              { "Number": 12091, "LinkTo": 0, "Action": "teleport 1 135", "Called From": "Textblock #12078" }
+            ]
+            """;
+        string setRoot = Path.Combine(_root, _setName);
+        Directory.CreateDirectory(setRoot);
+        File.WriteAllText(Path.Combine(setRoot, "Rooms.json"), rooms);
+        File.WriteAllText(Path.Combine(setRoot, "Monsters.json"), """[ { "Number": 3430, "Name": "Corla", "GreetTXT": 12078 } ]""");
+        File.WriteAllText(Path.Combine(setRoot, "TBInfo.json"), tbInfoRows);
+        GameDataCache cache = new(_root);
+        cache.SwitchSet(_setName);
+        RoomGraphManager graph = new(cache);
+        graph.OnActiveSetChanged(_setName);
+        TBInfoStore tbinfo = new(cache);
+        tbinfo.OnActiveSetChanged(_setName);
+        return (graph, cache, tbinfo);
+    }
+
+    [Fact]
+    public void AnNpcsRideToOnePlace_ShowsTheShortestKeyword_AndItsGameDataPageEveryOne()
+    {
+        (RoomGraphManager graph, GameDataCache cache, TBInfoStore tbinfo) = CorlaRoost();
+
+        string tip = RoomTooltipBuilder.Build(graph.GetRoom(new RoomKey(112, 1))!, graph, cache, tbinfo: tbinfo);
+        IReadOnlyList<string> transports = new MudPlay.ViewModels.GameData.Edit.MonsterMdbInfoBuilder(cache, graph, tbinfo)
+            .Build("3430").Where(r => r.HasInlines).Select(r => string.Concat(r.Inlines!.Select(i => i.Text))).ToList();
+
+        Assert.Contains("ask Corla lost → Well Lit Alley, Dead End (16/426)", tip);
+        Assert.Contains("ask Corla vales → The Drover's Eyrie (135/1)", tip);
+        Assert.DoesNotContain("lost city", tip);
+        Assert.DoesNotContain("eyrie →", tip);
+        Assert.Equal(new[]
+        {
+            "ask Corla lost city / ask Corla lost → Well Lit Alley, Dead End (16/426)",
+            "ask Corla vales / ask Corla eyrie → The Drover's Eyrie (135/1)",
+        }, transports);
+    }
+
     // The Room Info panel is narrow: a short requirement stays beside its exit, a
     // long one goes on its own line instead of wrapping wherever it runs out.
     [Fact]
@@ -817,9 +877,10 @@ public sealed class RoomTooltipBuilderTests : IDisposable
     {
         // Live repro: room 1/1182 has CMD 4087 whose TBInfo Action chain
         // is "use chime:...:teleport 65 1:...\nring chime:...:teleport 65 1:...".
-        // Both keywords land at 1/65; the tooltip should list them on
-        // a single line grouped by destination so the user can see how
-        // to bypass the door north.
+        // Both keywords land at 1/65; the tooltip lists one line for the
+        // destination, worded the shortest way (user, 2026-12-04: a room with
+        // many wordings of one ride looked overloaded), so the user can see
+        // how to bypass the door north.
         const string cmdRooms = """
             [
               { "Map Number": 1, "Room Number": 1182, "Name": "Slum Street",
@@ -862,7 +923,8 @@ public sealed class RoomTooltipBuilderTests : IDisposable
         string text = RoomTooltipBuilder.Build(room, graph, cache, tbinfo);
 
         Assert.Contains("Room commands:", text);
-        Assert.Contains("use chime / ring chime → Strange Mansion, Entrance (1/65)", text);
+        Assert.Contains("use chime → Strange Mansion, Entrance (1/65)", text);
+        Assert.DoesNotContain("ring chime", text);
     }
 
     [Fact]
@@ -1149,7 +1211,8 @@ public sealed class RoomTooltipBuilderTests : IDisposable
         Room room = graph.GetRoom(new RoomKey(7, 142))!;
         string text = RoomTooltipBuilder.Build(room, graph, cache, tbinfo);
 
-        Assert.Contains("touch gem / move gem → Hidden Vault (7/20)", text);
+        Assert.Contains("move gem → Hidden Vault (7/20)", text);
+        Assert.DoesNotContain("touch gem", text);
         Assert.DoesNotContain("grants an ability", text);
     }
 
@@ -1359,8 +1422,9 @@ public sealed class RoomTooltipBuilderTests : IDisposable
         // Live repro: map 1 rooms 178-180 (CMD 9115) fire "jump west" /
         // "jump east", both casting spell 923 "bridge jump" — a random
         // teleport into one of rooms 2590-2594. The room-commands block
-        // surfaces the keywords + every possible landing room so the
-        // walker can flag post-jump position uncertainty.
+        // surfaces one wording (the shortest; the first of equals) + every
+        // possible landing room so the walker can flag post-jump position
+        // uncertainty.
         const string castRooms = """
             [
               { "Map Number": 1, "Room Number": 178, "Name": "Bridge",
@@ -1421,7 +1485,8 @@ public sealed class RoomTooltipBuilderTests : IDisposable
             spawnIndex: null, spellCatalog: catalog);
 
         Assert.Contains("Room commands:", text);
-        Assert.Contains("jump west / jump east → one of 5 rooms (random):", text);
+        Assert.Contains("jump west → one of 5 rooms (random):", text);
+        Assert.DoesNotContain("jump east", text);
         Assert.Contains("Murky River (1/2590)", text);
         Assert.Contains("Murky River (1/2594)", text);
     }

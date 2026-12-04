@@ -1,5 +1,11 @@
 # Version history
 
+## 3.217.3
+
+- `spells` typed mid-fight shows its whole table with combat lines hidden; listing rows are never read as fight lines
+- Map tooltip and Room Info list one wording per teleport, the shortest; a monster's Game Data page lists every keyword per destination
+- A room spell that sets a quest flag reads as that, with the rooms the flag opens, instead of "nothing"
+
 ## 3.217.0
 
 - Quest Status shows Anomaly's daily and weekly tasks: each giver's tasks, the one under way with its counts, and what's done today and this week

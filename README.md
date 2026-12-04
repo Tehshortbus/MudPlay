@@ -1,12 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.217.0**
+> **Version 3.217.3**
 >
-> - Quest Status shows Anomaly's daily and weekly tasks: each giver's tasks, the one under way with its counts, and what's done today and this week
-> - The task ledger is read from the game's `quest` on entering the game, opening Quest Status, and after accepting, turning in or giving up a task
-> - Auto-run on a daily or weekly takes it from the giver, does its goals in order (hunts, boss calls, room commands) and turns it in
-> - The `quest` reply's last line no longer shows in Conversation as something you said
+> - `spells` typed mid-fight shows its whole table with combat lines hidden; listing rows are never read as fight lines
+> - Map tooltip and Room Info list one wording per teleport, the shortest; a monster's Game Data page lists every keyword per destination
+> - A room spell that sets a quest flag reads as that, with the rooms the flag opens, instead of "nothing"
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

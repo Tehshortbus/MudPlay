@@ -39,7 +39,8 @@ public sealed class SpellEffectTreeDecoderTests : IDisposable
     private const string SpellsJson = """
         [
           { "Number": 1000, "Name": "Sea Crossing", "Abil-0": 148, "AbilVal-0": 5000 },
-          { "Number": 1001, "Name": "Ordered Summon", "Abil-0": 148, "AbilVal-0": 6000 }
+          { "Number": 1001, "Name": "Ordered Summon", "Abil-0": 148, "AbilVal-0": 6000 },
+          { "Number": 1002, "Name": "roost mark", "Abil-0": 148, "AbilVal-0": 7000 }
         ]
         """;
 
@@ -49,7 +50,10 @@ public sealed class SpellEffectTreeDecoderTests : IDisposable
           { "Number": 5001, "Action": "30:addexp 0\n100:random 5003\n" },
           { "Number": 5002, "Action": "100:nomonsters:summon 880:summon 880:summon 904\n" },
           { "Number": 5003, "Action": "20:teleport 501 17\n40:teleport 502 17\n60:teleport 503 17\n80:teleport 504 17\n100:teleport 505 17\n" },
-          { "Number": 6000, "Action": "100:summon 904:nomonsters:summon 880:summon 880:summon 880\n" }
+          { "Number": 6000, "Action": "100:summon 904:nomonsters:summon 880:summon 880:summon 880\n" },
+          { "Number": 7000, "Action": "failability 241:giveability 241 1" },
+          { "Number": 7001, "Action": "checkability 241 1 22004:price 200000 22003:text 12244:delay 1:teleport 1 112" },
+          { "Number": 7002, "Action": "checkability 242 1 22004:price 200000 22003:teleport 3567 135" }
         ]
         """;
 
@@ -67,7 +71,8 @@ public sealed class SpellEffectTreeDecoderTests : IDisposable
           { "Number": 2, "Map Number": 17, "Room Number": 502, "Name": "Deep Sea" },
           { "Number": 3, "Map Number": 17, "Room Number": 503, "Name": "Deep Sea" },
           { "Number": 4, "Map Number": 17, "Room Number": 504, "Name": "Deep Sea" },
-          { "Number": 5, "Map Number": 17, "Room Number": 505, "Name": "Deep Sea" }
+          { "Number": 5, "Map Number": 17, "Room Number": 505, "Name": "Deep Sea" },
+          { "Number": 6, "Map Number": 112, "Room Number": 1, "Name": "Stormwatch Outpost" }
         ]
         """;
 
@@ -85,6 +90,20 @@ public sealed class SpellEffectTreeDecoderTests : IDisposable
     }
 
     private static string Flatten(SpellEffectNode node) => string.Concat(node.Runs.Select(r => r.Text));
+
+    // Anomaly's roost mark (spell 6144, textblock 12250): the first visit sets the
+    // roost's flag, which the fliers elsewhere check before flying you there. It read as
+    // "on entry: nothing" (user, 2026-12-04).
+    [Fact]
+    public void Decode_AFlagMark_ReadsAsItsGate_AndNamesWhereTheFlagOpens()
+    {
+        SpellEffectNode branch = Assert.Single(new SpellInfoRowsBuilder(NewCache()).BuildEffectTree(1002));
+
+        Assert.Equal("quest flag 241 not held yet", Flatten(branch));
+        SpellEffectNode effect = Assert.Single(branch.Children);
+        Assert.Equal("sets quest flag 241 to 1, which opens the way → Stormwatch Outpost 112/1", Flatten(effect));
+        Assert.Contains(effect.Runs, r => r.IsLink);
+    }
 
     [Fact]
     public void Decode_SplitsIntoTwoConditionBranches()

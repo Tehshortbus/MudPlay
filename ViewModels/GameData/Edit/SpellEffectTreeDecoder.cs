@@ -203,6 +203,12 @@ public static class SpellEffectTreeDecoder
             case "maxlevel": phrase = $"level ≤ {Arg(args, 0)}"; return true;
             case "checkitem": phrase = "carrying " + ItemName(ctx, Arg(args, 0)); return true;
             case "failitem": phrase = "not carrying " + ItemName(ctx, Arg(args, 0)); return true;
+            // GAME_MECHANICS "Textblock directives — the Stock interpreter's list" and "NPC
+            // keyword hand-over detection": failability stops the line for a holder of the
+            // flag; checkability passes at the value or above, testability at or below.
+            case "failability": phrase = $"quest flag {Arg(args, 0)} not held yet"; return true;
+            case "checkability": phrase = $"quest flag {Arg(args, 0)} ≥ {Arg(args, 1)}"; return true;
+            case "testability": phrase = $"quest flag {Arg(args, 0)} ≤ {Arg(args, 1)}"; return true;
         }
         if (ConditionVerbs.Contains(verb))
         {
@@ -249,10 +255,53 @@ public static class SpellEffectTreeDecoder
                     runs.Add(RoomLink(ctx, map, room));
                     break;
                 }
+                case "giveability":
+                {
+                    int flag = ArgInt(args, 0), value = ArgInt(args, 1);
+                    AddSep(runs);
+                    runs.Add(new MdbInline($"sets quest flag {Arg(args, 0)} to {Arg(args, 1)}"));
+                    // A mark the realm's other commands check before they teleport (a
+                    // roost the fliers may then carry you to): name where it opens.
+                    List<(int Map, int Room)> opens = TeleportsOpenedBy(ctx, flag, value);
+                    if (opens.Count > 0)
+                    {
+                        runs.Add(new MdbInline(", which opens the way → "));
+                        for (int k = 0; k < opens.Count; k++)
+                        {
+                            if (k > 0) runs.Add(new MdbInline(", "));
+                            runs.Add(RoomLink(ctx, opens[k].Map, opens[k].Room, RoomLabel(ctx, opens[k].Map, opens[k].Room)));
+                        }
+                    }
+                    break;
+                }
             }
             i++;
         }
         return runs;
+    }
+
+    // The rooms a textblock line teleports to once it has checked the flag at or below
+    // the value given: `checkability 241 1:…:teleport 1 112`.
+    private static List<(int Map, int Room)> TeleportsOpenedBy(Ctx ctx, int flag, int value)
+    {
+        List<(int Map, int Room)> rooms = new();
+        if (flag <= 0) return rooms;
+        foreach (GameRow row in ctx.Tb.Values)
+        {
+            if (!row.TryGetProperty("Action", out GameValue a) || a.ValueKind != JsonValueKind.String) continue;
+            foreach (string rawLine in (a.GetString() ?? string.Empty).Split('\n'))
+            {
+                bool gated = false;
+                foreach (string c in rawLine.Split(':'))
+                {
+                    (string verb, string[] args) = Parse(c.Trim());
+                    if (verb == "checkability" && ArgInt(args, 0) == flag && ArgInt(args, 1) <= value) gated = true;
+                    else if (verb == "teleport" && gated && !rooms.Contains((ArgInt(args, 1), ArgInt(args, 0))))
+                        rooms.Add((ArgInt(args, 1), ArgInt(args, 0)));
+                }
+            }
+        }
+        return rooms;
     }
 
     // If a random block is all teleports (a sweep / crossing table), collapse it to a

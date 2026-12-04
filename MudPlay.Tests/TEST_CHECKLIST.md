@@ -774,7 +774,7 @@ How to keep it current:
 ### CombatLineDisplayFilterTests.cs
 - Covers: Game/Combat/CombatLineDisplayFilter, TerminalEmulator.FinishedRowFate / HeldRowHidden, TerminalScreen.EraseRows / ScrollUp, RankingCharacter's settings hash
 - Checks: every kind of fight line is hidden by its own box and no other, and shown with none ticked; a hidden line still reaches every reader; markers and window; damage outside a fight vs a colour alone; a miss on us before our fight is hidden when the room lists the monster that swung; unknown lines; an unknown line our exp line follows stays as a death text (exp shown or hidden) and goes under the death-messages box, a known death row is a death message, any other next line takes it back with the rest closing up, no history from the bottom or the top row, and a screen redrawn under a held line loses nothing; the prompt, typed echo, chat and client notices never hide; the next line takes its place, wrapped lines go whole, nothing scrolls or enters history; a painted row stays; a ticked box leaves kept rankings valid.
-- Why: hiding must change the display and nothing the client reads; an unknown death text was hidden (user, 2026-12-03, Anomaly acid slime); misses from monsters attacking as we walked in showed (report `paradigm-20261203-150113`).
+- Why: hiding must change the display and nothing the client reads; an unknown death text was hidden (user, 2026-12-03, Anomaly acid slime); misses from monsters attacking as we walked in showed (report `paradigm-20261203-150113`); `spells` typed mid-fight lost its dark-cyan rows to the misses box (user, 2026-12-04), so the spell table's rows show with every box ticked.
 
 ### CombatManagerBreakHoldTests.cs
 - Covers: Game/Combat/CombatManager (user-break hold) + CombatStateTracker, OutboundBreakObserver, HealthManager
@@ -3781,8 +3781,8 @@ How to keep it current:
 
 ### RoomTooltipBuilderTests.cs
 - Covers: Game/Map/RoomTooltipBuilder
-- Checks: Lair tag parsing and max-regen text by realm; the map tooltip's lines (shop, room spell with teleport class, lair/placed/assigned monsters minus unobtainable ones, floor items, light, exits); exit hints (items, traps with disarm odds, doors with pick chance, keys including unresolvable ids, an "any picklocks" figure and the bare `(Key: N)` lock's alternative by what is known of it, level and race gates, multi-action unlocks with TBInfo and NPC-ask fallbacks); room commands (teleports, prices, summons, casts, effects, deduplication); light summaries; the exit-row label. A class-only NPC transport names the class (`(Bard only)`), not its number.
-- Why: Reports `paradigm-20260911-010954`, `paradigm-20261007-194642`; user, 2026-09-30 (pick chance); user, 2026-12-03 (a class-only NPC transport names the class). The map tooltip and the Room Info panel both build from this.
+- Checks: Lair tag parsing and max-regen text by realm; the map tooltip's lines (shop, room spell with teleport class, lair/placed/assigned monsters minus unobtainable ones, floor items, light, exits); exit hints (items, traps with disarm odds, doors with pick chance, keys including unresolvable ids, an "any picklocks" figure and the bare `(Key: N)` lock's alternative by what is known of it, level and race gates, multi-action unlocks with TBInfo and NPC-ask fallbacks); room commands (teleports worded the shortest way, prices, summons, casts, effects, deduplication); light summaries; the exit-row label. A class-only NPC transport names the class (`(Bard only)`), not its number. An NPC's several keywords to one place show as the shortest in the tooltip, and as one row of every keyword on its Game Data page (MonsterMdbInfoBuilder's Transports rows).
+- Why: Reports `paradigm-20260911-010954`, `paradigm-20261007-194642`; user, 2026-09-30 (pick chance); user, 2026-12-03 (a class-only NPC transport names the class); user, 2026-12-04 (Corla's roost listed a dozen wordings of the same flights). The map tooltip and the Room Info panel both build from this.
 
 ### RoomTrackerTests.cs
 - Covers: Game/Map/RoomTracker
@@ -4173,8 +4173,8 @@ How to keep it current:
 
 ### SpellEffectTreeDecoderTests.cs
 - Covers: ViewModels/GameData/Edit/SpellInfoRowsBuilder.BuildEffectTree
-- Checks: Room-spell textblock trees: conditional branches with tone, weighted outcomes, a collapsed teleport sweep with links, summons collapsed ×N, a mid-sequence `nomonsters` gate scoping, and an empty result for no textblock.
-- Why: The game-data spell record's effect tree (sea-crossing shape).
+- Checks: Room-spell textblock trees: conditional branches with tone, weighted outcomes, a collapsed teleport sweep with links, summons collapsed ×N, a mid-sequence `nomonsters` gate scoping, an empty result for no textblock, and a flag mark (`failability 241:giveability 241 1`) read as its gate and the flag it sets, naming the room a `checkability 241` line teleports to.
+- Why: The game-data spell record's effect tree (sea-crossing shape); Anomaly's `roost mark` read "on entry: nothing" (user, 2026-12-04).
 
 ### SpellEngageGateTests.cs
 - Covers: Game/Combat/CombatManager (JudgeEngage, CanEngageMonster, the give-up set, the no-mana re-announce, the data-gate skip log) + CombatSpellChooser.EngagingAttackSpell, CombatStateTracker (the walker gate), CastCoordinator, PartyManager, EquipmentWeaponSync, SpellbookState and the game-data indexes over a real set on disk, driven through a `ServerFeed`
