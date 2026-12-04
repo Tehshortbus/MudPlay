@@ -31,4 +31,9 @@ public sealed record QuestRunPreview(
     // walks into them: agreed, it does; otherwise the walker ends each such walk a room
     // short, and the run pauses there for the player to go in.
     public IReadOnlyList<string> BossRooms { get; init; } = Array.Empty<string>();
+
+    // The monsters the run would fight that Game Data keeps a Friend or a Neutral (a
+    // farm's prey, a kill step's). Start warns and asks: allowed, the run fights them;
+    // denied, it pauses before the farm or kill that would.
+    public IReadOnlyList<string> KeptOutPrey { get; init; } = Array.Empty<string>();
 }

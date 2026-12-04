@@ -174,7 +174,14 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
             $"This run has steps in boss rooms you marked stop before entering: {string.Join(", ", preview.BossRooms)}. "
             + "Walk in for those steps? Answer No and the run starts with your rule kept: it pauses a room short of each "
             + "for you to go in. The Bosses tab is not changed either way.", "Walk in");
-        await _runner.StartAsync(preview.Flag, preview.Step, PickedChoices(), evilAgreed, _guideStage(), bossRoomsAgreed);
+        // Fighting a monster the player keeps a Friend or a Neutral is theirs to allow
+        // before the run gets there (user, 2026-12-04). Denied, the run starts and pauses
+        // before the farm or kill that would fight one.
+        bool preyAgreed = preview.KeptOutPrey.Count > 0 && await _confirm("Friend or Neutral monsters",
+            $"This run fights {string.Join(", ", preview.KeptOutPrey)}, which your Game Data keeps a Friend or a Neutral, "
+            + "for the items or kills its steps need. Allow it to fight them while it does? Deny and the run starts, but pauses "
+            + "before any fight with them. Game Data is not changed either way.", "Allow");
+        await _runner.StartAsync(preview.Flag, preview.Step, PickedChoices(), evilAgreed, _guideStage(), bossRoomsAgreed, preyAgreed);
         if (Active) Guides.GuideActions.Report(Guides.GuideActions.QuestRunStarted);
     }
 

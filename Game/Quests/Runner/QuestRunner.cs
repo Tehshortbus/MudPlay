@@ -124,6 +124,10 @@ public sealed class QuestRunner
     // way that needs itself (the giver of the item behind the item's own gate). An item
     // left to a walk is not set out for, and may gate a walk made for another item.
     private readonly HashSet<int> _seeking = new();
+    // The trips the run made this step to where an item is had, ahead of a walk that
+    // couldn't get it on its way. Arriving clears _seeking, so this is what stops two
+    // such trips sending the run back and forth between their sources.
+    private readonly HashSet<(int Item, RoomKey Source)> _wentFirst = new();
     // When the run's own reading first showed the flag at its value now: a guide's wait
     // ahead of the next step counts from then (QuestRunPlan.Waits). Null when the run
     // found the flag already there.
@@ -151,6 +155,13 @@ public sealed class QuestRunner
     // before entering" that its own steps are in (QuestRunPreview.BossRooms). Without
     // it the mark is kept: such a walk ends a room short, and the run pauses there.
     private bool _bossRoomsAgreed;
+    // The boss rooms the plan shown at Start named: the agreement covers those alone,
+    // and a walk to any other stop-before room ends a room short of it.
+    private readonly HashSet<RoomKey> _disclosedBossRooms = new();
+    // The player allowed at Start the fights the preview named with monsters Game Data
+    // keeps a Friend or a Neutral (QuestRunPreview.KeptOutPrey); those monsters.
+    private bool _preyAgreed;
+    private readonly HashSet<int> _disclosedPrey = new();
     // Evil warnings this run switched off: the game's refusal showed them on, so on is
     // how the run leaves them when it ends.
     private bool _warningsOffByRun;
@@ -267,11 +278,11 @@ public sealed class QuestRunner
     // Settings → Teleports allows automatic walks, and no others.
     public Task StartAsync(int flag, int step,
         IReadOnlyDictionary<int, string>? choices = null, bool evilActsAgreed = false, int guideStage = 0,
-        bool bossRoomsAgreed = false) =>
-        Guarded(() => BeginRunAsync(flag, step, choices, evilActsAgreed, guideStage, bossRoomsAgreed), "starting the run");
+        bool bossRoomsAgreed = false, bool preyAgreed = false) =>
+        Guarded(() => BeginRunAsync(flag, step, choices, evilActsAgreed, guideStage, bossRoomsAgreed, preyAgreed), "starting the run");
 
     private async Task BeginRunAsync(int flag, int step,
-        IReadOnlyDictionary<int, string>? choices, bool evilActsAgreed, int guideStage, bool bossRoomsAgreed)
+        IReadOnlyDictionary<int, string>? choices, bool evilActsAgreed, int guideStage, bool bossRoomsAgreed, bool preyAgreed)
     {
         await LearnAlignmentAsync().ConfigureAwait(true);
         if (Active)
@@ -283,6 +294,7 @@ public sealed class QuestRunner
         ResetRun();
         _evilAgreed = evilActsAgreed;
         _bossRoomsAgreed = bossRoomsAgreed;
+        _preyAgreed = preyAgreed;
         _guideStage = guideStage;
         if (choices is not null)
             foreach ((int value, string way) in choices) _choices[value] = way;
@@ -333,6 +345,8 @@ public sealed class QuestRunner
         _disclosed = true;
         Disclosure d = Disclose(plan, stage, _choices);
         _disclosedHandIns.UnionWith(d.HandIns);
+        _disclosedBossRooms.UnionWith(d.BossRooms);
+        _disclosedPrey.UnionWith(d.KeptOutPrey);
         _leaveAgreed |= d.LeavesGame;
         if (d.Preview.HandIns.Count > 0)
             _p.Log?.Info(LogCategory, "Disclosed hand-ins: " + Join(d.Preview.HandIns) + ".");
@@ -760,6 +774,9 @@ public sealed class QuestRunner
         foreach (int monster in prey.Distinct())
         {
             if (_p.MonsterHere(monster) is null || QuestKillWeapons.Need(_p.GameData, monster) is not { } need) continue;
+            // The weapon that hits it is already in hand: the refusal was an attack spell
+            // the monster's immunity stops, which a pause can't change.
+            if (need.MetBy(_p.WieldedWeapon())) continue;
             if (_hunting is not null) EndHunt("the game refused an attack");
             Pause($"the game refused the attack on {MonsterNames(new[] { monster })}: \"{line.Trim()}\" — it is hit only by "
                 + $"{need.Text()}. Wield one, then Resume");
@@ -1017,6 +1034,7 @@ public sealed class QuestRunner
 
     private void Begin(QuestRunStep step)
     {
+        _wentFirst.Clear();
         _step = step;
         _stepFrom = _stage;
         if (_plan is { } plan) _p.ExpectResponse(plan.Flag, step.SetsValue);
@@ -1434,6 +1452,16 @@ public sealed class QuestRunner
             Pause($"turn Auto-combat on and Resume for the run to farm {what}, or do it yourself");
             return;
         }
+        // Fighting a monster Game Data keeps a Friend or a Neutral is the player's to allow,
+        // and only for the monsters Start's warning named (user, 2026-12-04).
+        if (hunt.FightsPreyKeptOut && hunt.Monsters.Where(_p.KeptOutOfFights).ToList() is { Count: > 0 } friends
+            && (!_preyAgreed || !friends.All(_disclosedPrey.Contains)))
+        {
+            Pause($"farming {what} means fighting {KeptOutOfFights(friends)}, which your Game Data keeps a Friend or a Neutral"
+                + (_preyAgreed ? ", and the plan shown at Start didn't name them" : ", and you didn't allow that at Start")
+                + ": set them to Enemy in Game Data, or farm it yourself, then Resume");
+            return;
+        }
         _phase = QuestRunPhase.Gathering;
         _hunting = hunt;
         _action = $"farming {what} {HuntPlace(hunt)}";
@@ -1777,6 +1805,12 @@ public sealed class QuestRunner
                 Pause(ShutByItself(name));
                 return;
             }
+            if (!_wentFirst.Add((item, source)))
+            {
+                Pause($"the run went to {source} for {name} once already this step, and the walk to {to} still can't get it on its way: "
+                    + $"bring {name}, then Resume");
+                return;
+            }
             _p.Log?.Info(LogCategory, $"The walk to {to} can't be left to get {name} on its way: going to {source} for it first.");
             TravelTo(new[] { source }, () => TravelTo(rooms, onArrive, purpose, asked),
                 at => $"{at}, where {name} is had, for {purpose(to)}");
@@ -1796,7 +1830,7 @@ public sealed class QuestRunner
         _walkAgain = reachable is not null ? () => TravelTo(rooms, onArrive, purpose, asked) : null;
         string? refused;
         _drivingWalker = true;
-        try { refused = _p.WalkTo(to, fetch ?? NoFetch, goesRound, _bossRoomsAgreed); }
+        try { refused = _p.WalkTo(to, fetch ?? NoFetch, goesRound, _bossRoomsAgreed && _disclosedBossRooms.Contains(to)); }
         finally { _drivingWalker = false; }
         if (refused is not null)
         {
@@ -1938,56 +1972,89 @@ public sealed class QuestRunner
         return $"the way to {to} needs {name}, and nothing the run knows of gives it: bring it, then Resume";
     }
 
-    // Anomaly's way out of a maze of random teleports (GAME_MECHANICS "Random-teleport
-    // maze (the Warped Asylum)"), as a pause and the preview tell it to the player.
-    private const string LeaveTheGame = "leave the game and come back in (`x`, then enter again; or disconnect and reconnect), "
+    // The way out of a maze of random teleports (GAME_MECHANICS "Random-teleport maze
+    // (the Warped Asylum)"), as a pause and the preview tell it to the player.
+    private const string LeaveTheGame = "leave the game and come back in (exit, then enter again; or disconnect and reconnect), "
         + "which puts the character at the maze's exit. Then Resume";
-    private const string LeavingDropsTheParty = "Leaving the game takes the character out of its party, so the run leaves that to you";
+    private const string FollowersLeave = "this character follows a leader, and getting the party out of the maze is the leader's";
+    // How long a party sent `@relog` out of a maze has to be whole again around the leader.
+    public TimeSpan RegroupWindow { get; set; } = TimeSpan.FromMinutes(3);
     private const string MazeSolverSetting = "Settings → Other → \"Enable the asylum (random-teleport maze) solver\"";
 
-    // Out of a maze of random teleports no exit leads. On Anomaly the way out is to leave
-    // the game inside it: the character comes back at the maze's exit room (GAME_MECHANICS
-    // "Random-teleport maze (the Warped Asylum)"). A character alone does that by itself
-    // once it is agreed (the plan shown at Start said it would, or a Resume answered the
-    // pause that offered it): the game's exit, and the client's own entry at the realm's
-    // menu. Leading a party it is the player's, since leaving takes the character out of
-    // the party. On a realm where leaving isn't known to lead out, the run sends nothing
-    // and the way out is the player's.
+    // Out of a maze of random teleports no exit leads, and the way out is to leave the
+    // game inside it: the character comes back at the maze's exit room (user, 2026-12-04;
+    // Paradigm also has a lever in its Padded Cell, which the walker routes by). Once it
+    // is agreed (the plan shown at Start said it would, or a Resume answered the pause
+    // that offered it) the run sends the game's exit and the client's own entry at the
+    // realm's menu. Leading a party, it first sends each member `@relog` and, back in,
+    // waits for the party to be whole again; a follower leaves that to its leader.
     private void LeaveMaze(RoomKey here, string forWhat, Action then)
     {
         string noWalk = $"no walk leads out of this maze ({here}) to {forWhat}";
-        if (!_p.LeavingExitsMaze())
+        if (_p.Following())
         {
-            Pause($"{noWalk}: take the character out of the maze yourself, then Resume");
-            return;
-        }
-        if (_p.PartyCopies() > 1)
-        {
-            Pause($"{noWalk}: {LeaveTheGame}. {LeavingDropsTheParty}");
+            Pause($"{noWalk}: {FollowersLeave}");
             return;
         }
         if (!_leaveAgreed)
         {
             Pause($"{noWalk}: the game's way out is to leave the game and come back in, which puts the character at the maze's exit. "
-                + "Resume to let this run do that (`x`, then it enters the game again), or do it yourself, then Resume");
+                + "Resume to let this run do that (it exits, then enters the game again, and sends each party member `@relog` first), "
+                + "or do it yourself, then Resume");
             _pendingLeave = true;
             return;
+        }
+        int party = _p.PartyCopies();
+        if (party > 1)
+        {
+            _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+                $"Sending `@relog` to the {party - 1} member(s) of the party: each leaves the game and comes back at the maze's exit."));
+            _p.RelogParty();
+            then = Regroup(party, then);
         }
         SendExit(here, noWalk, then, 1);
     }
 
+    // Back in the game after a party was sent out of a maze: the members come back in on
+    // their own and are invited again by the client's rejoin; the run waits, RegroupWindow
+    // at most, for the party to be its size again.
+    private Action Regroup(int size, Action then) => () =>
+    {
+        DateTimeOffset since = _p.Now();
+        _action = "waiting for the party to come back together outside the maze";
+        Publish();
+        void Look()
+        {
+            if (_p.PartyCopies() >= size)
+            {
+                _p.Log?.Info(LogCategory, "The party is together again outside the maze.");
+                then();
+                return;
+            }
+            if (_p.Now() - since >= RegroupWindow)
+            {
+                Pause(string.Create(CultureInfo.InvariantCulture,
+                    $"out of the maze, but {_p.PartyCopies() - 1} of the {size - 1} party member(s) sent `@relog` are back in the party "
+                    + $"after {RegroupWindow.TotalMinutes:0} minutes: gather them, then Resume"));
+                return;
+            }
+            Arm(PollInterval, Look);
+        }
+        Look();
+    };
+
     // One send of the game's exit for LeaveMaze, the sent-th: waited out until the
     // character is back in the game outside the maze, the game calls it off (it is sent
     // again, MaxLeaveTries times in all) or LeaveGameWindow is up. It is sent again on
-    // the game's word alone and never on the clock: at the realm's menu `x` is the
+    // the game's word alone and never on the clock: at the realm's menu the exit word is the
     // menu's own Exit Game.
     private void SendExit(RoomKey here, string noWalk, Action then, int sent)
     {
         WhenIdle(() =>
         {
             _phase = QuestRunPhase.Traveling;
-            _action = "leaving the game to get out of the maze (`x`), then entering it again";
-            _p.Log?.Info(LogCategory, $"No walk leads out of the maze at {here}: leaving the game (`x`) and entering it again, "
+            _action = "leaving the game to get out of the maze, then entering it again";
+            _p.Log?.Info(LogCategory, $"No walk leads out of the maze at {here}: leaving the game and entering it again, "
                 + "which puts the character at the maze's exit.");
             Publish();
             if (_p.LeaveAndEnterGame() is { } cannot)
@@ -2629,11 +2696,14 @@ public sealed class QuestRunner
         _gatherByKill.Clear();
         _gates = null;
         _seeking.Clear();
+        _wentFirst.Clear();
         _walkAgain = null;
         _takenUpAgain.Clear();
         _reachedAt = null;
         _waited.Clear();
         _disclosedHandIns.Clear();
+        _disclosedBossRooms.Clear();
+        _disclosedPrey.Clear();
         _disclosed = false;
         _choices.Clear();
         _leaveAgreed = false;
@@ -2644,7 +2714,8 @@ public sealed class QuestRunner
 
     // LeavesGame: the plan has the run leave the game and enter it again to get out of a
     // maze, which Start is then the player's word for.
-    private sealed record Disclosure(QuestRunPreview Preview, HashSet<int> HandIns, bool LeavesGame);
+    private sealed record Disclosure(QuestRunPreview Preview, HashSet<int> HandIns, bool LeavesGame,
+        HashSet<RoomKey> BossRooms, HashSet<int> KeptOutPrey);
 
     // Walks the plan from stage on, on paper, the way a run takes it: the step each flag
     // value leaves next (QuestRunPlanner.Next), where each item a step needs and doesn't
@@ -2669,6 +2740,9 @@ public sealed class QuestRunner
         HashSet<int> handInIds = new();
         SortedSet<string> evilActs = new(StringComparer.OrdinalIgnoreCase);
         List<string> bossRooms = new();
+        HashSet<RoomKey> bossRoomKeys = new();
+        SortedSet<string> keptOutPrey = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<int> keptOutIds = new();
         // The items a walk to where each is had is being laid out for: one met again on
         // such a walk is behind its own gate.
         HashSet<int> layingOut = new();
@@ -2700,11 +2774,16 @@ public sealed class QuestRunner
         }
 
         // A farm fights its prey even where the player keeps it out of fights (a Friend or
-        // a Neutral): the plan names those, so Start is the player's word for it.
-        string FoughtAnyway(IEnumerable<int> monsters) =>
-            KeptOutOfFights(monsters) is { Length: > 0 } kept
-                ? $" (fights {kept} though your Game Data keeps them a Friend or a Neutral)"
-                : string.Empty;
+        // a Neutral) once Start's warning is allowed (QuestRunPreview.KeptOutPrey); denied,
+        // the run pauses before that farm.
+        string FoughtAnyway(IEnumerable<int> monsters)
+        {
+            List<int> kept = monsters.Where(_p.KeptOutOfFights).ToList();
+            if (kept.Count == 0) return string.Empty;
+            keptOutIds.UnionWith(kept);
+            foreach (int m in kept) keptOutPrey.Add(MonsterNames(new[] { m }));
+            return $" (fights {KeptOutOfFights(kept)} though your Game Data keeps them a Friend or a Neutral: Start asks you to allow it)";
+        }
 
         // A monster hit only by a weapon made for it says so before Start, and is listed
         // under the pauses while the weapon in hand is another: the run fights with what
@@ -2736,22 +2815,20 @@ public sealed class QuestRunner
         {
             if (at is not RoomKey from || rooms.Count == 0 || rooms.Contains(from)) return;
             RoomKey? nearest = Nearest(from, rooms)?.Room;
-            // Out of a maze of random teleports no walk leads. On Anomaly a character
-            // alone leaves the game there and enters it again, which Start is the
-            // player's word for; leading a party, or on a realm where leaving isn't
-            // known to lead out, the run pauses for the player. What follows is laid out
-            // from the maze's mouth, by which Anomaly's exit room for it lies.
+            // Out of a maze of random teleports no walk leads. The run leaves the game
+            // there and enters it again, which Start is the player's word for, sending a
+            // party it leads `@relog` first; a follower pauses for its leader. What
+            // follows is laid out from the maze's mouth, by which its exit room lies.
             if (nearest is null && _p.MazeMouth(from) is RoomKey within && rooms.All(r => _p.MazeMouth(r) != within))
             {
-                if (!_p.LeavingExitsMaze())
-                    unsupported.Add($"no walk leads out of the maze at {from}: the run pauses there for you to take the character out, then Resume");
-                else if (_p.PartyCopies() > 1)
-                    unsupported.Add($"no walk leads out of the maze at {from}: the run pauses there. To go on, {LeaveTheGame}. {LeavingDropsTheParty}");
+                if (_p.Following())
+                    unsupported.Add($"no walk leads out of the maze at {from}: the run pauses there, since {FollowersLeave}");
                 else
                 {
                     leavesGame = true;
-                    actions.Add($"leave the game and enter it again at {from} (`x`, then the client's own entry): no walk leads out of "
-                        + $"this maze, and the game puts a character who leaves it there at the maze's exit; what follows is laid out from the maze's mouth at {within}");
+                    actions.Add($"leave the game and enter it again at {from} (the game's exit, then the client's own entry)"
+                        + (_p.PartyCopies() > 1 ? ", sending each party member `@relog` first and waiting for the party to be together again" : string.Empty)
+                        + $": no walk leads out of this maze, and the game puts a character who leaves it there at the maze's exit; what follows is laid out from the maze's mouth at {within}");
                 }
                 at = from = within;
                 if (rooms.Contains(from)) return;
@@ -2833,6 +2910,7 @@ public sealed class QuestRunner
                 && string.Create(CultureInfo.InvariantCulture, $"{boss} ({to})") is var marked && !bossRooms.Contains(marked))
             {
                 bossRooms.Add(marked);
+                bossRoomKeys.Add(to);
                 actions.Add($"walk into {boss}'s room at {to}, which is marked stop before entering: Start asks whether the run "
                     + "goes in or pauses a room short of it");
             }
@@ -3034,8 +3112,9 @@ public sealed class QuestRunner
             actions, handIns, unsupported)
         {
             Stage = stage, Choices = choices, EvilActs = evilActs.ToList(), BossRooms = bossRooms,
+            KeptOutPrey = keptOutPrey.ToList(),
         };
-        return new Disclosure(preview, handInIds, leavesGame);
+        return new Disclosure(preview, handInIds, leavesGame, bossRoomKeys, keptOutIds);
     }
 
     // ----- Words ----------------------------------------------------------------------------------

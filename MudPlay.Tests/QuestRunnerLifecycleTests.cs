@@ -875,6 +875,22 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Empty(_w.Sent);
     }
 
+    // With the weapon that hits him in hand, a refusal is an attack spell his immunity
+    // stops, which no pause changes: the run fights on.
+    [Fact]
+    public async Task ARequiredSpellRefusal_WithTheRightWeaponInHand_IsLeftAlone()
+    {
+        _w.Present.Add(GhoulLord);
+        _w.Wielded = "red iron hammer";
+        await _w.Runner.StartAsync(GhoulFlag, 0);
+        _w.WalkThere();
+
+        _w.Line("You are not using the required spell to hit this monster!");
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal("fighting ghoul lord", _w.Status.Action);
+    }
+
     // The same line while the run fights a monster any weapon hits is not the run's.
     [Fact]
     public async Task ARequiredWeaponRefusal_DuringAFightAnyWeaponWins_IsLeftAlone()

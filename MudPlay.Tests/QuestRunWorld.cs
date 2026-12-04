@@ -612,9 +612,9 @@ internal sealed class QuestRunWorld : IDisposable
     public List<string> MazeSolvesStopped { get; } = new();
     // Settings → Other's "Enable the asylum (random-teleport maze) solver".
     public bool MazeSolverOn { get; set; } = true;
-    // Whether leaving the game inside a maze is known to lead out of it: Anomaly, the
-    // realm these tests stand on unless one says otherwise.
-    public bool LeavingExitsMaze { get; set; } = true;
+    // In a party as a follower, and how often the run sent the party it leads `@relog`.
+    public bool Following { get; set; }
+    public int PartyRelogs { get; private set; }
     // The climbs the walker handed to the pyramid solver, by the room each was for.
     public List<RoomKey> Climbs { get; } = new();
     public bool ClimbOn { get; set; } = true;
@@ -698,6 +698,8 @@ internal sealed class QuestRunWorld : IDisposable
     public HashSet<(RoomKey From, RoomKey To)> AutomaticTeleports { get; } = new();
     // The boss rooms marked "stop before entering": the walker ends a walk to one a room short.
     public HashSet<RoomKey> StopBeforeRooms { get; } = new();
+    // Each walk the run asked for, and whether it was told to go into a stop-before room.
+    public List<(RoomKey Room, bool Enter)> WalkEnters { get; } = new();
     // The board's goto table, for a character with the sys goto power; the jumps fired.
     public List<SysopGotoLocation> SysGotos { get; } = new();
     public List<string> SysGotosFired { get; } = new();
@@ -819,6 +821,7 @@ internal sealed class QuestRunWorld : IDisposable
             // is recorded, and a test hands it over (or not) itself.
             WalkTo = (key, fetch, goesRound, enterBossRoom) =>
             {
+                WalkEnters.Add((key, enterBossRoom));
                 foreach ((int item, int copies) in fetch) WalkFetches.Add((item, copies));
                 if (goesRound is not null)
                 {
@@ -846,7 +849,8 @@ internal sealed class QuestRunWorld : IDisposable
             MovementBusy = () => MovementBusy ?? (_solver.Goal is null ? null : "a loop or walk under way"),
             MazeMouth = room => Mazes.TryGetEntrance(room, out RoomKey mouth, out _) ? mouth : null,
             MazeSolverOn = () => MazeSolverOn,
-            LeavingExitsMaze = () => LeavingExitsMaze,
+            Following = () => Following,
+            RelogParty = () => PartyRelogs++,
             // As AppServices finds it for the Pharaoh's tomb: the firepit from anywhere
             // outside the climb, its top from the firepit, nothing at the top itself.
             ClimbTo = (here, to) => ClimbOn && to == Crypt && here != Summit ? here == Firepit ? Summit : Firepit : null,

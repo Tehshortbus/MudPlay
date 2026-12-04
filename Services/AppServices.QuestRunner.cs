@@ -113,7 +113,8 @@ public sealed partial class AppServices
         MovementBusy = movementBusy,
         MazeMouth = room => MazeIndex.TryGetEntrance(room, out RoomKey mouth, out _) ? mouth : null,
         MazeSolverOn = () => MazeSolver.Enabled,
-        LeavingExitsMaze = () => GameData.ActiveSetIsAnomaly,
+        Following = () => PartyState.IsInParty && !PartyState.SelfIsLeader,
+        RelogParty = () => PartyBroadcaster.Broadcast("@relog", skipInvited: true),
         ClimbTo = QuestRunClimbTo,
         LeaveAndEnterGame = QuestRunLeaveAndEnterGame,
         EmptiedRoomLanding = room => RoomGraph.GetRoom(room) is { Spell: > 0 } spelled
@@ -259,7 +260,10 @@ public sealed partial class AppServices
     {
         MainMenuEntry.Arm();
         if (!MainMenuEntry.IsArmed) return "the client's entry into the game is held back after a hang-up";
-        return SendGameCommand("x") ? null : "the client isn't connected";
+        // The word that starts the logout: `quit` on Stock, `exit` on Paradigm and Anomaly
+        // (GAME_MECHANICS "Realm exit / logoff sequence").
+        return SendGameCommand(GameData.ActiveRealm == Game.RealmType.ParaMud || GameData.ActiveSetIsAnomaly ? "exit" : "quit")
+            ? null : "the client isn't connected";
     }
 
     // An item the walk's path-item engines get for certain: a summon that always drops it,

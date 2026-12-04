@@ -205,6 +205,25 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Single(_w.Engaged);
     }
 
+    // Walking in is agreed for the rooms the plan shown at Start named, and no others: a
+    // walk to any other room keeps the player's rule (user, 2026-12-04: "if yes, walk in,
+    // if no pause outside the boss room").
+    [Fact]
+    public async Task WalkingIntoBossRooms_IsAgreedOnlyForTheRoomsNamedAtStart()
+    {
+        _w.Present.Add(RatKing);
+        await _w.Runner.StartAsync(RatFlag, 0, bossRoomsAgreed: true);
+
+        Assert.Equal(Lair, _w.Walker.Destination);
+        Assert.Equal(new[] { (Lair, false) }, _w.WalkEnters);
+
+        using QuestRunWorld named = new();
+        named.StopBeforeRooms.Add(Lair);
+        named.Present.Add(RatKing);
+        await named.Runner.StartAsync(RatFlag, 0, bossRoomsAgreed: true);
+        Assert.Equal(new[] { (Lair, true) }, named.WalkEnters);
+    }
+
     // The mist pearl comes from the bog mist's death at flag value 1, and the bog mist
     // stands nowhere until `stir mire` brings it: the run goes to the Mire, says the
     // words once and fights what comes.
@@ -514,7 +533,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
 
     // ----- A maze of random teleports ------------------------------------------------------
 
-    private const string LeaveTheGame = "leave the game and come back in (`x`, then enter again; or disconnect and reconnect), "
+    private const string LeaveTheGame = "leave the game and come back in (exit, then enter again; or disconnect and reconnect), "
         + "which puts the character at the maze's exit. Then Resume";
 
     private void ServerPlaysTheRiddle()
@@ -540,7 +559,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
         {
             "through the maze from 1/45 to 1/48 (ask hermit riddle (1/48)): the client's maze solver finds the way",
             "ask hermit riddle (1/48)",
-            "leave the game and enter it again at 1/48 (`x`, then the client's own entry): no walk leads out of this maze, and the game "
+            "leave the game and enter it again at 1/48 (the game's exit, then the client's own entry): no walk leads out of this maze, and the game "
                 + "puts a character who leaves it there at the maze's exit; what follows is laid out from the maze's mouth at 1/45",
             "carve answer (1/1)",
         }, preview.NextActions);
@@ -572,7 +591,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
 
         Assert.Equal(1, _w.Leaves);
         Assert.Equal(QuestRunState.Running, _w.Status.State);
-        Assert.Equal("leaving the game to get out of the maze (`x`), then entering it again", _w.Status.Action);
+        Assert.Equal("leaving the game to get out of the maze, then entering it again", _w.Status.Action);
         _w.Wait(_w.Runner.PollInterval);                  // still on its way out
         Assert.Null(_w.Walker.Destination);
 
@@ -646,59 +665,82 @@ public sealed class QuestRunnerWaysTests : IDisposable
         _w.AssertNothingMoreHappens();
     }
 
-    // Leading a party the run never leaves the game by itself: that takes the character
-    // out of its party. The plan says so before Start, and the run pauses in the maze.
+    // Leading a party, the run sends each member `@relog` before it leaves the game
+    // itself, and back in at the maze's exit it waits for the party to be whole again
+    // (user, 2026-12-04: "send the relog command to each member of the party, then relog
+    // ourselves"). The plan says so before Start.
     [Fact]
-    public async Task LeadingAParty_TheWayOutOfAMazeIsLeftToThePlayer()
+    public async Task LeadingAParty_TheRunRelogsTheParty_ThenItself_AndWaitsForItToRegroup()
+    {
+        ServerPlaysTheRiddle();
+        _w.ServerFlags[RiddleFlag] = 1;
+        _w.Land(PaddedCell);
+        _w.Party = 3;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(RiddleFlag, 0);
+        Assert.Contains(preview.NextActions, a => a.Contains("sending each party member `@relog` first", StringComparison.Ordinal));
+
+        await _w.Runner.StartAsync(RiddleFlag, 0);
+        Assert.Equal((1, 1), (_w.PartyRelogs, _w.Leaves));
+
+        _w.Party = 1;                                     // the members left the game too
+        _w.Land(Ward);
+        _w.Wait(_w.Runner.PollInterval);
+        Assert.Equal("waiting for the party to come back together outside the maze", _w.Status.Action);
+        Assert.Null(_w.Walker.Destination);
+
+        _w.Party = 3;                                     // back in, and invited again
+        _w.Wait(_w.Runner.PollInterval);
+
+        Assert.Equal(Square, _w.Walker.Destination);
+        Assert.Equal((1, 1), (_w.PartyRelogs, _w.Leaves));
+    }
+
+    // Members that don't come back hold the run once the window is up.
+    [Fact]
+    public async Task APartyThatDoesntRegroup_PausesTheRun()
     {
         ServerPlaysTheRiddle();
         _w.ServerFlags[RiddleFlag] = 1;
         _w.Land(PaddedCell);
         _w.Party = 2;
-
-        QuestRunPreview preview = await _w.Runner.PreviewAsync(RiddleFlag, 0);
-        Assert.Contains("no walk leads out of the maze at 1/48: the run pauses there. To go on, " + LeaveTheGame
-            + ". Leaving the game takes the character out of its party, so the run leaves that to you", preview.Unsupported);
-
         await _w.Runner.StartAsync(RiddleFlag, 0);
 
+        _w.Party = 1;
+        _w.Land(Ward);
+        _w.Wait(_w.Runner.PollInterval);
+        _w.Wait(_w.Runner.RegroupWindow);
+
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("no walk leads out of this maze (1/48) to 1/1 for \"carve answer\": " + LeaveTheGame
-            + ". Leaving the game takes the character out of its party, so the run leaves that to you", _w.Status.Reason);
-        Assert.Equal(0, _w.Leaves);
+        Assert.Equal("out of the maze, but 0 of the 1 party member(s) sent `@relog` are back in the party after 3 minutes: "
+            + "gather them, then Resume", _w.Status.Reason);
     }
 
-    // That leaving the game puts a character at a maze's exit is recorded for Anomaly
-    // alone. On a realm it isn't known of the run sends no exit: the plan says before
-    // Start that it pauses in the maze, the pause leaves the way out to the player, and
-    // Resume walks on once the character is out.
+    // A follower never takes the party out: the plan says so before Start, the run pauses
+    // in the maze and sends nothing, and Resume walks on once the character is out.
     [Fact]
-    public async Task WhereLeavingIsntKnownToLeadOutOfAMaze_TheRunSendsNoExit_AndLeavesTheWayOutToThePlayer()
+    public async Task AFollower_LeavesTheWayOutOfAMazeToItsLeader()
     {
         ServerPlaysTheRiddle();
         _w.ServerFlags[RiddleFlag] = 1;
         _w.Land(PaddedCell);
-        _w.LeavingExitsMaze = false;
+        _w.Following = true;
 
         QuestRunPreview preview = await _w.Runner.PreviewAsync(RiddleFlag, 0);
-        Assert.Contains("no walk leads out of the maze at 1/48: the run pauses there for you to take the character out, then Resume",
-            preview.Unsupported);
+        Assert.Contains("no walk leads out of the maze at 1/48: the run pauses there, since this character follows a leader, "
+            + "and getting the party out of the maze is the leader's", preview.Unsupported);
         Assert.DoesNotContain(preview.NextActions, a => a.StartsWith("leave the game", StringComparison.Ordinal));
 
         await _w.Runner.StartAsync(RiddleFlag, 0);
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal("no walk leads out of this maze (1/48) to 1/1 for \"carve answer\": take the character out of the maze yourself, "
-            + "then Resume", _w.Status.Reason);
-
-        _w.Runner.Resume();                               // still in the maze: no agreement to leave is taken from it
-        Assert.Equal(QuestRunState.Paused, _w.Status.State);
-        Assert.Equal(0, _w.Leaves);
+        Assert.Equal("no walk leads out of this maze (1/48) to 1/1 for \"carve answer\": this character follows a leader, "
+            + "and getting the party out of the maze is the leader's", _w.Status.Reason);
+        Assert.Equal((0, 0), (_w.Leaves, _w.PartyRelogs));
 
         _w.Land(Ward);
         _w.Runner.Resume();
         Assert.Equal(Square, _w.Walker.Destination);
-        Assert.Equal(0, _w.Leaves);
     }
 
     // A maze the plan shown at Start had no way out of (the character got into it some
@@ -713,8 +755,8 @@ public sealed class QuestRunnerWaysTests : IDisposable
 
         Assert.Equal(QuestRunState.Paused, _w.Status.State);
         Assert.Equal("no walk leads out of this maze (1/48) to 1/2 for \"ask annora quest\": the game's way out is to leave the game "
-            + "and come back in, which puts the character at the maze's exit. Resume to let this run do that (`x`, then it enters "
-            + "the game again), or do it yourself, then Resume", _w.Status.Reason);
+            + "and come back in, which puts the character at the maze's exit. Resume to let this run do that (it exits, then enters "
+            + "the game again, and sends each party member `@relog` first), or do it yourself, then Resume", _w.Status.Reason);
         Assert.Equal(0, _w.Leaves);
 
         _w.Runner.Resume();
@@ -931,19 +973,33 @@ public sealed class QuestRunnerWaysTests : IDisposable
 
     // ----- A farm whose prey is kept out of fights, or is good ---------------------------
 
-    // The woodelves of the evil 2nd Alignment Quest ship as Friends, and a farm fights its
-    // prey all the same: the plan names the ones the player's Game Data keeps out of
-    // fights on the farm's line, so that Start is the player's word for it.
+    // The woodelves of the evil 2nd Alignment Quest ship as Friends. The plan names the
+    // prey the player's Game Data keeps out of fights, and Start warns and asks (user,
+    // 2026-12-04: "show a warning popup first, so the user can allow it or deny it before
+    // they get there"): allowed, the farm fights them; denied, the run pauses before it.
     [Fact]
-    public async Task AFarmWhosePreyGameDataKeepsOutOfFights_NamesItBeforeStart()
+    public async Task AFarmWhosePreyGameDataKeepsOutOfFights_IsNamedBeforeStart_AndFoughtOnlyIfAllowed()
     {
         QuestRunPreview plain = await _w.Runner.PreviewAsync(KeyFlag, 0);
         Assert.Equal("farm black serpent key on a loop through 3 lair(s) of its droppers", plain.NextActions[0]);
+        Assert.Empty(plain.KeptOutPrey);
 
         _w.KeptOutOfFights.Add(DarkMonk);
         QuestRunPreview preview = await _w.Runner.PreviewAsync(KeyFlag, 0);
         Assert.Equal("farm black serpent key on a loop through 3 lair(s) of its droppers "
-            + "(fights dark monk though your Game Data keeps them a Friend or a Neutral)", preview.NextActions[0]);
+            + "(fights dark monk though your Game Data keeps them a Friend or a Neutral: Start asks you to allow it)", preview.NextActions[0]);
+        Assert.Equal(new[] { "dark monk" }, preview.KeptOutPrey);
+
+        await _w.Runner.StartAsync(KeyFlag, 0);
+        Assert.Empty(_w.Hunts);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.StartsWith("farming black serpent key means fighting dark monk, which your Game Data keeps a Friend or a Neutral, "
+            + "and you didn't allow that at Start", _w.Status.Reason);
+
+        _w.Runner.Stop();
+        await _w.Runner.StartAsync(KeyFlag, 0, preyAgreed: true);
+        Assert.True(Assert.Single(_w.Hunts).FightsPreyKeptOut);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
     }
 
     // A farm's fights are the combat engine's own. The temple acolyte is good, so the game

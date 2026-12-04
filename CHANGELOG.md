@@ -4,9 +4,9 @@
 
 - Auto-run takes only the ways a quest's stage has opened: Sunstone walks back to Meia, not into the spoken passage
 - Evil 2nd Alignment Quest enters Silverwood by the evil way under the Dark Cave, not the Warded Arch
-- Auto-run farms an item on a loop through its droppers' lairs, and fights them even when set Friend
-- Auto-run crosses the Warped Asylum: in with the maze solver, and on Anomaly out by leaving the game and coming back
-- Start asks whether an auto-run walks into the stop-before boss rooms its steps are in
+- Auto-run farms an item on a loop through its droppers' lairs; Start asks before it fights Friend or Neutral monsters
+- Auto-run crosses the Warped Asylum: in with the maze solver, out by leaving the game and coming back, a party sent `@relog` first
+- Start asks whether an auto-run walks into the stop-before boss rooms its steps are in; no pauses outside them
 - Auto-run waits out a step that takes time and retries one that rolls (the Secret Library's red book)
 - Auto-run climbs the Great Pyramid to the Pharaoh's tomb and lets the Elemental Plane throw it out
 - Auto-run kills the monster that always carries an item its way needs and picks the drop up (the Apparatus Quest's bracelet)

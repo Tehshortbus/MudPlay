@@ -102,17 +102,17 @@ public sealed class QuestRunPorts
     // For a room inside a maze of random teleports (the Warped Asylum), the room outside
     // it whose exit is the maze's one-way mouth (TeleportMazeIndex.TryGetEntrance); null
     // for any other room. No walk is planned into such a maze or out of it: the walker's
-    // maze solver takes a character in from the mouth, and the way out, on a realm known
-    // to have it, is to leave the game (LeavingExitsMaze).
+    // maze solver takes a character in from the mouth, and the way out is to leave the
+    // game and enter it again (LeaveAndEnterGame).
     public Func<RoomKey, RoomKey?> MazeMouth { get; init; } = static _ => null;
     // Whether the maze solver takes such a walk: Settings → Other's "Enable the asylum
     // (random-teleport maze) solver".
     public Func<bool> MazeSolverOn { get; init; } = static () => true;
-    // Whether leaving the game inside such a maze is a way out of it: the game puts the
-    // character at the maze's exit room on the way back in. Recorded for Anomaly alone
-    // (GAME_MECHANICS "Random-teleport maze (the Warped Asylum)"); on a realm it isn't
-    // known of, getting out is left to the player.
-    public Func<bool> LeavingExitsMaze { get; init; } = static () => false;
+    // In a party as a follower: getting the party out of such a maze is the leader's.
+    public Func<bool> Following { get; init; } = static () => false;
+    // Sends `@relog` to every member of the party this character leads, each of whom
+    // leaves the game and comes back in at the maze's exit (RelogHandler).
+    public Action RelogParty { get; init; } = static () => { };
     // For a room no walk leads to that lies one step past a room the walker's pyramid
     // solver climbs to (the Pharaoh's tomb, above the Great Pyramid's top, 12/2085): the
     // room to walk to next from where the character stands. That is the firepit the
