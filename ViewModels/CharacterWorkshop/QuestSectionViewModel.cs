@@ -190,14 +190,14 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         if (AppServices.CurrentOrNull is { QuestRun: { } runner } services)
             RunPanel = new QuestRunPanelViewModel(runner, (title, body) => services.Confirm.ConfirmAsync(title, body, "Start"));
         if (RunPanel is not null) RunPanel.PropertyChanged += OnRunPanelChanged;
-        // Anomaly's daily and weekly tasks; opening the tab reads the ledger afresh.
+        // Anomaly's daily and weekly tasks. Opening the tab sends nothing: the ledger is read
+        // on entering the game and after each accept, turn-in and give-up (user, 2026-12-04).
         if (AppServices.CurrentOrNull?.QuestTasks is { } tasks)
         {
             Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule, AppServices.CurrentOrNull?.QuestTaskRun,
                 LevelExpSpan);
             Tasks.PropertyChanged += OnTasksChanged;
             _taskShownLast = Tasks.HasRun && RunPanel?.RunActive != true;
-            tasks.Refresh("Quest Status opened");
         }
     }
 
