@@ -220,6 +220,35 @@ public sealed class BbsSectionLogonSetupTests : IDisposable
         Assert.Equal(3, new BbsProfileStore().Get(_board)!.LogonSteps!.Count);
     }
 
+    // A step meant for one character, its slot on the account, put in the board's
+    // steps is sent by every character on the board without steps of its own: the
+    // save asks first, naming those characters (report paradigm-20261203-190345).
+    [Fact]
+    public void ChangingTheBoardsSteps_AsksFirst_NamingTheOtherCharactersOnThem()
+    {
+        _profile.SaveAs(_board, "Alpha");
+        _vm.LogonSteps[2].Send = "g";
+        Assert.Null(_vm.SaveWarning);
+        _vm.Apply();
+        _profile.CreateProfile(_board, "Beta");
+        _profile.CreateProfile(_board, "Gamma");
+        _profile.Load(_board, "Gamma");
+        _vm.LogonStepsForCharacter = true;
+        _vm.LogonSteps[2].Send = "3";
+        Assert.Null(_vm.SaveWarning);
+        _vm.Apply();
+        _profile.Load(_board, "Alpha");
+
+        _vm.AddLogonStepCommand.Execute(null);
+        _vm.LogonSteps[3].WaitForPattern = "Character Selection";
+        _vm.LogonSteps[3].Send = "2";
+
+        string warning = Assert.IsType<string>(_vm.SaveWarning);
+        Assert.Contains("Beta will log on with them too", warning);
+        Assert.DoesNotContain("Gamma", warning);
+        Assert.DoesNotContain("Alpha", warning);
+    }
+
     [Fact]
     public void AnotherBoardsSteps_AreOfferedForImport_AndReplaceTheseOnImport()
     {
