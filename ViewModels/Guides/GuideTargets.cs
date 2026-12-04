@@ -124,4 +124,31 @@ public static class GuideTargets
     public const string AddBuffOkButton = "AddBuffOkButton";
     public const string BugReportDescription = "BugReportDescription";
     public const string BugReportWriteButton = "BugReportWriteButton";
+
+    // ----- Player Workshop pages -------------------------------------------
+    public const string QuestAutoRunButton = "QuestAutoRunButton";
+    public const string QuestRunStartButton = "QuestRunStartButton";
+    public const string TaskAutoRunButton = "TaskAutoRunButton";
+    public const string SyncTimersButton = "SyncTimersButton";
+    public const string ManageBossesButton = "ManageBossesButton";
+    public const string BossMarkButton = "BossMarkButton";
+    public const string BossNowButton = "BossNowButton";
+    public const string AutoRecoverBox = "AutoRecoverBox";
+    public const string RecoverNowButton = "RecoverNowButton";
+    public const string SellTourButton = "SellTourButton";
+    public const string RoombaStartSweepButton = "RoombaStartSweepButton";
+    public const string RoombaAddRoomButton = "RoombaAddRoomButton";
+    public const string AddLevelButton = "AddLevelButton";
+    public const string TrainNowButton = "TrainNowButton";
+    public const string AutoTrainBox = "AutoTrainBox";
+
+    // ----- Settings pages ----------------------------------------------------
+    public const string AutoHealBox = "AutoHealBox";
+    public const string AutoRestBox = "AutoRestBox";
+    public const string AutoLightBox = "AutoLightBox";
+    public const string AutoGetItemsBox = "AutoGetItemsBox";
+    public const string AutoGetCashBox = "AutoGetCashBox";
+    public const string PreferredLightBox = "PreferredLightBox";
+    public const string BankBox = "BankBox";
+    public const string PvpEnabledBox = "PvpEnabledBox";
 }

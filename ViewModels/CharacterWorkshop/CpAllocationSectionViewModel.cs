@@ -44,7 +44,8 @@ public sealed partial class CpAllocationSectionViewModel : WorkshopSectionViewMo
     // (not an unrelated stat). Null for structural / baseline-driven recalcs.
     private CpStat? _lastEditedStat;
 
-    public override string Id => "cpallocation";
+    public const string SectionId = "cpallocation";
+    public override string Id => SectionId;
     public override string Title => "CP Allocation";
     public override Control View => _view ??= new CpAllocationSectionView { DataContext = this };
 

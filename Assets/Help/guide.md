@@ -20,10 +20,10 @@ Don't want it? Click **Skip — don't show this again** and it won't return on l
 - Pressing **Help → Visual Guides…** again while the list is in front closes it.
 - The guides:
   - **Getting started** — First-time setup.
-  - **Navigation** — build, save and run a loop; run Auto-Lair; walk to a room; loop settings (Entire Loop Settings and each room's command, delay, rest and attack options); import MegaMUD loops.
-  - **Automation** — macros, aliases, triggers, scheduled events.
-  - **Character & game data** — Monster Intel, a Player Workshop tour, Item Finder, the Game Data Browser, player permissions for @-commands, the Buff Watchdog, gear sets and combat profiles, and backstab gear (the Backstab set for the opening stab, back to the Default set's weapon when it fails).
-  - **Settings & help** — the Settings window, and sending a bug report.
+  - **Navigation** — build, save and run a loop; run Auto-Lair; walk to a room; loop settings (Entire Loop Settings and each room's command, delay, rest and attack options); import MegaMUD loops; which teleports automatic walks may use; rooms whose spells hurt you and bar resting.
+  - **Automation** — macros, aliases, triggers, scheduled events; Auto-Train (the CP plan, the switches, and Settings → Auto-Trainer); Auto-Light; resting, healing and running; coins, banking and each item's collect / sell / stash rules; party play; heal and cure spells; PvP.
+  - **Character & game data** — Monster Intel, a Player Workshop tour, Item Finder, the Game Data Browser, player permissions for @-commands, the Buff Watchdog, gear sets and combat profiles, and backstab gear (the Backstab set for the opening stab, back to the Default set's weapon when it fails); running a quest automatically; Anomaly's daily and weekly tasks; boss timers; getting a deathpile back; selling a boss chest; sorting a gang house with Roomba.
+  - **Settings & help** — the Settings window, sounds, and sending a bug report.
 - Progress is kept for the whole install, not per character.
 
 ## What MudPlay is
@@ -3560,7 +3560,7 @@ A journal of the realm's quests. The list on the left has one card per quest: it
 **Shelves.** Each quest sits on one of four:
 - **Available** — you can take it on now.
 - **Not yet** — something you can still change keeps you from it, and the card says what: a level (*level 40*), or an item the quest's first step needs that nothing earlier in the quest gets you (*needs quest token to start*; carrying it, or having started the quest, clears it).
-- **Locked out** — you can never do it. You started a quest that shuts this one: each alignment path's opening line refuses anyone on another path, so once a read of your quest flags (the login check, `@quest`, or an `abil` you type) shows you on the Good path, Neutral and Evil read *GoodQuest started*. A quest not for your class, race or ticked path that you chose to list (below) is here too.
+- **Locked out** — you can never do it. You started a quest that shuts this one: each alignment path's opening line refuses anyone on another path, so once a read of your quest flags (the login check, `@quest`, or an `abil` you type) shows you on the Good path, Neutral and Evil read *GoodQuest started*. A quest not for your class, race or picked path that you chose to list (below) is here too. Pick the alignment paths this character is on with the **Good path**, **Neutral path** and **Evil path** chips at the right of the chip row: alignment quests are listed only for a picked path.
 - **Done** — finished.
 
 The header counts them: the ring is how many are done out of all those listed, the bar splits them by shelf, and **Available quest exp** adds up what the Available shelf pays. The chips over the list (**All**, **Available**, **Not yet**, **Locked out**, **Done**) narrow it to one shelf (the tab opens on **Available**), and the search box to entries whose name holds what you type. On Anomaly the list holds its daily and weekly tasks too, each shelf's tasks first, and three more chips narrow it by kind: **Standard** (the one-time quests alone), **Daily** and **Weekly** (*Daily and weekly tasks (Anomaly)*). Press a kind chip again to list every kind.

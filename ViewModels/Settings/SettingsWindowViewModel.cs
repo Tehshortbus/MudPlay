@@ -284,13 +284,28 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
     }
 
     // A section picked by the user, not the one the window opened on, ticks the
-    // Settings guide's "pick a section" line; the Events / Combat pages tick theirs
-    // however they were reached.
+    // Settings guide's "pick a section" line; a page a guide opens on ticks its own line
+    // however it was reached.
     partial void OnSelectedSectionChanged(SettingsSectionViewModel? oldValue, SettingsSectionViewModel? newValue)
     {
         if (oldValue is not null && newValue is not null) GuideActions.Report(GuideActions.SettingsSectionPicked);
-        if (newValue?.Id == "events") GuideActions.Report(GuideActions.EventsShown);
-        else if (newValue?.Id == "combat") GuideActions.Report(GuideActions.CombatSectionShown);
+        string? shown = newValue?.Id switch
+        {
+            "events" => GuideActions.EventsShown,
+            "combat" => GuideActions.CombatSectionShown,
+            "autolight" => GuideActions.AutoLightSectionShown,
+            "autotrainer" => GuideActions.AutoTrainerSectionShown,
+            "health" => GuideActions.HealthSectionShown,
+            "cash" => GuideActions.CashSectionShown,
+            "party" => GuideActions.PartySectionShown,
+            "teleports" => GuideActions.TeleportsSectionShown,
+            "spells" => GuideActions.SpellsSectionShown,
+            PeriodicDamageRoomSpellsSectionViewModel.SectionId => GuideActions.RoomSpellsSectionShown,
+            "sounds" => GuideActions.SoundsSectionShown,
+            "pvp" => GuideActions.PvpSectionShown,
+            _ => null,
+        };
+        if (shown is not null) GuideActions.Report(shown);
     }
 
     // Reading a section's shown text builds its view the first time.

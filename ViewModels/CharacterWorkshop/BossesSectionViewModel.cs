@@ -316,6 +316,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
         {
             _timers.MarkKilled(row.Name.Trim().ToLowerInvariant(), when);
             RefreshStatuses();
+            Guides.GuideActions.Report(Guides.GuideActions.BossTimerMarked);
         }
     }
 

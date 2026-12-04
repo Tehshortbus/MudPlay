@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
         xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -78,7 +80,7 @@
                         <TextBlock Text="Charm" VerticalAlignment="Center"/>
                         <NumericUpDown Width="120" Minimum="0" Maximum="255" Increment="1" FormatString="0"
                                        Value="{Binding Charm, Mode=TwoWay}"/>
-                        <Button Content="Sell Tour" Command="{Binding SellTourCommand}" Margin="12,0,0,0"
+                        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SellTourButton}" Content="Sell Tour" Command="{Binding SellTourCommand}" Margin="12,0,0,0"
                                 IsVisible="{Binding !IsTourRunning}"
                                 ToolTip.Tip="Walk to every shop below in turn and sell each one's items. Shows exactly what will be sold first; only what the chests gave is ever sold, never more — anything you already had stays."/>
                         <Button Content="Cancel tour" Command="{Binding CancelTourCommand}" Margin="12,0,0,0"

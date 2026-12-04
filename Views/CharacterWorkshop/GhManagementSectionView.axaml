@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -57,7 +59,7 @@
         <!-- Action buttons + add-room + hidden-search tuning (WrapPanel so a narrow
              window wraps the controls instead of forcing the tab wider). -->
         <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
-            <Button Content="Start Sweep" Command="{Binding StartCommand}" IsEnabled="{Binding !IsRunning}" Margin="0,0,6,6"
+            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.RoombaStartSweepButton}" Content="Start Sweep" Command="{Binding StartCommand}" IsEnabled="{Binding !IsRunning}" Margin="0,0,6,6"
                     ToolTip.Tip="Scan, then move misplaced items into their labeled rooms."/>
             <Button Content="Start Inventory" Command="{Binding StartInventoryCommand}" IsEnabled="{Binding !IsRunning}" Margin="0,0,6,6"
                     ToolTip.Tip="Scan and log room contents (feeds @roomba) without moving anything — safe to run alongside your own manual organization."/>
@@ -70,7 +72,7 @@
                     ToolTip.Tip="Every item Roomba has ever seen, where it was seen, and where it can be bought/sold outside this gang house at 50 charm."/>
             <TextBox Text="{Binding AddRoomInput}" PlaceholderText="map/room" Width="100"
                      VerticalAlignment="Center" Margin="12,0,6,6"/>
-            <Button Content="Add Room" Command="{Binding AddRoomCommand}" IsEnabled="{Binding !IsRunning}" Margin="0,0,6,6"/>
+            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.RoombaAddRoomButton}" Content="Add Room" Command="{Binding AddRoomCommand}" IsEnabled="{Binding !IsRunning}" Margin="0,0,6,6"/>
             <CheckBox Content="Search rooms for hidden items"
                       IsChecked="{Binding SearchForHidden}"
                       IsEnabled="{Binding !IsRunning}"

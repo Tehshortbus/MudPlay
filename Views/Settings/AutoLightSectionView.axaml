@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.Settings"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -61,7 +63,7 @@
                 <Grid ColumnDefinitions="180,140,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,8,0,0">
 
                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Preferred light"/>
-                    <ComboBox Grid.Row="0" Grid.Column="1"
+                    <ComboBox gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PreferredLightBox}" Grid.Row="0" Grid.Column="1"
                               ItemsSource="{Binding AvailableLights}"
                               SelectedItem="{Binding SelectedLight, Mode=TwoWay}"
                               Width="220" HorizontalAlignment="Left"

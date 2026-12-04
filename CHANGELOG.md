@@ -1,5 +1,10 @@
 # Version history
 
+## 3.219.11
+
+- 17 more Visual Guides: Auto-Train, Auto-Light, resting and healing, banking and items, party, heals and cures, PvP, teleports, room spells, sounds, quest auto-run, daily tasks, boss timers, deathpiles, boss chests, Roomba
+- Quest Status's alignment paths are three chips instead of a label and checkboxes
+
 ## 3.219.9
 
 - A run that dies with no crash report (a native crash, a stack overflow, a forced close) is reported by the next start

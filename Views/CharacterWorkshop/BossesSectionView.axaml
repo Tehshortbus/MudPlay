@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -52,13 +54,13 @@
                     ToolTip.Tip="Tick Stop before on every boss shown; if they're all ticked already, untick them all."/>
             <Button Content="Grab All Toggle" Margin="0,0,6,6" Command="{Binding ToggleAllGrabAllCommand}"
                     ToolTip.Tip="Tick Grab All on every boss shown that has the checkbox; if they're all ticked already, untick them all."/>
-            <Button Content="Sync Timers…" Margin="0,0,6,6" Command="{Binding SyncTimersCommand}"
+            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SyncTimersButton}" Content="Sync Timers…" Margin="0,0,6,6" Command="{Binding SyncTimersCommand}"
                     ToolTip.Tip="Request boss timers from other clients over chat (@timer sync) and merge chosen ones into your table."/>
             <Button Content="Import…" Margin="0,0,6,6" Command="{Binding ImportCommand}"
                     ToolTip.Tip="Load a shared boss table (JSON). Imported entries overlay yours; anything not in the file is kept."/>
             <Button Content="Export…" Margin="0,0,6,6" Command="{Binding ExportCommand}"
                     ToolTip.Tip="Save this realm's boss table to a JSON file to share."/>
-            <Button Content="Manage Bosses…" Margin="0,0,6,6" Command="{Binding ManageBossesCommand}"
+            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.ManageBossesButton}" Content="Manage Bosses…" Margin="0,0,6,6" Command="{Binding ManageBossesCommand}"
                     ToolTip.Tip="Add, edit, or remove bosses in this realm's list."/>
         </WrapPanel>
         <Button Grid.Column="1" Content="Reset to default" Margin="12,0,0,6" VerticalAlignment="Top"
@@ -165,10 +167,10 @@
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="vm:BossRowViewModel">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
-                                <Button Content="Mark" Padding="8,2" Margin="0,0,4,0"
+                                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BossMarkButton}" Content="Mark" Padding="8,2" Margin="0,0,4,0"
                                         Command="{Binding MarkCommand}"
                                         ToolTip.Tip="Set this boss's kill time (defaults to now; editable)."/>
-                                <Button Content="Now" Padding="7,2" Margin="0,0,4,0"
+                                <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BossNowButton}" Content="Now" Padding="7,2" Margin="0,0,4,0"
                                         Command="{Binding ResetTimerCommand}"
                                         ToolTip.Tip="Stamp the kill at the current time."/>
                                 <Button Content="Clear" Padding="7,2"
