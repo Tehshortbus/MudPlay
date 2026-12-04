@@ -228,6 +228,12 @@ public sealed partial class AppServices
     public void SetHighlightWhereOpener(Action<Game.Map.RoomKey> opener) => _highlightWhereOpener = opener;
     public void HighlightWhereRoom(Game.Map.RoomKey key) => _highlightWhereOpener?.Invoke(key);
 
+    // Flashes several rooms on the map, opening the Navigation window: the user asked to
+    // see them. No-op until the main VM binds it.
+    private Action<IReadOnlyList<Game.Map.RoomKey>>? _roomsOnMapOpener;
+    public void SetRoomsOnMapOpener(Action<IReadOnlyList<Game.Map.RoomKey>> opener) => _roomsOnMapOpener = opener;
+    public void ShowRoomsOnMap(IReadOnlyList<Game.Map.RoomKey> rooms) => _roomsOnMapOpener?.Invoke(rooms);
+
     // Shows another player's route from their @path reply on the Navigation map — ONLY
     // if the window is already open, like the @where flash. Driven by PathReplyTracker.
     // No-op until the main VM binds it.

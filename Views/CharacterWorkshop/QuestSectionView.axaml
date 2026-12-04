@@ -589,6 +589,10 @@
                                                         <Button Classes="SendChip" IsVisible="{Binding IsSend}"
                                                                 Command="{Binding Command}" ToolTip.Tip="{Binding Tip}"
                                                                 Content="{Binding Text}"/>
+                                                        <Button Classes="WalkChip" IsVisible="{Binding IsKillLoop}"
+                                                                Command="{Binding Command}" ToolTip.Tip="{Binding Tip}">
+                                                            <TextBlock Text="{Binding Text, StringFormat='⌖ {0}'}"/>
+                                                        </Button>
                                                         <Button Classes="ItemChip" Classes.needs="{Binding IsNeeds}" Classes.gets="{Binding IsGets}"
                                                                 IsVisible="{Binding IsItemLink}"
                                                                 Command="{Binding Command}" ToolTip.Tip="{Binding HoverTip}">

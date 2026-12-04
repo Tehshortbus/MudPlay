@@ -1089,10 +1089,9 @@ public sealed class QuestRunner
     // ----- Kill counts --------------------------------------------------------------------
 
     // A run of kill steps whose monsters stand in more rooms than this is farmed on a loop
-    // through the nearest this many of them (user, 2026-12-03: Anomaly's counting quests,
-    // "it should make a 30ish room loop, to hit the 30 closest rooms of where they could
-    // spawn"). A boss in a dozen rooms is walked to and waited for as before.
-    public int KillLoopRooms { get; set; } = 30;
+    // through the nearest this many of them (QuestKillLoop). A boss in a dozen rooms is
+    // walked to and waited for as before.
+    public int KillLoopRooms { get; set; } = QuestKillLoop.Rooms;
     // How often a kill farm reads the flag with no kill seen: a party member's kill, or one
     // the client didn't attribute, counts for everyone in the room.
     public TimeSpan KillFarmReadInterval { get; set; } = TimeSpan.FromMinutes(1);
@@ -1118,10 +1117,7 @@ public sealed class QuestRunner
     private IReadOnlyList<RoomKey> KillCircuit(QuestRunStep step, RoomKey from)
     {
         if (step.Kind != QuestRunStepKind.Kill || step.Rooms.Count <= KillLoopRooms) return Array.Empty<RoomKey>();
-        IReadOnlyDictionary<RoomKey, int> steps = _p.Distances(from, step.Rooms);
-        HashSet<RoomKey> left = step.Rooms.Where(steps.ContainsKey)
-            .OrderBy(r => steps[r]).ThenBy(r => r.Map).ThenBy(r => r.Room)
-            .Take(KillLoopRooms).ToHashSet();
+        HashSet<RoomKey> left = QuestKillLoop.Nearest(step.Rooms, _p.Distances(from, step.Rooms), KillLoopRooms).ToHashSet();
         if (left.Count < 2) return Array.Empty<RoomKey>();
         List<RoomKey> circuit = new();
         for (RoomKey at = from; left.Count > 0;)

@@ -943,6 +943,7 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.SetErrandWalkOpener(ErrandWalkToRoom);
         AppServices.Current.SetCenterNavigationIfOpenOpener(CenterNavigationOnRoomIfOpen);
         AppServices.Current.SetHighlightWhereOpener(HighlightWhereRoomIfOpen);
+        AppServices.Current.SetRoomsOnMapOpener(ShowRoomsOnMap);
         AppServices.Current.SetLeaderRouteOpener(ShowLeaderRouteIfOpen);
         AppServices.Current.SetLeaderGotoOpener(ShowLeaderGotoIfOpen);
         AppServices.Current.SetNavManagerOpener(OpenNavManager);
@@ -6172,6 +6173,17 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.Log.Info("Navigation", $"Showing {key.Map}/{key.Room} on the map.");
         vm.ShowWhereHighlight(key);
     }
+
+    // Flash several rooms on the map for a few seconds, opening or raising the Navigation
+    // window first: the user asked to see them (the Quest Status kill-loop chip).
+    private void ShowRoomsOnMap(IReadOnlyList<Game.Map.RoomKey> rooms)
+    {
+        if (rooms.Count == 0 || EnsureNavigationWindow() is not { } vm) return;
+        vm.ShowHighlight(rooms, ShownRoomsFlash);
+    }
+
+    // How long the shown rooms stay lit (user, 2026-12-03: "for 5ish seconds").
+    private static readonly TimeSpan ShownRoomsFlash = TimeSpan.FromSeconds(5);
 
     // Flash + centre an @where reply's room on the map, but only if it's open —
     // an answered "where are you?" lights up where they are without summoning the

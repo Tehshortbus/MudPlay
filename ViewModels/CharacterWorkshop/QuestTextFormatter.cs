@@ -102,9 +102,8 @@ internal static partial class QuestTextFormatter
     // Room links named on one kill line for a monster that spawns in many rooms.
     private const int MaxDropperRooms = 3;
 
-    // Room links one monster adds to the kill line of a step its death runs: a boss stands
-    // in a dozen rooms at most, but a pack that roams a whole region stands in hundreds,
-    // which would bury the line.
+    // Room links a kill line names for monsters in no more rooms than a kill loop holds (a
+    // boss stands in a dozen rooms at most); more than that is a kill loop (KillLoopToken).
     private const int MaxKillRooms = 12;
 
     // One followable step drafted in the hand-written guide's own shape:
@@ -168,11 +167,14 @@ internal static partial class QuestTextFormatter
         // it asks, and a room-anchored step its own Called-From room. A step that hangs
         // off an NPC with nothing to ask (a keyword the NPC shows by itself) has no room
         // to send the player to.
-        string rooms = killTargets.Count > 0
-                ? string.Join(" ", killTargets
-                    .SelectMany(m => monsterRooms is not null && monsterRooms.TryGetValue(m, out IReadOnlyList<RoomKey>? keys)
-                        ? keys.Take(MaxKillRooms) : Array.Empty<RoomKey>())
-                    .Distinct()
+        List<RoomKey> killRooms = killTargets
+            .SelectMany(m => monsterRooms is not null && monsterRooms.TryGetValue(m, out IReadOnlyList<RoomKey>? keys)
+                ? keys : Array.Empty<RoomKey>())
+            .Distinct().ToList();
+        string rooms = killRooms.Count > Game.Quests.Runner.QuestKillLoop.Rooms
+                ? KillLoopToken(killRooms.Count, killTargets)
+            : killTargets.Count > 0
+                ? string.Join(" ", killRooms.Take(MaxKillRooms)
                     .Select(k => string.Create(CultureInfo.InvariantCulture, $"({k.Map}/{k.Room})")))
             : monsterLoc ? (hasCommand ? MonsterRoomLinks(monster, monsterRooms) : string.Empty)
             : RoomLinks(s.Location);
@@ -709,9 +711,9 @@ internal static partial class QuestTextFormatter
     // null). A coordinate whose numbers don't fit a positive int, or an empty quote,
     // is left folded into the prose. Returns a single plain segment when the label
     // holds no token, and an empty list for empty input.
-    public static IReadOnlyList<(string Text, RoomKey? Room, string? Command)> SplitStepLinks(string text)
+    public static IReadOnlyList<(string Text, RoomKey? Room, string? Command, IReadOnlyList<int>? LoopMonsters)> SplitStepLinks(string text)
     {
-        var segments = new List<(string Text, RoomKey? Room, string? Command)>();
+        var segments = new List<(string Text, RoomKey? Room, string? Command, IReadOnlyList<int>? LoopMonsters)>();
         if (string.IsNullOrEmpty(text)) return segments;
 
         int pos = 0;
@@ -726,8 +728,18 @@ internal static partial class QuestTextFormatter
                     || map <= 0 || room <= 0)
                     continue;
 
-                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null));
-                segments.Add((m.Value, new RoomKey(map, room), null));
+                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null, null));
+                segments.Add((m.Value, new RoomKey(map, room), null, null));
+                pos = m.Index + m.Length;
+            }
+            else if (m.Groups["loop"].Success)
+            {
+                List<int> monsters = m.Groups["monsters"].Value.Split(',')
+                    .Select(n => int.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : 0)
+                    .Where(id => id > 0).ToList();
+                if (monsters.Count == 0) continue;
+                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null, null));
+                segments.Add((m.Groups["loop"].Value, null, null, monsters));
                 pos = m.Index + m.Length;
             }
             else // a quoted command
@@ -735,12 +747,12 @@ internal static partial class QuestTextFormatter
                 string command = m.Groups["cmd"].Value.Trim();
                 if (command.Length == 0) continue;   // empty quote — leave in prose
 
-                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null));
-                segments.Add((m.Value, null, command));
+                if (m.Index > pos) segments.Add((text[pos..m.Index], null, null, null));
+                segments.Add((m.Value, null, command, null));
                 pos = m.Index + m.Length;
             }
         }
-        if (pos < text.Length) segments.Add((text[pos..], null, null));
+        if (pos < text.Length) segments.Add((text[pos..], null, null, null));
         return segments;
     }
 
@@ -773,13 +785,21 @@ internal static partial class QuestTextFormatter
     [GeneratedRegex(@"\((?<needs>[^()]+?) required\)|\(get (?<gets>[^()]+)\)|\(from (?<from>[^()]+)\)|\((?<align>alignment [^()]+)\)")]
     private static partial Regex ItemNote();
 
-    // A clickable quest-step token: a (map/room) coordinate (walk link) or a quoted
-    // command (send-to-game link). A backtick run is taken whole, apostrophes and all.
+    // The kill line's place for monsters found in more rooms than a kill loop holds: the
+    // nearest of them are where a quest run loops (QuestKillLoop), and the checklist shows
+    // them on the map. The monsters' numbers ride in the token for the chip to find them.
+    public static string KillLoopToken(int rooms, IEnumerable<int> monsters) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"(loops the {Game.Quests.Runner.QuestKillLoop.Rooms} nearest of {rooms} rooms #{string.Join(",", monsters)})");
+
+    // A clickable quest-step token: a (map/room) coordinate (walk link), a quoted
+    // command (send-to-game link), or a kill loop's rooms (KillLoopToken). A backtick run is taken whole, apostrophes and all.
     // The single-quote arm requires the quotes to sit on non-letter boundaries so a
     // prose apostrophe (don't, they're, Jorah's) never opens a bogus quoted run, and
     // an internal apostrophe ends the token. The double-quote arms want a space inside
     // and no trailing . ! ? or comma (see SplitStepLinks).
     [GeneratedRegex(@"\((?<map>\d+)/(?<room>\d+)\)"
+        + @"|\((?<loop>loops the \d+ nearest of \d+ rooms) #(?<monsters>\d+(?:,\d+)*)\)"
         + @"|`(?<cmd>[^`]+)`"
         + @"|(?<![A-Za-z])'(?<cmd>[^']+?)'(?![A-Za-z])"
         + "|\"(?<cmd>[^\"\\s][^\"]*\\s[^\"]*[^\".!?,\\s])\""

@@ -674,16 +674,20 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     }
 
     // Split a step label into render runs, wrapping each `(map/room)` coordinate in
-    // a walk-there command and each quoted command (QuestTextFormatter.SplitStepLinks) in a send-to-game
-    // command. Each item a note names is a chip of its own, opening the item's record
+    // a walk-there command, each quoted command (QuestTextFormatter.SplitStepLinks) in a send-to-game
+    // command, and a kill loop's rooms in a show-on-the-map command. Each item a note names is a chip of its own, opening the item's record
     // when itemOf knows it. Plain runs carry no command.
     private static IReadOnlyList<QuestStepSegmentViewModel> BuildSegments(string display, Func<string, int?> itemOf)
     {
         var segments = new List<QuestStepSegmentViewModel>();
         RoomGraphManager? graph = AppServices.CurrentOrNull?.RoomGraph;
-        foreach ((string segText, RoomKey? room, string? command) in QuestTextFormatter.SplitStepLinks(display))
+        foreach ((string segText, RoomKey? room, string? command, IReadOnlyList<int>? loopMonsters) in QuestTextFormatter.SplitStepLinks(display))
         {
-            if (room is { } key)
+            if (loopMonsters is { } monsters)
+                segments.Add(new QuestStepSegmentViewModel(
+                    segText, new RelayCommand(() => AppServices.Current.ShowKillLoopRooms(monsters)), QuestStepLinkKind.KillLoop,
+                    tip: "A quest run loops through the nearest of these rooms: click to see them on the map"));
+            else if (room is { } key)
             {
                 // The room by name, so the step reads as a place; the coordinate is in the tip.
                 string name = graph?.GetRoom(key)?.DisplayName ?? $"{key.Map}/{key.Room}";

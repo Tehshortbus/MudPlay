@@ -1109,7 +1109,36 @@ public sealed class MapControl : Control
             // freeze auto-follow for the first window.
             if (c.CurrentRoomKey is not null) c.SuppressAutoFollow();
             c.CenterOnRoom(origin);
+            // Re-rooted to show several flashed rooms: the view goes to the one it shows
+            // the most of them from.
+            if (c.WhereTargetRooms is { Count: > 1 } flashed && flashed.Contains(origin)) c.CenterOnMostOf(flashed);
         });
+        // Rooms added to the flash on the layout already drawn are shown the same way; a
+        // flash running out (the set shrinking) moves nothing.
+        WhereTargetRoomsProperty.Changed.AddClassHandler<MapControl>((c, e) =>
+        {
+            if (e.NewValue is IReadOnlySet<RoomKey> { Count: > 1 } flashed
+                && (e.OldValue is not IReadOnlySet<RoomKey> before || !flashed.IsSubsetOf(before)))
+                c.CenterOnMostOf(flashed);
+        });
+    }
+
+    // Centres on the room of rooms with the most of the others inside the view around it
+    // (user, 2026-12-03: "the room that displays the most highlighted rooms"). Only rooms
+    // the drawn layout holds count; with none of them in it, the view stays put.
+    private void CenterOnMostOf(IReadOnlySet<RoomKey> rooms)
+    {
+        List<(RoomKey Key, (int X, int Y) At)> drawn = new();
+        foreach (RoomKey key in rooms)
+            if (TryGetCoord(key, out (int X, int Y) at)) drawn.Add((key, at));
+        if (drawn.Count == 0) return;
+        double cell = TileWorldSize * _zoom;
+        double halfWide = Bounds.Width / cell / 2, halfHigh = Bounds.Height / cell / 2;
+        int Shown((int X, int Y) centre) =>
+            drawn.Count(r => Math.Abs(r.At.X - centre.X) <= halfWide && Math.Abs(r.At.Y - centre.Y) <= halfHigh);
+        RoomKey best = drawn.MaxBy(r => Shown(r.At)).Key;
+        SuppressAutoFollow();
+        CenterOnRoom(best);
     }
 
     // Raised on right-click. The key is the hit room, or null when the click

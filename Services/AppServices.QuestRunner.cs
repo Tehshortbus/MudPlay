@@ -216,6 +216,20 @@ public sealed partial class AppServices
         ? 1 + PartyState.Members.Count(m => !m.IsSelf && !m.IsInvited)
         : 1;
 
+    // The rooms a quest run's kill loop for these monsters runs through (QuestKillLoop),
+    // shown on the map: the nearest to where the character stands, or the first of them
+    // while the room isn't known.
+    public void ShowKillLoopRooms(IReadOnlyList<int> monsters)
+    {
+        ArgumentNullException.ThrowIfNull(monsters);
+        List<RoomKey> rooms = monsters.SelectMany(QuestRunMonsterRooms).Distinct().ToList();
+        IReadOnlyList<RoomKey> loop = RoomTracker.State.CurrentRoom?.Key is { } here
+            ? QuestKillLoop.Nearest(rooms, QuestRunDistances(here, rooms), QuestKillLoop.Rooms)
+            : rooms.Take(QuestKillLoop.Rooms).ToList();
+        Log.Info(QuestRunner.LogCategory, $"Showing {loop.Count} kill-loop room(s) of {rooms.Count} on the map.");
+        ShowRoomsOnMap(loop);
+    }
+
     // The farm a quest run has under way, and the player's own Auto-Lair marks it set
     // aside, put back when it ends; null with no farm.
     private (QuestRunHunt Hunt, IReadOnlyDictionary<RoomKey, int?> Marks, string? MarkedOn)? _questFarm;
