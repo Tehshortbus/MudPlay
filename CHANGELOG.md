@@ -1,5 +1,9 @@
 # Version history
 
+## 3.219.1
+
+- Opening Quest Status no longer sends `quest`; the task ledger is read on login and after accept, turn in or abandon
+
 ## 3.219.0
 
 - Anomaly's game data is recognized by the textblock directives only its engine runs
