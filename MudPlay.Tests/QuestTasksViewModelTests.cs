@@ -48,6 +48,29 @@ public sealed class QuestTasksViewModelTests : IDisposable
         Assert.Equal("Champion of the Labyrinth", Assert.Single(_vm.Cards).Name);
     }
 
+    // The header under a task chip: the slots spent, the tasks by where they stand, and
+    // what the slots left pay. A Goblin Mage's level 8 is 35,105 exp, and Vermin
+    // Control paid 20% of it, 7,021 (user's turn-in screenshot, 2026-12-03).
+    [Fact]
+    public void TheHeaderTally_CountsTheSlotsAndWhatTheyStillPay()
+    {
+        using QuestTasksViewModel vm = new(_w.Tracker, () => _w.Level, schedule: _w.Timers.Arm, levelSpan: () => 35105);
+        Read(Ledger("Road Patrol", 4, ("monsters killed on the Darkwood Forest main road", 7, 25)));
+        _w.Tracker.Ledger()!.DoneToday.Add("Vermin Control");
+        vm.Rebuild();
+
+        vm.Kind = QuestTaskKind.Daily;
+        Assert.Equal((1, 5), (vm.SlotsUsed, vm.SlotsTotal));
+        Assert.Equal((2, 1, 0, 1), (vm.OpenCount, vm.UnderWayCount, vm.GivenUpCount, vm.DoneCount));
+        Assert.Equal(4 * 7021L, vm.ExpLeft);
+
+        vm.Kind = QuestTaskKind.Weekly;
+        Assert.Equal((0, 1), (vm.SlotsUsed, vm.SlotsTotal));
+        Assert.Equal(35105L, vm.ExpLeft);
+
+        Assert.Null(_vm.ExpLeft);
+    }
+
     // A task under way leads its list, with the server's counts on its card and goals.
     [Fact]
     public void TheTaskUnderWay_LeadsWithItsCounts()
@@ -99,7 +122,8 @@ public sealed class QuestTasksViewModelTests : IDisposable
         _vm.Cards.Single(c => c.Name == "Vermin Control").RunCommand!.Execute(null);
 
         Assert.True(_vm.RunActive);
-        Assert.StartsWith("Vermin Control: running", _vm.RunLine);
+        Assert.Equal(("Currently running:", "Vermin Control"), (_vm.RunLabel, _vm.RunName));
+        Assert.False(_vm.RunningNotPicked);
         Assert.All(_vm.Cards, c => Assert.False(c.CanRun));
     }
 }

@@ -87,6 +87,9 @@ public sealed class QuestTaskRunner
 
     public bool Running => _state == QuestTaskRunState.Running;
 
+    // The task the last run was for, null before any.
+    public QuestTask? Task => _task;
+
     // Starts the run, null when it started, else why it didn't.
     public string? Start(QuestTask task)
     {

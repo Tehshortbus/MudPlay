@@ -145,6 +145,10 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     public QuestRunPanelViewModel? RunPanel { get; }
     public bool HasRunPanel => RunPanel is not null;
 
+    // The strip shows only while there is something in it: a quest run or its preview, or
+    // a task run's state. Idle, the detail pane's Auto-run buttons are where a run begins.
+    public bool ShowsRunStrip => RunPanel is not null && (RunPanel.IsInUse || ShowsTaskRun);
+
     // True when quests exist but the current name filter matches none — drives a
     // "no matches" hint distinct from the "load a character" empty state.
     public bool HasNoQuestMatches => HasQuests && !IsTaskShelf && Quests.Count == 0;
@@ -185,14 +189,35 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         if (AppServices.CurrentOrNull?.QuestFlagSync is { } sync) sync.Synced += OnQuestFlagsSynced;
         if (AppServices.CurrentOrNull is { QuestRun: { } runner } services)
             RunPanel = new QuestRunPanelViewModel(runner, (title, body) => services.Confirm.ConfirmAsync(title, body, "Start"));
+        if (RunPanel is not null) RunPanel.PropertyChanged += OnRunPanelChanged;
         // Anomaly's daily and weekly tasks; opening the tab reads the ledger afresh.
         if (AppServices.CurrentOrNull?.QuestTasks is { } tasks)
         {
-            Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule, AppServices.CurrentOrNull?.QuestTaskRun);
+            Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule, AppServices.CurrentOrNull?.QuestTaskRun,
+                LevelExpSpan);
             Tasks.PropertyChanged += OnTasksChanged;
             tasks.Refresh("Quest Status opened");
         }
     }
+
+    // The exp of the character's current level, as `exp` states it, else from the exp
+    // table for its class and race; 0 while neither is known. A task pays a share of it.
+    private long LevelExpSpan()
+    {
+        if (_stats.LevelExpSpan > 0) return _stats.LevelExpSpan;
+        if (_stats.Level <= 0
+            || _gameData.FindRowByName("Classes", _stats.Class) is not { } classRow
+            || _gameData.FindRowByName("Races", _stats.Race) is not { } raceRow)
+            return 0;
+        int chart = Game.Calculators.ExperienceTableCalculator.CalcExpChart(ReadExpTable(classRow), ReadExpTable(raceRow));
+        Game.RealmType realm = _gameData.ActiveRealm;
+        return Game.Calculators.ExperienceTableCalculator.CalcExpNeeded(_stats.Level + 1, chart, realm)
+            - Game.Calculators.ExperienceTableCalculator.CalcExpNeeded(_stats.Level, chart, realm);
+    }
+
+    private static int ReadExpTable(GameRow row) =>
+        row.TryGetProperty("ExpTable", out GameValue v) && v.ValueKind == System.Text.Json.JsonValueKind.Number
+        && v.TryGetInt32(out int n) ? n : 0;
 
     // Anomaly's daily and weekly tasks; null with no app services.
     public QuestTasksViewModel? Tasks { get; }
@@ -495,11 +520,12 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         OnPropertyChanged(nameof(HasNoQuestMatches));
         OnPropertyChanged(nameof(ShowsQuestDetail));
         OnPropertyChanged(nameof(ShowsTaskDetail));
+        OnPropertyChanged(nameof(RunningQuestNotPicked));
     }
 
     // The quest the detail pane shows.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsQuestDetail))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowsQuestDetail), nameof(RunningQuestNotPicked))]
     private QuestCardViewModel? _selectedQuest;
 
     public bool HasSelection => SelectedQuest is not null;
@@ -512,8 +538,55 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // A task run takes the Automatic quest strip while it holds the character, or shows
     // how it ended until a quest run starts.
     public bool ShowsTaskRun => Tasks?.HasRun == true;
+
+    // The quest run's lines show unless a task run holds the character.
+    public bool ShowsQuestRun => RunPanel?.HasRun == true && !TaskRunHolds;
+
+    // The running quest isn't the card picked: the strip offers to pick it.
+    public bool RunningQuestNotPicked => RunPanel?.RunQuest is { } run
+        && (IsTaskShelf || SelectedQuest is not { } picked || (picked.Flag, picked.Step) != run);
+
+    // Picks the running quest's card, listing every shelf (and clearing the search) when
+    // the list as narrowed doesn't hold it.
+    [RelayCommand]
+    private void SelectRunningQuest()
+    {
+        if (RunPanel?.RunQuest is not { } run
+            || _allCards.FirstOrDefault(c => (c.Flag, c.Step) == run) is not { } card) return;
+        if (IsTaskShelf || !Quests.Contains(card))
+        {
+            QuestSearchText = string.Empty;
+            ShowShelf("All");
+        }
+        SelectedQuest = card;
+    }
+
+    // Picks the running task's card under its own chip.
+    [RelayCommand]
+    private void SelectRunningTask()
+    {
+        if (Tasks?.RunKind is not { } kind) return;
+        if (QuestSearchText.Length > 0) QuestSearchText = string.Empty;
+        ShowShelf(kind.ToString());
+        Tasks.SelectRunning();
+    }
     public bool TaskRunHolds => Tasks?.RunActive == true;
     public bool TaskRunPaused => Tasks?.RunPaused == true;
+
+    private void OnRunPanelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(QuestRunPanelViewModel.IsInUse):
+                OnPropertyChanged(nameof(ShowsRunStrip));
+                break;
+            case nameof(QuestRunPanelViewModel.HasRun):
+            case nameof(QuestRunPanelViewModel.RunName):
+                OnPropertyChanged(nameof(ShowsQuestRun));
+                OnPropertyChanged(nameof(RunningQuestNotPicked));
+                break;
+        }
+    }
 
     private void OnTasksChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -525,12 +598,24 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                 break;
             case nameof(QuestTasksViewModel.HasRun):
                 OnPropertyChanged(nameof(ShowsTaskRun));
+                OnPropertyChanged(nameof(ShowsRunStrip));
                 break;
             case nameof(QuestTasksViewModel.RunActive):
                 OnPropertyChanged(nameof(TaskRunHolds));
+                OnPropertyChanged(nameof(ShowsQuestRun));
                 break;
             case nameof(QuestTasksViewModel.RunPaused):
                 OnPropertyChanged(nameof(TaskRunPaused));
+                break;
+            case nameof(QuestTasksViewModel.OpenCount):
+            case nameof(QuestTasksViewModel.UnderWayCount):
+            case nameof(QuestTasksViewModel.GivenUpCount):
+            case nameof(QuestTasksViewModel.DoneCount):
+            case nameof(QuestTasksViewModel.SlotsUsed):
+            case nameof(QuestTasksViewModel.SlotsTotal):
+            case nameof(QuestTasksViewModel.ExpLeft):
+            case nameof(QuestTasksViewModel.Kind):
+                RefreshHeader();
                 break;
         }
     }
@@ -579,6 +664,63 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                      nameof(TotalCount), nameof(AvailableCount), nameof(NotYetCount), nameof(LockedOutCount),
                      nameof(DoneCount), nameof(DoneOfTotalText), nameof(DoneSweep), nameof(AvailableBar),
                      nameof(NotYetBar), nameof(LockedOutBar), nameof(DoneBar), nameof(ExpToEarnText),
+                 })
+            OnPropertyChanged(name);
+        RefreshHeader();
+    }
+
+    // ----- the header: the quests' numbers, or under a task chip the tasks' ------------
+
+    // The ring: quests done of all listed, or the day's (week's) task slots spent.
+    public string HeaderRingText => Tasks is { Kind: not null } t ? $"{t.SlotsUsed}/{t.SlotsTotal}" : DoneOfTotalText;
+    public double HeaderRingSweep => Tasks is { Kind: not null } t
+        ? (t.SlotsTotal == 0 ? 0 : 360.0 * t.SlotsUsed / t.SlotsTotal)
+        : DoneSweep;
+    public string HeaderRingTip => Tasks is { Kind: QuestTaskKind.Daily }
+        ? "Daily tasks finished or given up today, of the five a day."
+        : Tasks is { Kind: QuestTaskKind.Weekly }
+            ? "This week's weekly: finished or given up, of one a week."
+            : "Quests done, of all the quests listed for this character.";
+
+    // The bar's four parts: the shelves for quests; open, under way, given up and done
+    // for tasks.
+    public string HeaderLabel1 => IsTaskShelf ? "Open" : "Available";
+    public string HeaderLabel2 => IsTaskShelf ? "Under way" : "Not yet";
+    public string HeaderLabel3 => IsTaskShelf ? "Given up" : "Locked out";
+    public int HeaderCount1 => Tasks is { Kind: not null } t ? t.OpenCount : AvailableCount;
+    public int HeaderCount2 => Tasks is { Kind: not null } t ? t.UnderWayCount : NotYetCount;
+    public int HeaderCount3 => Tasks is { Kind: not null } t ? t.GivenUpCount : LockedOutCount;
+    public int HeaderCount4 => Tasks is { Kind: not null } t ? t.DoneCount : DoneCount;
+    private int HeaderTotal => HeaderCount1 + HeaderCount2 + HeaderCount3 + HeaderCount4;
+    private double HeaderBar(int count) => HeaderTotal == 0 ? 0 : BarWidth * count / HeaderTotal;
+    public double HeaderBar1 => HeaderBar(HeaderCount1);
+    public double HeaderBar2 => HeaderBar(HeaderCount2);
+    public double HeaderBar3 => HeaderBar(HeaderCount3);
+    public double HeaderBar4 => HeaderBar(HeaderCount4);
+
+    // The exp tile: what the Available shelf's quests pay, or what the task slots left pay.
+    public string HeaderExpCaption => Tasks?.Kind switch
+    {
+        QuestTaskKind.Daily => "DAILY EXP LEFT TODAY",
+        QuestTaskKind.Weekly => "WEEKLY EXP LEFT",
+        _ => "AVAILABLE QUEST EXP",
+    };
+    public string HeaderExpText => Tasks is { Kind: not null } t
+        ? t.ExpLeft is long exp ? (QuestTextFormatter.ExperienceShort(exp) is { Length: > 0 } e ? e : "none") : "not known"
+        : ExpToEarnText;
+    public string HeaderExpTip => IsTaskShelf
+        ? "Each task pays a share of the exp of your current level (a daily 20%, a weekly all of it), so this is that share times the slots left. Not known until the game has told the client your level's exp (exp)."
+        : "The experience the quests on the Available shelf pay between them.";
+
+    private void RefreshHeader()
+    {
+        foreach (string name in new[]
+                 {
+                     nameof(HeaderRingText), nameof(HeaderRingSweep), nameof(HeaderRingTip),
+                     nameof(HeaderLabel1), nameof(HeaderLabel2), nameof(HeaderLabel3),
+                     nameof(HeaderCount1), nameof(HeaderCount2), nameof(HeaderCount3), nameof(HeaderCount4),
+                     nameof(HeaderBar1), nameof(HeaderBar2), nameof(HeaderBar3), nameof(HeaderBar4),
+                     nameof(HeaderExpCaption), nameof(HeaderExpText), nameof(HeaderExpTip),
                  })
             OnPropertyChanged(name);
     }
@@ -1109,6 +1251,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         // Left open past the Workshop, the next one's cards wouldn't know the window and
         // would open a second.
         _openFlagSteps?.CloseCommand.Execute(null);
+        if (RunPanel is not null) RunPanel.PropertyChanged -= OnRunPanelChanged;
         RunPanel?.Dispose();
         if (Tasks is not null)
         {

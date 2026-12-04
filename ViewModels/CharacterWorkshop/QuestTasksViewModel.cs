@@ -24,14 +24,16 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     private readonly Func<RoomKey, Task>? _walk;
     private readonly Func<TimeSpan, Action, IDisposable> _schedule;
     private readonly QuestTaskRunner? _runner;
+    private readonly Func<long> _levelSpan;
     private readonly List<QuestTaskCardViewModel> _all = new();
     private IDisposable? _tick;
     private bool _disposed;
     private string _search = string.Empty;
 
     public QuestTasksViewModel(QuestTaskTracker tracker, Func<int> level, Func<RoomKey, Task>? walk = null,
-        Func<TimeSpan, Action, IDisposable>? schedule = null, QuestTaskRunner? runner = null)
+        Func<TimeSpan, Action, IDisposable>? schedule = null, QuestTaskRunner? runner = null, Func<long>? levelSpan = null)
     {
+        _levelSpan = levelSpan ?? (static () => 0);
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _level = level ?? throw new ArgumentNullException(nameof(level));
         _walk = walk;
@@ -69,7 +71,12 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
 
     public bool HasNoMatches => Kind is not null && Cards.Count == 0;
 
-    partial void OnKindChanged(QuestTaskKind? value) => Filter();
+    partial void OnKindChanged(QuestTaskKind? value)
+    {
+        Filter();
+        Tally(_tracker.Ledger());
+        OnPropertyChanged(nameof(RunningNotPicked));
+    }
 
     partial void OnShowAllGiversChanged(bool value) => Rebuild();
 
@@ -77,6 +84,7 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     {
         if (oldValue is not null) oldValue.IsSelected = false;
         if (newValue is not null) newValue.IsSelected = true;
+        OnPropertyChanged(nameof(RunningNotPicked));
     }
 
     // The tab's search box, which narrows the tasks by name as it does the quests.
@@ -95,11 +103,70 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Read() => _tracker.Refresh("Quest Status asked");
 
+    // ----- The header, under a task chip ------------------------------------------------
+
+    // The picked kind's tasks by where they stand, as the header's bar counts them.
+    [ObservableProperty] private int _openCount;
+    [ObservableProperty] private int _underWayCount;
+    [ObservableProperty] private int _givenUpCount;
+    [ObservableProperty] private int _doneCount;
+
+    // The ring: the day's (or week's) slots spent, of how many there are.
+    [ObservableProperty] private int _slotsUsed;
+    [ObservableProperty] private int _slotsTotal;
+
+    // The experience the slots left pay: each task pays a share of the exp of the
+    // character's current level (GAME_MECHANICS "Anomaly daily and weekly tasks"), the
+    // dailies once a slot. Null while the level's exp isn't known.
+    [ObservableProperty] private long? _expLeft;
+
+    private void Tally(QuestTaskLedger? ledger)
+    {
+        List<QuestTaskCardViewModel> kind = Kind is { } k ? _all.Where(c => c.Task.Kind == k).ToList() : new();
+        OpenCount = kind.Count(c => c.IsOpen);
+        UnderWayCount = kind.Count(c => c.IsUnderWay);
+        GivenUpCount = kind.Count(c => c.IsGivenUp && !c.IsUnderWay);
+        DoneCount = kind.Count(c => c.IsDone && !c.IsUnderWay && !c.IsGivenUp);
+        bool daily = Kind == QuestTaskKind.Daily;
+        int left = daily
+            ? ledger?.DailiesLeft ?? QuestTaskTracker.DailiesPerDay
+            : (ledger?.WeeklyDone ?? ledger?.WeeklyAbandoned) is null ? 1 : 0;
+        SlotsTotal = daily ? QuestTaskTracker.DailiesPerDay : 1;
+        SlotsUsed = SlotsTotal - Math.Min(left, SlotsTotal);
+        long span = _levelSpan();
+        int percent = kind.Where(c => c.IsYourBand).Select(c => c.ExpPercent).DefaultIfEmpty(0).Max();
+        ExpLeft = span <= 0 || Kind is null ? null : span * percent / 100 * left;
+    }
+
     // ----- The run ------------------------------------------------------------------
 
-    // The task run's state line, why it holds or ended, and why a start was refused.
-    [ObservableProperty] private string _runLine = string.Empty;
+    // The task run as the strip shows it: "Currently running: <task>" (or how it stands),
+    // "Current action: <what it is doing>", and why it holds, ended or didn't start.
+    [ObservableProperty] private string _runLabel = string.Empty;
+    [ObservableProperty] private string _runName = string.Empty;
+    [ObservableProperty] private string _runAction = string.Empty;
     [ObservableProperty] private string _runReason = string.Empty;
+
+    // The task the run is for, so the tab can pick its card.
+    public QuestTaskKind? RunKind { get; private set; }
+
+    public bool HasRunAction => RunAction.Length > 0;
+
+    partial void OnRunActionChanged(string value) => OnPropertyChanged(nameof(HasRunAction));
+
+    // Picks the running task's card, under its own chip; false when no listed card is it.
+    public bool SelectRunning()
+    {
+        if (RunKind is not { } kind || RunName.Length == 0) return false;
+        Kind = kind;
+        if (Cards.FirstOrDefault(c => c.Name.Equals(RunName, StringComparison.OrdinalIgnoreCase)) is not { } card) return false;
+        Selected = card;
+        return true;
+    }
+
+    // The running task isn't the card picked (or the list shows quests).
+    public bool RunningNotPicked => HasRun && RunName.Length > 0
+        && (Kind is null || !string.Equals(Selected?.Name, RunName, StringComparison.OrdinalIgnoreCase));
     [ObservableProperty] private bool _hasRun;
     [ObservableProperty] private bool _runPaused;
     [ObservableProperty] private bool _runActive;
@@ -118,12 +185,12 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     private void StopRun() => _runner?.Stop();
 
     // Why the last Auto-run pressed didn't start, shown until the run's state moves.
-    private (string Task, string Why)? _refusal;
+    private (QuestTask Task, string Why)? _refusal;
 
     private void StartRun(QuestTask task)
     {
         if (_runner?.Start(task) is not { } refused) return;
-        _refusal = (task.Name, refused);
+        _refusal = (task, refused);
         ShowRun();
     }
 
@@ -147,24 +214,29 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         if (_refusal is { } refusal)
         {
             HasRun = true;
-            RunLine = $"{refusal.Task}: not started";
+            RunLabel = "Not started:";
+            RunName = refusal.Task.Name;
+            RunKind = refusal.Task.Kind;
+            RunAction = string.Empty;
             RunReason = refusal.Why;
+            OnPropertyChanged(nameof(RunningNotPicked));
             return;
         }
         if (status.State == QuestTaskRunState.Idle) return;
         HasRun = true;
-        string state = status.State switch
+        RunLabel = status.State switch
         {
-            QuestTaskRunState.Running => "running",
-            QuestTaskRunState.Paused => "paused",
-            QuestTaskRunState.Done => "turned in",
-            QuestTaskRunState.Stopped => "stopped",
-            _ => "couldn't run",
+            QuestTaskRunState.Running => "Currently running:",
+            QuestTaskRunState.Paused => "Paused:",
+            QuestTaskRunState.Done => "Turned in:",
+            QuestTaskRunState.Stopped => "Stopped:",
+            _ => "Couldn't run:",
         };
-        RunLine = status.Doing.Length > 0 && status.State != QuestTaskRunState.Done
-            ? $"{status.Task}: {state} · {status.Doing}"
-            : $"{status.Task}: {state}";
+        RunName = status.Task;
+        RunKind = _runner.Task?.Kind ?? RunKind;
+        RunAction = status.State is QuestTaskRunState.Running or QuestTaskRunState.Paused ? status.Doing : string.Empty;
         RunReason = status.Reason ?? string.Empty;
+        OnPropertyChanged(nameof(RunningNotPicked));
     }
 
     // ----- Building ------------------------------------------------------------------
@@ -204,6 +276,7 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         WeeklyCount = _all.Count(c => c.Task.Kind == QuestTaskKind.Weekly);
         ShowLedger(ledger);
         Filter();
+        Tally(ledger);
         ShowRun();
     }
 

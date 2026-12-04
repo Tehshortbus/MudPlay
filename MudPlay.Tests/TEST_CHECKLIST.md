@@ -3495,7 +3495,7 @@ How to keep it current:
 
 ### QuestTasksViewModelTests.cs
 - Covers: ViewModels/CharacterWorkshop/QuestTasksViewModel and QuestTaskCardViewModel on QuestTaskWorld (the tracker reading `quest` replies, the task runner)
-- Checks: the list shows no task until a chip is picked, and the Daily / Weekly chips list their kind with their counts; the task under way leads, with the server's counts on its card, progress text, next goal and goal rows, and the dailies left in the header text; the tab's search narrows the tasks; another level band's tasks show only with All givers, marked Other level; Auto-run on a card starts the run, its line reads running, and no card offers another run meanwhile.
+- Checks: the list shows no task until a chip is picked, and the Daily / Weekly chips list their kind with their counts; the task under way leads, with the server's counts on its card, progress text, next goal and goal rows, and the dailies left in the header text; the tab's search narrows the tasks; another level band's tasks show only with All givers, marked Other level; Auto-run on a card starts the run, the strip reads Currently running and the task (already picked, so no Select this task), and no card offers another run meanwhile; under a task chip the header counts the slots spent, the tasks open / under way / given up / done, and what the slots left pay (a daily 20% of the level's exp, the weekly all of it; the user's 7,021 turn-in at a 35,105 level).
 - Why: the tasks were a separate collapsible panel in the middle of Quest Status; they're listed with the quests' own chips, cards and detail pane (user, 2026-12-04).
 
 ### QuestTaskWorld.cs

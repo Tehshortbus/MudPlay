@@ -1,10 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.218.1**
+> **Version 3.218.3**
 >
 > - Daily and weekly tasks list under Daily and Weekly chips in Quest Status, with cards and a detail pane like quests
-> - The task run shows in the Automatic quest strip; the header tile shows dailies left and the resets
+> - A task run shows in the run strip; the header tile shows dailies left and the resets
+> - The run strip shows only while in use: Currently running, Current action, and Select this quest when another is picked
+> - Under a task chip the header counts the day's or week's slots, the tasks by status, and the exp the slots left pay
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

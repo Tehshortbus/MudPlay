@@ -87,6 +87,14 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
 
     public bool HasReward => Reward.Length > 0;
 
+    // The share of a level's exp the task pays ("20% of a level in experience"), 0 when
+    // its reward names none.
+    public int ExpPercent => ExpShare().Match(Reward) is { Success: true } m
+        ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(\d{1,3})% of a level in experience")]
+    private static partial System.Text.RegularExpressions.Regex ExpShare();
+
     public string Status { get; }
 
     public bool IsUnderWay { get; }

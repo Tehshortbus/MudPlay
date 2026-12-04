@@ -10,13 +10,6 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // Stop. Nothing here begins a run but Start, pressed on a preview the player asked for.
 public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposable
 {
-    private const string OffText =
-        "Off. Press a quest's Auto-run… to see what a run of it would do; nothing starts until you press Start.";
-    private const string ResumeHint =
-        "Resume reads the quest's flag from the server again and carries on from there. A step the run can't do is yours: do it, then Resume.";
-    private const string RevalidateHint =
-        "Reconnect, then press Revalidate: the run checks the character, the room, the inventory and the flag again before Resume comes back.";
-
     private readonly QuestRunner _runner;
     // Asks the player a yes/no question (title, body): the client's confirm dialog.
     private readonly Func<string, string, Task<bool>> _confirm;
@@ -28,40 +21,41 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     // Whether the last status shown was of a run under way.
     private bool _runActive;
 
-    // The run's state in a line: off, starting, running and its phase, paused, or how it ended.
-    [ObservableProperty] private string _headline = OffText;
-
+    // The run in two lines: "Currently running: <quest>" (or how it stands: paused, how it
+    // ended) and "Current action: <what it is doing>", with why it holds or ended below.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasObjective))]
-    private string _objective = string.Empty;
+    [NotifyPropertyChangedFor(nameof(IsInUse))]
+    private bool _hasRun;
+
+    [ObservableProperty] private string _runLabel = string.Empty;
+    [ObservableProperty] private string _runName = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAction))]
     private string _action = string.Empty;
 
-    // The last value the server confirmed and where it came from.
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProgress))]
-    private string _progress = string.Empty;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasReason))]
     private string _reason = string.Empty;
 
-    // What the player can do about a pause; empty in every other state.
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasHint))]
-    private string _hint = string.Empty;
-
-    public bool HasObjective => Objective.Length > 0;
     public bool HasAction => Action.Length > 0;
-    public bool HasProgress => Progress.Length > 0;
     public bool HasReason => Reason.Length > 0;
-    public bool HasHint => Hint.Length > 0;
+
+    // The quest the run is for, (flag, step), so the tab can pick its card.
+    public (int Flag, int Step)? RunQuest { get; private set; }
+
+    // A run is under way or has ended with something to say, or a preview is being made
+    // or shown: Quest Status shows the strip only then.
+    public bool IsInUse => HasRun || HasPreview || IsPreviewing;
 
     // The picked quest's preview.
-    [ObservableProperty] private bool _hasPreview;
-    [ObservableProperty] private bool _isPreviewing;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInUse))]
+    private bool _hasPreview;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInUse))]
+    private bool _isPreviewing;
     [ObservableProperty] private string _previewTitle = string.Empty;
 
     // Why the picked quest can't be started, empty when it can.
@@ -195,22 +189,25 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
 
     private void Show(QuestRunStatus status)
     {
-        Headline = status.State switch
+        HasRun = status.State != QuestRunState.Idle;
+        RunLabel = status.State switch
         {
-            QuestRunState.Idle => OffText,
-            QuestRunState.Starting => $"Starting: {status.QuestName}",
-            QuestRunState.Running => $"Running: {status.QuestName} — {PhaseText(status.Phase)}",
-            QuestRunState.Paused => $"Paused: {status.QuestName}",
-            QuestRunState.Completed => $"Completed: {status.QuestName}",
-            QuestRunState.Stopped => $"Stopped: {status.QuestName}",
-            _ => $"Failed: {status.QuestName}",
+            QuestRunState.Starting or QuestRunState.Running => "Currently running:",
+            QuestRunState.Paused => "Paused:",
+            QuestRunState.Completed => "Completed:",
+            QuestRunState.Stopped => "Stopped:",
+            _ => "Failed:",
         };
-        Objective = status.Objective;
-        Action = status.Action;
-        Progress = status.Progress.Length == 0 ? string.Empty : $"{status.Progress} ({status.ProgressSource})";
+        RunName = status.QuestName;
+        RunQuest = HasRun ? (status.Flag, status.Step) : null;
+        Action = status.State switch
+        {
+            QuestRunState.Starting => "reading the quest's flag",
+            QuestRunState.Running => status.Action.Length > 0 ? status.Action : PhaseText(status.Phase),
+            QuestRunState.Paused => status.Action,
+            _ => string.Empty,
+        };
         Reason = status.Reason ?? string.Empty;
-        Hint = status.State != QuestRunState.Paused ? string.Empty
-            : _runner.NeedsRevalidation ? RevalidateHint : ResumeHint;
         // The preview was laid out from the reading before Start; once a run begins its
         // steps are the run's own to show, and a list still naming a step already done
         // would mislead. Auto-run… lays out a fresh one, during a run too.
