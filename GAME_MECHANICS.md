@@ -7277,6 +7277,8 @@ Among protectable hazards, a further split governs whether the navigator may off
     per-player grant needed). Item gives, by contrast, go out as a bare `@party give …`.
   - The one thing the client can't verify is whether each follower actually carries a potion — a member
     without one is left behind (we don't track follower inventory).
+- **Where the potion comes from** *([OBSERVED] 2026-12-04, `data-Anomaly-v1.0.4-checked`; Realm: Anomaly)*: the gnome alchemist (#401, `6/645`) hands one over on `ask gnome alchemist potion` (block `973` → `1419` → `1420`: `checkability 133 3:message 1832:price 10000 1833:giveitem 992`), only to a character whose Phoenix Feather flag is at 3 or more, for 10000 copper each (the guide's "1 plat per"). No step of the quest takes or checks the potion: it is only for the teleport. His shop (#95) doesn't sell it.
+  - **Client use:** `QuestStepGraph.WayGives` keeps such a line (a quest's own hand-over no step of it consumes), and `QuestRunPlanner` lists it among the quest's own sources with its price (`QuestItemSource.Price`). A quest run whose walk is shut by the potion asks the alchemist for one per party member before it walks (`QuestRunner.TravelTo` / `GetGateItem`; user, 2026-12-04).
 
 ### Teleport vs walking route choice
 *Status: CONFIRMED 2026-07-23 (user)*
@@ -7401,6 +7403,7 @@ Among protectable hazards, a further split governs whether the navigator may off
   *Item-use teleports*), plus the titanium fork / magical quartz rod that gate the ruin's barrier exits,
   are quest-locked, so a route missing one fails with a named "go obtain the &lt;item&gt;" message
   rather than trying to fetch it.
+  - **Client use (a quest run, user 2026-12-04):** the rule is a walk's. A quest run gets the items its own walk's only route wants as the quest's work, and the player's Start is the consent: Phoenix Feather's walk to the necromancer (`9/1431`) wants the potion, the fork and the rod. `QuestRunner.TravelTo` asks `QuestRunPorts.GateItems` (`AppServices.QuestRunGateItems`: the route's item gates, none when it also crosses an uncountered hazard) and gets each one a copy for each party member: the quest's own line first (the alchemist's potion), a farm for one only monsters drop, and a hand-over, shop or summon the walk's path-item engines reach (the gnome inventor's free `ask gnome inventor forks` for the fork). They ride on the walk's fetch order, and the walk is planned through their gates (`AppServices.QuestRunWalk`, `throughGates`). An item only a step of the quest made (the rod, from `ask morukai return`) is never got again: one carried will do, and with none the run pauses naming the step. One that can't be had at all pauses the run before it gets any of the others.
 - **[CONFIRMED 2026-09-13] A route's item gates come in two kinds the route picker must not conflate:**
   - **Required gate** — the destination is *unreachable* without crossing it (no route avoids it).
     Example on the way to the dark elf city interior (8/1699): the **bloodstone orb** (item 807) — every
@@ -9977,6 +9980,15 @@ How MajorMUD quests are structured in the game data (kill steps, NPC dialogue st
   - A keyword matches when it appears anywhere in the typed topic, compared in upper case (@0x4209b8, @0x420ab7).
 - **Client use:**
   - `QuestStepGraph.ResolveAsk` performs the Called-From walk and keyword resolution, starting from the step's own block (`QuestStep.StraightAskFrom` marks a straight ask, for `QuestTickMigration`).
+
+### A step held back by an unseen spell — Morukai's (Phoenix Feather)
+*Status: CONFIRMED 2026-12-04 (user) · data [OBSERVED] 2026-12-04, `data-Anomaly-v1.0.4-checked` TBInfo · Realm: Anomaly*
+
+- **Morukai's components hand-in puts a spell on the character that it can't see, and while it lasts the next step can't be done** *([CONFIRMED] 2026-12-04, user)*. Phoenix Feather (flag `133`): `ask morukai components` (block `12097`, `…:takeitem 966:takeitem 972:takeitem 994:takeitem 995:giveability 133 6:text 1449`) and then `ask morukai return` (block `22250`, `checkability 133 6:testability 133 6:giveitem 996:giveability 133 7:text 1453`), which hands over the magical quartz rod. The spell lasts 10 minutes; dying ends it sooner (*Death & corpse recovery → Death wipes all effects*), and the arena is the cheap place to die, with no corpse to recover and no life spent (*Death & corpse recovery → Death threshold & consequences*). The shipped guide writes it as `-----wait 10 minutes or go die in arena (11/42)-----` between the two lines.
+- **Nothing in the data shows it** *([OBSERVED] 2026-12-04)*: neither block casts a spell, and the return line checks nothing but the flag. Only the guide says how long to wait.
+- **Client use** (user, 2026-12-04):
+  - `QuestChecklistProofs.Waits` reads a guide line that says `wait N minutes` (or hours, seconds) and names no command as a wait ahead of the step the next guide line names; `AppServices.QuestRunGuideWaits` hands a quest run its guide's waits (`QuestRunPlan.Waits`).
+  - `QuestRunner.WaitLeft` / `HoldFor`: a run that saw the flag reach the value before the step waits out the rest of it from then; one that found the flag already there tries the step, and after a try that didn't move the flag waits the whole of it before the next. The preview lists the wait. The run never dies to end the spell.
 
 ### Quest responses on Stock
 *Status: [OBSERVED] 2026-12-03 (Stock 1.11p game data, the engine's text file `wcctext2` and its message table `wccmsg2`) · Client policy (user, 2026-12-03) · Realm: Stock*

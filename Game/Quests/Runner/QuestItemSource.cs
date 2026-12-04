@@ -23,6 +23,9 @@ public sealed record QuestItemSource(
     public RoomKey? LandsIn { get; init; }
     // The NPC asked for a hand-over: it has to stand in the room to be asked.
     public int? Npc { get; init; }
+    // What the hand-over charges, in copper: its line's `price` steps, which add up
+    // (GAME_MECHANICS "Repeated `price` directives add up"). 0 for a free one.
+    public long Price { get; init; }
 
     // What the hand-over takes, each with how many; empty for a free one.
     public IEnumerable<(int Item, int Count)> Takes =>

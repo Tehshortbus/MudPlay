@@ -1,4 +1,5 @@
 using System.Globalization;
+using MudPlay.Game.Calculators;
 using MudPlay.Game.Map;
 
 namespace MudPlay.Game.Quests.Runner;
@@ -94,9 +95,21 @@ public sealed class QuestRunner
 
     // The farm under way (Farm): the item, the copies wanted and the engine farming it.
     private QuestRunHunt? _hunting;
-    // Gate items the run farmed for its walks, with the copies: they ride on each later
-    // walk's fetch order, which has the party counted and the spares handed out.
-    private readonly Dictionary<int, int> _farmedGates = new();
+    // The room whose only way in is shut by items the run is getting before it walks
+    // there, and those items with the copies wanted (TravelTo): they ride on the walk's
+    // fetch order, which has the party counted and the spares handed out. Kept until the
+    // walk arrives, so a copy for each member is got even once the way opens for the
+    // character with one in hand.
+    private (RoomKey To, Dictionary<int, int> Items)? _gates;
+    // Gate items asked for since the last walk set off: one asked for again before any
+    // walk is a way that needs itself (the giver of the item behind the item's own gate).
+    private readonly HashSet<int> _gateChain = new();
+    // When the run's own reading first showed the flag at its value now: a guide's wait
+    // ahead of the next step counts from then (QuestRunPlan.Waits). Null when the run
+    // found the flag already there.
+    private DateTimeOffset? _reachedAt;
+    // The steps whose guide wait the run has waited out in full, by the value they set.
+    private readonly HashSet<int> _waited = new();
     private QuestItemSource? _gathering;
     private int _gatherBaseline;
     private bool _gatherSent;
@@ -399,7 +412,7 @@ public sealed class QuestRunner
     {
         if (!Active || _plan is null) return 0;
         if (_hunting is { } hunt && hunt.Item == itemId) return hunt.Count;
-        if (_farmedGates.TryGetValue(itemId, out int gateCopies)) return gateCopies;
+        if (_gates is { } gates && gates.Items.TryGetValue(itemId, out int gateCopies)) return gateCopies;
         int stage = _stage ?? 0;
         int takes = 0;
         bool checks = false;
@@ -435,12 +448,21 @@ public sealed class QuestRunner
         string hunting = _hunting is { } h
             ? $"; farming {HuntWhat(h)} {HuntPlace(h)}"
             : string.Empty;
+        string gates = _gates is { } gw
+            ? $"; the way to {gw.To} wants " + string.Join(", ", gw.Items.Select(kv =>
+                string.Create(CultureInfo.InvariantCulture, $"{ItemName(kv.Key)} {_p.CarriedCount(kv.Key)}/{kv.Value}")))
+            : string.Empty;
+        string waits = _plan is { Waits.Count: > 0 } wp
+            ? "; guide waits: " + string.Join(", ", wp.Waits.Select(w =>
+                string.Create(CultureInfo.InvariantCulture, $"before {w.Key} {w.Value.TotalMinutes:0.#} min")))
+              + (_reachedAt is { } at ? $" (flag at its value since {at:HH:mm:ss})" : string.Empty)
+            : string.Empty;
         string reason = _reason is null ? string.Empty : $"; reason: {_reason}";
         string reval = _needsRevalidation ? "; needs revalidation" : string.Empty;
         string ways = _choices.Count == 0 ? string.Empty
             : "; ways picked: " + string.Join(", ", _choices.Select(c => string.Create(CultureInfo.InvariantCulture, $"to {c.Key} by {c.Value}")));
         return $"{_state}/{_phase} — {_plan?.QuestName} (flag {_plan?.Flag}, step {_plan?.Step}, complete at {_plan?.CompleteValue}); "
-            + reading + step + walk + gather + hunting + ways + reval + reason;
+            + reading + step + walk + gather + hunting + gates + waits + ways + reval + reason;
     }
 
     // ----- Lifecycle inputs (UI thread) -----------------------------------------------
@@ -645,7 +667,7 @@ public sealed class QuestRunner
         if (_p.Ineligible(target.Quest) is { } why)
             return (target, null, $"this character can't take it: {why}");
         QuestRunPlan plan = QuestRunPlanner.Build(_p.GameData, target.Quest, target.Name, target.CompleteValue, _p.MonsterRooms,
-            target.ClassId, target.RaceId, _p.EvilPoints());
+            target.ClassId, target.RaceId, _p.EvilPoints()) with { Waits = _p.GuideWaits(target.Quest) };
         return plan.Unsupported is { } unsupported ? (target, plan, unsupported) : (target, plan, null);
     }
 
@@ -734,7 +756,44 @@ public sealed class QuestRunner
         }
 
         _state = QuestRunState.Running;
+        if (plan.Waits.TryGetValue(step.SetsValue, out TimeSpan wait) && WaitLeft(step, wait, tries) is { } left)
+        {
+            HoldFor(step, wait, left);
+            return;
+        }
         Begin(step);
+    }
+
+    // How much of the guide's wait ahead of a step is still to run, or null when none:
+    // counted from the run's own reading of the flag at the value before it. A flag the
+    // run found already there has an unknown start: the step is tried, and a try that
+    // didn't move the flag waits the whole of it before the next (Morukai's unseen spell,
+    // user, 2026-12-04).
+    private TimeSpan? WaitLeft(QuestRunStep step, TimeSpan wait, int tries)
+    {
+        if (_waited.Contains(step.SetsValue)) return null;
+        if (_reachedAt is { } since)
+        {
+            TimeSpan left = since + wait - _p.Now();
+            return left > TimeSpan.Zero ? left : null;
+        }
+        return tries > 0 ? wait : null;
+    }
+
+    // A wait cut short by a pause is waited again from the start on Resume.
+    private void HoldFor(QuestRunStep step, TimeSpan wait, TimeSpan left)
+    {
+        _phase = QuestRunPhase.Waiting;
+        _action = string.Create(CultureInfo.InvariantCulture,
+            $"waiting {Math.Ceiling(left.TotalMinutes):0} min before {Doing(step)}: the guide says to wait {wait.TotalMinutes:0.#} min after the step before it");
+        _p.Log?.Info(LogCategory, $"The quest's guide says to wait {wait.TotalMinutes:0.#} min before \"{Doing(step)}\": "
+            + string.Create(CultureInfo.InvariantCulture, $"holding the run {left.TotalMinutes:0.#} min, then reading the flag again."));
+        Publish();
+        Arm(left, () =>
+        {
+            _waited.Add(step.SetsValue);
+            ReadThenAdvance();
+        });
     }
 
     // The way a step with several is done. One that hands over different things is the
@@ -1273,9 +1332,10 @@ public sealed class QuestRunner
 
     // Walks to the nearest of rooms and runs onArrive there. fetch: items the walk gets on
     // its way (item → copies), through the client's path-item engines, as any walk of the
-    // client's does; the walk's own gates (a door's key, a hazard's counter) it sees to by
-    // itself, and the teleports it may use are Settings → Teleports'. purpose names, from
-    // the room walked to, what the walk is for in a pause.
+    // client's does. The items the only way there wants the run gets first (GetGateItem);
+    // a hazard's counter the walk sees to by itself, and the teleports it may use are
+    // Settings → Teleports'. purpose names, from the room walked to, what the walk is for
+    // in a pause.
     private void TravelTo(IReadOnlyList<RoomKey> rooms, Action onArrive, Func<RoomKey, string> purpose,
         IReadOnlyDictionary<int, int>? fetch = null)
     {
@@ -1286,6 +1346,7 @@ public sealed class QuestRunner
         }
         if (rooms.Contains(here))
         {
+            _gateChain.Clear();
             onArrive();
             return;
         }
@@ -1303,28 +1364,40 @@ public sealed class QuestRunner
         (RoomKey Room, int Steps)? reachable = Nearest(here, rooms);
         RoomKey to = reachable?.Room ?? rooms[0];
 
-        // A gate on the way that wants an item nothing certain supplies, and that isn't
-        // carried (the Elder Grove arch's darkwood ring, a door's key only monsters drop),
-        // is farmed first, a copy for each member of the party (user, 2026-12-03); the step
-        // starts again once they are carried, and the walk's own fetch order hands the
-        // spares out.
-        // Only when no room is reached as things stand: a way there means no gate to open,
-        // and the gate search is a heavy one.
-        int copies = Math.Max(1, _p.PartyCopies());
-        foreach (int gate in reachable is null ? _p.GateItemsToFarm(here, to) : Array.Empty<int>())
+        // The only way there may be shut by items the character doesn't carry: the door's
+        // key, an exit's item, the potion an item-use teleport is used with (the
+        // necromancer's caves want the potion of levitation, the titanium fork and the
+        // magical quartz rod). The run gets each before it walks, a copy for each member
+        // of the party (user, 2026-12-03 and 2026-12-04), and the walk's fetch order hands
+        // the spares out. Only when no room is reached as things stand: a way there means
+        // no gate to open, and the gate search is a heavy one.
+        if (reachable is null && _p.GateItems(here, to) is { Count: > 0 } shut
+            && (_gates is not { } known || known.To != to || shut.Any(g => !known.Items.ContainsKey(g))))
         {
-            if (HuntFor(gate, copies) is not { } hunt) continue;
-            _farmedGates[gate] = copies;
-            _p.Log?.Info(LogCategory, $"The way to {to} wants {ItemName(gate)}, which only monsters drop: farming it first.");
-            Farm(hunt);
-            return;
+            int copies = Math.Max(1, _p.PartyCopies());
+            _gates = (to, shut.Distinct().ToDictionary(g => g, _ => copies));
+            _p.Log?.Info(LogCategory, $"The only way to {to} wants {string.Join(", ", shut.Select(ItemName))}: getting "
+                + string.Create(CultureInfo.InvariantCulture, $"{copies} of each the character doesn't carry before walking."));
         }
-
-        if (_farmedGates.Count > 0)
+        bool throughGates = false;
+        if (_gates is { } gates && gates.To == to)
         {
-            Dictionary<int, int> withGates = new(_farmedGates);
-            foreach ((int item, int count) in fetch ?? NoFetch) withGates[item] = count;
+            // One that can't be had at all pauses the run before it gets any of the others
+            // (the alchemist charges for each potion).
+            foreach ((int gate, int copies) in gates.Items)
+                if (_p.CarriedCount(gate) == 0 && !Gettable(gate, copies, out string? noKill))
+                {
+                    Pause(WhyNoGateItem(_plan, _stage ?? 0, gate, to, noKill));
+                    return;
+                }
+            Dictionary<int, int> withGates = new(fetch ?? NoFetch);
+            foreach ((int gate, int copies) in gates.Items)
+            {
+                if (GetGateItem(gate, copies, to) is not int carry) return;
+                withGates[gate] = Math.Max(carry, withGates.GetValueOrDefault(gate));
+            }
             fetch = withGates;
+            throughGates = true;
         }
 
         if (_phase != QuestRunPhase.Gathering) _phase = QuestRunPhase.Traveling;
@@ -1337,7 +1410,7 @@ public sealed class QuestRunner
         _onArrive = onArrive;
         string? refused;
         _drivingWalker = true;
-        try { refused = _p.WalkTo(to, fetch ?? NoFetch); }
+        try { refused = _p.WalkTo(to, fetch ?? NoFetch, throughGates); }
         finally { _drivingWalker = false; }
         if (refused is not null)
         {
@@ -1348,6 +1421,7 @@ public sealed class QuestRunner
                     ? " (nothing a walk can take leads there: go in yourself, then Resume)" : string.Empty));
             return;
         }
+        _gateChain.Clear();
         // The walk can end inside WalkTo (already there, an instant jump): what came
         // after it has run.
         if (_walkTarget != to) return;
@@ -1366,6 +1440,61 @@ public sealed class QuestRunner
     }
 
     private static readonly IReadOnlyDictionary<int, int> NoFetch = new Dictionary<int, int>();
+
+    // A gate item the way to `to` wants, copies in all. The copies the walk's fetch order
+    // carries for it once there is nothing left to get first; null when the run is getting
+    // it (the quest's own hand-over, a farm) or has paused. Got the way a step's item is
+    // (GetOrFetch): the quest's own line first (the alchemist's potion), a farm for one
+    // only monsters drop, and a hand-over, shop or summon the walk's path-item engines
+    // reach (the gnome inventor's fork). An item only a step of the quest makes (the rod)
+    // is never got again: one in hand will do, with none the run pauses.
+    private int? GetGateItem(int gate, int copies, RoomKey to)
+    {
+        int held = _p.CarriedCount(gate);
+        if (held >= copies) return copies;
+        string name = ItemName(gate);
+        if (!_gateChain.Add(gate))
+        {
+            Pause($"the way to where {name} is had is shut by {name} itself: bring one, then Resume");
+            return null;
+        }
+        if (Gettable(gate, copies, out string? refused))
+        {
+            Dictionary<int, int> onTheWay = new();
+            if (!GetOrFetch(gate, copies, onTheWay)) return null;
+            _p.Log?.Info(LogCategory, $"The way to {to} wants {name}: the walk gets it on its way.");
+            return copies;
+        }
+        if (held > 0)
+        {
+            _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+                $"The way to {to} wants {name} and nothing gives more of it: walking with the {held} carried."));
+            return held;
+        }
+        Pause(WhyNoGateItem(_plan, _stage ?? 0, gate, to, refused));
+        return null;
+    }
+
+    // Whether the run has a way to a gate item: the quest's own line, a farm, or a
+    // hand-over, shop or summon the walk's engines reach. refused: why the quest's own
+    // kill for it hands nothing over now.
+    private bool Gettable(int gate, int copies, out string? refused) =>
+        OwnSource(gate, out refused) is not null || _p.HasCertainSource(gate) || HuntFor(gate, copies) is not null;
+
+    // Why a gate item can't be had: the step of the quest that hands it over is behind
+    // (lost since) or still ahead, or nothing the run knows of gives it.
+    private string WhyNoGateItem(QuestRunPlan? plan, int stage, int gate, RoomKey to, string? refused)
+    {
+        string name = ItemName(gate);
+        if (refused is not null) return $"{refused}, and the way to {to} needs it";
+        if (plan?.Steps.SelectMany(s => s.Choices ?? new[] { s }).FirstOrDefault(s => s.GivesItems.Contains(gate)) is { } maker)
+            return maker.SetsValue <= stage
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"the way to {to} needs {name}, which the step to {maker.SetsValue} ({maker.Text}) handed over, and none is carried: bring it back, then Resume")
+                : string.Create(CultureInfo.InvariantCulture,
+                    $"the way to {to} needs {name}, which only the later step to {maker.SetsValue} ({maker.Text}) hands over");
+        return $"the way to {to} needs {name}, and nothing the run knows of gives it: bring it, then Resume";
+    }
 
     // Movement belongs to something else as a walk is about to start: waited out for
     // SurvivalWindow, then the pause says whose it is.
@@ -1394,6 +1523,8 @@ public sealed class QuestRunner
     private void Arrived()
     {
         Action? then = _onArrive;
+        // Through the gates its items opened: they are no longer the run's to keep.
+        if (_gates is { } gates && gates.To == _walkTarget) _gates = null;
         _walkTarget = null;
         _walkLeg = null;
         _onArrive = null;
@@ -1820,6 +1951,8 @@ public sealed class QuestRunner
 
     private void Confirmed(QuestFlagReading reading)
     {
+        // The first reading says where the flag stands, not when it got there.
+        if (_stage != reading.Stage) _reachedAt = _stage is null ? null : reading.At;
         _stage = reading.Stage;
         _lastReading = reading;
     }
@@ -1922,7 +2055,10 @@ public sealed class QuestRunner
         _stepTries.Clear();
         _gatherTries.Clear();
         _gatherByKill.Clear();
-        _farmedGates.Clear();
+        _gates = null;
+        _gateChain.Clear();
+        _reachedAt = null;
+        _waited.Clear();
         _disclosedHandIns.Clear();
         _disclosed = false;
         _choices.Clear();
@@ -1966,31 +2102,40 @@ public sealed class QuestRunner
         // with no way as things stand is listed under the pauses, but Start stays allowed:
         // the walker may open the way (a key it fetches), the steps before it can still run,
         // and the walker says what is in the way when the run gets there.
-        void Walk(IReadOnlyList<RoomKey> rooms, string place)
+        void Walk(IReadOnlyList<RoomKey> rooms, string place, int depth = 0)
         {
             if (at is not RoomKey from || rooms.Count == 0 || rooms.Contains(from)) return;
             RoomKey? nearest = Nearest(from, rooms)?.Room;
             RoomKey to = nearest ?? rooms[0];
-            // A gate on the way that wants an item only monsters drop is farmed first
-            // (TravelTo), and the way is open once it is.
-            int copies = Math.Max(1, _p.PartyCopies());
-            bool farmed = false;
-            foreach (int gate in nearest is null ? _p.GateItemsToFarm(from, to) : Array.Empty<int>())
-                if (Held(gate) < copies && HuntFor(gate, copies) is { } hunt)
+            // The items the only way there wants are got first (TravelTo), and the way is
+            // open once they are.
+            bool opened = false;
+            if (nearest is null && _p.GateItems(from, to) is { Count: > 0 } gates)
+            {
+                opened = true;
+                int copies = Math.Max(1, _p.PartyCopies());
+                string way = $"{to} ({place})";
+                foreach (int gate in gates.Distinct())
                 {
-                    actions.Add($"farm {Copies(copies - Held(gate), gate)} {HuntPlace(hunt)} for the way to {to} ({place})");
-                    held[gate] = copies;
-                    farmed = true;
+                    if (Held(gate) >= copies) continue;
+                    if (depth < MaxFetchDepth && (plan.QuestGives.ContainsKey(gate) || _p.HasCertainSource(gate) || HuntFor(gate, copies) is not null))
+                        Fetch(gate, copies, way, depth + 1, gate: true);
+                    else if (Held(gate) == 0)
+                        unsupported.Add(WhyNoGateItem(plan, atStage, gate, to, refused: null));
                 }
-            if (nearest is null && !farmed)
-                unsupported.Add($"no route as things stand from {from} to {rooms[0]} ({place})");
+            }
+            if (nearest is null && !opened)
+                unsupported.Add($"no route as things stand from {from} to {rooms[0]} ({place})"
+                    + (_p.NoRouteReason(from, rooms[0]) is { Length: > 0 } why ? ": " + WithoutNoRoute(why) : string.Empty));
             else if (nearest is RoomKey near && _p.Distance(from, near) is null && _p.SysGotoWay(from, near) is { } jump)
                 actions.Add($"sys goto {jump.Name}, then walk on to {near}");
             at = to;
         }
 
-        void Fetch(int item, int need, string forWhat, int depth)
+        // gate: the item opens the only way to forWhat, a room and what is done there.
+        void Fetch(int item, int need, string forWhat, int depth, bool gate = false)
         {
+            string needer = gate ? $"the way to {forWhat}" : forWhat;
             for (int guard = 0; Held(item) < need && guard < 64; guard++)
             {
                 IReadOnlyList<QuestItemSource> gives = plan.QuestGives.TryGetValue(item, out IReadOnlyList<QuestItemSource>? listed)
@@ -1999,9 +2144,10 @@ public sealed class QuestRunner
                 {
                     if (depth < MaxFetchDepth)
                         foreach ((int taken, int count) in give.Takes) Fetch(taken, count, give.Label, depth + 1);
-                    Walk(new[] { give.Room }, give.Label);
+                    Walk(new[] { give.Room }, give.Label, depth);
                     string lands = give.LandsIn is RoomKey landing ? $", which carries the character to {landing}" : string.Empty;
-                    actions.Add($"get {ItemName(item)}: {give.Command} ({give.Room}){lands}");
+                    string pays = give.Price > 0 ? $", for {ShopPriceCalculator.FormatCopper(give.Price)}" : string.Empty;
+                    actions.Add($"get {ItemName(item)}: {give.Command} ({give.Room}){pays}{lands}");
                     if (give.LandsIn is RoomKey landed) at = landed;
                     foreach ((int taken, int count) in give.Takes)
                     {
@@ -2017,7 +2163,7 @@ public sealed class QuestRunner
                 {
                     // One fight hands over everything its line gives, so the next item it
                     // covers is already held when its turn comes.
-                    Walk(new[] { kill.Room }, kill.Label);
+                    Walk(new[] { kill.Room }, kill.Label, depth);
                     IReadOnlyList<int> hands = kill.Kill!.Hands(Held);
                     string brought = kill.Summon is { Length: > 0 } summon ? $", brought by `{summon}`" : string.Empty;
                     actions.Add($"kill {kill.Label} for {string.Join(", ", hands.Distinct().Select(ItemName))} ({kill.Room}{brought})"
@@ -2029,16 +2175,16 @@ public sealed class QuestRunner
                 int more = need - Held(item);
                 if (kills.Count > 0)
                 {
-                    string why = $"{KillRefusal(kills[0], atStage, Held)}, which {forWhat} needs";
+                    string why = $"{KillRefusal(kills[0], atStage, Held)}, which {needer} needs";
                     unsupported.Add(why);
                     firstProblem ??= why;
                 }
                 else if (!_p.HasCertainSource(item) && HuntFor(item, more) is { } hunt)
-                    actions.Add($"farm {Copies(more, item)} {HuntPlace(hunt)}");
+                    actions.Add($"farm {Copies(more, item)} {HuntPlace(hunt)}" + (gate ? $" for {needer}" : string.Empty));
                 else if (_p.HasCertainSource(item))
                     actions.Add($"get {Copies(more, item)} on the walk to {forWhat} (a hand-over, a shop or a summon)");
                 else
-                    unsupported.Add($"nothing certain gives {ItemName(item)}, which {forWhat} needs: the walk asks the client's item engines for it, "
+                    unsupported.Add($"nothing certain gives {ItemName(item)}, which {needer} needs: the walk asks the client's item engines for it, "
                         + "and the run pauses if it doesn't come");
                 held[item] = need;
             }
@@ -2114,6 +2260,9 @@ public sealed class QuestRunner
                 foreach (int item in step.NeedsItems)
                     Fetch(item, step.Need(item), step.Text, 0);
 
+            if (plan.Waits.TryGetValue(step.SetsValue, out TimeSpan wait))
+                actions.Add(string.Create(CultureInfo.InvariantCulture,
+                    $"wait {wait.TotalMinutes:0.#} min after the step to {atStage}, as the quest's guide says"));
             Walk(step.Rooms, step.Text);
             string brought = step.Summon is { Length: > 0 } summon ? $" (brought by `{summon}`)" : string.Empty;
             string lands = step.LandsIn is RoomKey carried ? $", which carries the character to {carried}" : string.Empty;
@@ -2156,6 +2305,10 @@ public sealed class QuestRunner
             showsReason ? _reason : null, _phase);
         StatusChanged?.Invoke();
     }
+
+    // The walker's reason without its own "no route: " lead, after the preview's.
+    private static string WithoutNoRoute(string why) =>
+        why.StartsWith("no route: ", StringComparison.OrdinalIgnoreCase) ? why["no route: ".Length..] : why;
 
     private string ItemName(int id) => _p.ItemName(id) ?? string.Create(CultureInfo.InvariantCulture, $"item #{id}");
 

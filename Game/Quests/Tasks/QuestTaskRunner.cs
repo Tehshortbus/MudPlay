@@ -574,7 +574,7 @@ public sealed class QuestTaskRunner
             Pause($"movement belongs to {busy}");
             return false;
         }
-        if (_p.WalkTo(target, NoItems) is { } refused)
+        if (_p.WalkTo(target, NoItems, false) is { } refused)
         {
             Pause($"couldn't walk to {where}: {refused}");
             return false;
