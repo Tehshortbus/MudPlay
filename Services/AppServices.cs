@@ -5067,7 +5067,8 @@ public sealed partial class AppServices
                 if (QuestRun?.Hunts(item) == true) return true;
                 if (!ReadAutoModeFlag(d => d.AutoGetItems)) return false;
                 Models.GameData.ItemOverlay overlay = ResolveItemOverlay(item);
-                return (overlay.AutoCollect ?? false) && !(overlay.CannotBeTaken ?? false);
+                return (overlay.AutoCollect ?? false)
+                    && !(overlay.CannotBeTaken ?? (ItemNames.GetName(item) is { } name && ItemNames.GetRefuses(name)));
             },
             lookForAnyDrop: () =>
                 ReadSection<Models.Profile.CashSettings>(Profile.Current, "Cash").LookAfterKillingDropper,
@@ -15595,7 +15596,8 @@ public sealed partial class AppServices
     // (Defaults seed → Global → BBS → Char). Returns null when
     // the entry isn't an item in the active set (cash, scenery), so the
     // engine skips it. AutoCollect defaults to false — pickup is
-    // opt-in per item.
+    // opt-in per item. CannotBeTaken defaults to what the record says of `get`
+    // (ItemPickup): an overlay's own value wins either way.
     private Game.Inventory.AutoGetItemsManager.ResolvedItem? ResolveAutoGetItem(string entry)
     {
         if (ItemNames.FindByName(entry) is not int number) return null;
@@ -15604,7 +15606,7 @@ public sealed partial class AppServices
 
         Models.GameData.ItemOverlay overlay = ResolveItemOverlay(number);
         return new Game.Inventory.AutoGetItemsManager.ResolvedItem(
-            number, name, overlay.AutoCollect ?? false, overlay.CannotBeTaken ?? false,
+            number, name, overlay.AutoCollect ?? false, overlay.CannotBeTaken ?? ItemNames.GetRefuses(name),
             MaxCap(overlay), ItemNames.WeightOf(name) ?? 0,
             AutoSell: ResolveAutoSellItem(name) is { Sell: true },
             AutoDiscard: overlay.AutoDiscard ?? false);

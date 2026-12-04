@@ -39,6 +39,44 @@ public sealed class ItemNameStoreTests : IDisposable
         return store;
     }
 
+    // The Stock 1.11p records as they stand: `get` passes over an item whose Gettable is
+    // 0 unless it's a gang-house deed (ability 181); a name a gettable record shares, and
+    // a set with no Gettable column, are taken (GAME_MECHANICS "`get` failure responses").
+    private ItemNameStore StoreOf(string items)
+    {
+        string set = "g" + Path.GetRandomFileName();
+        Directory.CreateDirectory(Path.Combine(_root, set));
+        File.WriteAllText(Path.Combine(_root, set, "Items.json"), items);
+        GameDataCache cache = new(_root);
+        cache.SwitchSet(set);
+        ItemNameStore store = new(cache);
+        store.OnActiveSetChanged(set);
+        return store;
+    }
+
+    [Fact]
+    public void GetRefuses_SceneryAndScriptGivenItems_NotADeedOrASharedName()
+    {
+        ItemNameStore s = StoreOf("""
+            [
+              { "Number": 11,   "Name": "large sign",         "ItemType": 3,  "Gettable": 0 },
+              { "Number": 966,  "Name": "acid gland",         "ItemType": 10, "Gettable": 0 },
+              { "Number": 1008, "Name": "red parchment deed", "ItemType": 0,  "Gettable": 0, "Abil-0": 181, "AbilVal-0": 1 },
+              { "Number": 907,  "Name": "oak chest",          "ItemType": 8,  "Gettable": 1 },
+              { "Number": 1809, "Name": "oak chest",          "ItemType": 3,  "Gettable": 0 },
+              { "Number": 64,   "Name": "longsword",          "ItemType": 1,  "Gettable": 1 }
+            ]
+            """);
+
+        Assert.True(s.GetRefuses("large sign"));
+        Assert.True(s.GetRefuses("2 acid glands"));
+        Assert.False(s.GetRefuses("red parchment deed"));
+        Assert.False(s.GetRefuses("oak chest"));
+        Assert.False(s.GetRefuses("longsword"));
+        Assert.False(s.GetRefuses("nothing by this name"));
+        Assert.False(NewStore().GetRefuses("black star key"));
+    }
+
     [Fact]
     public void GetName_KnownItemId_ReturnsName()
     {

@@ -1967,13 +1967,13 @@ How to keep it current:
 
 ### ItemMdbViewBuilderTests.cs
 - Covers: ViewModels/GameData/Edit/ItemMdbViewBuilder
-- Checks: flag abilities show "Yes"; shops with several rooms; casts, teleports and summons from TBInfo; leaving out blacklisted rooms; exit and action uses.
-- Why: paradigm-20260818-080337
+- Checks: flag abilities show "Yes"; shops with several rooms; casts, teleports and summons from TBInfo; leaving out blacklisted rooms; exit and action uses; a Pick Up: No row for an item `get` refuses, none for a deed.
+- Why: paradigm-20260818-080337; the 2026-12-04 audit (Gettable was read nowhere).
 
 ### ItemNameStoreTests.cs
-- Covers: Services/ItemNameStore
-- Checks: lookup by number; IsRecordName; the off-hand and slot lists and their clearing on a null set; PackStealthOf.
-- Why: item name resolution
+- Covers: Services/ItemNameStore, Game/Inventory/ItemPickup
+- Checks: lookup by number; IsRecordName; the off-hand and slot lists and their clearing on a null set; PackStealthOf; GetRefuses on Stock-shaped records (scenery and a script-given quest item refused, a plural floor entry too; a gang-house deed, a name a gettable record shares, an unknown name and a set with no Gettable column not).
+- Why: item name resolution; Auto-Get left alone the items `get` refuses (2026-12-04 audit, Stock DLL read).
 
 ### ItemOverlaySeedStoreTests.cs
 - Covers: Services/ItemOverlaySeedStore (with AbilityNames.TryUniquePool)

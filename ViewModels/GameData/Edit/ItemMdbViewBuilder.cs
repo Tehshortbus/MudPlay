@@ -45,7 +45,7 @@ public sealed class ItemMdbViewBuilder
     // stock items 172 / 203 / 283 / 304 / 438 / 741 / 784). Layout — anything unset is
     // suppressed unless MegaMUD shows the row even when empty (in which case we render "None"):
     //   1. WCC No, Weight
-    //   2. Game Max (from Limit) — when > 0
+    //   2. Pick Up — when `get` refuses the item (ItemPickup); Game Max (from Limit) — when > 0
     //   3. Uses Per Day (from UseCount) — when > 0 (-1 / 0 suppressed)
     //   4. Weapon block (ItemType==Weapon): Weapon Type, Weapon Damage, Weapon Speed, BSable
     //   5. Armour block (ItemType==Armour): Armour Type
@@ -128,6 +128,11 @@ public sealed class ItemMdbViewBuilder
             string weight = ReadString(el, "Encum");
             if (!string.IsNullOrEmpty(weight))
                 otherInfo.Add(new KeyValuePair<string, string>("Weight", weight));
+
+            // Scenery, and quest items a script hands over: `get` won't take one off
+            // the floor, so Auto-Get leaves it unless the item's own setting says so.
+            if (Game.Inventory.ItemPickup.GetRefuses(el))
+                otherInfo.Add(new KeyValuePair<string, string>("Pick Up", "No: `get` won't take it off the floor"));
 
             int limit = ReadInt(el, "Limit");
             if (limit > 0)

@@ -65,6 +65,11 @@ public sealed class ItemNameStore
     // and has no wear slot (GAME_MECHANICS "Abilities of carried items"): a log raft
     // is Stealth -125 for as long as it is held. Only items with a value are kept.
     private readonly Dictionary<int, int> _packStealthByNumber = new();
+
+    // Names `get` takes nothing by: every record of the name is refused
+    // (ItemPickup.GetRefuses). A name a gettable record shares ("oak chest", the
+    // scenery and the container) isn't one.
+    private readonly HashSet<string> _getRefusedNames = new();
     private const int StealthAbilityCode = 27;
     private const int ItemAbilitySlots = 20;
     private static readonly string[] AbilFields = NumberedFields.Of("Abil-", ItemAbilitySlots);
@@ -108,6 +113,15 @@ public sealed class ItemNameStore
     // a de-pluralized form (drop a trailing s). Cash entries ("500 gold
     // coins") won't be in Items.json and so return null — the caller skips
     // them naturally.
+    // Whether `get` takes nothing by this name (a room entry or a record name).
+    public bool GetRefuses(string roomEntry)
+    {
+        if (string.IsNullOrWhiteSpace(roomEntry)) return false;
+        string key = Normalize(roomEntry);
+        if (_byNormalizedName.ContainsKey(key)) return _getRefusedNames.Contains(key);
+        return key.EndsWith('s') && _getRefusedNames.Contains(key[..^1]);
+    }
+
     public int? FindByName(string roomEntry)
     {
         if (string.IsNullOrWhiteSpace(roomEntry)) return null;
@@ -297,6 +311,7 @@ public sealed class ItemNameStore
         _weaponTypeByNumber.Clear();
         _armourTypeByNumber.Clear();
         _packStealthByNumber.Clear();
+        _getRefusedNames.Clear();
         _offHandNames = Array.Empty<string>();
         _allNames = Array.Empty<string>();
         ActiveSet = setName;
@@ -317,6 +332,7 @@ public sealed class ItemNameStore
 
         int parsed = 0;
         SortedSet<string> offHands = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> gettableNames = new();
         foreach (GameRow row in doc.Rows)
         {
             if (!row.TryGetProperty("Number", out GameValue nEl)
@@ -332,7 +348,11 @@ public sealed class ItemNameStore
             _names[number] = name;
             string key = Normalize(name);
             if (key.Length > 0)
+            {
                 _byNormalizedName.TryAdd(key, number);
+                if (Game.Inventory.ItemPickup.GetRefuses(row)) _getRefusedNames.Add(key);
+                else gettableNames.Add(key);
+            }
             _encumByNumber[number] = ReadInt(row, "Encum");
             int worn = ReadInt(row, "Worn");
             _wornByNumber[number] = worn;
@@ -349,6 +369,7 @@ public sealed class ItemNameStore
             parsed++;
         }
 
+        _getRefusedNames.ExceptWith(gettableNames);
         _offHandNames = new string[offHands.Count];
         offHands.CopyTo(_offHandNames);
         _allNames = _names.Values.Distinct(StringComparer.OrdinalIgnoreCase)
