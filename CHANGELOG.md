@@ -1,5 +1,13 @@
 # Version history
 
+## 3.221.6
+
+- Session Stats and the loop name no longer carry a quest run's circuit name onto your own next loop
+- Time Analysis gains a Per lap column: resting HP/mana, blinded, poisoned, diseased, confused, held and the rest, averaged per lap
+- Loop laps show kills, exp and coin per lap
+- Kills/hour and Exp/hour graphs show their time axis: the window's start, middle and now
+- bug reports addressed: paradigm-20261204-232409, paradigm-20261204-232447
+
 ## 3.221.3
 
 - Visual Guides list gains a search box: type words to find a guide

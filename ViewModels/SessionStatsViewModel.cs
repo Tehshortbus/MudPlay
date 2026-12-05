@@ -73,6 +73,9 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
     private readonly LoopRunner _runner;
     private readonly RoomGraphManager _graph;
 
+    // The per-lap averages beside the Time Analysis totals and under the loop laps.
+    private readonly LapAverages _lapAverages;
+
     // Drives the live wall-clock ticking of durations / rates: the
     // time-derived figures advance with real time even when no tracker input
     // fires, so the user sees the session clock move.
@@ -102,7 +105,8 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         nameof(CurrencyPerHourText), nameof(CurrencyStashedText), nameof(CurrencyStashedTip),
         nameof(CurrencyDepositedText), nameof(CurrencyDepositedTip),
         nameof(SneakText), nameof(SneakTip), nameof(DisarmText), nameof(DisarmTip), nameof(WalkText), nameof(WalkTip),
-        nameof(KillsRateText), nameof(ExpRateText))]
+        nameof(KillsRateText), nameof(ExpRateText),
+        nameof(RateAxisStartText), nameof(RateAxisMidText), nameof(RateAxisTip))]
     private SessionActivityStats _activity;
 
     // The shared TNL clock, read once per refresh so the countdown under the exp
@@ -200,6 +204,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         SessionActivityTracker activity,
         HpMaHistoryTracker hpMaHistory,
         LoopRunner runner,
+        LapAverages lapAverages,
         RoomGraphManager graph,
         SessionStatsLayoutStore layout,
         PlayerStats stats,
@@ -214,6 +219,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         ArgumentNullException.ThrowIfNull(activity);
         ArgumentNullException.ThrowIfNull(hpMaHistory);
         ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(lapAverages);
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(stats);
@@ -228,6 +234,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         _selfTimeToLevel = selfTimeToLevel;
         _hpMaTracker = hpMaHistory;
         _runner = runner;
+        _lapAverages = lapAverages;
         _graph = graph;
         _layoutStore = layout;
         _stats = stats;
@@ -382,6 +389,42 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
     public string ConfusedText  => Fmt(Time.Confused);
     public string HeldText      => Fmt(Time.Held);
 
+    // ----- Time Analysis (per lap) -------------------------------------
+    // Each figure's average over the laps the loop completed since it was last reset,
+    // read as each lap ends (LapAverages): the cost of a lap, trips away from the
+    // loop included. — until a lap has ended.
+
+    private string TimePerLap(Func<TimeAnalysisStats, TimeSpan> figure) =>
+        _lapAverages.PerLap(_timeTracker.Resets, figure) is { } t ? Fmt(t) : "—";
+
+    public string MovingPerLapText    => TimePerLap(t => t.Moving);
+    public string AttackingPerLapText => TimePerLap(t => t.Attacking);
+    public string RestingPerLapText   => TimePerLap(t => t.Resting);
+    public string WaitingPerLapText   => TimePerLap(t => t.Waiting);
+    public string RestingHpPerLapText => TimePerLap(t => t.RestingHp);
+    public string RestingMaPerLapText => TimePerLap(t => t.RestingMa);
+    public string BlindedPerLapText   => TimePerLap(t => t.Blinded);
+    public string PoisonedPerLapText  => TimePerLap(t => t.Poisoned);
+    public string DiseasedPerLapText  => TimePerLap(t => t.Diseased);
+    public string ConfusedPerLapText  => TimePerLap(t => t.Confused);
+    public string HeldPerLapText      => TimePerLap(t => t.Held);
+
+    public string PerLapTip => _lapAverages.TimeLaps(_timeTracker.Resets) is var laps and > 0
+        ? $"Average per lap, over the {laps:N0} lap(s) the loop completed since this section was reset; time away from the loop on a trip counts toward the lap it falls in."
+        : "Average per lap: shown once the loop completes a lap since this section was reset.";
+
+    // The session totals per lap, over the laps completed since the Session
+    // Statistics were last reset.
+    private double? TotalPerLap(Func<SessionActivityStats, long> figure) =>
+        _lapAverages.PerLap(_activityTracker.Resets, figure);
+
+    public string KillsPerLapText    => TotalPerLap(a => a.MonstersKilled) is { } k ? k.ToString("F1") : "—";
+    public string ExpPerLapText      => TotalPerLap(a => a.ExperienceEarned) is { } e ? e.ToString("N0") : "—";
+    public string CurrencyPerLapText => TotalPerLap(a => a.CurrencyCollected) is { } c ? CurrencyFormat.Denominate(c, _naming.RunicName) : "—";
+    public string TotalsPerLapTip => _lapAverages.TotalsLaps(_activityTracker.Resets) is var laps and > 0
+        ? $"Average per lap, over the {laps:N0} lap(s) the loop completed since the Session Statistics were reset."
+        : "Average per lap: shown once the loop completes a lap since the Session Statistics were reset.";
+
     // ----- Player Statistics (damage ranges) ---------------------------
 
     public string HitRangeText      => Range(Combat.HitMinDamage, Combat.HitMaxDamage);
@@ -436,6 +479,13 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
     public string KillsFloorText => RateLabel(Floor(KillsPerHour), compact: false);
     public string ExpPeakText    => RateLabel(Peak(ExperiencePerHour), compact: true);
     public string ExpFloorText   => RateLabel(Floor(ExperiencePerHour), compact: true);
+
+    // The x-axis under both rate graphs: they run from the rate window's start, on
+    // the left, to now, on the right (the window trails the last four hours).
+    private DateTime RateWindowStart => DateTime.Now - Activity.TimeOnline;
+    public string RateAxisStartText => RateWindowStart.ToString("HH:mm");
+    public string RateAxisMidText   => (RateWindowStart + Activity.TimeOnline / 2).ToString("HH:mm");
+    public string RateAxisTip => $"From {RateWindowStart:HH:mm} to now ({Fmt(Activity.TimeOnline)}): each point is the rate from the start up to it.";
 
     // HP/MA-history legend labels — each names the series and its worst dip across
     // the loop's steps ("HP (low 28%)"), so the scariest moment reads without
@@ -683,7 +733,17 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(nameof(AverageLapText));
         OnPropertyChanged(nameof(CurrentLapText));
         OnPropertyChanged(nameof(LapStartRoomText));
+        // The per-lap averages move as a lap ends, which no tracker announces.
+        foreach (string perLap in PerLapProperties) OnPropertyChanged(perLap);
     }
+
+    private static readonly string[] PerLapProperties =
+    {
+        nameof(MovingPerLapText), nameof(AttackingPerLapText), nameof(RestingPerLapText), nameof(WaitingPerLapText),
+        nameof(RestingHpPerLapText), nameof(RestingMaPerLapText), nameof(BlindedPerLapText), nameof(PoisonedPerLapText),
+        nameof(DiseasedPerLapText), nameof(ConfusedPerLapText), nameof(HeldPerLapText), nameof(PerLapTip),
+        nameof(KillsPerLapText), nameof(ExpPerLapText), nameof(CurrencyPerLapText), nameof(TotalsPerLapTip),
+    };
 
     // ----- Loop laps ---------------------------------------------------
     // Read live off the LoopRunner each 1s tick (Refresh raises PropertyChanged for

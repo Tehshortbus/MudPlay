@@ -230,12 +230,17 @@ public sealed class TimeAnalysisTracker
         };
     }
 
+    // How many times Reset has run: what the figures were last read after counts
+    // only while this stands (LapAverages).
+    public int Resets { get; private set; }
+
     // Zero every counter and re-anchor the settle cursor — the @reset / "Reset
     // session" wipe, matching the other session trackers. Leaves the in-game arm
     // state untouched, so a reset taken mid-session keeps counting from now;
     // Suspend is the path that re-disarms for a fresh character / connection.
     public void Reset()
     {
+        Resets++;
         DateTimeOffset now = _clock();
         _lastSettle = now;
         _waiting = _moving = _attacking = _restingHp = _restingMa = TimeSpan.Zero;

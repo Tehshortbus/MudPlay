@@ -350,6 +350,10 @@ public sealed class LoopRunner : IRecoverableEngine
     // is another set's.
     public string? LastRunLoopGameData { get; private set; }
 
+    // The game-data set the loop running now was started on, which a save of the
+    // running loop checks; a quest run's own circuit is never LastRunLoop.
+    public string? CurrentLoopGameData { get; private set; }
+
     // Loop the user has "loaded" (staged) but not yet started — the Manage dialog's
     // Load action records it here. Distinct from CurrentLoop (which is only set
     // while a run is live): a staged loop sits idle until something begins it. The
@@ -1193,8 +1197,13 @@ public sealed class LoopRunner : IRecoverableEngine
     // walk-to); when the runner still has to walk, that walk is the user's and
     // keeps the shortest route. Started any other way the walk is automatic and
     // uses only the teleports allowed to those (AutoWalkManager.SetAutomaticWalkTeleports).
-    public bool Start(Loop loop, bool userStarted = false)
+    //
+    // keepAsLastRun false: a circuit a quest run lays for its own step. It is still
+    // the loop @path names, but not the one "@loop last" or the Loop-mode chip hands
+    // back, which stays the player's own last loop.
+    public bool Start(Loop loop, bool userStarted = false, bool keepAsLastRun = true)
     {
+        _notKeptAsLastRun = keepAsLastRun ? null : loop;
         _userApproach = userStarted;
         _startingForUser = userStarted;
         try { return StartInternal(loop, isRecovery: false, gateFallback: true); }
@@ -1213,6 +1222,10 @@ public sealed class LoopRunner : IRecoverableEngine
     // says so; a recovery re-plan, a resume or any other caller's start leaves it
     // false.
     private bool _startingForUser;
+
+    // The loop started with keepAsLastRun false: its re-plans and resumes, which hand
+    // the same loop back in, leave LastRunLoop alone too.
+    private Loop? _notKeptAsLastRun;
 
     // Why this loop can't be run at all, or null when it can: it has a waypoint in a
     // room no route enters. Asked before the walk to the loop too, so nobody is
@@ -1441,16 +1454,23 @@ public sealed class LoopRunner : IRecoverableEngine
         // this exact loop even if it was an ad-hoc, never-saved run. The two settings
         // are the ones this character runs the loop with (Loop.OwnSettings), not the
         // loop file's.
-        LastRunLoop = new Loop(loop.Name, new List<LoopWaypoint>(loop.Waypoints))
-        {
-            Notes = loop.Notes,
-            OwnSettings = loop.OwnSettings,
-        };
+        bool keptAsLastRun = !ReferenceEquals(loop, _notKeptAsLastRun);
+        if (keptAsLastRun)
+            LastRunLoop = new Loop(loop.Name, new List<LoopWaypoint>(loop.Waypoints))
+            {
+                Notes = loop.Notes,
+                OwnSettings = loop.OwnSettings,
+            };
         // The stamp is the run's, written by a fresh start only. A recovery reroute,
         // an avoid-list reroute and a resume after a detour (the two that arrive
         // with the first-waypoint event suppressed) are the same run re-planned: the
         // loop is still the set's it was started on, whatever is active by now.
-        if (!isRecovery && !suppressFirstWaypointEvent && !keptSnapshot) LastRunLoopGameData = _graph?.ActiveSet;
+        if (!isRecovery && !suppressFirstWaypointEvent)
+        {
+            if (!keptSnapshot) CurrentLoopGameData = _graph?.ActiveSet;
+            else CurrentLoopGameData = LastRunLoopGameData;
+            if (keptAsLastRun) LastRunLoopGameData = CurrentLoopGameData;
+        }
         _index = 0;
         _stepInFlight = false;
         _awaitingCommandReplies = false;

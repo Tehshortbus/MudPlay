@@ -513,7 +513,8 @@ public sealed partial class AppServices
         LoopRunner.Event += NoteFailure;
         bool started;
         _questFarmStarting = true;
-        try { started = LoopRunner.Start(loop); }
+        // The run's own circuit isn't the player's loop to re-open or re-run later.
+        try { started = LoopRunner.Start(loop, keepAsLastRun: circuit is null); }
         finally
         {
             _questFarmStarting = false;

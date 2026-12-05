@@ -687,7 +687,7 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
         // The loop is the rooms of the set it was started on, and isn't saved into
         // another's. A switch of game data stops a run, so this is for one something
         // started again from before it.
-        OpenedOnGameData startedOn = new(_runner.LastRunLoopGameData);
+        OpenedOnGameData startedOn = new(_runner.CurrentLoopGameData);
         if (startedOn.Refusal("loop", _loops.SetName) is { } refusal)
         {
             ImportStatus = _runningLoopSaveRefusal = refusal;

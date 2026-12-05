@@ -1422,6 +1422,9 @@ public sealed partial class AppServices
     // Reset on the session boundary.
     public Game.Combat.SessionActivityTracker SessionActivity { get; private set; } = null!;
 
+    // The Time Analysis panel's per-lap averages, read at each lap's end.
+    public Game.Combat.LapAverages LapAverages { get; } = new();
+
     // Our own time to next level: the banked-aware estimate at the session exp/hour,
     // run through ONE countdown clock that Session Stats, the status bar and the
     // Party window's self row all read — so they show the same figure, counting down
@@ -9469,6 +9472,13 @@ public sealed partial class AppServices
             Log.Info("LoopRunner",
                 "loop start: session stats reset; broadcasting @reset to party.");
             PartyBroadcaster.BroadcastExpReset();
+        };
+
+        // After the reset above, so a run's per-lap averages start from its figures then.
+        LoopRunner.Event += e =>
+        {
+            if (e.Kind == Game.Map.LoopEventKind.ReachedFirstWaypoint) LapAverages.RunStarted(TimeAnalysis, SessionActivity);
+            else if (e.Kind == Game.Map.LoopEventKind.RepeatStarted) LapAverages.LapEnded(LoopRunner.CompletedLaps, TimeAnalysis, SessionActivity);
         };
 
         // Session Stats walk pace: time each walk / loop step from its move going
