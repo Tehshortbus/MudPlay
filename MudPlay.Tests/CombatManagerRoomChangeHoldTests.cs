@@ -416,6 +416,27 @@ public sealed class CombatManagerRoomChangeHoldTests
     }
 
     [Fact]
+    public void FightUnderWay_LeadersTargetBeyondUs_PicksOurOwnOnce()
+    {
+        // The leader keeps hitting a monster our swing drew "no effect" on. The room
+        // shown again mid-fight followed them onto it, found it un-actionable, re-picked,
+        // and followed them onto it again until the stack ran out: Windows priest
+        // clients died silently with 0xC00000FD on the big stone giant.
+        using Harness h = new();
+        h.Settings.AttackTiming = AttackTiming.Default;
+        h.Settings.TargetPriority = TargetPriority.FollowLeader;
+        h.ShowRoom("Volcano Tunnel", "tunnel horror, cave bear, giant skeleton, Cidir", "north");
+        h.Wire("Cidir moves to attack giant skeleton.");
+        Assert.Equal("pu giant skeleton", h.LastSent);
+        h.Wire("*Combat Engaged*", "Your weapon has no effect against this monster!");
+        h.Wire("Cidir smashes giant skeleton for 80 damage!");
+
+        h.ShowRoom("Volcano Tunnel", "tunnel horror, cave bear, giant skeleton, Cidir", "north");
+        Assert.Equal("pu tunnel horror", h.LastSent);
+        Assert.Equal(2, h.Punches);
+    }
+
+    [Fact]
     public void TeleportIntoARoomTheTrackerCantPlace_HoldsUntilTheDeadline()
     {
         // Two rooms share the name and exits, so nothing tells whether this is the room

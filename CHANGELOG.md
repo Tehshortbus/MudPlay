@@ -1,5 +1,10 @@
 # Version history
 
+## 3.220.2
+
+- A follower whose leader fights a monster it can't hurt no longer crashes the client (stack overflow); it picks its own target or moves on
+- bug reports addressed: 2026-12-04_10-23-53-p456-recent-b
+
 ## 3.220.1
 
 - A daily's kill loop runs through the monster's real lairs, not every room it roams (Vermin Control's sewer lap)
