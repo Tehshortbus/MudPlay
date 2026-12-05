@@ -2261,7 +2261,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
             LoopEditorDialogViewModel vm = new(
                 draft, _services.Loops, _services.RoomGraph,
                 _services.LoopRunner, _services.Confirm, isNew: true,
-                roomsOf: new OpenedOnGameData(_services.LoopRunner.LastRunLoopGameData));
+                roomsOf: new OpenedOnGameData(_services.LoopRunner.CurrentLoopGameData));
             await _services.Dialogs
                 .OpenWindowAsync<LoopEditorDialogViewModel, Loop?>(vm);
         }
@@ -5835,7 +5835,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         // A loop started on other game data than the active one (from before a
         // switch, started again): a loop of its name on this set is another loop, so
         // the change stays with the run and isn't written over that one.
-        OpenedOnGameData startedOn = new(_services.LoopRunner.LastRunLoopGameData);
+        OpenedOnGameData startedOn = new(_services.LoopRunner.CurrentLoopGameData);
         if (startedOn.Refusal("loop", _services.Loops.SetName) is not null)
         {
             _services.Log?.Info("Navigation",

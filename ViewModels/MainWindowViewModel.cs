@@ -6476,6 +6476,7 @@ public partial class MainWindowViewModel : ObservableObject
                 AppServices.Current.SessionActivity,
                 AppServices.Current.HpMaHistory,
                 AppServices.Current.LoopRunner,
+                AppServices.Current.LapAverages,
                 AppServices.Current.RoomGraph,
                 AppServices.Current.SessionStatsLayout,
                 AppServices.Current.PlayerStats,

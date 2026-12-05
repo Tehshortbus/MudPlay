@@ -1,11 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.221.3**
+> **Version 3.221.6**
 >
-> - Visual Guides list gains a search box: type words to find a guide
-> - New Visual Guide: Make an avoid chip; the Avoid rooms and Stash rooms guides use the new editors
-> - New Visual Guides: Display, Statline, Toolbar and shortcuts, Talk, Traps and doors (Other), Character sheet, Realm rankings, Session stats, Program Log, the exp/hr estimator, the Simulator, Navigation Management, the Gear Finder
+> - Session Stats and the loop name no longer carry a quest run's circuit name onto your own next loop
+> - Time Analysis gains a Per lap column: resting HP/mana, blinded, poisoned, diseased, confused, held and the rest, averaged per lap
+> - Loop laps show kills, exp and coin per lap
+> - Kills/hour and Exp/hour graphs show their time axis: the window's start, middle and now
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

@@ -363,9 +363,14 @@ public sealed class SessionActivityTracker
         ResetMovement();
     }
 
+    // How many times the running totals have been reset: what they were last read
+    // after counts only while this stands (LapAverages).
+    public int Resets { get; private set; }
+
     // The Session Statistics section's reset: its running totals and their rates.
     public void ResetTotals()
     {
+        Resets++;
         _monstersKilled = 0;
         _experienceEarned = 0;
         _currencyCollected = 0;

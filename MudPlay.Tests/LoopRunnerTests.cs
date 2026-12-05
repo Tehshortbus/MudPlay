@@ -483,6 +483,28 @@ public sealed class LoopRunnerTests : IDisposable
         Assert.Equal("alpha", h.Runner.LastRunLoopGameData);
     }
 
+    // A quest run's own circuit isn't the player's loop: once it ends, the Loop-chip
+    // pre-load and "@loop last" still hand back the loop the player ran before it,
+    // under its own name, though @path names the circuit while it runs (report
+    // paradigm-20261204-232409: the builder re-opened the task's circuit, and its
+    // name went on to the player's next loop and the session stats' laps).
+    [Fact]
+    public void AQuestRunsOwnCircuit_LeavesThePlayersLastLoop()
+    {
+        Harness h = NewHarness();
+        h.Tracker.SetLocated(new RoomKey(1, 1));
+        h.Runner.Start(AbCycle());
+        h.Runner.Stop();
+        Loop circuit = new("Road Patrol: monsters killed", new[] { new RoomKey(1, 2), new RoomKey(1, 1) });
+
+        Assert.True(h.Runner.Start(circuit, keepAsLastRun: false));
+        Assert.Equal("alpha", h.Runner.CurrentLoopGameData);
+        h.Runner.Stop();
+
+        Assert.Equal("ab", h.Runner.LastRunLoop!.Name);
+        Assert.Equal("Road Patrol: monsters killed", h.Runner.LastRunLoopName);
+    }
+
     // The two loop-wide settings a run started with are the character's, and the
     // snapshot "@loop last" re-runs carries them. Every loop the runner holds is
     // offered up so a later change to the character's settings can reach it.

@@ -2092,6 +2092,11 @@ How to keep it current:
 - Checks: the wear slot comes from the numeric Worn field.
 - Why: the warhorn was labelled as Weapon Hand
 
+### LapAveragesTests.cs
+- Covers: Game/Combat/LapAverages over TimeAnalysisTracker and SessionActivityTracker
+- Checks: the Time Analysis Per lap column and the loop laps' Kills / Exp / Coin per lap average over the laps done, not the one under way; a reset of either side shows nothing until the next lap ends and counts from there, leaving the broken lap out, while the other side carries on; a new run starts both again.
+- Why: report paradigm-20261204-232447 (per-lap resting, ailment and coin figures to judge a setup by).
+
 ### LairDoorMonsterCountTests.cs
 - Covers: the Min Monsters floor lifted while a loop waits at a lair's door: Game/Combat/MonsterCountGate.Bounds read by CombatManager and CombatStateTracker through SetLairDoorWaitProbe, LairEntryDebuffHold.WaitingAtTheDoor / DoorWaitStarted, and its fightAnswered through LairEntryDebuffHold.FightIsAnswered and CombatManager.RoomSkippedForMonsterCount, wired as AppServices wires them; room rows fed through a `ServerFeed`, time on a `ManualClock`.
 - Checks: outside a door wait a lone monster is walked past; during one it is fought, the wait stands through that fight and goes in once the room is clear; a monster already there when the wait begins is fought; a room over the Max at the door is no fight to wait out; the same lone wanderer under "only attack in lair rooms" (LoopCombatSuppression.IsSuppressed with waitingAtLairDoor), walked past away from a door wait and fought during one.
@@ -2399,8 +2404,8 @@ How to keep it current:
 
 ### LoopRunnerTests.cs
 - Covers: Game/Map/LoopRunner
-- Checks: start/approach/stop (a loop with a start room walks there first, even from the loop, and is walked to there), waypoint commands and delays, recovery (blocked, rm resync, stall watchdog, budgets; a text exit arms the stall watchdog as a cardinal does, issue #1204), disconnect/reconnect resume and holds (the restart waits for the room the reconnect shows and runs after the prompt's lines), flee resume, same-burst pause races, doors/traps/hidden exits, lap timing; a resume after a trip keeps the run's lap count, lap history and lap clock; a stats reset restarts the lap clock, a lap wait under way holds by the new clock, and that lap isn't counted; a waypoint's lap wait holds after its command for what's left of the lap, and on a lap joined partway round holds by the clock from the join; backing out of the loaded loop's start lets go of it, but not of one loaded since; a step held at its own target under Suspect after a pause walks on for tier 2 where the game can't be asked, and asks first where it can.
-- Why: many reports (paradigm-20260901-*, -20260913-*, -20260927-*, -20261005-194751, -20261014-180148, -20261022-170426, stock-20261201-093728, paradigm-20261202-152742, …).
+- Checks: start/approach/stop (a loop with a start room walks there first, even from the loop, and is walked to there), waypoint commands and delays, recovery (blocked, rm resync, stall watchdog, budgets; a text exit arms the stall watchdog as a cardinal does, issue #1204), disconnect/reconnect resume and holds (the restart waits for the room the reconnect shows and runs after the prompt's lines), flee resume, same-burst pause races, doors/traps/hidden exits, lap timing; a resume after a trip keeps the run's lap count, lap history and lap clock; a stats reset restarts the lap clock, a lap wait under way holds by the new clock, and that lap isn't counted; a waypoint's lap wait holds after its command for what's left of the lap, and on a lap joined partway round holds by the clock from the join; backing out of the loaded loop's start lets go of it, but not of one loaded since; a step held at its own target under Suspect after a pause walks on for tier 2 where the game can't be asked, and asks first where it can. A quest run's own circuit leaves the player's last loop as the one the Loop-mode chip and `@loop last` hand back, though @path names the circuit.
+- Why: many reports (paradigm-20260901-*, -20260913-*, -20260927-*, -20261005-194751, -20261014-180148, -20261022-170426, stock-20261201-093728, paradigm-20261202-152742, paradigm-20261204-232409, …).
 
 ### LoopSettingsStoreTests.cs
 - Covers: Services/LoopSettingsStore, LoopManager, LoopEditor/LoopBuilder VMs, Game/Remote/LoopShareReceiver

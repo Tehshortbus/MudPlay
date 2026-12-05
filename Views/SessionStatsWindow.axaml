@@ -210,6 +210,7 @@
                                    ToolTip.Tip="{Binding DurationText}"/>
                     </Grid>
                 </Expander.Header>
+                <StackPanel Spacing="1">
                 <Border Background="{StaticResource ChromeBgSunkenBrush}"
                         BorderBrush="{StaticResource ChromeBorderSoftBrush}"
                         BorderThickness="1"
@@ -229,6 +230,13 @@
                         </Grid>
                     </Grid>
                 </Border>
+                <!-- X-axis: the rate window, from its start on the left to now on the right. -->
+                <Grid ColumnDefinitions="*,34" Margin="5,0,5,0" Background="Transparent" ToolTip.Tip="{Binding RateAxisTip}">
+                    <TextBlock Grid.Column="0" Classes="scale" HorizontalAlignment="Left" Text="{Binding RateAxisStartText}"/>
+                    <TextBlock Grid.Column="0" Classes="scale" HorizontalAlignment="Center" Text="{Binding RateAxisMidText}"/>
+                    <TextBlock Grid.Column="0" Classes="scale" HorizontalAlignment="Right" Text="now"/>
+                </Grid>
+                </StackPanel>
             </Expander>
 
             <!-- ===== Exp/hour graph ===== -->
@@ -264,6 +272,12 @@
                         </Grid>
                     </Grid>
                 </Border>
+                <!-- X-axis: the rate window, from its start on the left to now on the right. -->
+                <Grid ColumnDefinitions="*,34" Margin="5,0,5,0" Background="Transparent" ToolTip.Tip="{Binding RateAxisTip}">
+                    <TextBlock Grid.Column="0" Classes="scale" HorizontalAlignment="Left" Text="{Binding RateAxisStartText}"/>
+                    <TextBlock Grid.Column="0" Classes="scale" HorizontalAlignment="Center" Text="{Binding RateAxisMidText}"/>
+                    <TextBlock Grid.Column="0" Classes="scale" HorizontalAlignment="Right" Text="now"/>
+                </Grid>
                 <TextBlock Classes="ttl" Text="{Binding TimeToLevelText}"/>
                 </StackPanel>
             </Expander>
@@ -483,61 +497,93 @@
                     </Grid>
                 </Expander.Header>
                 <StackPanel Spacing="2" Margin="4,2">
-                    <TextBlock Classes="sub" Text="Totals"/>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
+                        <TextBlock Grid.Column="0" Classes="sub" Text="Totals"/>
+                        <TextBlock Grid.Column="1" Classes="scale" VerticalAlignment="Bottom" Text="Total"/>
+                        <TextBlock Grid.Column="2" Classes="scale" VerticalAlignment="Bottom" Text="Per lap"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Duration"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding DurationText}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Moving"
                                    ToolTip.Tip="Time travelling: from a move going out until the next room shows, and the few seconds after."/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding MovingText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding MovingPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Attacking"
                                    ToolTip.Tip="Time in combat, from the first swing or hit until the room is clear."/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding AttackingText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding AttackingPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Resting"
                                    ToolTip.Tip="Time resting or meditating; the breakdown below splits it into HP and mana."/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding RestingText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding RestingPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Waiting"
                                    ToolTip.Tip="{Binding WaitingTip}"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding WaitingText}"
                                    ToolTip.Tip="{Binding WaitingTip}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding WaitingPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
 
-                    <TextBlock Classes="sub" Text="Breakdown"/>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
+                        <TextBlock Grid.Column="0" Classes="sub" Text="Breakdown"/>
+                        <TextBlock Grid.Column="1" Classes="scale" VerticalAlignment="Bottom" Text="Total"/>
+                        <TextBlock Grid.Column="2" Classes="scale" VerticalAlignment="Bottom" Text="Per lap"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Resting HPs"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding RestingHpText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding RestingHpPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Resting Mana"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding RestingMaText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding RestingMaPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Blinded"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding BlindedText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding BlindedPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Poisoned"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding PoisonedText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding PoisonedPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Diseased"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding DiseasedText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding DiseasedPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Confused"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding ConfusedText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding ConfusedPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,148">
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Held"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding HeldText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding HeldPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
 
                     <TextBlock Classes="sub" Text="Other"/>
@@ -574,6 +620,24 @@
                     <Grid ColumnDefinitions="*,148">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Average lap"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding AverageLapText}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,148">
+                        <TextBlock Grid.Column="0" Classes="lbl" Text="Kills per lap"
+                                   ToolTip.Tip="{Binding TotalsPerLapTip}"/>
+                        <TextBlock Grid.Column="1" Classes="valr" Text="{Binding KillsPerLapText}"
+                                   ToolTip.Tip="{Binding TotalsPerLapTip}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,148">
+                        <TextBlock Grid.Column="0" Classes="lbl" Text="Exp per lap"
+                                   ToolTip.Tip="{Binding TotalsPerLapTip}"/>
+                        <TextBlock Grid.Column="1" Classes="valr" Text="{Binding ExpPerLapText}"
+                                   ToolTip.Tip="{Binding TotalsPerLapTip}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,148">
+                        <TextBlock Grid.Column="0" Classes="lbl" Text="Coin per lap"
+                                   ToolTip.Tip="{Binding TotalsPerLapTip}"/>
+                        <TextBlock Grid.Column="1" Classes="valr" Text="{Binding CurrencyPerLapText}"
+                                   ToolTip.Tip="{Binding TotalsPerLapTip}"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,148">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Current lap"/>
