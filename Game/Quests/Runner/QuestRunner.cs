@@ -1039,11 +1039,11 @@ public sealed class QuestRunner
         _stepFrom = _stage;
         if (_plan is { } plan) _p.ExpectResponse(plan.Flag, step.SetsValue);
         _stepSummoned = false;
-        if (_p.CurrentRoom() is RoomKey here && KillCircuit(step, here) is { Count: > 0 } circuit)
+        if (_p.CurrentRoom() is RoomKey here && KillCircuit(step, here) is { Circuit.Count: > 0 } loop)
         {
             Farm(new QuestRunHunt(0, 0, null, $"quest run: kill {MonsterNames(step).ToLowerInvariant()}")
             {
-                Circuit = circuit, UntilStage = KillRunEnd(_plan!, step, _stage ?? 0, _p.CarriedCount), Monsters = step.Monsters,
+                Circuit = loop.Circuit, ThroughLairs = loop.Lairs > 0, UntilStage = KillRunEnd(_plan!, step, _stage ?? 0, _p.CarriedCount), Monsters = step.Monsters,
                 FightsPreyKeptOut = true,
             });
             return;
@@ -1432,6 +1432,7 @@ public sealed class QuestRunner
         hunt.Loop is { } loop ? $"on the loop '{loop}'"
         : hunt.Circuit is not { } circuit ? string.Empty
         : hunt.Item > 0 ? string.Create(CultureInfo.InvariantCulture, $"on a loop through {circuit.Count} lair(s) of its droppers")
+        : hunt.ThroughLairs ? string.Create(CultureInfo.InvariantCulture, $"on a loop through {circuit.Count} of their lairs")
         : string.Create(CultureInfo.InvariantCulture, $"on a loop through the {circuit.Count} nearest rooms they turn up in");
 
     // What a farm is for, in a few words: the item, or the kills.
@@ -1504,13 +1505,21 @@ public sealed class QuestRunner
         return end;
     }
 
-    // The nearest KillLoopRooms of the rooms a kill step's monsters stand in, in the order a
-    // loop walks them (each the nearest left to the one before); empty when the step's
-    // monsters stand in no more rooms than that, or fewer than two can be walked to.
-    private IReadOnlyList<RoomKey> KillCircuit(QuestRunStep step, RoomKey from) =>
-        step.Kind != QuestRunStepKind.Kill || step.Rooms.Count <= KillLoopRooms
-            ? Array.Empty<RoomKey>()
-            : QuestKillLoop.Tour(from, step.Rooms, KillLoopRooms, _p.Distances);
+    // The loop a kill step's monsters are farmed on when they turn up in more rooms than
+    // KillLoopRooms: a lap through their lairs, as a task hunt's (QuestKillLoop.LairLoop),
+    // laid out from the lair nearest from; with fewer than two lairs a walk reaches, the
+    // nearest KillLoopRooms of their rooms in the order a loop walks them. A tour of the
+    // rooms nearest by steps passes whatever lies close, lairs or not (user, 2026-12-04).
+    // Lairs is how many lairs the lap was chosen from, 0 for the tour; the circuit is
+    // empty when the monsters stand in no more rooms than the loop holds, or fewer than
+    // two can be walked to.
+    private (IReadOnlyList<RoomKey> Circuit, int Lairs) KillCircuit(QuestRunStep step, RoomKey from)
+    {
+        if (step.Kind != QuestRunStepKind.Kill || step.Rooms.Count <= KillLoopRooms) return (Array.Empty<RoomKey>(), 0);
+        List<RoomKey> lairs = step.Monsters.SelectMany(_p.LairRooms).Distinct().ToList();
+        if (QuestKillLoop.LairLoopNear(from, lairs, _p.Distances) is { Count: >= 2 } lap) return (lap, lairs.Count);
+        return (QuestKillLoop.Tour(from, step.Rooms, KillLoopRooms, _p.Distances), 0);
+    }
 
     // Whether a kill farm is under way: only then is a death worth naming for the run.
     public bool CountsKills => Active && _hunting is { UntilStage: not null };
@@ -3067,11 +3076,15 @@ public sealed class QuestRunner
                 step = way;
             }
 
-            if (at is RoomKey standing && KillCircuit(step, standing) is { Count: > 0 } circuit)
+            if (at is RoomKey standing && KillCircuit(step, standing) is { Circuit.Count: > 0 } loop)
             {
+                IReadOnlyList<RoomKey> circuit = loop.Circuit;
                 int until = KillRunEnd(plan, step, atStage, Held);
                 actions.Add(string.Create(CultureInfo.InvariantCulture,
-                    $"kill {MonsterNames(step).ToLowerInvariant()} until flag {plan.Flag} is {until} ({until - atStage} kill(s)), on a loop through the {circuit.Count} nearest of the {step.Rooms.Count} rooms they turn up in")
+                    $"kill {MonsterNames(step).ToLowerInvariant()} until flag {plan.Flag} is {until} ({until - atStage} kill(s)), ")
+                    + (loop.Lairs > 0
+                        ? string.Create(CultureInfo.InvariantCulture, $"on a loop through {circuit.Count} of the {loop.Lairs} lairs they spawn in")
+                        : string.Create(CultureInfo.InvariantCulture, $"on a loop through the {circuit.Count} nearest of the {step.Rooms.Count} rooms they turn up in"))
                     + EvilAct(step.Monsters) + FoughtAnyway(step.Monsters));
                 at = circuit[^1];
                 Reach(until);

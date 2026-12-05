@@ -471,9 +471,14 @@ public sealed partial class AppServices
     {
         ArgumentNullException.ThrowIfNull(monsters);
         List<RoomKey> rooms = monsters.SelectMany(QuestRunMonsterRooms).Distinct().ToList();
-        IReadOnlyList<RoomKey> loop = RoomTracker.State.CurrentRoom?.Key is { } here
-            ? QuestKillLoop.Nearest(rooms, QuestRunDistances(here, rooms), QuestKillLoop.Rooms)
-            : rooms.Take(QuestKillLoop.Rooms).ToList();
+        // The lap a run would farm them on: through their lairs when they have them
+        // (QuestRunner.KillCircuit), else the nearest of their rooms.
+        List<RoomKey> lairs = monsters.SelectMany(RoomSearch.LairRooms).Distinct().ToList();
+        IReadOnlyList<RoomKey> loop = RoomTracker.State.CurrentRoom?.Key is not { } here
+            ? rooms.Take(QuestKillLoop.Rooms).ToList()
+            : QuestKillLoop.LairLoopNear(here, lairs, QuestRunDistances) is { Count: >= 2 } lap
+                ? lap
+                : QuestKillLoop.Nearest(rooms, QuestRunDistances(here, rooms), QuestKillLoop.Rooms);
         Log.Info(QuestRunner.LogCategory, $"Showing {loop.Count} kill-loop room(s) of {rooms.Count} on the map.");
         ShowRoomsOnMap(loop);
     }

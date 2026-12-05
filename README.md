@@ -1,9 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.220.2**
+> **Version 3.220.3**
 >
-> - A follower whose leader fights a monster it can't hurt no longer crashes the client (stack overflow); it picks its own target or moves on
+> - A quest's kill steps loop through the monster's lairs, as a daily's hunt does, not just its nearest rooms
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

@@ -122,7 +122,8 @@ namespace MudPlay.Tests;
 // serpent key, which only dark monks drop (20%), in the lairs of the Monk Cells, the Monk
 // Yard and the Bell Tower (and the Inner Cloister, behind the door that key opens).
 // Flag 931, "Wolf Bounty" (complete at 6): `sign bounty` in the Square (to 1), a grey
-// wolf's death for each of 2, 3 and 4 (the wolf turns up in five rooms), a marsh adder's
+// wolf's death for each of 2, 3 and 4 (the wolf roams five rooms and lairs in the Wolf Den,
+// 1/60, and the Wolf Run, 1/61, north of the Ring Shop), a marsh adder's
 // for 5, then `cash bounty` in the Square.
 // Flag 932, "Feather" (complete at 2), the shape of Anomaly's Phoenix Feather from the
 // magical rod to the necromancer: `ask annora rod` (to 1) hands over the quartz rod, and
@@ -288,6 +289,8 @@ internal sealed class QuestRunWorld : IDisposable
     public static readonly RoomKey Mire = new(1, 33);
     public static readonly RoomKey Pantry = new(1, 34);
     public static readonly RoomKey ReedBed = new(1, 35);
+    public static readonly RoomKey WolfDen = new(1, 60);
+    public static readonly RoomKey WolfRun = new(1, 61);
     public const int MarshAdder = 22;
     public const int AdderFang = 324;
     public const int SewerRat = 17;
@@ -302,7 +305,7 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 3, "Name": "Lever Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 8,
             "N": "0", "S": "1/24 (Item: 311)", "E": "1/4", "W": "1/2", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 4, "Name": "Ring Shop", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "0", "S": "1/30 (Item: 312)", "E": "1/6 (Item: 302)", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+            "N": "1/60", "S": "1/30 (Item: 312)", "E": "1/6 (Item: 302)", "W": "1/3", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 5, "Name": "Rat Lair", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 7,
             "N": "0", "S": "1/1", "E": "0", "W": "1/25", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 6, "Name": "Vault", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
@@ -399,7 +402,11 @@ internal sealed class QuestRunWorld : IDisposable
           { "Map Number": 1, "Room Number": 57, "Name": "Bog Stall", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
             "N": "0", "S": "0", "E": "0", "W": "0", "NE": "0", "NW": "1/2", "SE": "0", "SW": "0", "U": "0", "D": "0" },
           { "Map Number": 1, "Room Number": 58, "Name": "Lamp Room", "Light": 0, "Shop": 0, "Lair": "", "Delay": 0, "NPC": 0,
-            "N": "1/55", "S": "0", "E": "0", "W": "0", "NE": "1/2", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            "N": "1/55", "S": "0", "E": "0", "W": "0", "NE": "1/2", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 60, "Name": "Wolf Den", "Light": 0, "Shop": 0, "Lair": "(Max 1): 23,[5-1-1-1]", "Delay": 2, "NPC": 0,
+            "N": "1/61", "S": "1/4", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 61, "Name": "Wolf Run", "Light": 0, "Shop": 0, "Lair": "(Max 1): 23,[5-1-1-1]", "Delay": 2, "NPC": 0,
+            "N": "0", "S": "1/60", "E": "0", "W": "0", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
         ]
         """;
 
@@ -426,7 +433,7 @@ internal sealed class QuestRunWorld : IDisposable
           { "Number": 22, "Name": "marsh adder", "DeathSpell": 0, "DropItem-0": 324, "DropItem%-0": 5,
             "Summoned By": "Group(lair): 1/35" },
           { "Number": 23, "Name": "grey wolf", "DeathSpell": 0,
-            "Summoned By": "Group: 1/2,Group: 1/3,Group: 1/4,Group: 1/8,Group: 1/5" },
+            "Summoned By": "Group: 1/2,Group: 1/3,Group: 1/4,Group: 1/8,Group: 1/5,Group(lair): 1/60,Group(lair): 1/61" },
           { "Number": 24, "Name": "gnome alchemist", "DeathSpell": 0, "Summoned By": "Room 1/36" },
           { "Number": 25, "Name": "hermit", "DeathSpell": 0, "Summoned By": "Room 1/48" },
           { "Number": 26, "Name": "crypt warden", "DeathSpell": 0 },
@@ -599,6 +606,7 @@ internal sealed class QuestRunWorld : IDisposable
     // The walker's gates read the pack, as the client's do.
     public MovementFilter Filter { get; }
     public RoomSearchService RoomSearch { get; }
+    public bool LairsKnown { get; set; } = true;
     public MessageRouter Router { get; } = new();
     public GroundItemTracker Ground { get; }
     public MonsterDropIndex Drops { get; }
@@ -869,6 +877,9 @@ internal sealed class QuestRunWorld : IDisposable
                     .FirstOrDefault()?.Name
                 : null,
             DropperLairs = DropperLairs,
+            // As AppServices binds it, while LairsKnown: a test of the tour a monster with no
+            // lair is farmed on turns it off.
+            LairRooms = id => LairsKnown ? RoomSearch.LairRooms(id) : Array.Empty<RoomKey>(),
             Droppers = id => Drops.DroppersOf(id).Where(d => d.DropPercent > 0).Select(d => d.MonsterId).Distinct().ToList(),
             // As AppServices finds them: a dropper's own room, or a lair.
             DropKills = id => Drops.DroppersOf(id).Where(d => d.DropPercent > 0)
