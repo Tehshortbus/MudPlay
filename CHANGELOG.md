@@ -1,5 +1,12 @@
 # Version history
 
+## 3.221.0
+
+- Navigation window: new AVOID / STASH ROOMS section to add and remove avoided and stash rooms
+- Chips put whole sets of avoids on and off: Silvermere toll gate, Black Wasteland, Negative Power Plane, Old Mines spiders, Darkwood green dragons, and your own
+- Removing a room a chip put there warns which chip it was and that the chip goes off
+- New Visual Guides for avoid rooms and stash rooms; the Roomba guide marks its rooms on the map
+
 ## 3.220.3
 
 - A quest's kill steps loop through the monster's lairs, as a daily's hunt does, not just its nearest rooms

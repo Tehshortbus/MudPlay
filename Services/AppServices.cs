@@ -2730,6 +2730,9 @@ public sealed partial class AppServices
     // it into Bfs without further wiring.
     public MovementFilter Movement { get; private set; } = null!;
 
+    // The Navigation window's avoided-room set chips: built-in and the player's own.
+    public AvoidRoomSets AvoidRoomSets { get; private set; } = null!;
+
     // Per-realm gang-house room labels for Roomba Mode (right-click map labeling +
     // the Player Workshop's Roomba tab read/write through this) — shared by every
     // character on the realm.
@@ -4537,6 +4540,7 @@ public sealed partial class AppServices
         // Constructor subscribes ProfileLoaded / ProfileClosed and
         // hydrates from the currently-loaded profile if there is one.
         Movement = new MovementFilter(Profile, Log);
+        AvoidRoomSets = new AvoidRoomSets(Movement, RoomGraph, new AvoidRoomSetStore(log: Log), Log);
         // Its lookups are read when a walk asks, by which time the inventory and
         // the indexes they name exist.
         GiveSources = new PathItemGiveSources(

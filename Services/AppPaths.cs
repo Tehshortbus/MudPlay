@@ -67,6 +67,10 @@ public static class AppPaths
     // The reports Github submit sent whose gists wait for their issues to close.
     public static string GitHubUploadsFile => Path.Combine(DataRoot, "Global", "github-reports.json");
 
+    // The avoided-room sets the player made in the Navigation window, shared by every
+    // character (AvoidRoomSetStore).
+    public static string AvoidRoomSetsFile => Path.Combine(DataRoot, "Global", "avoid-room-sets.json");
+
     // The marker that the default profile was put back to the installed defaults
     // (ProfileService.ResetDefaultProfileOnce).
     public static string DefaultProfileResetMarker => Path.Combine(DataRoot, "Global", ".default-profile-reset");

@@ -3200,6 +3200,11 @@ public static class BugReportBuilder
         else foreach (var k in avoided) sb.Append("- ").Append(k.Map).Append('/').Append(k.Room)
             .Append(" — ").Append(svc.RoomGraph.GetRoom(k)?.Name ?? "(not in the active map)").Append('\n');
 
+        // The avoided-room set chips that are on, which put those rooms there.
+        List<string> chipsOn = svc.AvoidRoomSets.All.Where(svc.AvoidRoomSets.IsOn).Select(s => s.Name).ToList();
+        sb.Append("\n**Avoid chips on**: ").Append(chipsOn.Count == 0 ? "_(none)_" : string.Join(", ", chipsOn))
+            .Append(" (sets of the player's own: ").Append(svc.AvoidRoomSets.Store.Sets.Count).Append(")\n");
+
         var blacklisted = svc.RoomBlacklist.Entries;
         sb.Append("\n**Blacklisted rooms (realm)** (").Append(blacklisted.Count).Append(")\n\n");
         if (blacklisted.Count == 0) sb.Append("_(none)_\n");

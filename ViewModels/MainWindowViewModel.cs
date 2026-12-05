@@ -5522,7 +5522,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task OpenAvoidRoomsEditorAsync()
     {
         var svc = AppServices.Current;
-        ViewModels.AvoidRoomsEditorDialogViewModel vm = new(svc.Movement, svc.RoomGraph);
+        ViewModels.AvoidRoomsEditorDialogViewModel vm = new(svc.Movement, svc.RoomGraph, svc.AvoidRoomSets, svc.Confirm.ConfirmAsync);
         await svc.Dialogs.OpenWindowAsync<
             ViewModels.AvoidRoomsEditorDialogViewModel, bool>(vm);
     }

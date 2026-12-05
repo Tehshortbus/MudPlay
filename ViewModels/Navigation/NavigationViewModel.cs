@@ -26,11 +26,14 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // left-click of a room (see OnRoomLeftClicked).
     public RoomInfoViewModel RoomInfo { get; }
 
+    public AvoidRoomsPanelViewModel AvoidRooms { get; }
+
     public NavigationViewModel(AppServices services)
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         RoomInfo = new RoomInfoViewModel(services);
+        AvoidRooms = new AvoidRoomsPanelViewModel(services.AvoidRoomSets, services.Movement, services.RoomGraph, services.Confirm.ConfirmAsync);
         _roomInfoFollow = new RoomInfoFollow(RoomInfo.Show, () => MapRecenterHoldSeconds, () => IsRoomInfoExpanded);
 
         // Seed the nav-line appearance from the Global settings and stay live off
@@ -342,6 +345,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         _whereHighlightPump?.Stop();
         _leaderRouteTimer?.Stop();
         _roomInfoFollow.Stop();
+        AvoidRooms.Dispose();
         _services.Settings.GlobalSettingsChanged -= OnGlobalSettingsChanged;
         _services.RoomTracker.StateChanged -= OnTrackerStateChanged;
         _services.Recovery.TierChanged    -= OnRecoveryTierChanged;
@@ -1729,6 +1733,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // fresh each window open, so every open starts fully collapsed).
     [ObservableProperty] private bool _isCurrentNavExpanded;
     [ObservableProperty] private bool _isGotoExpanded;
+    [ObservableProperty] private bool _isAvoidRoomsExpanded;
     [ObservableProperty] private bool _isLoopsExpanded;
     [ObservableProperty] private bool _isRoomInfoExpanded;
 
@@ -2869,6 +2874,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         if (result is null) return;   // cancelled
         _services.GhRoomLabels.SetLabel(k, result.Rules, result.IsCatchAll);
         _services.GhManagedRooms.SetManaged(k, true);   // a room you label by hand is yours to sweep
+        Guides.GuideActions.Report(Guides.GuideActions.RoombaRoomMarked);
     }
 
     // ----- "Use Teleport" (right-click a CMD/teleport room) ----------
@@ -3127,11 +3133,22 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void ToggleContextRoomAvoided()
+    private async Task ToggleContextRoomAvoidedAsync()
     {
         if (ContextRoomKey is not { } k) return;
-        if (_services.Movement.IsAvoided(k)) _services.Movement.UnmarkAvoided(k);
-        else _services.Movement.MarkAvoided(k);
+        if (_services.Movement.IsAvoided(k))
+        {
+            // A room a chip put there takes the chip off with it: say so first.
+            if (_services.AvoidRoomSets.TakingOffWarning(new[] { k }) is { } warning
+                && !await _services.Confirm.ConfirmAsync("Avoided by a chip", warning, "Remove").ConfigureAwait(true)) return;
+            _services.Movement.UnmarkAvoided(k);
+            Guides.GuideActions.Report(Guides.GuideActions.RoomUnavoided);
+        }
+        else
+        {
+            _services.Movement.MarkAvoided(k);
+            Guides.GuideActions.Report(Guides.GuideActions.RoomAvoided);
+        }
         OnPropertyChanged(nameof(ContextIsAvoided));
     }
 
@@ -3146,6 +3163,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         bool wasStash = _services.Movement.IsStash(k);
         if (wasStash) _services.Movement.UnmarkStash(k);
         else _services.Movement.MarkStash(k);
+        Guides.GuideActions.Report(wasStash ? Guides.GuideActions.StashRoomCleared : Guides.GuideActions.StashRoomMarked);
         _services.Log?.Info("Navigation",
             $"stash toggled key={k} {(wasStash ? "unmarked" : "marked")} profile-loaded={_services.Profile.Current is not null}");
         OnPropertyChanged(nameof(ContextIsStash));

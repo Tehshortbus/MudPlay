@@ -3,6 +3,7 @@
         xmlns:gt="using:MudPlay.ViewModels.Guides"
         xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.Navigation"
+        xmlns:vmr="using:MudPlay.ViewModels"
         xmlns:gd="using:MudPlay.ViewModels.GameData.Edit"
         xmlns:conv="using:Avalonia.Data.Converters"
         xmlns:controls="using:MudPlay.Controls"
@@ -66,6 +67,12 @@
             <Setter Property="Background" Value="{StaticResource AccentAmberBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource AccentAmberBrush}"/>
             <Setter Property="Foreground" Value="#0E0E0E"/>
+        </Style>
+        <!-- An avoided-room set that is on: the red of the map's avoided-room X. -->
+        <Style Selector="Button.ToggleChip.AvoidFill">
+            <Setter Property="Background" Value="#A82828"/>
+            <Setter Property="BorderBrush" Value="#FF2020"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
         </Style>
         <!-- Per-lair miss cell in the estimator readout: amber when a miss came within
              a whisker of respawning (nudge the loop to catch it), dim otherwise. -->
@@ -1914,6 +1921,101 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                                </StackPanel>
+                            </Expander>
+
+                            <!-- AVOID / STASH ROOMS — the character's avoided and stash
+                                 rooms, added and removed live, and chips that put whole
+                                 sets of avoided rooms on and off (built-in, and the
+                                 player's own, shared by every character). -->
+                            <Expander Classes="RailSection"
+                                      IsExpanded="{Binding IsAvoidRoomsExpanded, Mode=TwoWay}"
+                                      gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavAvoidRooms}">
+                                <Expander.Header>
+                                    <TextBlock Classes="RailSectionHeader" Text="AVOID / STASH ROOMS" Margin="0"/>
+                                </Expander.Header>
+                                <StackPanel Spacing="4" HorizontalAlignment="Stretch" MaxWidth="262">
+                                    <ItemsControl ItemsSource="{Binding AvoidRooms.Chips}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="vm:AvoidSetChipViewModel">
+                                                <Button Classes="ToggleChip"
+                                                        Classes.AvoidFill="{Binding IsOn}"
+                                                        Margin="0,0,4,4"
+                                                        MinWidth="0"
+                                                        Content="{Binding Name}"
+                                                        IsEnabled="{Binding IsAvailable}"
+                                                        ToolTip.Tip="{Binding Tip}"
+                                                        Command="{Binding ToggleCommand}">
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu IsVisible="{Binding CanDelete}">
+                                                            <MenuItem Header="Delete this set" Command="{Binding DeleteCommand}"/>
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="No avoided or stash rooms."
+                                               Foreground="{StaticResource ChromeFgMutedBrush}"
+                                               FontSize="11"
+                                               IsVisible="{Binding !AvoidRooms.HasRooms}"/>
+                                    <ListBox Classes="RailList"
+                                             ItemsSource="{Binding AvoidRooms.Rooms}"
+                                             IsVisible="{Binding AvoidRooms.HasRooms}"
+                                             MaxHeight="220"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="vmr:AvoidRoomRow">
+                                                <Grid ColumnDefinitions="44,56,*,Auto" Background="Transparent">
+                                                    <TextBlock Grid.Column="0" Text="{Binding TypeLabel}" FontSize="10"
+                                                               Foreground="{StaticResource ChromeFgMutedBrush}" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding KeyText}" FontSize="11"
+                                                               FontFamily="{StaticResource FontMono}" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="11"
+                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                               ToolTip.Tip="{Binding Name}"/>
+                                                    <Button Grid.Column="3" Content="✕" FontSize="10" Padding="4,0"
+                                                            Background="Transparent" BorderThickness="0"
+                                                            ToolTip.Tip="Remove"
+                                                            Command="{Binding $parent[ListBox].((vm:NavigationViewModel)DataContext).AvoidRooms.RemoveCommand}"
+                                                            CommandParameter="{Binding}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <!-- Add a room: kind, map and room number, the room's name
+                                         read back as the two numbers are typed. -->
+                                    <Grid ColumnDefinitions="70,48,56,Auto" ColumnSpacing="4">
+                                        <ComboBox Grid.Column="0" FontSize="11"
+                                                  ItemsSource="{Binding AvoidRooms.KindOptions}"
+                                                  SelectedItem="{Binding AvoidRooms.AddKind, Mode=TwoWay}"/>
+                                        <TextBox Grid.Column="1" FontSize="11" PlaceholderText="Map"
+                                                 Text="{Binding AvoidRooms.AddMap, Mode=TwoWay}"/>
+                                        <TextBox Grid.Column="2" FontSize="11" PlaceholderText="Room"
+                                                 Text="{Binding AvoidRooms.AddRoom, Mode=TwoWay}"/>
+                                        <Button Grid.Column="3" Content="Add" FontSize="11"
+                                                IsEnabled="{Binding AvoidRooms.CanAdd}"
+                                                Command="{Binding AvoidRooms.AddCommand}"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding AvoidRooms.AddNamePreview}" FontSize="10"
+                                               Foreground="{StaticResource ChromeFgMutedBrush}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <!-- Save the avoided rooms as a set of the player's own. -->
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                        <TextBox Grid.Column="0" FontSize="11" PlaceholderText="Name a set of these avoids…"
+                                                 Text="{Binding AvoidRooms.NewSetName, Mode=TwoWay}"/>
+                                        <Button Grid.Column="1" Content="Save set" FontSize="11"
+                                                ToolTip.Tip="Save the avoided rooms above as a chip every character can put on"
+                                                Command="{Binding AvoidRooms.SaveSetCommand}"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding AvoidRooms.SaveSetError}" FontSize="10" TextWrapping="Wrap"
+                                               Foreground="{StaticResource AccentAmberBrush}"
+                                               IsVisible="{Binding AvoidRooms.HasSaveSetError}"/>
                                 </StackPanel>
                             </Expander>
 
