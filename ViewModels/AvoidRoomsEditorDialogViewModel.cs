@@ -18,10 +18,25 @@ public enum AvoidRoomKind
 // One row in the Modify-Avoid-Rooms editor: a (Kind, Map, Room, Name) tuple
 // projected from MovementFilter's avoided / stash sets. Immutable — changing a
 // room's kind is a remove-then-add, so a plain record with value equality is
-// enough (and makes the ListBox multi-select dedup / Remove behave).
-public sealed record AvoidRoomRow(AvoidRoomKind Kind, int Map, int Room, string Name)
+// enough (and makes the ListBox multi-select dedup / Remove behave). Source says who
+// put an avoid there: "Manual", or the chips that are on and hold it (user, 2026-12-04).
+public sealed record AvoidRoomRow(AvoidRoomKind Kind, int Map, int Room, string Name, string Source = "")
 {
+    public const string Manual = "Manual";
+
     public string TypeLabel => Kind == AvoidRoomKind.Avoid ? "Avoid Room" : "Stash Room";
+
+    public string KeyText => $"{Map}/{Room}";
+
+    // A map and a room number typed into an Add row, both above zero.
+    public static bool TryParseKey(string map, string room, out RoomKey key)
+    {
+        key = default;
+        if (!int.TryParse(map, out int m) || m <= 0) return false;
+        if (!int.TryParse(room, out int r) || r <= 0) return false;
+        key = new RoomKey(m, r);
+        return true;
+    }
 }
 
 // Add-row type-dropdown option. ToString is the display caption so the ComboBox
@@ -48,6 +63,10 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
 
     private readonly MovementFilter _filter;
     private readonly RoomGraphManager _graph;
+    // The chips' sets, and the yes/no question asked before a row a chip put there is
+    // removed (title, body, the yes button's label); both null where nobody asks.
+    private readonly AvoidRoomSets? _sets;
+    private readonly Func<string, string, string, Task<bool>>? _confirm;
 
     public ObservableCollection<AvoidRoomRow> Entries { get; } = new();
 
@@ -110,19 +129,24 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
         }
     }
 
-    public AvoidRoomsEditorDialogViewModel(MovementFilter filter, RoomGraphManager graph)
+    public AvoidRoomsEditorDialogViewModel(MovementFilter filter, RoomGraphManager graph,
+        AvoidRoomSets? sets = null, Func<string, string, string, Task<bool>>? confirm = null)
     {
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(graph);
         _filter = filter;
         _graph = graph;
+        _sets = sets;
+        _confirm = confirm;
         _addKind = KindOptions[0];
 
         // Snapshot the filter's current sets into the merged working copy,
         // naming each room from the live graph (falls back to the raw key when
         // the room isn't in the active set).
+        Dictionary<RoomKey, List<string>> chips = _sets?.ChipsHolding() ?? new();
         foreach (RoomKey k in _filter.Avoided)
-            Entries.Add(new AvoidRoomRow(AvoidRoomKind.Avoid, k.Map, k.Room, NameFor(k)));
+            Entries.Add(new AvoidRoomRow(AvoidRoomKind.Avoid, k.Map, k.Room, NameFor(k),
+                chips.TryGetValue(k, out List<string>? names) ? "Chip: " + string.Join(", ", names) : AvoidRoomRow.Manual));
         foreach (RoomKey k in _filter.Stash)
             Entries.Add(new AvoidRoomRow(AvoidRoomKind.Stash, k.Map, k.Room, NameFor(k)));
 
@@ -144,6 +168,7 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
     public string MapHeader  => HeaderText("Map",  "Map");
     public string RoomHeader => HeaderText("Room", "Room");
     public string NameHeader => HeaderText("Name", "Name");
+    public string SourceHeader => HeaderText("Source", "Source");
 
     private string HeaderText(string column, string label)
         => _sortColumn == column ? $"{label} {(_sortAscending ? "▲" : "▼")}" : label;
@@ -159,6 +184,7 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
         OnPropertyChanged(nameof(MapHeader));
         OnPropertyChanged(nameof(RoomHeader));
         OnPropertyChanged(nameof(NameHeader));
+        OnPropertyChanged(nameof(SourceHeader));
     }
 
     // Re-order Entries per the active column + direction, keeping (Map, Room) as
@@ -173,6 +199,9 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
             "Room" => _sortAscending
                 ? Entries.OrderBy(e => e.Room).ThenBy(e => e.Map).ToList()
                 : Entries.OrderByDescending(e => e.Room).ThenByDescending(e => e.Map).ToList(),
+            "Source" => _sortAscending
+                ? Entries.OrderBy(e => e.Source, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.Map).ThenBy(e => e.Room).ToList()
+                : Entries.OrderByDescending(e => e.Source, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.Map).ThenBy(e => e.Room).ToList(),
             "Name" => _sortAscending
                 ? Entries.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList()
                 : Entries.OrderByDescending(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList(),
@@ -190,7 +219,8 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
     {
         if (!CanAdd) return;
         if (!TryParseAddKey(out RoomKey key)) return;
-        Entries.Add(new AvoidRoomRow(AddKind.Kind, key.Map, key.Room, NameFor(key)));
+        Entries.Add(new AvoidRoomRow(AddKind.Kind, key.Map, key.Room, NameFor(key),
+            AddKind.Kind == AvoidRoomKind.Avoid ? AvoidRoomRow.Manual : string.Empty));
         AddMap = string.Empty;
         AddRoom = string.Empty;
         OnPropertyChanged(nameof(CanAdd));
@@ -198,12 +228,17 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
     }
 
     [RelayCommand]
-    private void RemoveSelected()
+    private async Task RemoveSelectedAsync()
     {
         if (SelectedEntries.Count == 0) return;
         // Snapshot first: removing from Entries re-fires the control's
         // SelectionChanged, which clears + rebuilds SelectedEntries mid-loop.
-        foreach (AvoidRoomRow sel in SelectedEntries.ToList())
+        List<AvoidRoomRow> picked = SelectedEntries.ToList();
+        // A room a chip put there takes the chip off with it: say so first (user, 2026-12-04).
+        RoomKey[] avoided = picked.Where(e => e.Kind == AvoidRoomKind.Avoid).Select(e => new RoomKey(e.Map, e.Room)).ToArray();
+        if (_sets?.TakingOffWarning(avoided) is { } warning && _confirm is { } confirm
+            && !await confirm("Avoided by a chip", warning, "Remove").ConfigureAwait(true)) return;
+        foreach (AvoidRoomRow sel in picked)
             Entries.Remove(sel);
         SelectedEntries.Clear();
         OnPropertyChanged(nameof(CanAdd));               // free-up the tuples for re-add
@@ -227,12 +262,5 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
     [RelayCommand]
     private void Cancel() => CloseRequested?.Invoke(false);
 
-    private bool TryParseAddKey(out RoomKey key)
-    {
-        key = default;
-        if (!int.TryParse(AddMap, out int m)  || m <= 0) return false;
-        if (!int.TryParse(AddRoom, out int r) || r <= 0) return false;
-        key = new RoomKey(m, r);
-        return true;
-    }
+    private bool TryParseAddKey(out RoomKey key) => AvoidRoomRow.TryParseKey(AddMap, AddRoom, out key);
 }

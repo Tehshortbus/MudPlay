@@ -76,6 +76,12 @@ public static class GuideActions
     public const string DeathRecoveryShown = "DeathRecoveryShown";
     public const string ChestOffloadShown = "ChestOffloadShown";
     public const string RoombaShown = "RoombaShown";
+    public const string RoombaRoomMarked = "RoombaRoomMarked";
+    public const string RoomAvoided = "RoomAvoided";
+    public const string RoomUnavoided = "RoomUnavoided";
+    public const string AvoidSetToggled = "AvoidSetToggled";
+    public const string StashRoomMarked = "StashRoomMarked";
+    public const string StashRoomCleared = "StashRoomCleared";
 
     // ----- Settings + diagnostics ----------------------------------------
     public const string SettingsOpened = "SettingsOpened";

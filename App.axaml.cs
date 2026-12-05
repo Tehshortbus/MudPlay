@@ -222,6 +222,12 @@ public partial class App : Application
                 MudPlay.ViewModels.AvoidRoomsEditorDialogViewModel,
                 MudPlay.Views.AvoidRoomsEditorDialog>();
 
+            // Create / edit sets… (Navigation's AVOID / STASH ROOMS) — the avoided-room
+            // sets the chips put on, rooms typed or clicked on the map.
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.Navigation.AvoidSetEditorDialogViewModel,
+                MudPlay.Views.Navigation.AvoidSetEditorDialog>();
+
             // Add party buff (Party window buff panel) — pick a buff + recast timer.
             AppServices.Current.Dialogs.RegisterWindow<
                 MudPlay.ViewModels.AddBuffDialogViewModel,

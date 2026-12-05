@@ -20,9 +20,9 @@ Don't want it? Click **Skip — don't show this again** and it won't return on l
 - Pressing **Help → Visual Guides…** again while the list is in front closes it.
 - The guides:
   - **Getting started** — First-time setup.
-  - **Navigation** — build, save and run a loop; run Auto-Lair; walk to a room; loop settings (Entire Loop Settings and each room's command, delay, rest and attack options); import MegaMUD loops; which teleports automatic walks may use; rooms whose spells hurt you and bar resting.
+  - **Navigation** — build, save and run a loop; run Auto-Lair; walk to a room; avoid rooms (one at a time or a chip's whole set, and clearing them); stash rooms (marking and clearing); loop settings (Entire Loop Settings and each room's command, delay, rest and attack options); import MegaMUD loops; which teleports automatic walks may use; rooms whose spells hurt you and bar resting.
   - **Automation** — macros, aliases, triggers, scheduled events; Auto-Train (the CP plan, the switches, and Settings → Auto-Trainer); Auto-Light; resting, healing and running; coins, banking and each item's collect / sell / stash rules; party play; heal and cure spells; PvP.
-  - **Character & game data** — Monster Intel, a Player Workshop tour, Item Finder, the Game Data Browser, player permissions for @-commands, the Buff Watchdog, gear sets and combat profiles, and backstab gear (the Backstab set for the opening stab, back to the Default set's weapon when it fails); running a quest automatically; Anomaly's daily and weekly tasks; boss timers; getting a deathpile back; selling a boss chest; sorting a gang house with Roomba.
+  - **Character & game data** — Monster Intel, a Player Workshop tour, Item Finder, the Game Data Browser, player permissions for @-commands, the Buff Watchdog, gear sets and combat profiles, and backstab gear (the Backstab set for the opening stab, back to the Default set's weapon when it fails); running a quest automatically; Anomaly's daily and weekly tasks; boss timers; getting a deathpile back; selling a boss chest; sorting a gang house with Roomba (marking its Roomba rooms on the map, then sorting).
   - **Settings & help** — the Settings window, sounds, and sending a bug report.
 - Progress is kept for the whole install, not per character.
 
@@ -967,7 +967,21 @@ Because using a token casts negate magic and **wipes every buff**, MudPlay pause
 
 **Using a token yourself.** If you use a transport token by hand (not from a token card), MudPlay treats it as you taking over: any walk, loop or Auto-Lair stops, and nothing walks on from where the token drops you. Party members your teleport leaves behind aren't gone back for — regroup them yourself. (This is only for transport tokens; room-command, monster-keyword and item teleports are unaffected.)
 
-**Routing through a room you marked "Avoid".** Rooms you flag **Avoid** (nav-map right-click → *Toggle: Avoid this room*, or the Avoid/Stash editor) are normally treated as walls — the walker never routes into them. When a destination is reachable **only** by passing through one, the route picker surfaces a choice rather than just failing:
+**The AVOID / STASH ROOMS section.** In the Navigation window's right-hand column, between **CURRENT NAV** and **GOTO**, this section holds **chips** that put a whole set of avoided rooms on or off. A chip that's on shows in the map's avoided-room red, and hovering it lists its rooms. Under the chips:
+
+- **Avoid / stash rooms…** opens the editor the Game Data menu's **Modify avoid rooms…** opens: every avoided and stash room, with a **Source** column saying who put each avoid there, *Manual* or *Chip: <set>* (worked out from the chips that are on). Add, remove, then **Save**. Pressing it again while the editor is in front saves and closes it.
+- **Create / edit sets…** opens **Avoid sets**: pick a set on the left to load it, or **New set**. Type a room's map and room and **Add**, or, with *Click rooms on the Navigation map* ticked, click rooms on the map (clicking a room in the set again takes it out). Name it and **Save set**: its chip appears. **Delete set** removes one. A chip's right-click also has **Edit this set…** and **Delete this set**.
+
+Every set can be changed or deleted, the built-in ones too, and **Restore built-in sets** puts back any you deleted. Sets are shared by every character; each character puts them on for itself. The built-in sets:
+
+- **Silvermere toll gate** — the Town Gates, Inner Bailey (1/1381).
+- **Black Wasteland** and **Negative Power Plane** — every way into the area: each room inside it that a vortex, portal or exit from outside leads into, worked out from your game data. Routes never enter the area, and a character already inside can still leave by any way out. Adding or removing a room makes such a set a fixed list of its own.
+- **Old Mines spiders** — 15/1605 and 15/1523, which keeps you out of the wraith spiders' tunnels.
+- **Darkwood green dragons** — 1/1358 and 1/2940.
+
+Taking a chip off leaves any room another chip that's on still needs. Removing a room a chip put there, from the map's right-click or the avoid / stash rooms editor, first warns you which chip put it there and that removing it takes that chip off.
+
+**Routing through a room you marked "Avoid".** Rooms you flag **Avoid** (nav-map right-click → *Toggle: Avoid this room*, the **AVOID / STASH ROOMS** section, or the Avoid/Stash editor) are normally treated as walls — the walker never routes into them. When a destination is reachable **only** by passing through one, the route picker surfaces a choice rather than just failing:
 
 - **"Route through N avoided room(s)"** — walk it this once, or cancel.
 - **Two-card fork** — when an avoid-respecting route *does* exist but a route through an avoided room is meaningfully shorter: **"Respect your avoids"** (the longer clean route, pre-selected) vs **"Shorter — through N avoided room(s)"**.

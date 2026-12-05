@@ -7,8 +7,8 @@
         x:Class="MudPlay.Views.AvoidRoomsEditorDialog"
         x:DataType="vm:AvoidRoomsEditorDialogViewModel"
         Title="Modify Avoid / Stash Rooms"
-        Width="580" Height="440"
-        MinWidth="500" MinHeight="360"
+        Width="760" Height="460"
+        MinWidth="620" MinHeight="360"
         WindowStartupLocation="CenterOwner">
 
     <Window.Styles>
@@ -45,7 +45,7 @@
             <Grid RowDefinitions="Auto,*">
                 <!-- Column headers — click to sort (toggles asc/desc). -->
                 <Grid Grid.Row="0"
-                      ColumnDefinitions="100,60,70,*"
+                      ColumnDefinitions="100,60,70,*,190"
                       Background="{StaticResource ChromeBgElevBrush}">
                     <Button Grid.Column="0" Classes="ColHeader" Content="{Binding TypeHeader}"
                             Command="{Binding SortCommand}" CommandParameter="Type"/>
@@ -55,6 +55,9 @@
                             Command="{Binding SortCommand}" CommandParameter="Room"/>
                     <Button Grid.Column="3" Classes="ColHeader" Content="{Binding NameHeader}"
                             Command="{Binding SortCommand}" CommandParameter="Name"/>
+                    <Button Grid.Column="4" Classes="ColHeader" Content="{Binding SourceHeader}"
+                            Command="{Binding SortCommand}" CommandParameter="Source"
+                            ToolTip.Tip="Who put each avoid there: you (Manual), or a chip in Navigation's AVOID / STASH ROOMS"/>
                 </Grid>
                 <ListBox Grid.Row="1"
                          x:Name="EntriesList"
@@ -64,12 +67,14 @@
                          BorderThickness="0">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="vm:AvoidRoomRow">
-                            <Grid ColumnDefinitions="100,60,70,*">
+                            <Grid ColumnDefinitions="100,60,70,*,190">
                                 <TextBlock Grid.Column="0" Text="{Binding TypeLabel}" Margin="0,2"/>
                                 <TextBlock Grid.Column="1" Text="{Binding Map}"  Margin="0,2"/>
                                 <TextBlock Grid.Column="2" Text="{Binding Room}" Margin="0,2"/>
                                 <TextBlock Grid.Column="3" Text="{Binding Name}" Margin="0,2"
                                            TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="4" Text="{Binding Source}" Margin="0,2"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Source}"/>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

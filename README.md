@@ -1,9 +1,13 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.220.3**
+> **Version 3.221.0**
 >
-> - A quest's kill steps loop through the monster's lairs, as a daily's hunt does, not just its nearest rooms
+> - Navigation window: new AVOID / STASH ROOMS section with chips that put whole sets of avoided rooms on and off
+> - Built-in sets: Silvermere toll gate, Black Wasteland, Negative Power Plane, Old Mines spiders, Darkwood green dragons; all can be changed, deleted and restored
+> - Create / edit sets… builds a set by typing rooms or clicking them on the map
+> - The avoid / stash rooms editor shows whether each avoid is Manual or from a chip, and warns before removing a chip's room
+> - New Visual Guides for avoid rooms and stash rooms; the Roomba guide marks its rooms on the map
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

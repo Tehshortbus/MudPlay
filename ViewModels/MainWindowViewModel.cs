@@ -939,6 +939,8 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.SetRoomGameDataOpener(OpenRoomGameData);
         AppServices.Current.SetNavigateToRoomOpener(FocusNavigationOnRoom);
         AppServices.Current.SetQueueWalkOpener(QueueWalkToRoom);
+        AppServices.Current.SetAvoidRoomsEditorOpener(() => OpenAvoidRoomsEditorCommand.Execute(null));
+        AppServices.Current.SetAvoidSetEditorOpener(OpenAvoidSetEditor);
         AppServices.Current.SetGoWalkOpener(GoWalkToRoom);
         AppServices.Current.SetErrandWalkOpener(ErrandWalkToRoom);
         AppServices.Current.SetCenterNavigationIfOpenOpener(CenterNavigationOnRoomIfOpen);
@@ -5515,16 +5517,60 @@ public partial class MainWindowViewModel : ObservableObject
             ViewModels.BlacklistEditorDialogViewModel, bool>(vm);
     }
 
-    // Game Data menu → "Modify avoid rooms…". Staged editor over the
-    // per-character avoided + stash room sets (both on MovementFilter). Save
-    // commits both sets + recolours the map; Cancel discards.
+    // Game Data menu → "Modify avoid rooms…", and the Navigation window's AVOID / STASH
+    // ROOMS button. Staged editor over the per-character avoided + stash room sets (both
+    // on MovementFilter). Save commits both sets + recolours the map; Cancel discards. A
+    // re-press raises it, or saves and closes it when it's in front.
+    private ViewModels.AvoidRoomsEditorDialogViewModel? _avoidRoomsEditor;
+
     [RelayCommand]
     private async Task OpenAvoidRoomsEditorAsync()
     {
         var svc = AppServices.Current;
-        ViewModels.AvoidRoomsEditorDialogViewModel vm = new(svc.Movement, svc.RoomGraph);
-        await svc.Dialogs.OpenWindowAsync<
-            ViewModels.AvoidRoomsEditorDialogViewModel, bool>(vm);
+        if (_avoidRoomsEditor is { } open && svc.Dialogs.RaiseOrCloseIfOpen(open, () => open.SaveCommand.Execute(null))) return;
+        ViewModels.AvoidRoomsEditorDialogViewModel vm = new(svc.Movement, svc.RoomGraph, svc.AvoidRoomSets, svc.Confirm.ConfirmAsync);
+        _avoidRoomsEditor = vm;
+        try
+        {
+            await svc.Dialogs.OpenWindowAsync<
+                ViewModels.AvoidRoomsEditorDialogViewModel, bool>(vm);
+        }
+        finally
+        {
+            if (_avoidRoomsEditor == vm) _avoidRoomsEditor = null;
+        }
+    }
+
+    // The avoided-room set editor, from the Navigation window's AVOID / STASH ROOMS: a
+    // re-press raises it or closes it in front; with a set named (a chip's Edit…), that
+    // set is loaded into the one open, which is brought forward.
+    private ViewModels.Navigation.AvoidSetEditorDialogViewModel? _avoidSetEditor;
+
+    private void OpenAvoidSetEditor(string? setName)
+    {
+        var svc = AppServices.Current;
+        if (_avoidSetEditor is { } open)
+        {
+            if (setName is null ? svc.Dialogs.RaiseOrCloseIfOpen(open) : svc.Dialogs.RaiseIfOpen(open))
+            {
+                if (setName is not null) open.Load(setName);
+                return;
+            }
+        }
+        ViewModels.Navigation.AvoidSetEditorDialogViewModel vm = new(svc.AvoidRoomSets, svc.RoomGraph, svc.Confirm.ConfirmAsync);
+        if (setName is not null) vm.Load(setName);
+        _avoidSetEditor = vm;
+        _ = OpenAvoidSetEditorAsync(svc, vm);
+    }
+
+    private async Task OpenAvoidSetEditorAsync(AppServices svc, ViewModels.Navigation.AvoidSetEditorDialogViewModel vm)
+    {
+        try { await svc.Dialogs.OpenWindowAsync<ViewModels.Navigation.AvoidSetEditorDialogViewModel, bool>(vm); }
+        finally
+        {
+            vm.Dispose();
+            if (_avoidSetEditor == vm) _avoidSetEditor = null;
+        }
     }
 
     // Game Data menu → "Manage Sets…". Immediate-action dialog: copy or

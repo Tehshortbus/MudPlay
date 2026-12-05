@@ -59,6 +59,7 @@ public static class GuideTargets
     // ----- Navigation ------------------------------------------------------
     public const string NavSearchBox = "NavSearchBox";
     public const string NavMap = "NavMap";
+    public const string NavAvoidRooms = "NavAvoidRooms";
     public const string LoopModeChip = "LoopModeChip";
     public const string LairModeChip = "LairModeChip";
     public const string SaveChip = "SaveChip";

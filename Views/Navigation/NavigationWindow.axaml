@@ -3,6 +3,7 @@
         xmlns:gt="using:MudPlay.ViewModels.Guides"
         xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels.Navigation"
+        xmlns:vmr="using:MudPlay.ViewModels"
         xmlns:gd="using:MudPlay.ViewModels.GameData.Edit"
         xmlns:conv="using:Avalonia.Data.Converters"
         xmlns:controls="using:MudPlay.Controls"
@@ -66,6 +67,12 @@
             <Setter Property="Background" Value="{StaticResource AccentAmberBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource AccentAmberBrush}"/>
             <Setter Property="Foreground" Value="#0E0E0E"/>
+        </Style>
+        <!-- An avoided-room set that is on: the red of the map's avoided-room X. -->
+        <Style Selector="Button.ToggleChip.AvoidFill">
+            <Setter Property="Background" Value="#A82828"/>
+            <Setter Property="BorderBrush" Value="#FF2020"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
         </Style>
         <!-- Per-lair miss cell in the estimator readout: amber when a miss came within
              a whisker of respawning (nudge the loop to catch it), dim otherwise. -->
@@ -1914,6 +1921,58 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                                </StackPanel>
+                            </Expander>
+
+                            <!-- AVOID / STASH ROOMS — the character's avoided and stash
+                                 rooms, added and removed live, and chips that put whole
+                                 sets of avoided rooms on and off (built-in, and the
+                                 player's own, shared by every character). -->
+                            <Expander Classes="RailSection"
+                                      IsExpanded="{Binding IsAvoidRoomsExpanded, Mode=TwoWay}"
+                                      gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavAvoidRooms}">
+                                <Expander.Header>
+                                    <TextBlock Classes="RailSectionHeader" Text="AVOID / STASH ROOMS" Margin="0"/>
+                                </Expander.Header>
+                                <StackPanel Spacing="4" HorizontalAlignment="Stretch" MaxWidth="262">
+                                    <ItemsControl ItemsSource="{Binding AvoidRooms.Chips}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="vm:AvoidSetChipViewModel">
+                                                <Button Classes="ToggleChip"
+                                                        Classes.AvoidFill="{Binding IsOn}"
+                                                        Margin="0,0,4,4"
+                                                        MinWidth="0"
+                                                        Content="{Binding Name}"
+                                                        IsEnabled="{Binding IsAvailable}"
+                                                        ToolTip.Tip="{Binding Tip}"
+                                                        Command="{Binding ToggleCommand}">
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Edit this set…" Command="{Binding EditCommand}"/>
+                                                            <MenuItem Header="Delete this set" Command="{Binding DeleteCommand}"/>
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="No sets — Create / edit sets… makes one."
+                                               Foreground="{StaticResource ChromeFgMutedBrush}"
+                                               FontSize="11" TextWrapping="Wrap"
+                                               IsVisible="{Binding !AvoidRooms.HasChips}"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Button Content="Avoid / stash rooms…" FontSize="11"
+                                                ToolTip.Tip="List, add and remove your avoided and stash rooms, and see which chip put each avoid there"
+                                                Command="{Binding AvoidRooms.OpenRoomsCommand}"/>
+                                        <Button Content="Create / edit sets…" FontSize="11"
+                                                ToolTip.Tip="Make, change and delete the sets the chips put on, picking rooms on the map"
+                                                Command="{Binding AvoidRooms.OpenSetsCommand}"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Expander>
 
