@@ -450,25 +450,27 @@ public sealed class QuestRunnerWaysTests : IDisposable
     // ----- Kill counts ---------------------------------------------------------------------
 
     // A counting quest's kill steps whose monster turns up in more rooms than the loop holds
-    // are one farm: a loop through the nearest of those rooms, run until a read shows the
-    // flag at the end of the kills (user, 2026-12-03: "it should make a 30ish room loop, to
-    // hit the 30 closest rooms of where they could spawn"). The size is 3 here, the wolf's
-    // rooms five.
+    // are one farm, run until a read shows the flag at the end of the kills (user,
+    // 2026-12-03: "it should make a 30ish room loop, to hit the 30 closest rooms of where
+    // they could spawn"). With lairs it is a lap through them, as a daily's hunt (user,
+    // 2026-12-04): the wolf roams five rooms and lairs in two, the Den and the Run beyond
+    // the Ring Shop. The loop's size is 3 here.
     [Fact]
-    public async Task KillStepsWhoseMonsterRoams_AreFarmedOnALoopThroughTheNearestRooms_UntilTheFlagIsThere()
+    public async Task KillStepsWhoseMonsterRoams_AreFarmedOnALapThroughItsLairs_UntilTheFlagIsThere()
     {
         _w.Runner.KillLoopRooms = 3;
         _w.ServerFlags[BountyFlag] = 1;
 
         QuestRunPreview preview = await _w.Runner.PreviewAsync(BountyFlag, 0);
         Assert.True(preview.CanStart, preview.CannotStartReason);
-        Assert.Equal("kill grey wolf until flag 931 is 4 (3 kill(s)), on a loop through the 3 nearest of the 5 rooms they turn up in",
+        Assert.Equal("kill grey wolf until flag 931 is 4 (3 kill(s)), on a loop through 2 of the 2 lairs they spawn in",
             preview.NextActions[0]);
         Assert.Equal("cash bounty (1/1)", preview.NextActions[^1]);
 
         await _w.Runner.StartAsync(BountyFlag, 0);
         QuestRunHunt hunt = Assert.Single(_w.Hunts);
-        Assert.Equal(3, hunt.Circuit!.Count);
+        Assert.Equal(new[] { WolfDen, WolfRun }, hunt.Circuit);
+        Assert.True(hunt.ThroughLairs);
         Assert.Equal(4, hunt.UntilStage);                // the adder's kill after them is no wolf's
         Assert.Equal(new[] { GreyWolf }, hunt.Monsters);
         Assert.Null(_w.Walker.Destination);              // the loop engine walks
@@ -491,6 +493,7 @@ public sealed class QuestRunnerWaysTests : IDisposable
     public async Task AKillLoopStoppedByAnyoneElse_PausesTheRun()
     {
         _w.Runner.KillLoopRooms = 3;
+        _w.LairsKnown = false;
         _w.ServerFlags[BountyFlag] = 1;
         await _w.Runner.StartAsync(BountyFlag, 0);
 
@@ -504,6 +507,25 @@ public sealed class QuestRunnerWaysTests : IDisposable
         await few.Runner.StartAsync(BountyFlag, 0);
         Assert.Empty(few.Hunts);                         // five rooms: no loop at 30
         Assert.NotNull(few.Walker.Destination);
+    }
+
+    // A monster with no lair is farmed on a loop through the nearest of the rooms it turns
+    // up in, as before lairs were looked for.
+    [Fact]
+    public async Task KillStepsWhoseMonsterHasNoLair_AreFarmedOnALoopThroughTheNearestRooms()
+    {
+        _w.Runner.KillLoopRooms = 3;
+        _w.LairsKnown = false;
+        _w.ServerFlags[BountyFlag] = 1;
+
+        QuestRunPreview preview = await _w.Runner.PreviewAsync(BountyFlag, 0);
+        Assert.Equal("kill grey wolf until flag 931 is 4 (3 kill(s)), on a loop through the 3 nearest of the 7 rooms they turn up in",
+            preview.NextActions[0]);
+
+        await _w.Runner.StartAsync(BountyFlag, 0);
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Equal(3, hunt.Circuit!.Count);
+        Assert.False(hunt.ThroughLairs);
     }
 
     // Kills faster than a read come back: one read is out at a time, and the kills seen

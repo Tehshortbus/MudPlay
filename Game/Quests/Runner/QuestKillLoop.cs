@@ -72,6 +72,19 @@ public static class QuestKillLoop
         return best.Skip(first).Concat(best.Take(first)).Select(i => near[i]).ToList();
     }
 
+    // A lap through the lairs laid out from the one nearest from, so a character that
+    // starts far from them (in town, for a quest's kill step) still gets their lap; empty
+    // when fewer than two can be walked to.
+    public static IReadOnlyList<RoomKey> LairLoopNear(RoomKey from, IReadOnlyCollection<RoomKey> lairs,
+        Func<RoomKey, IReadOnlyCollection<RoomKey>, IReadOnlyDictionary<RoomKey, int>> distances)
+    {
+        ArgumentNullException.ThrowIfNull(lairs);
+        ArgumentNullException.ThrowIfNull(distances);
+        if (lairs.Count < 2 || distances(from, lairs) is not { Count: > 0 } reached) return Array.Empty<RoomKey>();
+        RoomKey nearest = reached.OrderBy(kv => kv.Value).ThenBy(kv => kv.Key.Map).ThenBy(kv => kv.Key.Room).First().Key;
+        return LairLoop(nearest, lairs, distances);
+    }
+
     // How many of the lairs nearest the start each seed a lap, how many of the best
     // three-room rings are grown into laps, and how many lairs are weighed at most (a lap
     // of 50 steps passes 50 rooms at most; the nearest 200 hold any it could).

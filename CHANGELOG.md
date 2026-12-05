@@ -1,5 +1,9 @@
 # Version history
 
+## 3.220.3
+
+- A quest's kill steps loop through the monster's lairs, as a daily's hunt does, not just its nearest rooms
+
 ## 3.220.2
 
 - A follower whose leader fights a monster it can't hurt no longer crashes the client (stack overflow); it picks its own target or moves on
