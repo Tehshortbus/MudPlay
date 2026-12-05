@@ -97,7 +97,7 @@ public sealed class AvoidRoomSetsTests : IDisposable
     [Fact]
     public void TakingAChipOff_KeepsTheRoomsAnotherChipThatIsOnWants()
     {
-        Assert.Null(_sets.Store.Save("Gate and edge", new[] { TollGate, WastelandEdge }));
+        Assert.Null(_sets.Store.Save(new AvoidRoomSet("Gate and edge", new[] { TollGate, WastelandEdge })));
         AvoidRoomSet mine = _sets.All.Single(s => s.Name == "Gate and edge");
         _sets.Toggle(BuiltIn("Silvermere toll gate"));
         _sets.Toggle(mine);
@@ -120,28 +120,42 @@ public sealed class AvoidRoomSetsTests : IDisposable
             + "Removing it takes the \"Black Wasteland\" chip off. Remove it anyway?", _sets.TakingOffWarning(new[] { AshField }));
         Assert.Null(_sets.TakingOffWarning(new[] { Swamp }));
 
+        Assert.Equal(new[] { "Black Wasteland" }, _sets.ChipsHolding()[AshField]);
+        Assert.False(_sets.ChipsHolding().ContainsKey(Swamp));             // the editor's Manual
+
         _filter.UnmarkAvoided(AshField);
         Assert.False(_sets.IsOn(BuiltIn("Black Wasteland")));
         Assert.Null(_sets.TakingOffWarning(new[] { WastelandEdge }));
     }
 
-    // The player's sets are saved for every character, read back by another store on the
-    // same file; a built-in's name, an empty name or no rooms is refused, and a set can be
-    // deleted.
+    // A client starts with the built-in sets; every set, built-in or the player's, is
+    // saved for every character, read back by another store on the same file, edited,
+    // renamed and deleted (user, 2026-12-04: the default chips can be deleted or changed
+    // too), and the built-in ones put back. A taken name, an empty name or no rooms is
+    // refused.
     [Fact]
-    public void ThePlayersSets_AreSavedAndReadBack_AndCanBeDeleted()
+    public void Sets_StartBuiltIn_AndAreSavedEditedRenamedDeletedAndRestored()
     {
         string path = Path.Combine(_root, "Global", "avoid-room-sets.json");
-        Assert.Null(_sets.Store.Save("Swamp run", new[] { Swamp, AshField }));
-        Assert.Equal("\"Black Wasteland\" is a built-in set's name", _sets.Store.Save("black wasteland", new[] { Swamp }));
-        Assert.Equal("a set needs a name", _sets.Store.Save("  ", new[] { Swamp }));
-        Assert.Equal("a set needs at least one room", _sets.Store.Save("Nothing", Array.Empty<RoomKey>()));
+        Assert.Equal(AvoidRoomSet.BuiltIns.Select(s => s.Name), _sets.All.Select(s => s.Name));
 
-        AvoidRoomSet read = Assert.Single(new AvoidRoomSetStore(path).Sets);
-        Assert.Equal("Swamp run", read.Name);
-        Assert.Equal(new[] { Swamp, AshField }, read.Rooms);
+        Assert.Null(_sets.Store.Save(new AvoidRoomSet("Swamp run", new[] { Swamp, AshField })));
+        Assert.Equal("a set named \"Black Wasteland\" already exists", _sets.Store.Save(new AvoidRoomSet("black wasteland", new[] { Swamp })));
+        Assert.Equal("a set needs a name", _sets.Store.Save(new AvoidRoomSet("  ", new[] { Swamp })));
+        Assert.Equal("a set needs at least one room", _sets.Store.Save(new AvoidRoomSet("Nothing", Array.Empty<RoomKey>())));
 
-        _sets.Store.Delete("Swamp run");
-        Assert.Empty(new AvoidRoomSetStore(path).Sets);
+        // The toll gate set changed and renamed in place; the wasteland one deleted.
+        Assert.Null(_sets.Store.Save(new AvoidRoomSet("Toll gate and swamp", new[] { TollGate, Swamp }), "Silvermere toll gate"));
+        _sets.Store.Delete("Black Wasteland");
+
+        AvoidRoomSetStore read = new(path);
+        Assert.Equal(new[] { "Toll gate and swamp", "Negative Power Plane", "Old Mines spiders", "Darkwood green dragons", "Swamp run" },
+            read.Sets.Select(s => s.Name));
+        Assert.Equal(new[] { TollGate, Swamp }, read.Sets[0].Rooms);
+        Assert.Equal("Negative Power Plane", read.Sets[1].Area);
+
+        Assert.Equal(2, read.RestoreBuiltIns());                         // the toll gate's name and the wasteland
+        Assert.Equal(0, read.RestoreBuiltIns());
+        Assert.Contains(new AvoidRoomSetStore(path).Sets, s => s.Name == "Black Wasteland" && s.Area == "Black Wasteland");
     }
 }

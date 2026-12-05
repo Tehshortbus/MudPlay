@@ -2,9 +2,10 @@
 
 ## 3.221.0
 
-- Navigation window: new AVOID / STASH ROOMS section to add and remove avoided and stash rooms
-- Chips put whole sets of avoids on and off: Silvermere toll gate, Black Wasteland, Negative Power Plane, Old Mines spiders, Darkwood green dragons, and your own
-- Removing a room a chip put there warns which chip it was and that the chip goes off
+- Navigation window: new AVOID / STASH ROOMS section with chips that put whole sets of avoided rooms on and off
+- Built-in sets: Silvermere toll gate, Black Wasteland, Negative Power Plane, Old Mines spiders, Darkwood green dragons; all can be changed, deleted and restored
+- Create / edit sets… builds a set by typing rooms or clicking them on the map
+- The avoid / stash rooms editor shows whether each avoid is Manual or from a chip, and warns before removing a chip's room
 - New Visual Guides for avoid rooms and stash rooms; the Roomba guide marks its rooms on the map
 
 ## 3.220.3

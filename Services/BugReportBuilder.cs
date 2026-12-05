@@ -3203,7 +3203,7 @@ public static class BugReportBuilder
         // The avoided-room set chips that are on, which put those rooms there.
         List<string> chipsOn = svc.AvoidRoomSets.All.Where(svc.AvoidRoomSets.IsOn).Select(s => s.Name).ToList();
         sb.Append("\n**Avoid chips on**: ").Append(chipsOn.Count == 0 ? "_(none)_" : string.Join(", ", chipsOn))
-            .Append(" (sets of the player's own: ").Append(svc.AvoidRoomSets.Store.Sets.Count).Append(")\n");
+            .Append(" (sets kept: ").Append(svc.AvoidRoomSets.Store.Sets.Count).Append(")\n");
 
         var blacklisted = svc.RoomBlacklist.Entries;
         sb.Append("\n**Blacklisted rooms (realm)** (").Append(blacklisted.Count).Append(")\n\n");

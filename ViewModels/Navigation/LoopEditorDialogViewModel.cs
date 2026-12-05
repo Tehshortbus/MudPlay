@@ -329,7 +329,7 @@ public sealed partial class LoopEditorDialogViewModel : ObservableObject, IDialo
     }
 
     // Append a waypoint for a room picked on the Navigation map. The map's left-click
-    // is routed here while this dialog is open (see AppServices.TryCaptureLoopWaypoint /
+    // is routed here while this dialog is open (see AppServices.TryCaptureMapRoom /
     // the dialog code-behind). Ignores a click on a room not in the loaded graph;
     // same-room-twice-in-a-row is allowed on purpose, same as AddWaypoint above.
     public void AddWaypointByRoomKey(RoomKey key)

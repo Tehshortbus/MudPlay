@@ -105,12 +105,13 @@ public sealed class DialogService
     }
 
     // The re-press of a command that opens viewModel's window: close it when it's
-    // already in front, bring it forward when it's buried; false when it isn't open.
-    public bool RaiseOrCloseIfOpen(object viewModel)
+    // already in front (with close, an edit window's save, when given), bring it forward
+    // when it's buried; false when it isn't open.
+    public bool RaiseOrCloseIfOpen(object viewModel, Action? close = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         if (!_openByViewModel.TryGetValue(viewModel, out Window? window)) return false;
-        RaiseOrClose(window);
+        RaiseOrClose(window, close);
         return true;
     }
 

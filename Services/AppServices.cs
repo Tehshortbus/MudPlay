@@ -87,6 +87,17 @@ public sealed partial class AppServices
     public void SetNavigateToRoomOpener(Action<Game.Map.RoomKey> opener) => _navigateToRoomOpener = opener;
     public void NavigateToRoom(Game.Map.RoomKey key) => _navigateToRoomOpener?.Invoke(key);
 
+    // Opens the avoid / stash rooms editor (Game Data → Modify avoid rooms…), or raises or
+    // closes the one open; and the avoided-room set editor, with the named set loaded when
+    // one is given. The Navigation window's AVOID / STASH ROOMS section opens both. No-op
+    // until the main VM binds them.
+    private Action? _avoidRoomsEditorOpener;
+    public void SetAvoidRoomsEditorOpener(Action opener) => _avoidRoomsEditorOpener = opener;
+    public void OpenAvoidRoomsEditor() => _avoidRoomsEditorOpener?.Invoke();
+    private Action<string?>? _avoidSetEditorOpener;
+    public void SetAvoidSetEditorOpener(Action<string?> opener) => _avoidSetEditorOpener = opener;
+    public void OpenAvoidSetEditor(string? setName) => _avoidSetEditorOpener?.Invoke(setName);
+
     // Opens (or re-focuses) the Navigation window and ARMS a walk to a room —
     // sets QueuedDestination exactly as picking a search result does, so the user
     // then clicks Run. No-op until the main VM binds it.
@@ -204,21 +215,21 @@ public sealed partial class AppServices
     public void SetCenterNavigationIfOpenOpener(Action<Game.Map.RoomKey> opener) => _centerNavigationIfOpenOpener = opener;
     public void CenterNavigationIfOpen(Game.Map.RoomKey key) => _centerNavigationIfOpenOpener?.Invoke(key);
 
-    // While a Create/Edit Loop dialog is open it registers a sink here, so a left-click
-    // on the Navigation map appends the clicked room to that dialog's waypoint list. The
-    // map lives in the Navigation window and the loop editor is a separate modeless
-    // dialog, so they coordinate through this holder (the dialog's code-behind sets the
-    // sink on Opened, clears it on Closed). Null = no editor capturing map clicks.
-    private Action<Game.Map.RoomKey>? _loopWaypointCaptureSink;
-    public void SetLoopWaypointCaptureSink(Action<Game.Map.RoomKey>? sink) => _loopWaypointCaptureSink = sink;
-    // Returns true when an open loop editor consumed the click (so the caller skips its
-    // own map-click handling); false when no editor is capturing.
-    public bool TryCaptureLoopWaypoint(Game.Map.RoomKey key)
+    // While a dialog that builds a list of rooms is open (Create/Edit Loop's waypoints,
+    // an avoided-room set) it registers a sink here, so a left-click on the Navigation map
+    // goes to that dialog instead. The map lives in the Navigation window and the dialog
+    // is a separate modeless window, so they coordinate through this holder (the dialog's
+    // code-behind sets the sink on Opened, clears its own on Closed). The sink answers
+    // whether it took the click: a set dialog with map picking switched off doesn't.
+    private Func<Game.Map.RoomKey, bool>? _mapRoomCaptureSink;
+    public void SetMapRoomCaptureSink(Func<Game.Map.RoomKey, bool>? sink) => _mapRoomCaptureSink = sink;
+    public void ClearMapRoomCaptureSink(Func<Game.Map.RoomKey, bool> sink)
     {
-        if (_loopWaypointCaptureSink is not { } sink) return false;
-        sink(key);
-        return true;
+        if (_mapRoomCaptureSink == sink) _mapRoomCaptureSink = null;
     }
+    // True when an open dialog consumed the click (so the caller skips its own map-click
+    // handling); false when none is capturing.
+    public bool TryCaptureMapRoom(Game.Map.RoomKey key) => _mapRoomCaptureSink?.Invoke(key) == true;
 
     // Flashes a room green on the map and centres on it for a few seconds ONLY if
     // the Navigation window is already open — never force-opens it. Driven by

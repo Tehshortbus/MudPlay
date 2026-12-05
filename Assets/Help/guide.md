@@ -967,14 +967,19 @@ Because using a token casts negate magic and **wipes every buff**, MudPlay pause
 
 **Using a token yourself.** If you use a transport token by hand (not from a token card), MudPlay treats it as you taking over: any walk, loop or Auto-Lair stops, and nothing walks on from where the token drops you. Party members your teleport leaves behind aren't gone back for — regroup them yourself. (This is only for transport tokens; room-command, monster-keyword and item teleports are unaffected.)
 
-**The AVOID / STASH ROOMS section.** In the Navigation window's right-hand column, between **CURRENT NAV** and **GOTO**, this section lists your character's avoided and stash rooms. Add one by picking *Avoid* or *Stash*, typing its map and room numbers (the room's name shows as you type), and pressing **Add**; **✕** on a row removes it. Changes save at once, as the map's right-click toggles do. Above the list are **chips** that put a whole set of avoided rooms on or off; a chip that's on shows in the map's avoided-room red, and hovering it lists its rooms. The built-in chips:
+**The AVOID / STASH ROOMS section.** In the Navigation window's right-hand column, between **CURRENT NAV** and **GOTO**, this section holds **chips** that put a whole set of avoided rooms on or off. A chip that's on shows in the map's avoided-room red, and hovering it lists its rooms. Under the chips:
+
+- **Avoid / stash rooms…** opens the editor the Game Data menu's **Modify avoid rooms…** opens: every avoided and stash room, with a **Source** column saying who put each avoid there, *Manual* or *Chip: <set>* (worked out from the chips that are on). Add, remove, then **Save**. Pressing it again while the editor is in front saves and closes it.
+- **Create / edit sets…** opens **Avoid sets**: pick a set on the left to load it, or **New set**. Type a room's map and room and **Add**, or, with *Click rooms on the Navigation map* ticked, click rooms on the map (clicking a room in the set again takes it out). Name it and **Save set**: its chip appears. **Delete set** removes one. A chip's right-click also has **Edit this set…** and **Delete this set**.
+
+Every set can be changed or deleted, the built-in ones too, and **Restore built-in sets** puts back any you deleted. Sets are shared by every character; each character puts them on for itself. The built-in sets:
 
 - **Silvermere toll gate** — the Town Gates, Inner Bailey (1/1381).
-- **Black Wasteland** and **Negative Power Plane** — every way into the area: each room inside it that a vortex, portal or exit from outside leads into, worked out from your game data. Routes never enter the area, and a character already inside can still leave by any way out.
+- **Black Wasteland** and **Negative Power Plane** — every way into the area: each room inside it that a vortex, portal or exit from outside leads into, worked out from your game data. Routes never enter the area, and a character already inside can still leave by any way out. Adding or removing a room makes such a set a fixed list of its own.
 - **Old Mines spiders** — 15/1605 and 15/1523, which keeps you out of the wraith spiders' tunnels.
 - **Darkwood green dragons** — 1/1358 and 1/2940.
 
-Type a name under the list and press **Save set** to keep your current avoided rooms as a chip of your own. Your chips are shared by every character (each character still puts them on for itself), and right-clicking one deletes it. Taking a chip off leaves any room another chip that's on still needs. Removing a room a chip put there, from this section, the map's right-click or the Game Data menu's **Modify avoid rooms…**, first warns you which chip put it there and that removing it takes that chip off.
+Taking a chip off leaves any room another chip that's on still needs. Removing a room a chip put there, from the map's right-click or the avoid / stash rooms editor, first warns you which chip put it there and that removing it takes that chip off.
 
 **Routing through a room you marked "Avoid".** Rooms you flag **Avoid** (nav-map right-click → *Toggle: Avoid this room*, the **AVOID / STASH ROOMS** section, or the Avoid/Stash editor) are normally treated as walls — the walker never routes into them. When a destination is reachable **only** by passing through one, the route picker surfaces a choice rather than just failing:
 

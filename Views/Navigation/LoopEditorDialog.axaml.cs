@@ -17,21 +17,30 @@ public partial class LoopEditorDialog : Window
         InitializeComponent();
         // While this dialog is open, route the Navigation map's left-clicks to it so a
         // clicked room is appended as a waypoint. Registered on the shared holder that
-        // the Navigation window consults (see AppServices.TryCaptureLoopWaypoint), and
+        // the Navigation window consults (see AppServices.TryCaptureMapRoom), and
         // cleared on close so map clicks stop feeding a dismissed editor. Opened/Closed
         // cover every close path (Save, Cancel, title-bar X) uniformly.
         Opened += OnDialogOpened;
         Closed += OnDialogClosed;
     }
 
+    private Func<Game.Map.RoomKey, bool>? _capture;
+
     private void OnDialogOpened(object? sender, EventArgs e)
     {
-        if (DataContext is LoopEditorDialogViewModel vm)
-            AppServices.CurrentOrNull?.SetLoopWaypointCaptureSink(vm.AddWaypointByRoomKey);
+        if (DataContext is not LoopEditorDialogViewModel vm) return;
+        _capture = key =>
+        {
+            vm.AddWaypointByRoomKey(key);
+            return true;
+        };
+        AppServices.CurrentOrNull?.SetMapRoomCaptureSink(_capture);
     }
 
     private void OnDialogClosed(object? sender, EventArgs e)
-        => AppServices.CurrentOrNull?.SetLoopWaypointCaptureSink(null);
+    {
+        if (_capture is { } capture) AppServices.CurrentOrNull?.ClearMapRoomCaptureSink(capture);
+    }
 
     // Enter while focus is on the add-room TextBox commits the highlighted (or
     // top) search result via AddWaypointCommand. We set e.Handled = true so the

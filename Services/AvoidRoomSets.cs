@@ -2,8 +2,8 @@ using MudPlay.Game.Map;
 
 namespace MudPlay.Services;
 
-// The avoided-room sets the Navigation window's chips put on and take off: the built-in
-// ones (AvoidRoomSet.BuiltIns) and the player's own (AvoidRoomSetStore), against the
+// The avoided-room sets the Navigation window's chips put on and take off (AvoidRoomSetStore:
+// the built-in ones as the player has left them, and the player's own), against the
 // loaded character's avoided rooms (MovementFilter). A set is on while every one of its
 // rooms in the loaded game data is avoided. Taking it off leaves the rooms another set
 // that is on still wants, so two sets that share a room don't undo each other.
@@ -24,14 +24,28 @@ public sealed class AvoidRoomSets
 
     public AvoidRoomSetStore Store => _store;
 
-    // The built-in sets, then the player's, in the order they were made.
-    public IReadOnlyList<AvoidRoomSet> All => AvoidRoomSet.BuiltIns.Concat(_store.Sets).ToList();
+    // In the order they were made, the built-in ones first.
+    public IReadOnlyList<AvoidRoomSet> All => _store.Sets;
 
     public bool IsOn(AvoidRoomSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
         IReadOnlyList<RoomKey> rooms = set.RoomsIn(_graph);
         return rooms.Count > 0 && rooms.All(_filter.IsAvoided);
+    }
+
+    // Each avoided room a set that is on holds, with those sets' names: the chips that put
+    // it there, for the avoid / stash rooms editor's Source column.
+    public Dictionary<RoomKey, List<string>> ChipsHolding()
+    {
+        Dictionary<RoomKey, List<string>> holding = new();
+        foreach (AvoidRoomSet set in All.Where(IsOn))
+            foreach (RoomKey room in set.RoomsIn(_graph))
+            {
+                if (!holding.TryGetValue(room, out List<string>? names)) holding[room] = names = new List<string>();
+                names.Add(set.Name);
+            }
+        return holding;
     }
 
     // The warning to ask before these avoided rooms are taken away, when a set that is

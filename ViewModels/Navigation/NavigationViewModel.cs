@@ -33,7 +33,8 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         RoomInfo = new RoomInfoViewModel(services);
-        AvoidRooms = new AvoidRoomsPanelViewModel(services.AvoidRoomSets, services.Movement, services.RoomGraph, services.Confirm.ConfirmAsync);
+        AvoidRooms = new AvoidRoomsPanelViewModel(services.AvoidRoomSets, services.Movement, services.RoomGraph,
+            services.OpenAvoidRoomsEditor, services.OpenAvoidSetEditor, services.Confirm.ConfirmAsync);
         _roomInfoFollow = new RoomInfoFollow(RoomInfo.Show, () => MapRecenterHoldSeconds, () => IsRoomInfoExpanded);
 
         // Seed the nav-line appearance from the Global settings and stay live off
@@ -3589,7 +3590,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         // A Create/Edit Loop dialog open elsewhere can capture map clicks to build its
         // waypoint list; when one does, the click is consumed here so it doesn't also
         // drive the mode dispatch below (which is Idle/no-op with that dialog up anyway).
-        if (_services.TryCaptureLoopWaypoint(key)) return;
+        if (_services.TryCaptureMapRoom(key)) return;
 
         if (queue && (CurrentMode == NavigationMode.LoopBuild
                       || (CurrentMode == NavigationMode.Idle && !IsAnyExecuting && !_services.TokenRoute.Active)))
