@@ -4,7 +4,7 @@
 
 - Visual Guides list gains a search box: type words to find a guide
 - New Visual Guide: Make an avoid chip; the Avoid rooms and Stash rooms guides use the new editors
-- New Visual Guides: Display, Statline, Toolbar and shortcuts, Talk, Traps and doors (Other), Character sheet, Realm rankings, Session stats, Program Log, the Simulator, Navigation Management
+- New Visual Guides: Display, Statline, Toolbar and shortcuts, Talk, Traps and doors (Other), Character sheet, Realm rankings, Session stats, Program Log, the exp/hr estimator, the Simulator, Navigation Management, the Gear Finder
 
 ## 3.221.0
 

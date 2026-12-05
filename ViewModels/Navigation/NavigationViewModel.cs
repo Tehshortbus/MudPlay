@@ -3346,6 +3346,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
             session.RouteChanged += Simulator.SketchChanged;
             ExpEstimator = session;
             CurrentMode = NavigationMode.ExpEstimator;
+            GuideActions.Report(GuideActions.EstimatorStarted);
         }
         OnPropertyChanged(nameof(ExpEstimator));
         OnPropertyChanged(nameof(IsExpEstimating));
@@ -3623,7 +3624,11 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
                 break;
             case NavigationMode.ExpEstimator:
                 if (remove) ExpEstimator?.RemoveLastClickOf(key);
-                else ExpEstimator?.AddClick(key);
+                else
+                {
+                    ExpEstimator?.AddClick(key);
+                    if (ExpEstimator?.Clicks.Count >= 2) GuideActions.Report(GuideActions.EstimatorHasTwoRooms);
+                }
                 break;
         }
     }

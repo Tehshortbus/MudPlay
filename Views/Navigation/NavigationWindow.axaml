@@ -2457,7 +2457,8 @@
                                  active, click rooms on the map to build a throwaway loop; the
                                  estimate + per-lair breakdown surface here. Starts collapsed
                                  like the other rail sections. -->
-                            <Expander Classes="RailSection" IsExpanded="False">
+                            <Expander Classes="RailSection" IsExpanded="False"
+                                      gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavEstimatorPanel}">
                                 <Expander.Header>
                                     <TextBlock Classes="RailSectionHeader" Margin="0"
                                                Text="EXP/HR ESTIMATOR"/>
@@ -2468,6 +2469,7 @@
                                          chip). Disabled while building a loop. -->
                                     <Button IsVisible="{Binding !IsExpEstimatorMode}"
                                             Content="Start estimating"
+                                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavEstimateButton}"
                                             FontSize="11"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                             IsEnabled="{Binding !IsLoopMode}"
@@ -2522,6 +2524,7 @@
                                                 Padding="2,0"
                                                 FontSize="13"
                                                 Content="⚙  Estimate Settings  ⚙"
+                                                gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavEstimateSettingsButton}"
                                                 ToolTip.Tip="The assumptions the exp/hr estimate is built on — how you fight and how fast you move.">
                                             <Button.Flyout>
                                                 <Flyout Placement="Bottom">

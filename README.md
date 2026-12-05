@@ -5,7 +5,7 @@
 >
 > - Visual Guides list gains a search box: type words to find a guide
 > - New Visual Guide: Make an avoid chip; the Avoid rooms and Stash rooms guides use the new editors
-> - New Visual Guides: Display, Statline, Toolbar and shortcuts, Talk, Traps and doors (Other), Character sheet, Realm rankings, Session stats, Program Log, the Simulator, Navigation Management
+> - New Visual Guides: Display, Statline, Toolbar and shortcuts, Talk, Traps and doors (Other), Character sheet, Realm rankings, Session stats, Program Log, the exp/hr estimator, the Simulator, Navigation Management, the Gear Finder
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

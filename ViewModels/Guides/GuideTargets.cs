@@ -62,6 +62,9 @@ public static class GuideTargets
     public const string NavAvoidRooms = "NavAvoidRooms";
     public const string NavAvoidRoomsButton = "NavAvoidRoomsButton";
     public const string NavSimulatorButton = "NavSimulatorButton";
+    public const string NavEstimateButton = "NavEstimateButton";
+    public const string NavEstimateSettingsButton = "NavEstimateSettingsButton";
+    public const string NavEstimatorPanel = "NavEstimatorPanel";
     public const string NavManagementButton = "NavManagementButton";
     public const string SessionStatsMenu = "SessionStatsMenu";
     public const string RoundTotalsMenu = "RoundTotalsMenu";

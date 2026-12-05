@@ -99,6 +99,8 @@ public static class GuideActions
     public const string WireInspectorOpened = "WireInspectorOpened";
     public const string SimulatorOpened = "SimulatorOpened";
     public const string NavigationManagementOpened = "NavigationManagementOpened";
+    public const string EstimatorStarted = "EstimatorStarted";
+    public const string EstimatorHasTwoRooms = "EstimatorHasTwoRooms";
     public const string StashRoomMarked = "StashRoomMarked";
     public const string StashRoomCleared = "StashRoomCleared";
 
