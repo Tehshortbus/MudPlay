@@ -1,12 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.221.6**
+> **Version 3.221.8**
 >
-> - Session Stats and the loop name no longer carry a quest run's circuit name onto your own next loop
-> - Time Analysis gains a Per lap column: resting HP/mana, blinded, poisoned, diseased, confused, held and the rest, averaged per lap
-> - Loop laps show kills, exp and coin per lap
-> - Kills/hour and Exp/hour graphs show their time axis: the window's start, middle and now
+> - Time Analysis counts your rests, with rests per lap
+> - Loop laps show damage taken per lap
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

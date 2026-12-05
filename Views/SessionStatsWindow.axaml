@@ -529,6 +529,13 @@
                                    ToolTip.Tip="{Binding PerLapTip}"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,76,76">
+                        <TextBlock Grid.Column="0" Classes="lbl" Text="Rests"
+                                   ToolTip.Tip="How many times you sat down to rest or meditate. A rest broken by a fight and taken up again counts twice."/>
+                        <TextBlock Grid.Column="1" Classes="valr" Text="{Binding RestsText}"/>
+                        <TextBlock Grid.Column="2" Classes="valr" Text="{Binding RestsPerLapText}"
+                                   ToolTip.Tip="{Binding PerLapTip}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,76,76">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Waiting"
                                    ToolTip.Tip="{Binding WaitingTip}"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding WaitingText}"
@@ -638,6 +645,12 @@
                                    ToolTip.Tip="{Binding TotalsPerLapTip}"/>
                         <TextBlock Grid.Column="1" Classes="valr" Text="{Binding CurrencyPerLapText}"
                                    ToolTip.Tip="{Binding TotalsPerLapTip}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,148">
+                        <TextBlock Grid.Column="0" Classes="lbl" Text="Damage taken per lap"
+                                   ToolTip.Tip="{Binding DamageTakenPerLapTip}"/>
+                        <TextBlock Grid.Column="1" Classes="valr" Text="{Binding DamageTakenPerLapText}"
+                                   ToolTip.Tip="{Binding DamageTakenPerLapTip}"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,148">
                         <TextBlock Grid.Column="0" Classes="lbl" Text="Current lap"/>

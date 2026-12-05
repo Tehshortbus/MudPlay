@@ -79,6 +79,7 @@ public sealed class TimeAnalysisTracker
 
     // Activity partition (sums to TimeOn).
     private TimeSpan _waiting, _moving, _attacking, _restingHp, _restingMa;
+    private int _rests;
     // Waiting by cause; sums to _waiting.
     private readonly Dictionary<string, TimeSpan> _waitingBy = new(StringComparer.Ordinal);
 
@@ -113,6 +114,7 @@ public sealed class TimeAnalysisTracker
         bool inCombat, PlayerPosition position, int hp, int maxHp, int ma, int maxMa)
     {
         Settle(_clock());
+        if (_started && IsResting(position) && !IsResting(_position)) _rests++;
         _inCombat = inCombat;
         _position = position;
         _hp = hp; _maxHp = maxHp; _ma = ma; _maxMa = maxMa;
@@ -227,6 +229,7 @@ public sealed class TimeAnalysisTracker
             WaitingBy = _waitingBy.Where(kv => kv.Value > TimeSpan.Zero)
                 .OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal)
                 .Select(kv => new WaitCauseTime(kv.Key, kv.Value)).ToArray(),
+            Rests = _rests,
         };
     }
 
@@ -244,6 +247,7 @@ public sealed class TimeAnalysisTracker
         DateTimeOffset now = _clock();
         _lastSettle = now;
         _waiting = _moving = _attacking = _restingHp = _restingMa = TimeSpan.Zero;
+        _rests = 0;
         _waitingBy.Clear();
         _inCombat = false;
         _position = PlayerPosition.Standing;
@@ -311,6 +315,9 @@ public sealed class TimeAnalysisTracker
                  : Activity.RestingHp;
         return Activity.Waiting;
     }
+
+    private static bool IsResting(PlayerPosition p) =>
+        p is PlayerPosition.Resting or PlayerPosition.Meditating;
 
     private void Add(Activity a, TimeSpan d)
     {

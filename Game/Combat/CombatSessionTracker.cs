@@ -283,10 +283,15 @@ public sealed class CombatSessionTracker : IDisposable
             Spells:              BuildSpellStats());
     }
 
+    // How many times Reset has run: what the figures were last read after counts
+    // only while this stands (LapAverages).
+    public int Resets { get; private set; }
+
     // Zero every counter — called on the session boundary (connect / character
     // switch), matching RoundDamageTracker.Reset.
     public void Reset()
     {
+        Resets++;
         _hit = default;
         _crit = default;
         _backstab = default;

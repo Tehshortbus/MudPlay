@@ -1446,16 +1446,18 @@ public static class BugReportBuilder
             : string.Join("; ", t.WaitingBy.Select(w => $"{w.Cause} {H(w.Time)}")));
         // The Time Analysis panel's Per lap column and the loop laps' per-lap totals.
         Game.Combat.LapAverages laps = svc.LapAverages;
-        int timeResets = svc.TimeAnalysis.Resets, totalsResets = svc.SessionActivity.Resets;
+        int timeResets = svc.TimeAnalysis.Resets, totalsResets = svc.SessionActivity.Resets, combatResets = svc.CombatSession.Resets;
         string Lap(Func<Game.Combat.TimeAnalysisStats, TimeSpan> f) => laps.PerLap(timeResets, f) is { } span ? H(span) : "—";
         Kv(sb, "Per lap (time)", laps.TimeLaps(timeResets) == 0 ? "(no lap ended since the reset)"
             : $"over {laps.TimeLaps(timeResets)} lap(s): moving {Lap(x => x.Moving)}, attacking {Lap(x => x.Attacking)}, "
               + $"resting HP {Lap(x => x.RestingHp)}, resting mana {Lap(x => x.RestingMa)}, waiting {Lap(x => x.Waiting)}, "
               + $"blinded {Lap(x => x.Blinded)}, poisoned {Lap(x => x.Poisoned)}, diseased {Lap(x => x.Diseased)}, "
-              + $"confused {Lap(x => x.Confused)}, held {Lap(x => x.Held)}");
+              + $"confused {Lap(x => x.Confused)}, held {Lap(x => x.Held)}, rests {laps.PerLap(timeResets, x => x.Rests):F1}");
         Kv(sb, "Per lap (totals)", laps.TotalsLaps(totalsResets) == 0 ? "(no lap ended since the reset)"
             : $"over {laps.TotalsLaps(totalsResets)} lap(s): kills {laps.PerLap(totalsResets, x => x.MonstersKilled):F1}, "
               + $"exp {laps.PerLap(totalsResets, x => x.ExperienceEarned):F0}, copper {laps.PerLap(totalsResets, x => x.CurrencyCollected):F0}");
+        Kv(sb, "Per lap (combat)", laps.CombatLaps(combatResets) == 0 ? "(no lap ended since the reset)"
+            : $"over {laps.CombatLaps(combatResets)} lap(s): damage taken {laps.PerLap(combatResets, x => x.HitTakenTotalDamage):F0}");
         return sb.ToString();
     }
 
