@@ -2093,9 +2093,9 @@ How to keep it current:
 - Why: the warhorn was labelled as Weapon Hand
 
 ### LapAveragesTests.cs
-- Covers: Game/Combat/LapAverages over TimeAnalysisTracker and SessionActivityTracker
-- Checks: the Time Analysis Per lap column and the loop laps' Kills / Exp / Coin per lap average over the laps done, not the one under way; a reset of either side shows nothing until the next lap ends and counts from there, leaving the broken lap out, while the other side carries on; a new run starts both again.
-- Why: report paradigm-20261204-232447 (per-lap resting, ailment and coin figures to judge a setup by).
+- Covers: Game/Combat/LapAverages over TimeAnalysisTracker (with its rest count), SessionActivityTracker and CombatSessionTracker; blows taken fed as server rows through a `ServerFeed` into the real router and RoundDamageTracker.
+- Checks: the Time Analysis Per lap column (rests included) and the loop laps' Kills / Exp / Coin / Damage taken per lap average over the laps done, not the one under way; a reset of one side shows nothing until the next lap ends and counts from there, leaving the broken lap out, while the other sides carry on; a new run starts them all again.
+- Why: report paradigm-20261204-232447 (per-lap resting, ailment and coin figures to judge a setup by), then the user's ask for rests and damage taken per lap.
 
 ### LairDoorMonsterCountTests.cs
 - Covers: the Min Monsters floor lifted while a loop waits at a lair's door: Game/Combat/MonsterCountGate.Bounds read by CombatManager and CombatStateTracker through SetLairDoorWaitProbe, LairEntryDebuffHold.WaitingAtTheDoor / DoorWaitStarted, and its fightAnswered through LairEntryDebuffHold.FightIsAnswered and CombatManager.RoomSkippedForMonsterCount, wired as AppServices wires them; room rows fed through a `ServerFeed`, time on a `ManualClock`.

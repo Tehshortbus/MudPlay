@@ -97,7 +97,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
     [NotifyPropertyChangedFor(nameof(DurationText), nameof(MovingText), nameof(AttackingText),
         nameof(RestingText), nameof(WaitingText), nameof(WaitingTip), nameof(RestingHpText), nameof(RestingMaText),
         nameof(BlindedText), nameof(PoisonedText), nameof(DiseasedText), nameof(ConfusedText),
-        nameof(HeldText))]
+        nameof(HeldText), nameof(RestsText))]
     private TimeAnalysisStats _time;
 
     [ObservableProperty]
@@ -381,6 +381,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
             return sb.Append("\n\n").Append(Fmt(Time.Waiting)).Append("  total").ToString();
         }
     }
+    public string RestsText => Time.Rests.ToString("N0");
     public string RestingHpText => Fmt(Time.RestingHp);
     public string RestingMaText => Fmt(Time.RestingMa);
     public string BlindedText   => Fmt(Time.Blinded);
@@ -408,6 +409,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
     public string DiseasedPerLapText  => TimePerLap(t => t.Diseased);
     public string ConfusedPerLapText  => TimePerLap(t => t.Confused);
     public string HeldPerLapText      => TimePerLap(t => t.Held);
+    public string RestsPerLapText     => _lapAverages.PerLap(_timeTracker.Resets, t => t.Rests) is { } r ? r.ToString("F1") : "—";
 
     public string PerLapTip => _lapAverages.TimeLaps(_timeTracker.Resets) is var laps and > 0
         ? $"Average per lap, over the {laps:N0} lap(s) the loop completed since this section was reset; time away from the loop on a trip counts toward the lap it falls in."
@@ -424,6 +426,14 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
     public string TotalsPerLapTip => _lapAverages.TotalsLaps(_activityTracker.Resets) is var laps and > 0
         ? $"Average per lap, over the {laps:N0} lap(s) the loop completed since the Session Statistics were reset."
         : "Average per lap: shown once the loop completes a lap since the Session Statistics were reset.";
+
+    // The damage that landed on you per lap, over the laps completed since the Player
+    // Statistics were last reset.
+    public string DamageTakenPerLapText =>
+        _lapAverages.PerLap(_combatTracker.Resets, c => c.HitTakenTotalDamage) is { } d ? d.ToString("N0") : "—";
+    public string DamageTakenPerLapTip => _lapAverages.CombatLaps(_combatTracker.Resets) is var laps and > 0
+        ? $"Damage the blows that hit you did, averaged over the {laps:N0} lap(s) the loop completed since the Player Statistics were reset."
+        : "Damage the blows that hit you did per lap: shown once the loop completes a lap since the Player Statistics were reset.";
 
     // ----- Player Statistics (damage ranges) ---------------------------
 
@@ -743,6 +753,7 @@ public sealed partial class SessionStatsViewModel : ObservableObject, IDisposabl
         nameof(RestingHpPerLapText), nameof(RestingMaPerLapText), nameof(BlindedPerLapText), nameof(PoisonedPerLapText),
         nameof(DiseasedPerLapText), nameof(ConfusedPerLapText), nameof(HeldPerLapText), nameof(PerLapTip),
         nameof(KillsPerLapText), nameof(ExpPerLapText), nameof(CurrencyPerLapText), nameof(TotalsPerLapTip),
+        nameof(RestsPerLapText), nameof(DamageTakenPerLapText), nameof(DamageTakenPerLapTip),
     };
 
     // ----- Loop laps ---------------------------------------------------

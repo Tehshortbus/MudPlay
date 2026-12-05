@@ -1,5 +1,10 @@
 # Version history
 
+## 3.221.8
+
+- Time Analysis counts your rests, with rests per lap
+- Loop laps show damage taken per lap
+
 ## 3.221.6
 
 - Session Stats and the loop name no longer carry a quest run's circuit name onto your own next loop

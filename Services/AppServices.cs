@@ -9477,8 +9477,8 @@ public sealed partial class AppServices
         // After the reset above, so a run's per-lap averages start from its figures then.
         LoopRunner.Event += e =>
         {
-            if (e.Kind == Game.Map.LoopEventKind.ReachedFirstWaypoint) LapAverages.RunStarted(TimeAnalysis, SessionActivity);
-            else if (e.Kind == Game.Map.LoopEventKind.RepeatStarted) LapAverages.LapEnded(LoopRunner.CompletedLaps, TimeAnalysis, SessionActivity);
+            if (e.Kind == Game.Map.LoopEventKind.ReachedFirstWaypoint) LapAverages.RunStarted(TimeAnalysis, SessionActivity, CombatSession);
+            else if (e.Kind == Game.Map.LoopEventKind.RepeatStarted) LapAverages.LapEnded(LoopRunner.CompletedLaps, TimeAnalysis, SessionActivity, CombatSession);
         };
 
         // Session Stats walk pace: time each walk / loop step from its move going

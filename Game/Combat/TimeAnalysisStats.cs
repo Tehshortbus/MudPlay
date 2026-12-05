@@ -32,6 +32,10 @@ public readonly record struct TimeAnalysisStats(
     // Waiting.
     public IReadOnlyList<WaitCauseTime> WaitingBy { get; init; } = [];
 
+    // How many times the player sat down to rest or meditate. A rest broken by a
+    // fight and taken up again counts twice: each is a stop the loop paid for.
+    public int Rests { get; init; }
+
     // Total time resting, regardless of which pool was regenerating.
     public TimeSpan Resting => RestingHp + RestingMa;
 
