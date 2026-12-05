@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MudPlay.ViewModels"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="580" d:DesignHeight="440"
@@ -103,6 +105,7 @@
                            PlaceholderText="room #"/>
                 <Button Grid.Column="7" Content="Add room"
                         Command="{Binding AddRowCommand}"
+                        gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AvoidEditorAddButton}"
                         IsEnabled="{Binding CanAdd}"
                         IsDefault="True"/>
             </Grid>
@@ -122,6 +125,7 @@
             <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}"
                     MinWidth="80" Margin="0,0,8,0"/>
             <Button Grid.Column="3" Content="Save"   Command="{Binding SaveCommand}"
+                    gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AvoidEditorSaveButton}"
                     MinWidth="80"/>
         </Grid>
     </Grid>

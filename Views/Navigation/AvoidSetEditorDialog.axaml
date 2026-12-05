@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MudPlay.ViewModels.Navigation"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
+        xmlns:gh="using:MudPlay.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="680" d:DesignHeight="480"
@@ -19,6 +21,7 @@
                            Foreground="{StaticResource ChromeFgBrush}"/>
                 <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,6,0,0">
                     <Button Content="New set" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AvoidSetNewButton}"
                             Command="{Binding NewCommand}"/>
                     <Button Content="Restore built-in sets" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             ToolTip.Tip="Put back any of the sets the client came with that were deleted"
@@ -32,17 +35,20 @@
             <!-- The set being edited. -->
             <DockPanel Grid.Column="2" Grid.Row="0" LastChildFill="True">
                 <TextBox DockPanel.Dock="Top" Text="{Binding Name, Mode=TwoWay}"
+                         gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AvoidSetNameBox}"
                          PlaceholderText="Name the set…" Margin="0,0,0,6"/>
                 <TextBlock DockPanel.Dock="Top" Text="{Binding AreaNote}" IsVisible="{Binding HasAreaNote}"
                            FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
                            Foreground="{StaticResource AccentAmberBrush}"/>
                 <CheckBox DockPanel.Dock="Top" IsChecked="{Binding PickOnMap, Mode=TwoWay}" Margin="0,0,0,4"
+                          gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AvoidSetPickOnMapBox}"
                           Content="Click rooms on the Navigation map to add them (click again to take one out)"/>
                 <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,6,0,0">
                     <Grid ColumnDefinitions="60,70,Auto,*" ColumnSpacing="4">
                         <TextBox Grid.Column="0" PlaceholderText="Map" Text="{Binding AddMap, Mode=TwoWay}"/>
                         <TextBox Grid.Column="1" PlaceholderText="Room" Text="{Binding AddRoom, Mode=TwoWay}"/>
-                        <Button Grid.Column="2" Content="Add" IsEnabled="{Binding CanAdd}" Command="{Binding AddCommand}"/>
+                        <Button Grid.Column="2" Content="Add" IsEnabled="{Binding CanAdd}" Command="{Binding AddCommand}"
+                                gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AvoidSetAddButton}"/>
                         <TextBlock Grid.Column="3" Text="{Binding AddNamePreview}" VerticalAlignment="Center"
                                    FontSize="11" TextTrimming="CharacterEllipsis"
                                    Foreground="{StaticResource ChromeFgMutedBrush}"/>
@@ -73,6 +79,7 @@
                            FontSize="11" Foreground="{StaticResource ChromeFgMutedBrush}"/>
                 <Button Grid.Column="1" Content="Delete set" IsEnabled="{Binding CanDelete}" Command="{Binding DeleteCommand}"/>
                 <Button Grid.Column="2" Content="Save set" Classes="accent" Command="{Binding SaveCommand}"
+                        gh:GuideHighlight.Key="{x:Static gt:GuideTargets.AvoidSetSaveButton}"
                         ToolTip.Tip="Save the set: its chip shows in Navigation's AVOID / STASH ROOMS"/>
                 <Button Grid.Column="3" Content="Close" Command="{Binding CloseCommand}"/>
             </Grid>

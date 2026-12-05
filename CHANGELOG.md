@@ -1,5 +1,11 @@
 # Version history
 
+## 3.221.3
+
+- Visual Guides list gains a search box: type words to find a guide
+- New Visual Guide: Make an avoid chip; the Avoid rooms and Stash rooms guides use the new editors
+- New Visual Guides: Display, Statline, Toolbar and shortcuts, Talk, Traps and doors (Other), Character sheet, Realm rankings, Session stats, Program Log, the Simulator, Navigation Management
+
 ## 3.221.0
 
 - Navigation window: new AVOID / STASH ROOMS section with chips that put whole sets of avoided rooms on and off

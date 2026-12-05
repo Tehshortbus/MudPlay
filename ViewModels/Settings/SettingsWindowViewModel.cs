@@ -303,6 +303,11 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
             PeriodicDamageRoomSpellsSectionViewModel.SectionId => GuideActions.RoomSpellsSectionShown,
             "sounds" => GuideActions.SoundsSectionShown,
             "pvp" => GuideActions.PvpSectionShown,
+            "display" => GuideActions.DisplaySectionShown,
+            "statline" => GuideActions.StatlineSectionShown,
+            "talk" => GuideActions.TalkSectionShown,
+            "toolbar" => GuideActions.ToolbarSectionShown,
+            "other" => GuideActions.OtherSectionShown,
             _ => null,
         };
         if (shown is not null) GuideActions.Report(shown);

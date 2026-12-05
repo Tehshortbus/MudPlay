@@ -18,6 +18,8 @@ public partial class GuidePickerWindow : Window, MudPlay.Services.IShowsNoGameDa
         {
             if (DataContext is GuidePickerViewModel vm) vm.CloseRequested += Close;
         };
+        // The search box takes the keys at once, so a guide can be found by typing.
+        Opened += (_, _) => this.FindControl<TextBox>("SearchBox")?.Focus();
         Closed += (_, _) =>
         {
             if (DataContext is GuidePickerViewModel vm)

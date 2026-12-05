@@ -1967,9 +1967,11 @@
                                                IsVisible="{Binding !AvoidRooms.HasChips}"/>
                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                         <Button Content="Avoid / stash rooms…" FontSize="11"
+                                                gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavAvoidRoomsButton}"
                                                 ToolTip.Tip="List, add and remove your avoided and stash rooms, and see which chip put each avoid there"
                                                 Command="{Binding AvoidRooms.OpenRoomsCommand}"/>
                                         <Button Content="Create / edit sets…" FontSize="11"
+                                                gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavAvoidSetsButton}"
                                                 ToolTip.Tip="Make, change and delete the sets the chips put on, picking rooms on the map"
                                                 Command="{Binding AvoidRooms.OpenSetsCommand}"/>
                                     </StackPanel>
@@ -2478,6 +2480,7 @@
                                     <!-- The Simulator plays saved loops (or this sketch) in its own
                                          window, so it's reachable with or without estimating. -->
                                     <Button Content="Start simulating"
+                                            gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavSimulatorButton}"
                                             FontSize="11"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                             ToolTip.Tip="Open the Simulator: play your character around a saved loop or this sketch, check the simulator against your own play, or rank hunting areas at a level."
@@ -2733,6 +2736,7 @@
                             Background="{StaticResource ChromeBgBrush}">
                         <Grid Margin="6,4">
                             <Button Content="Navigation Management"
+                                    gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavManagementButton}"
                                     FontSize="10"
                                     HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Center"

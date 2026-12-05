@@ -80,6 +80,25 @@ public static class GuideActions
     public const string RoomAvoided = "RoomAvoided";
     public const string RoomUnavoided = "RoomUnavoided";
     public const string AvoidSetToggled = "AvoidSetToggled";
+    public const string AvoidRoomsEditorShown = "AvoidRoomsEditorShown";
+    public const string AvoidRoomsSaved = "AvoidRoomsSaved";
+    public const string AvoidSetEditorShown = "AvoidSetEditorShown";
+    public const string AvoidSetRoomAdded = "AvoidSetRoomAdded";
+    public const string AvoidSetSaved = "AvoidSetSaved";
+    public const string DisplaySectionShown = "DisplaySectionShown";
+    public const string StatlineSectionShown = "StatlineSectionShown";
+    public const string TalkSectionShown = "TalkSectionShown";
+    public const string ToolbarSectionShown = "ToolbarSectionShown";
+    public const string OtherSectionShown = "OtherSectionShown";
+    public const string CharacterInfoShown = "CharacterInfoShown";
+    public const string LevelProjectionShown = "LevelProjectionShown";
+    public const string RealmRankingsShown = "RealmRankingsShown";
+    public const string SessionStatsOpened = "SessionStatsOpened";
+    public const string RoundTotalsOpened = "RoundTotalsOpened";
+    public const string ProgramLogOpened = "ProgramLogOpened";
+    public const string WireInspectorOpened = "WireInspectorOpened";
+    public const string SimulatorOpened = "SimulatorOpened";
+    public const string NavigationManagementOpened = "NavigationManagementOpened";
     public const string StashRoomMarked = "StashRoomMarked";
     public const string StashRoomCleared = "StashRoomCleared";
 

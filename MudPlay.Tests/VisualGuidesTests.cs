@@ -165,7 +165,7 @@ public sealed class VisualGuidesTests
 
         group.SelectedChild = group.Children[1];
         Assert.Equal(GuideActions.ItemFinderShown, GuidePageActions.ForWorkshopPage(group.Leaf.Id));
-        Assert.Null(GuidePageActions.ForWorkshopPage("characterinfo"));
+        Assert.Null(GuidePageActions.ForWorkshopPage("calculators"));
     }
 
     [Fact]
@@ -180,6 +180,31 @@ public sealed class VisualGuidesTests
         Assert.True(vm.IsActive);
         vm.NextCommand.Execute(null);
         Assert.Equal("Step 2 of 4", picker.Groups[0].Rows[0].Status);
+        picker.Detach();
+    }
+
+    // The search narrows the list to the guides holding every word typed, in the title,
+    // description, area or a step's text, whatever the case; clearing it lists them all
+    // (user, 2026-12-04).
+    [Fact]
+    public void Picker_Search_NarrowsTheGuides_ToThoseHoldingEveryWord()
+    {
+        GuideViewModel vm = new(GuideCatalogue.Build(SetupGuideTests.Probes(new SetupGuideTests.Flags())), () => new(), () => { }, () => { }, _ => { });
+        GuidePickerViewModel picker = new(vm);
+        int all = picker.Groups.Sum(g => g.Rows.Count);
+
+        picker.Search = "chip";
+        Assert.Contains(picker.Groups.SelectMany(g => g.Rows), r => r.Id == "avoidsets");
+        Assert.True(picker.Groups.Sum(g => g.Rows.Count) < all);
+
+        picker.Search = "AVOID map chip";
+        Assert.All(picker.Groups.SelectMany(g => g.Rows), r => Assert.StartsWith("avoid", r.Id));
+
+        picker.Search = "zzqq nothing";
+        Assert.True(picker.HasNoMatches);
+
+        picker.Search = "";
+        Assert.Equal(all, picker.Groups.Sum(g => g.Rows.Count));
         picker.Detach();
     }
 

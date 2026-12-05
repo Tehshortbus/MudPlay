@@ -277,6 +277,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     private void OpenSimulator()
     {
         if (_simulatorWindow is { } open) { DialogService.RaiseOrClose(open); return; }
+        Guides.GuideActions.Report(Guides.GuideActions.SimulatorOpened);
         _simulatorWindow = new Views.Navigation.SimulatorWindow { DataContext = Simulator };
         _simulatorWindow.Closed += (_, _) => _simulatorWindow = null;
         _simulatorWindow.Show();
@@ -3783,7 +3784,11 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // identical ones. The opener pulls this map's live LoopBuilder draft for
     // the dialog's Draft section.
     [RelayCommand]
-    private void OpenManager() => _services.OpenNavManager(startOnGotoTab: false);
+    private void OpenManager()
+    {
+        Guides.GuideActions.Report(Guides.GuideActions.NavigationManagementOpened);
+        _services.OpenNavManager(startOnGotoTab: false);
+    }
 
     // Exit LoopBuild mode after the Manage dialog's Draft section saves /
     // discards the in-progress loop, so the bottom builder strip collapses.
