@@ -4838,8 +4838,8 @@ How to keep it current:
 
 ### VisualGuidesTests.cs
 - Covers: ViewModels/Guides (GuideViewModel, GuidePickerViewModel, GuidePageActions, GuideCatalogue)
-- Checks: how guide lines tick (action key, probe, Next), saved progress and finishing, the picker's rows, and that every catalogue action key is one the code actually raises. Which controls are ringed: the next line to do with the explanation lines leading up to it, every target on a step with nothing to tick, none once closed; every target a guide names is declared in GuideTargets and tagged on a control; every action line names what to click.
-- Why: a key nothing raises would strand a guide on that step for good; a step with no ring left the user hunting for the button it names (user, 2026-12-03).
+- Checks: how guide lines tick (action key, probe, Next), saved progress and finishing, the picker's rows, the picker's search keeping only the guides that hold every word typed (title, description, area or step text, any case) and listing them all again when cleared, and that every catalogue action key is one the code actually raises. Which controls are ringed: the next line to do with the explanation lines leading up to it, every target on a step with nothing to tick, none once closed; every target a guide names is declared in GuideTargets and tagged on a control; every action line names what to click.
+- Why: a key nothing raises would strand a guide on that step for good; a step with no ring left the user hunting for the button it names (user, 2026-12-03); finding a guide by typing instead of scrolling (user, 2026-12-04).
 
 ### WalkReachTests.cs
 - Covers: Game/Map/WalkReach, RoomGraphManager.IsExitCommandSomewhere

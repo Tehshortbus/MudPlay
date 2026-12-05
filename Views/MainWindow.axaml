@@ -121,8 +121,10 @@
                 <MenuItem Header="Navigation"      InputGesture="{Binding NavigationGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.NavigationMenu}" Command="{Binding OpenNavigationCommand}"/>
                 <MenuItem Header="Spell Book"    InputGesture="{Binding SpellBookGesture}"  Command="{Binding OpenSpellBookCommand}"/>
                 <MenuItem Header="Monster Intel" InputGesture="{Binding MonsterIntelGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MonsterIntelMenu}" Command="{Binding OpenMonsterIntelCommand}"/>
-                <MenuItem Header="Session Stats" InputGesture="{Binding SessionStatsGesture}" Command="{Binding OpenSessionStatsCommand}"/>
-                <MenuItem Header="Round Totals"  InputGesture="{Binding RoundTotalsGesture}" Command="{Binding OpenRoundTotalsCommand}"/>
+                <MenuItem Header="Session Stats" InputGesture="{Binding SessionStatsGesture}" Command="{Binding OpenSessionStatsCommand}"
+                          gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SessionStatsMenu}"/>
+                <MenuItem Header="Round Totals"  InputGesture="{Binding RoundTotalsGesture}" Command="{Binding OpenRoundTotalsCommand}"
+                          gh:GuideHighlight.Key="{x:Static gt:GuideTargets.RoundTotalsMenu}"/>
                 <Separator/>
                 <MenuItem Header="Players"  gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PlayersMenu}" Command="{Binding OpenGameDataPlayersCommand}"/>
                 <MenuItem Header="Macros"   gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MacrosMenu}" Command="{Binding OpenGameDataMacrosCommand}"/>
@@ -230,11 +232,13 @@
                  items collection is composed in code. -->
             <MenuItem x:Name="GameDataMenu" Header="_Game Data"/>
 
-            <MenuItem Header="_Tools">
+            <MenuItem x:Name="ToolsMenu" Header="_Tools">
                 <MenuItem Header="{Binding CaptureMenuLabel}"  Command="{Binding ToggleDumpCommand}"/>
                 <Separator/>
-                <MenuItem Header="Program Log…" InputGesture="{Binding LogPaneGesture}" Command="{Binding OpenLogPaneCommand}"/>
-                <MenuItem Header="Wire Inspector…"             Command="{Binding OpenWireInspectorCommand}"/>
+                <MenuItem Header="Program Log…" InputGesture="{Binding LogPaneGesture}" Command="{Binding OpenLogPaneCommand}"
+                          gh:GuideHighlight.Key="{x:Static gt:GuideTargets.ProgramLogMenu}"/>
+                <MenuItem Header="Wire Inspector…"             Command="{Binding OpenWireInspectorCommand}"
+                          gh:GuideHighlight.Key="{x:Static gt:GuideTargets.WireInspectorMenu}"/>
                 <MenuItem Header="GMCP Monitor…"               Command="{Binding OpenGmcpMonitorCommand}"
                           ToolTip.Tip="What the server sends over GMCP, from the handshake on, with an export to share."/>
                 <Separator/>

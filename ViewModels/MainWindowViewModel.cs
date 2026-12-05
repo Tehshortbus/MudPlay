@@ -4680,6 +4680,7 @@ public partial class MainWindowViewModel : ObservableObject
             RaiseOrClose(existing);
             return;
         }
+        Guides.GuideActions.Report(Guides.GuideActions.ProgramLogOpened);
 
         LogPaneWindow window = new()
         {
@@ -5530,6 +5531,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (_avoidRoomsEditor is { } open && svc.Dialogs.RaiseOrCloseIfOpen(open, () => open.SaveCommand.Execute(null))) return;
         ViewModels.AvoidRoomsEditorDialogViewModel vm = new(svc.Movement, svc.RoomGraph, svc.AvoidRoomSets, svc.Confirm.ConfirmAsync);
         _avoidRoomsEditor = vm;
+        Guides.GuideActions.Report(Guides.GuideActions.AvoidRoomsEditorShown);
         try
         {
             await svc.Dialogs.OpenWindowAsync<
@@ -5549,6 +5551,7 @@ public partial class MainWindowViewModel : ObservableObject
     private void OpenAvoidSetEditor(string? setName)
     {
         var svc = AppServices.Current;
+        Guides.GuideActions.Report(Guides.GuideActions.AvoidSetEditorShown);
         if (_avoidSetEditor is { } open)
         {
             if (setName is null ? svc.Dialogs.RaiseOrCloseIfOpen(open) : svc.Dialogs.RaiseIfOpen(open))
@@ -6442,6 +6445,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
 
         if (_roundTotals is { } existing) { RaiseOrClose(existing); return; }
+        Guides.GuideActions.Report(Guides.GuideActions.RoundTotalsOpened);
 
         RoundTotalsWindow window = new()
         {
@@ -6462,6 +6466,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
 
         if (_sessionStats is { } existing) { RaiseOrClose(existing); return; }
+        Guides.GuideActions.Report(Guides.GuideActions.SessionStatsOpened);
 
         SessionStatsWindow window = new()
         {
@@ -6544,6 +6549,7 @@ public partial class MainWindowViewModel : ObservableObject
             RaiseOrClose(existing);
             return;
         }
+        Guides.GuideActions.Report(Guides.GuideActions.WireInspectorOpened);
 
         WireInspectorWindow window = new()
         {

@@ -256,6 +256,7 @@ public sealed partial class AvoidRoomsEditorDialogViewModel
             .Select(e => new RoomKey(e.Map, e.Room))
             .ToList();
         _filter.ReplaceAll(avoided, stash);              // persists + fires Changed → map redraws
+        Guides.GuideActions.Report(Guides.GuideActions.AvoidRoomsSaved);
         CloseRequested?.Invoke(true);
     }
 

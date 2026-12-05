@@ -34,6 +34,9 @@ public static class GuidePageActions
         DeathSectionViewModel.SectionId => GuideActions.DeathRecoveryShown,
         ChestOffloadViewModel.SectionId => GuideActions.ChestOffloadShown,
         GhManagementSectionViewModel.SectionId => GuideActions.RoombaShown,
+        CharacterInfoSectionViewModel.SectionId => GuideActions.CharacterInfoShown,
+        LevelProjectionSectionViewModel.SectionId => GuideActions.LevelProjectionShown,
+        RealmRankingsSectionViewModel.SectionId => GuideActions.RealmRankingsShown,
         _ => null,
     };
 }

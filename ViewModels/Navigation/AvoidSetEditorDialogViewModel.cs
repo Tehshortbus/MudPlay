@@ -158,6 +158,7 @@ public sealed partial class AvoidSetEditorDialogViewModel : ObservableObject, ID
             return;
         }
         Status = _editing is null ? $"\"{name}\" saved: its chip is in AVOID / STASH ROOMS." : $"\"{name}\" saved.";
+        Guides.GuideActions.Report(Guides.GuideActions.AvoidSetSaved);
         _editing = name;
         Select(name);
         OnPropertyChanged(nameof(CanDelete));
@@ -189,6 +190,7 @@ public sealed partial class AvoidSetEditorDialogViewModel : ObservableObject, ID
         if (Rooms.Any(r => r.Key == key)) return;
         Rooms.Add(Row(key));
         Edited();
+        Guides.GuideActions.Report(Guides.GuideActions.AvoidSetRoomAdded);
     }
 
     // The rooms are the player's now: an area set becomes a list of its own.
