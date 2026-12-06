@@ -720,6 +720,12 @@ internal sealed class QuestRunWorld : IDisposable
     public Dictionary<string, RoomKey[]> Loops { get; } = new(StringComparer.OrdinalIgnoreCase);
     // This character and the members following it; 1 alone.
     public int Party { get; set; } = 1;
+    // Where the quest flag stands for each party member who answers `@quest`, and the
+    // members who give no step: what the PartyFlags port reports.
+    public Dictionary<string, int> MemberFlags { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> SilentMembers { get; } = new();
+    // The character's skill values by roll word, as the RollSkill port reports them.
+    public Dictionary<string, int> Skills { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     // asksAlignment binds the run's `who` (QuestRunPorts.AskAlignment), as AppServices does:
     // a test answers it through Respond. Left unbound, a run goes by EvilPoints as set.
@@ -917,6 +923,9 @@ internal sealed class QuestRunWorld : IDisposable
                     ViewModels.CharacterWorkshop.QuestTextFormatter.DraftLines(Cache, q, RoomSearch.QuestKillRooms(), Givers, Drops)).Waits
                 : new Dictionary<int, TimeSpan>(),
             PartyCopies = () => Party,
+            PartyFlags = (_, _) => Task.FromResult(new Game.Remote.PartyQuestProbe.Result<int>(
+                new Dictionary<string, int>(MemberFlags, StringComparer.OrdinalIgnoreCase), SilentMembers.ToList())),
+            RollSkill = skill => Skills.TryGetValue(skill, out int value) ? value : null,
             StartHunt = hunt =>
             {
                 if (HuntRefusal is { } why) return why;

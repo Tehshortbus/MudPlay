@@ -47,6 +47,7 @@ public static class BugReportAutomationSections
         Line("Shortcut item", () => svc.ShortcutSource.DescribePending());
         Line("Lair-entry debuff", () => svc.LairDebuffHold.DescribePending());
         Line("Party inventory probe", () => svc.PartyInventory.DescribePending());
+        Line("Party quest probe", () => svc.PartyQuests.DescribePending());
         Line("Party level probe", () => svc.PartyLevelProbe.DescribePending());
         Line("Party wealth probe", () => svc.PartyWealthProbe.DescribePending());
         Line("Telepaths", () => svc.Telepaths.Queued + svc.Telepaths.InFlight == 0 && !svc.Telepaths.Held ? null

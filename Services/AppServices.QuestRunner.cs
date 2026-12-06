@@ -132,6 +132,8 @@ public sealed partial class AppServices
         GateWays = QuestRunGateWays,
         FetchFirst = QuestRunFetchFirst,
         PartyCopies = QuestRunPartySize,
+        PartyFlags = (flag, window) => PartyQuests.QueryFlagAsync(flag, window),
+        PartyTasks = (kind, window) => PartyQuests.QueryTasksAsync(kind, window),
         StartHunt = QuestRunStartHunt,
         StopHunt = QuestRunStopHunt,
 
@@ -143,6 +145,7 @@ public sealed partial class AppServices
             .FirstOrDefault(e => e.Kind == Game.Combat.EntityKind.Monster && e.MonsterNumber == id) is { RawName: { Length: > 0 } shown }
             ? shown : null,
         Engage = name => Combat.RetargetTo(name),
+        RollSkill = QuestRunRollSkill,
         WieldedWeapon = () => Inventory.IsLoaded
             ? Inventory.Snapshot.EquippedItems.FirstOrDefault(w => w.Slot == Game.Inventory.EquippedItem.WeaponHand).Name
             : null,
@@ -461,6 +464,24 @@ public sealed partial class AppServices
 
     // This character and the members following it, when it leads a party; 1 otherwise.
     // A member invited and not yet joined follows nobody.
+    // The character's value for a quest roll's skill word, from `stat`: null before one is
+    // read, for a word the stat screen doesn't show, and on Paradigm, whose roll isn't the
+    // one on record (GAME_MECHANICS "`testskill` obstacle checks"; Anomaly rolls as Stock).
+    private int? QuestRunRollSkill(string skill)
+    {
+        if (GameData.ActiveRealm == Game.RealmType.ParaMud && !GameData.ActiveSetIsAnomaly) return null;
+        int value = skill switch
+        {
+            "strength" => PlayerStats.Strength,
+            "intellect" => PlayerStats.Intellect,
+            "agility" => PlayerStats.Agility,
+            "health" => PlayerStats.Health,
+            "charm" => PlayerStats.Charm,
+            _ => 0,
+        };
+        return value > 0 ? value : null;
+    }
+
     private int QuestRunPartySize() => PartyState.IsInParty && PartyState.SelfIsLeader
         ? 1 + PartyState.Members.Count(m => !m.IsSelf && !m.IsInvited)
         : 1;

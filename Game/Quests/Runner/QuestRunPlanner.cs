@@ -180,7 +180,7 @@ public static partial class QuestRunPlanner
             => new(s.Order, kind, StepText(cache, kind, command, rooms, monsters, s.TurnInItems, counts), command, rooms, monsters,
                 needs, s.TurnInItems, s.GrantedItems)
             {
-                Counts = counts, LandsIn = LandingOf(cache, s), Delay = DelayOf(s), Rolled = RolledOf(s),
+                Counts = counts, LandsIn = LandingOf(cache, s), Delay = DelayOf(s), Roll = RollOf(s),
             };
         QuestRunStep Unsupported(string why)
             => new(s.Order, QuestRunStepKind.Unsupported, CannotRun(s.Order, why), s.Command, Array.Empty<RoomKey>(),
@@ -240,16 +240,18 @@ public static partial class QuestRunPlanner
         return TimeSpan.FromSeconds(seconds);
     }
 
-    // Whether the line rolls (`testskill`) before it moves the flag.
-    private static bool RolledOf(QuestStep s)
+    // The roll (`testskill <skill> [<difficulty>] <fail block>`) the line makes before it
+    // moves the flag, or null with none.
+    private static (string Skill, int Difficulty)? RollOf(QuestStep s)
     {
-        if (s.Script is not { Length: > 0 } script) return false;
+        if (s.Script is not { Length: > 0 } script) return null;
         foreach (QuestScriptStep step in QuestScriptLine.Parse(script).Steps)
         {
-            if (step.Verb == "giveability") return false;
-            if (step.Verb == "testskill") return true;
+            if (step.Verb == "giveability") return null;
+            if (step.Verb != "testskill" || step.Args.Count == 0) continue;
+            return (step.Args[0].ToLowerInvariant(), step.Args.Count >= 3 ? step.Int(1) ?? 0 : 0);
         }
-        return false;
+        return null;
     }
 
     // Where the step's line sends the character it runs for; null when it doesn't: by a
@@ -673,7 +675,7 @@ public static partial class QuestRunPlanner
             // Lines that land the character in different rooms leave it to the room read after the step.
             LandsIn = runnable.Select(a => a.LandsIn).Distinct().Count() == 1 ? first.LandsIn : null,
             Delay = runnable.Max(a => a.Delay),
-            Rolled = runnable.Any(a => a.Rolled),
+            Roll = runnable.Select(a => a.Roll).Where(r => r is not null).MaxBy(r => r!.Value.Difficulty),
         };
 
         // The same command, lines that want different items: the game runs the first

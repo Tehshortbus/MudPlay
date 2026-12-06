@@ -29,45 +29,10 @@ public sealed class QuestTaskRunnerTests : IDisposable
     [Fact]
     public void ADaily_IsTaken_Done_AndTurnedIn()
     {
-        RunVerminControl(party: false);
-
-        Assert.Equal(new[] { "quest", "ask noble paladin winterhawk daily", "accept 1", "quest", "call rat", "quest", "turn in", "quest" }, _w.Sent);
-    }
-
-    // Auto-run Party (user, 2026-12-06): taking the task and turning it in are said to the
-    // party first, so every member's client types them too; the boss's call, which one
-    // character's is enough for, isn't.
-    [Fact]
-    public void APartyRun_RelaysTheTaskSteps_ButNotTheBossCall()
-    {
-        _w.Party = 3;
-        RunVerminControl(party: true);
-
-        Assert.True(_w.Runner.Party);
-        Assert.Equal(new[]
-        {
-            "quest", ".@party ask noble paladin winterhawk daily", "ask noble paladin winterhawk daily",
-            ".@party accept 1", "accept 1", "quest", "call rat", "quest", ".@party turn in", "turn in", "quest",
-        }, _w.Sent);
-    }
-
-    [Fact]
-    public void APartyRun_WithNoPartyLed_DoesNotStart()
-    {
         _w.Rooms.SetLocated(Road);
         _w.Answers(Ledger(null, 5));
 
-        Assert.Equal(QuestRunner.NoPartyToRelayTo, _w.Runner.Start(Daily("Vermin Control"), party: true));
-        Assert.Empty(_w.Sent);
-        Assert.False(_w.Runner.Active);
-    }
-
-    private void RunVerminControl(bool party)
-    {
-        _w.Rooms.SetLocated(Road);
-        _w.Answers(Ledger(null, 5));
-
-        Assert.Null(_w.Runner.Start(Daily("Vermin Control"), party));
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
         _w.Wait(Poll);
         Assert.Equal(Giver, _w.Walker.Destination);
         _w.WalkThere();
@@ -101,7 +66,118 @@ public sealed class QuestTaskRunnerTests : IDisposable
         _w.Wait(Poll);
 
         Assert.Equal(QuestTaskRunState.Done, _w.Status.State);
+        Assert.Equal(new[] { "quest", "ask noble paladin winterhawk daily", "accept 1", "quest", "call rat", "quest", "turn in", "quest" }, _w.Sent);
         Assert.Equal(new[] { "Vermin Control" }, _w.Tracker.Ledger()!.DoneToday);
+    }
+
+    // Auto-run Party (user, 2026-12-06): taking the task is said to the party first, so
+    // every member's client types it too. A member the check (`@quest task`) finds without
+    // it is asked for it again, which a member who has it is refused harmlessly.
+    [Fact]
+    public void APartyRun_AsksAgain_ForAMemberWhoDidntTakeTheTask()
+    {
+        _w.Party = 3;
+        _w.MemberTasks["Bo"] = Holding("Vermin Control", ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1));
+        _w.MemberTasks["Cy"] = null;
+        TakeVerminControl();
+
+        Assert.Equal(new[]
+        {
+            "quest", ".@party ask noble paladin winterhawk daily", "ask noble paladin winterhawk daily",
+            ".@party accept 1", "accept 1", "quest",
+        }, _w.Sent);
+        _w.Wait(TimeSpan.FromSeconds(5));                 // the check: Cy hasn't it
+        Assert.Equal(".@party ask noble paladin winterhawk daily", _w.Sent[^1]);
+        _w.Wait(TimeSpan.FromSeconds(4));
+        Assert.Equal(".@party accept 1", _w.Sent[^1]);
+        Assert.Empty(_w.Hunts);
+
+        _w.MemberTasks["Cy"] = Holding("Vermin Control", ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1));
+        _w.Wait(TimeSpan.FromSeconds(5));
+        _w.Wait(Poll);
+        AssertHunting(Sewer, DeadEnd, SewerBend);
+    }
+
+    // A kill counts only for those attacking the monster when it dies (user, 2026-12-06):
+    // with the leader's count met and a member's not, the party hunts on, and goes on to the
+    // next goal once the member has it.
+    [Fact]
+    public void APartyRun_HuntsOn_UntilEveryMemberHasTheKills()
+    {
+        _w.Party = 2;
+        _w.MemberTasks["Bo"] = Holding("Vermin Control", ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1));
+        TakeVerminControl();
+        _w.Wait(TimeSpan.FromSeconds(5));
+        _w.Wait(Poll);
+        AssertHunting(Sewer, DeadEnd, SewerBend);
+
+        _w.MemberTasks["Bo"] = Holding("Vermin Control", ("giant rats killed", 21, 25), ("Greater Rat defeated", 0, 1));
+        _w.Feed.Line("giant rats killed: 25 of 25.");
+        _w.Wait(Poll);
+        _w.Wait(TimeSpan.FromSeconds(5));                 // the check: Bo is short
+        _w.Wait(Poll);
+        Assert.Equal(2, _w.Hunts.Count);                  // hunting on for Bo
+        Assert.Null(_w.Walker.Destination);
+
+        _w.MemberTasks["Bo"] = Holding("Vermin Control", ("giant rats killed", 25, 25), ("Greater Rat defeated", 0, 1));
+        _w.Wait(_w.Runner.PartyRecheck);
+        _w.Wait(TimeSpan.FromSeconds(5));
+        _w.Wait(Poll);
+        Assert.Equal(DeadEnd, _w.Walker.Destination);     // on to the Greater Rat
+        Assert.Equal(2, _w.HuntsStopped.Count);
+    }
+
+    // Past the window, or for a member who gives no answer, the run goes on without them,
+    // and the bug report says so.
+    [Fact]
+    public void APartyRun_GoesOnWithoutAMemberStillShort_AfterTheWindow()
+    {
+        _w.Party = 3;
+        _w.Runner.PartyGoalWindow = TimeSpan.FromSeconds(20);
+        _w.MemberTasks["Bo"] = Holding("Vermin Control", ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1));
+        _w.SilentMembers.Add("Cy");
+        TakeVerminControl();
+        _w.Wait(TimeSpan.FromSeconds(5));
+        _w.Wait(Poll);
+        _w.Feed.Line("giant rats killed: 25 of 25.");
+        _w.Wait(Poll);
+        _w.Wait(TimeSpan.FromSeconds(5));
+        _w.Wait(Poll);
+        Assert.Equal(2, _w.Hunts.Count);
+
+        _w.Wait(_w.Runner.PartyRecheck);
+        _w.Wait(TimeSpan.FromSeconds(5));
+        _w.Wait(Poll);
+
+        Assert.Equal(DeadEnd, _w.Walker.Destination);
+        Assert.Contains("went on without Bo (giant rats killed)", _w.Runner.Describe());
+        Assert.Contains("no @quest task answer from Cy", _w.Runner.Describe());
+    }
+
+    [Fact]
+    public void APartyRun_WithNoPartyLed_DoesNotStart()
+    {
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger(null, 5));
+
+        Assert.Equal(QuestRunner.NoPartyToRelayTo, _w.Runner.Start(Daily("Vermin Control"), party: true));
+        Assert.Empty(_w.Sent);
+        Assert.False(_w.Runner.Active);
+    }
+
+    // A party run of Vermin Control up to the leader's ledger showing it taken.
+    private void TakeVerminControl()
+    {
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger(null, 5));
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control"), party: true));
+        Assert.True(_w.Runner.Party);
+        _w.Wait(Poll);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1)));
+        _w.Wait(TimeSpan.FromSeconds(4));
+        _w.Wait(Poll);
     }
 
     // Auto-run pressed while the player's loop or Auto-Lair runs stops it and walks to the

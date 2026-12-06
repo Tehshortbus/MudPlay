@@ -72,8 +72,11 @@ public sealed record QuestRunStep(
 
     // The step's line rolls against a skill before it moves the flag (`testskill
     // intellect 30` on the red book), so a try can miss with nothing wrong: it is sent
-    // again, more times than a step whose answer is certain.
-    public bool Rolled { get; init; }
+    // again until it passes, where a step whose answer is certain is given up.
+    public bool Rolled => Roll is not null;
+
+    // The roll's skill word and difficulty, as the line's `testskill` gives them.
+    public (string Skill, int Difficulty)? Roll { get; init; }
 
     public bool OpenAt(int stage) => OpenStages is null || OpenStages.Contains(stage);
 

@@ -13,10 +13,11 @@ public sealed class RemoteCommandHelpTextTests
     }
 
     [Fact]
-    public void Quest_ListsItsUpdateForm()
+    public void Quest_ListsItsUpdateAndTaskForms()
     {
-        Assert.Equal("@quest [name|flag|update]", Help("@quest").Syntax);
+        Assert.Equal("@quest [name|flag|update|task]", Help("@quest").Syntax);
         Assert.Contains("'update'", Help("@quest").Description);
+        Assert.Contains("'task'", Help("@quest").Description);
     }
 
     // A bare @token lists every token, so the argument is optional.

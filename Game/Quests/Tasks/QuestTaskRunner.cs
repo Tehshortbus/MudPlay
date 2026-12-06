@@ -43,8 +43,23 @@ public sealed class QuestTaskRunner
     public int DryRooms { get; set; } = 3;
     public int MaxCalls { get; set; } = 3;
     public int MaxWalkTries { get; set; } = 2;
+    // A party run's check of the members (`@quest task`): how long after a step before they
+    // are asked (each member's client reads `quest` 2 s after an accept or a turn-in), how
+    // long they have to answer, how often a goal the leader finished is asked about again
+    // while some member is still short of it, and how long the party keeps at that goal
+    // for them before going on without them.
+    public TimeSpan PartySettle { get; set; } = TimeSpan.FromSeconds(4);
+    public TimeSpan PartyAnswerWindow { get; set; } = TimeSpan.FromSeconds(6);
+    public TimeSpan PartyRecheck { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan PartyGoalWindow { get; set; } = TimeSpan.FromMinutes(30);
+    // How often members without the task are told `ask` and `accept` again.
+    public int MaxPartyAsks { get; set; } = 2;
 
     private enum Stage { Reading, ToGiver, Accepting, Goals, ToTurnIn, TurningIn }
+
+    // What a party run is checking the members for: that they took the task, that they have
+    // a goal the leader finished, that they turned it in.
+    private enum Check { None, Taken, Goal, TurnedIn }
 
     private static readonly IReadOnlyDictionary<int, int> NoItems = new Dictionary<int, int>();
 
@@ -67,6 +82,25 @@ public sealed class QuestTaskRunner
     private bool _turnInSent;
     // Auto-run Party: the run's own commands go to the party too (SendStep).
     private bool _party;
+    // The party check under way, the goal it is for, when it began, how often the task was
+    // asked for again, whether an answer is awaited, and whether the relayed `accept` is due.
+    private Check _check;
+    private string? _checkGoal;
+    private DateTimeOffset _checkSince;
+    private int _checkTries;
+    private bool _asking;
+    private bool _acceptDue;
+    // A goal the leader has done that some member still hasn't: the run keeps at it, asking
+    // again every PartyRecheck. Goals every member has, or was left behind on, are settled.
+    private string? _holdGoal;
+    private DateTimeOffset _holdCheckAt;
+    private readonly HashSet<string> _settledGoals = new(StringComparer.OrdinalIgnoreCase);
+    // Members who gave no `@quest task` answer, named once a run; members the run went on
+    // without, and where, for the bug report.
+    private readonly HashSet<string> _silentMembers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _leftBehind = new(StringComparer.OrdinalIgnoreCase);
+    // The members the last check found short, by given name.
+    private List<string> _short = new();
     private RoomKey? _walkingTo;
     private int _walkTries;
 
@@ -149,6 +183,11 @@ public sealed class QuestTaskRunner
         _task = task;
         _giver = giver;
         _party = party;
+        _check = Check.None;
+        _holdGoal = null;
+        _settledGoals.Clear();
+        _silentMembers.Clear();
+        _leftBehind.Clear();
         _identity = _p.Identity();
         _acceptSent = _turnInSent = false;
         _walkingTo = null;
@@ -181,6 +220,8 @@ public sealed class QuestTaskRunner
         _walkingTo = null;
         _walkTries = 0;
         NewGoal(null);
+        _asking = false;
+        _holdGoal = null;
         _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run resumed: {_task.Name}.");
         Read("the run resumed");
     }
@@ -216,15 +257,176 @@ public sealed class QuestTaskRunner
     // One line for the bug report.
     public string Describe() => _state == QuestTaskRunState.Idle
         ? "no task run"
-        : $"{_state} {(_party ? "party " : "")}{_task?.Name} (stage {_stage}, goal {_goal ?? "none"}): {_doing}{(_reason is null ? "" : $"; {_reason}")}";
+        : $"{_state} {(_party ? "party " : "")}{_task?.Name} (stage {_stage}, goal {_goal ?? "none"}): {_doing}{(_reason is null ? "" : $"; {_reason}")}"
+          + (_check != Check.None ? $"; checking the party: {_check}{(_checkGoal is null ? "" : $" {_checkGoal}")}" : "")
+          + (_holdGoal is not null ? $"; kept at {_holdGoal} for the party" : "")
+          + (_leftBehind.Count > 0 ? "; went on without " + string.Join(", ", _leftBehind.Select(kv => $"{kv.Key} ({kv.Value})")) : "")
+          + (_silentMembers.Count > 0 ? "; no @quest task answer from " + string.Join(", ", _silentMembers) : "");
 
     // Taking the task, a goal's own command and the turn-in: in a party run each member
     // types it too, told by `.@party <command>` said in the room first
     // (PartyEssentialHandlers). A boss's call isn't relayed: one brings it for the party.
     // Nothing is said once no member is left to hear it.
+    private bool RelaysToParty => _party && _p.PartyCopies() > 1;
+
+    // ----- Party check ----------------------------------------------------------------------
+    // A party run asks the members for their ledgers (`@quest task`) after each step the
+    // leader has done, so the party doesn't go on with some of it a step behind:
+    //   taken      a member without the task is told `ask` and `accept` again, which a
+    //              member who has it is refused harmlessly (user, 2026-12-06);
+    //   a goal     a kill or a boss counts only for those attacking it when it dies (user,
+    //              2026-12-06), so the leader keeps at a goal some member is short of,
+    //              hunting on or calling the boss again, asking every PartyRecheck, for up to
+    //              PartyGoalWindow; a command or gather goal is named and left;
+    //   turned in  a member still holding the task is named.
+    // A member who gives no answer (no Query quests grant for the leader, or no MudPlay)
+    // isn't waited for. Past each check the run goes on: the members are the leader's to
+    // see to.
+    private void StartCheck(Check check, string? goal)
+    {
+        _check = check;
+        _checkGoal = goal;
+        _checkSince = _holdGoal is not null && goal == _holdGoal ? _checkSince : _p.Now();
+        if (_holdGoal is null) _checkTries = 0;
+        _asking = false;
+        _acceptDue = false;
+        Wait(PartySettle, check switch
+        {
+            Check.Taken => "checking the party took the task",
+            Check.Goal => $"checking the party has {goal}",
+            _ => "checking the party turned the task in",
+        });
+        Arm(PartySettle);
+    }
+
+    private void PartyStep(QuestTask task, QuestTaskGiver giver)
+    {
+        if (_asking) return;
+        if (!RelaysToParty)
+        {
+            EndCheck(task, "no member is left in the party");
+            return;
+        }
+        if (_acceptDue)
+        {
+            _acceptDue = false;
+            _p.Send(string.Create(CultureInfo.InvariantCulture, $".@party accept {task.Number}"));
+            Wait(PartySettle, $"checking the party took {task.Name}");
+            return;
+        }
+        _asking = true;
+        _doing = "asking the party for their tasks (`@quest task`)";
+        Publish();
+        int tick = _tick;
+        Check check = _check;
+        _ = AskPartyAsync(task, giver, check, tick);
+    }
+
+    private async Task AskPartyAsync(QuestTask task, QuestTaskGiver giver, Check check, int tick)
+    {
+        Remote.PartyQuestProbe.Result<Remote.PartyQuestProbe.TaskAnswer> answers =
+            await _p.PartyTasks(task.Kind, PartyAnswerWindow).ConfigureAwait(true);
+        Guarded(() =>
+        {
+            _asking = false;
+            if (!Running || _check != check || !ReferenceEquals(_task, task)) return;
+            OnPartyAnswers(task, giver, answers);
+            if (tick == _tick && Running) Arm(PollInterval);
+        }, "reading the party's tasks");
+    }
+
+    private void OnPartyAnswers(QuestTask task, QuestTaskGiver giver, Remote.PartyQuestProbe.Result<Remote.PartyQuestProbe.TaskAnswer> answers)
+    {
+        foreach (string silent in answers.Unanswered)
+            if (_silentMembers.Add(silent))
+                _p.Log?.Warn(QuestTaskTracker.LogCategory, $"Task run: {silent} gave no answer to `@quest task` (no Query quests grant for you, "
+                    + "or no MudPlay): the party run can't see their task, and doesn't wait for them.");
+        bool Holds(Remote.PartyQuestProbe.TaskAnswer a) =>
+            a.Under is { } under && under.Name.Equals(task.Name, StringComparison.OrdinalIgnoreCase);
+        switch (_check)
+        {
+            case Check.Taken:
+                _short = answers.Answers.Where(a => !Holds(a.Value)).Select(a => a.Key).ToList();
+                if (_short.Count == 0)
+                {
+                    EndCheck(task, "every member who answered has taken it");
+                    return;
+                }
+                if (_checkTries >= MaxPartyAsks)
+                {
+                    LeaveBehind(_short, "didn't take it");
+                    EndCheck(task, $"{string.Join(", ", _short)} didn't take {task.Name}; going on without them", left: true);
+                    return;
+                }
+                _checkTries++;
+                _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: {string.Join(", ", _short)} hasn't taken {task.Name}: asking the giver again for the party.");
+                _p.Send($".@party ask {giver.Name.ToLowerInvariant()} {Kind(task)}");
+                _acceptDue = true;
+                Wait(AnswerWait, $"asking {giver.Name} again for {string.Join(", ", _short)}");
+                return;
+            case Check.Goal:
+                string label = _checkGoal!;
+                _short = answers.Answers.Where(a => Holds(a.Value) && a.Value.Under!.Goals
+                        .FirstOrDefault(g => g.Label.Equals(label, StringComparison.OrdinalIgnoreCase)) is { } g && g.Done < g.Wanted)
+                    .Select(a => a.Key).ToList();
+                if (_short.Count == 0)
+                {
+                    _holdGoal = null;
+                    EndCheck(task, $"every member who answered has {label}");
+                    return;
+                }
+                QuestTaskGoalPlan? plan = task.Goals.FirstOrDefault(n => n.Label.Equals(label, StringComparison.OrdinalIgnoreCase)) is { } note
+                    ? QuestTaskGoalPlanner.Plan(note, _p.GameData, _p.RoomsNamed) : null;
+                bool keepAt = plan?.Kind is QuestTaskGoalKind.Kill or QuestTaskGoalKind.Boss;
+                if (!keepAt || _p.Now() - _checkSince >= PartyGoalWindow)
+                {
+                    _holdGoal = null;
+                    LeaveBehind(_short, label);
+                    EndCheck(task, keepAt
+                        ? string.Create(CultureInfo.InvariantCulture,
+                            $"{string.Join(", ", _short)} still short of {label} after {PartyGoalWindow.TotalMinutes:0} minutes; going on without them")
+                        : $"{string.Join(", ", _short)} short of {label}; going on without them", left: true);
+                    return;
+                }
+                if (_holdGoal is null)
+                    _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: {string.Join(", ", _short)} short of {label}: keeping at it for the party.");
+                _holdGoal = label;
+                _holdCheckAt = _p.Now() + PartyRecheck;
+                _check = Check.None;
+                _checkGoal = null;
+                // The goal is worked afresh for them: a boss is called again, a hunt started again.
+                NewGoal(label);
+                return;
+            case Check.TurnedIn:
+                _short = answers.Answers.Where(a => Holds(a.Value)).Select(a => a.Key).ToList();
+                if (_short.Count > 0) LeaveBehind(_short, "still holds it after the turn-in");
+                _check = Check.None;
+                _p.Log?.Info(QuestTaskTracker.LogCategory, _short.Count == 0
+                    ? "Task run: every member who answered turned it in."
+                    : $"Task run: {string.Join(", ", _short)} still holds {task.Name} after the turn-in.");
+                End(QuestTaskRunState.Done, null);
+                return;
+        }
+    }
+
+    private void EndCheck(QuestTask task, string outcome, bool left = false)
+    {
+        Check was = _check;
+        _check = Check.None;
+        _checkGoal = null;
+        if (left) _p.Log?.Warn(QuestTaskTracker.LogCategory, $"Task run, {task.Name}: {outcome}.");
+        else _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run, {task.Name}: {outcome}.");
+        if (was == Check.TurnedIn) End(QuestTaskRunState.Done, null);
+    }
+
+    private void LeaveBehind(IEnumerable<string> members, string where)
+    {
+        foreach (string member in members) _leftBehind[member] = where;
+    }
+
     private void SendStep(string command)
     {
-        if (_party && _p.PartyCopies() > 1)
+        if (RelaysToParty)
         {
             _p.Log?.Info(QuestTaskTracker.LogCategory, $"Party run: relaying `{command}` to the party.");
             _p.Send($".@party {command}");
@@ -273,6 +475,11 @@ public sealed class QuestTaskRunner
 
     private void Step(QuestTask task, QuestTaskGiver giver)
     {
+        if (_check != Check.None)
+        {
+            PartyStep(task, giver);
+            return;
+        }
         QuestTaskLedger? ledger = _tracker.Ledger();
         QuestTaskProgress? under = ledger is null ? null : task.Kind == QuestTaskKind.Daily ? ledger.Daily : ledger.Weekly;
         bool taken = under is not null && under.Name.Equals(task.Name, StringComparison.OrdinalIgnoreCase);
@@ -299,7 +506,8 @@ public sealed class QuestTaskRunner
                 {
                     _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: {task.Name} taken.");
                     _stage = Stage.Goals;
-                    Step(task, giver);
+                    if (RelaysToParty) StartCheck(Check.Taken, null);
+                    else Step(task, giver);
                 }
                 else if (!_acceptSent)
                 {
@@ -332,7 +540,11 @@ public sealed class QuestTaskRunner
             case Stage.TurningIn:
                 // A read after the turn-in that no longer shows the task: a daily may be done
                 // again the same day, so its name on the day's list proves nothing alone.
-                if (ledger?.ReadAt >= _sentAt && !taken && TurnedIn(task, ledger)) End(QuestTaskRunState.Done, null);
+                if (ledger?.ReadAt >= _sentAt && !taken && TurnedIn(task, ledger))
+                {
+                    if (RelaysToParty) StartCheck(Check.TurnedIn, null);
+                    else End(QuestTaskRunState.Done, null);
+                }
                 else if (_p.Now() - _sentAt > LedgerWait)
                     Pause($"`quest` still shows {task.Name} after `turn in`; turn it in yourself");
                 break;
@@ -392,7 +604,27 @@ public sealed class QuestTaskRunner
 
     private void Goals(QuestTask task, QuestTaskProgress under)
     {
-        if (under.Goals.FirstOrDefault(g => g.Done < g.Wanted) is not { } goal)
+        QuestTaskGoal? next = under.Goals.FirstOrDefault(g => g.Done < g.Wanted);
+        if (RelaysToParty)
+        {
+            // A goal the leader just finished is the party's only once every member has it.
+            if (_holdGoal is null && _goal is { } finished && !finished.Equals(next?.Label, StringComparison.OrdinalIgnoreCase)
+                && _settledGoals.Add(finished))
+            {
+                StartCheck(Check.Goal, finished);
+                return;
+            }
+            if (_holdGoal is { } held)
+            {
+                if (_p.Now() >= _holdCheckAt)
+                {
+                    StartCheck(Check.Goal, held);
+                    return;
+                }
+                next = under.Goals.FirstOrDefault(g => g.Label.Equals(held, StringComparison.OrdinalIgnoreCase)) ?? next;
+            }
+        }
+        if (next is not { } goal)
         {
             NewGoal(null);
             _stage = Stage.ToTurnIn;
@@ -546,6 +778,7 @@ public sealed class QuestTaskRunner
         {
             _bossSeen = false;
             _calledAt = _waitingSince = null;
+            if (_holdGoal is not null) _holdCheckAt = _p.Now() + PartySettle;
             _tracker.Refresh("the boss is gone");
             Wait(AnswerWait, "reading the ledger after the fight");
             return;
@@ -581,6 +814,14 @@ public sealed class QuestTaskRunner
         }
         if (_calls >= MaxCalls)
         {
+            if (_holdGoal is { } held)
+            {
+                _p.Log?.Warn(QuestTaskTracker.LogCategory, string.Create(CultureInfo.InvariantCulture,
+                    $"Task run: `{call}` sent {_calls} times for the party and nothing came for {held}; going on without {string.Join(", ", _short)}."));
+                LeaveBehind(_short, held);
+                _holdGoal = null;
+                return;
+            }
             Pause(string.Create(CultureInfo.InvariantCulture, $"`{call}` sent {_calls} times and nothing came for {_goal}"));
             return;
         }

@@ -4,6 +4,9 @@
 
 - Auto-run is now Auto-run Solo, with Auto-run Party beside it on quests and daily/weekly tasks
 - Auto-run Party says each step to the party as `.@party <command>`, so every member does it too
+- Party runs check each member with `@quest` and wait for them on rolls and kills before moving on
+- A quest step that rolls (the red and blue books) is tried until it passes, not just 10 times
+- `@quest task` reports your daily and weekly under way, with counts
 
 ## 3.221.11
 
