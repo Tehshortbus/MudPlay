@@ -57,9 +57,14 @@ public sealed class QuestRunner
     // fight is over.
     public int MaxLeaveTries { get; set; } = 3;
     public int MaxStepTries { get; set; } = 2;
-    // A step whose line rolls against a skill (QuestRunStep.Rolled) misses now and then
-    // with nothing wrong, so it is sent this many times before the run pauses.
-    public int MaxRolledStepTries { get; set; } = 10;
+    // In a party run, how long members still missing a rolled step the leader passed are
+    // told to try it again before the run moves on without them. A character whose skill
+    // is barely above the roll's difficulty can take a quarter of an hour of tries
+    // (user, 2026-12-06).
+    public TimeSpan PartyRollWindow { get; set; } = TimeSpan.FromMinutes(30);
+    // How long members have to answer `@quest`, on top of the step's own delay: each
+    // member's read waits behind the command they just typed.
+    public TimeSpan PartyFlagWindow { get; set; } = TimeSpan.FromSeconds(6);
     public int MaxGatherTries { get; set; } = 2;
     public int MaxReadTries { get; set; } = 2;
 
@@ -162,6 +167,21 @@ public sealed class QuestRunner
     // keeps a Friend or a Neutral (QuestRunPreview.KeptOutPrey); those monsters.
     private bool _preyAgreed;
     private readonly HashSet<int> _disclosedPrey = new();
+    // Auto-run Party: each step's own command goes to the party too (SendStep).
+    private bool _party;
+    // The step under way was said to the party: once the leader has it, the members are
+    // asked for theirs before the run moves on (PartyCheck).
+    private bool _stepRelayed;
+    // The step the members are being checked for, the leader's reading that passed it,
+    // when the check began and how often it has been said to them again.
+    private QuestRunStep? _syncStep;
+    private QuestFlagReading? _syncReading;
+    private DateTimeOffset _syncSince;
+    private int _syncRelays;
+    // Members who didn't answer `@quest`, named in the log once a run; and the members the
+    // run moved on without, with the value they were at, for the bug report.
+    private readonly HashSet<string> _silentMembers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _leftBehind = new(StringComparer.OrdinalIgnoreCase);
     // Evil warnings this run switched off: the game's refusal showed them on, so on is
     // how the run leaves them when it ends.
     private bool _warningsOffByRun;
@@ -278,11 +298,15 @@ public sealed class QuestRunner
     // Settings → Teleports allows automatic walks, and no others.
     public Task StartAsync(int flag, int step,
         IReadOnlyDictionary<int, string>? choices = null, bool evilActsAgreed = false, int guideStage = 0,
-        bool bossRoomsAgreed = false, bool preyAgreed = false) =>
-        Guarded(() => BeginRunAsync(flag, step, choices, evilActsAgreed, guideStage, bossRoomsAgreed, preyAgreed), "starting the run");
+        bool bossRoomsAgreed = false, bool preyAgreed = false, bool party = false) =>
+        Guarded(() => BeginRunAsync(flag, step, choices, evilActsAgreed, guideStage, bossRoomsAgreed, preyAgreed, party), "starting the run");
+
+    // Whether the run under way, or the last one, is a party run (Auto-run Party).
+    public bool Party => _party;
 
     private async Task BeginRunAsync(int flag, int step,
-        IReadOnlyDictionary<int, string>? choices, bool evilActsAgreed, int guideStage, bool bossRoomsAgreed, bool preyAgreed)
+        IReadOnlyDictionary<int, string>? choices, bool evilActsAgreed, int guideStage, bool bossRoomsAgreed, bool preyAgreed,
+        bool party)
     {
         await LearnAlignmentAsync().ConfigureAwait(true);
         if (Active)
@@ -295,10 +319,12 @@ public sealed class QuestRunner
         _evilAgreed = evilActsAgreed;
         _bossRoomsAgreed = bossRoomsAgreed;
         _preyAgreed = preyAgreed;
+        _party = party;
         _guideStage = guideStage;
         if (choices is not null)
             foreach ((int value, string way) in choices) _choices[value] = way;
         (QuestRunTarget? target, QuestRunPlan? plan, string? cannot) = Prepare(flag, step);
+        if (cannot is null && party && _p.PartyCopies() <= 1) cannot = NoPartyToRelayTo;
         if (cannot is not null || plan is null || target is null)
         {
             _state = QuestRunState.Idle;
@@ -327,7 +353,7 @@ public sealed class QuestRunner
         _state = QuestRunState.Starting;
         _phase = QuestRunPhase.Planning;
         _action = $"reading flag {flag}";
-        _p.Log?.Info(LogCategory, $"Run started: {plan.QuestName} (flag {flag}, step {step}, complete at {plan.CompleteValue})"
+        _p.Log?.Info(LogCategory, $"Run started{(party ? " for the party" : string.Empty)}: {plan.QuestName} (flag {flag}, step {step}, complete at {plan.CompleteValue})"
             + (_choices.Count == 0 ? string.Empty
                 : "; ways picked: " + string.Join(", ", _choices.Select(c => string.Create(CultureInfo.InvariantCulture, $"to {c.Key} by {c.Value}"))))
             + ".");
@@ -412,6 +438,12 @@ public sealed class QuestRunner
         _state = QuestRunState.Running;
         _reason = null;
         _p.Log?.Info(LogCategory, $"Resumed {_plan.QuestName}.");
+        // Paused while the party was being checked: the check goes on from where it was.
+        if (_syncStep is not null)
+        {
+            PartyCheck();
+            return;
+        }
         ReadThenAdvance();
     }
 
@@ -559,6 +591,10 @@ public sealed class QuestRunner
             : string.Empty;
         string reason = _reason is null ? string.Empty : $"; reason: {_reason}";
         string reval = (_needsRevalidation ? "; needs revalidation" : string.Empty)
+            + (_party ? "; party run: each step is relayed with .@party" : string.Empty)
+            + (_syncStep is { } sync ? $"; checking the party has {sync.Text} ({_syncRelays} relay(s) again)" : string.Empty)
+            + (_leftBehind.Count > 0 ? "; moved on without " + string.Join(", ", _leftBehind.Select(kv => $"{kv.Key} ({kv.Value})")) : string.Empty)
+            + (_silentMembers.Count > 0 ? "; no @quest answer from " + string.Join(", ", _silentMembers) : string.Empty)
             + (_bossRoomsAgreed ? "; walks into the stop-before boss rooms its steps are in (agreed at Start)" : string.Empty)
             + (_leaveAgreed ? "; may leave the game and enter it again to get out of a maze" : string.Empty)
             + (_pendingLeave ? "; Resume would let it leave the game and enter it again" : string.Empty);
@@ -946,21 +982,27 @@ public sealed class QuestRunner
             step = way;
         }
         int tries = _stepTries.GetValueOrDefault(step.SetsValue);
-        if (tries >= (step.Rolled ? MaxRolledStepTries : MaxStepTries))
+        // A roll is tried until it passes, however long that takes: with the skill barely
+        // above the difficulty it can be a quarter of an hour (user, 2026-12-06). Only a
+        // value that can't pass at all stops it.
+        if (!step.Rolled && tries >= MaxStepTries)
         {
             Pause(step.Kind == QuestRunStepKind.Kill
                 ? string.Create(CultureInfo.InvariantCulture,
                     $"the fight with {MonsterNames(step)} was left {tries} time(s) without the kill counting (fled, driven off, or no credit); flag {plan.Flag} stayed at {reading.Stage}")
-                : step.Rolled
-                    ? string.Create(CultureInfo.InvariantCulture,
-                        $"{step.Text} was tried {tries} time(s) and its roll missed every time (flag {plan.Flag} stayed at {reading.Stage}): Resume tries it again")
-                    : string.Create(CultureInfo.InvariantCulture,
-                        $"{step.Text} was tried {tries} time(s) and flag {plan.Flag} stayed at {reading.Stage}: refused, or its conditions aren't met"));
+                : string.Create(CultureInfo.InvariantCulture,
+                    $"{step.Text} was tried {tries} time(s) and flag {plan.Flag} stayed at {reading.Stage}: refused, or its conditions aren't met"));
+            return;
+        }
+        if (step.Roll is { } roll && _p.RollSkill(roll.Skill) is int have && have < roll.Difficulty)
+        {
+            Pause(string.Create(CultureInfo.InvariantCulture,
+                $"{step.Text} rolls your {roll.Skill} against {roll.Difficulty} and yours is {have}: it can't pass until it is at least {roll.Difficulty}"));
             return;
         }
         if (tries > 0 && step.Rolled)
             _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
-                $"{step.Text} rolls against a skill and missed ({tries} of {MaxRolledStepTries} tries): sending it again."));
+                $"{step.Text} rolls against a skill and missed ({tries} tries so far): sending it again."));
 
         _state = QuestRunState.Running;
         if (plan.Waits.TryGetValue(step.SetsValue, out TimeSpan wait) && WaitLeft(step, wait, tries) is { } left)
@@ -1275,7 +1317,7 @@ public sealed class QuestRunner
                 FreshInventoryThen(() => { if (_step is { } step) Begin(step); }, "no fresh inventory after a hand-over that didn't answer");
             });
             _gatherSent = true;
-            _p.Send(g.Command);
+            SendStep(g.Command);
         });
     }
 
@@ -2288,7 +2330,8 @@ public sealed class QuestRunner
         _readTries = 0;
         Publish();
         Arm(SettleWindow + step.Delay, ConfirmRead);
-        _p.Send(step.Command!);
+        _stepRelayed = RelaysToParty;
+        SendStep(step.Command!);
     }
 
     private void Fight(QuestRunStep step, string name, bool engage)
@@ -2423,6 +2466,16 @@ public sealed class QuestRunner
         {
             _p.Log?.Info(LogCategory, $"Confirmed: flag {plan.Flag} {prior} → {reading.Stage} ({reading.SourceText}).");
             _stepTries.Remove(step.SetsValue);
+            if (_stepRelayed && RelaysToParty)
+            {
+                _stepRelayed = false;
+                _syncStep = step;
+                _syncReading = reading;
+                _syncSince = _p.Now();
+                _syncRelays = 0;
+                PartyCheck();
+                return;
+            }
             Advance(reading);
             return;
         }
@@ -2690,6 +2743,104 @@ public sealed class QuestRunner
         return false;
     }
 
+    public const string NoPartyToRelayTo = "a party run needs a party you lead with members in it";
+
+    // A step's own command, and a quest-script line that hands over what a step needs.
+    // In a party run each member does it too: `.@party <command>` said in the room first
+    // has every member's client type it (PartyEssentialHandlers), before the leader's own
+    // can take the leader anywhere. A summons, a pick-up or a setting isn't relayed: one
+    // is enough for the party. Nothing is said once no member is left to hear it.
+    private void SendStep(string command)
+    {
+        if (RelaysToParty)
+        {
+            _p.Log?.Info(LogCategory, $"Party run: relaying `{command}` to the party.");
+            _p.Send($".@party {command}");
+        }
+        _p.Send(command);
+    }
+
+    private bool RelaysToParty => _party && _p.PartyCopies() > 1;
+
+    // ----- Party check -----------------------------------------------------------------------
+    // The leader has passed a step said to the party: each member is asked where the flag
+    // stands for them (`@quest <flag>`), so the party doesn't walk on with some of it a step
+    // behind. A member behind on a step that rolls is told to try again, until every member
+    // has it or PartyRollWindow has passed. One behind on a step that doesn't roll is named
+    // and left: sending a line like an `ask` again could move an ahead member on a step.
+    // A member who doesn't answer (no Query quests grant for the leader, or no MudPlay) isn't
+    // waited for. Either way the run then goes on: the members are the leader's to see to.
+    private void PartyCheck() => _ = Guarded(PartyCheckAsync, "checking the party");
+
+    private async Task PartyCheckAsync()
+    {
+        if (_plan is not { } plan || _syncStep is not { } step || _syncReading is not { } reading) return;
+        if (!RelaysToParty)
+        {
+            EndPartyCheck(reading, "no member is left in the party");
+            return;
+        }
+        _phase = QuestRunPhase.Confirming;
+        _action = $"asking the party where flag {plan.Flag} stands";
+        Publish();
+        int tick = _tick;
+        Remote.PartyQuestProbe.Result<int> flags = await _p.PartyFlags(plan.Flag, step.Delay + PartyFlagWindow).ConfigureAwait(true);
+        if (tick != _tick || !EpochHolds() || !ReferenceEquals(_syncStep, step)) return;
+
+        foreach (string silent in flags.Unanswered)
+            if (_silentMembers.Add(silent))
+                _p.Log?.Warn(LogCategory, $"{silent} gave no step for `@quest {plan.Flag}` (no Query quests grant for you, or their client "
+                    + "can't read the flag): the party run can't see their step, and doesn't wait for them.");
+        List<KeyValuePair<string, int>> behind = flags.Answers.Where(kv => kv.Value < step.SetsValue).ToList();
+        string Names() => string.Join(", ", behind.Select(kv => string.Create(CultureInfo.InvariantCulture, $"{kv.Key} at {kv.Value}")));
+        if (behind.Count == 0)
+        {
+            EndPartyCheck(reading, flags.Answers.Count == 0 ? "no member answered" : $"every member who answered has {step.SetsValue}");
+            return;
+        }
+        if (!step.Rolled)
+        {
+            LeaveBehind(behind);
+            EndPartyCheck(reading, $"{Names()} didn't get {step.Text} (refused, or its conditions aren't theirs); going on without them", leftSomeone: true);
+            return;
+        }
+        if (_p.Now() - _syncSince >= PartyRollWindow)
+        {
+            LeaveBehind(behind);
+            EndPartyCheck(reading, string.Create(CultureInfo.InvariantCulture,
+                $"{Names()} still missed {step.Text}'s roll after {PartyRollWindow.TotalMinutes:0} minutes; going on without them"), leftSomeone: true);
+            return;
+        }
+
+        WhenIdle(() =>
+        {
+            if (!ReferenceEquals(_syncStep, step)) return;
+            _syncRelays++;
+            _action = $"waiting for {Names()} to pass {step.Text}";
+            _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
+                $"Party run: {Names()} missed {step.Text}'s roll: saying it to the party again ({_syncRelays})."));
+            Publish();
+            Arm(SettleWindow, PartyCheck);
+            _p.Send($".@party {step.Command}");
+        });
+    }
+
+    private void LeaveBehind(IEnumerable<KeyValuePair<string, int>> behind)
+    {
+        foreach ((string name, int stage) in behind)
+            _leftBehind[name] = string.Create(CultureInfo.InvariantCulture, $"flag {_plan!.Flag} at {stage}");
+    }
+
+    private void EndPartyCheck(QuestFlagReading reading, string outcome, bool leftSomeone = false)
+    {
+        QuestRunStep step = _syncStep!;
+        _syncStep = null;
+        _syncReading = null;
+        if (leftSomeone) _p.Log?.Warn(LogCategory, $"Party run, {step.Text}: {outcome}.");
+        else _p.Log?.Info(LogCategory, $"Party run, {step.Text}: {outcome}.");
+        Advance(reading);
+    }
+
     private void ResetRun()
     {
         CancelWork("new run");
@@ -2719,6 +2870,11 @@ public sealed class QuestRunner
         _choices.Clear();
         _leaveAgreed = false;
         _pendingLeave = false;
+        _stepRelayed = false;
+        _syncStep = null;
+        _syncReading = null;
+        _silentMembers.Clear();
+        _leftBehind.Clear();
     }
 
     // ----- Disclosure --------------------------------------------------------------------------

@@ -263,7 +263,7 @@ public static class RemoteCommandCatalog
             ["@timer"]        = new("@timer [name]", "boss respawn timers (all, or matching a name); @timer sync shares them client-to-client, by say, telepath, gangpath or broadcast"),
             ["@death"]        = new("@death [all]", "unrecovered deaths from the recovery log: the latest, or all of them"),
             ["@roomba"]       = new("@roomba <item>", "where an item was last seen across gang-house rooms; @roomba sync shares the log, by telepath or gangpath only"),
-            ["@quest"]        = new("@quest [name|flag|update]", "quest progress: bare lists your completed quests; a name/alias/flag reports that quest and its live flag step (Paradigm, or stock with sys-god); 'update' reads every flag and marks what is done"),
+            ["@quest"]        = new("@quest [name|flag|update|task]", "bare: your completed quests; a name/flag: that quest and its live step (Paradigm, or Stock with sys-god); 'update' reads and marks every flag; 'task' the daily and weekly under way"),
             ["@spells"]       = new("@spells learned|unlearned|<spell>", "the Spell Book: 'learned' lists learned spells with cast codes, 'unlearned' those learnable at your level, a spell's name or code says whether it's learned"),
             ["@help"]         = new("@help [command|&@]", "the commands you're allowed to use, or one command's syntax; @help &@ describes the relay-back form"),
             ["@what"]         = new("@what", "items on the room floor"),

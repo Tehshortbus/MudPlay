@@ -2392,6 +2392,8 @@ public sealed partial class AppServices
     // the party's replies into per-member counts. Feeds
     // PartyPathItemGate's give-from-surplus decision.
     public Game.Remote.PartyInventoryProbe PartyInventory { get; private set; } = null!;
+    // A party quest run's `@quest <flag>` check of each member.
+    public Game.Remote.PartyQuestProbe PartyQuests { get; private set; } = null!;
 
     // Party-first stage of the path-item pipeline: on a walk-to that needs an
     // uncarried per-member Item/Ticket item, probes the party
@@ -8088,6 +8090,7 @@ public sealed partial class AppServices
         // self-subscribes to ChatRouter for replies; the give hand-off's
         // wire-sender is bound by MainWindowViewModel after connect.
         PartyInventory = new Game.Remote.PartyInventoryProbe(PartyBroadcaster, Chat, PartyState, Log);
+        PartyQuests = new Game.Remote.PartyQuestProbe(PartyBroadcaster, Chat, PartyState, Log);
         PartyHandOvers = new Game.Map.PartyHandOverMemory(
             // Only an item the data says has unlimited uses is kept for good. One
             // with a charge count, or with no record to read, may be used up.
@@ -10498,6 +10501,7 @@ public sealed partial class AppServices
             // sync uses — sys-god access, not the separate sys-status capability.
             canStockRead: SysopGodLivesEnabledHere,
             characterName: () => PlayerStats.Name,
+            taskLedger: () => QuestTasks.Ledger(),
             log: Log);
 
         // Auto-deposit reroute. Built here

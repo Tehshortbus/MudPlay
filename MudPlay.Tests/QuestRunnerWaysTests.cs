@@ -898,6 +898,91 @@ public sealed class QuestRunnerWaysTests : IDisposable
         Assert.Equal(3, _w.Sent.Count);
     }
 
+    // A character barely above the roll's difficulty can take a quarter of an hour of tries
+    // (user, 2026-12-06): a rolled step is sent until it passes, with no count of tries.
+    [Fact]
+    public async Task ARolledStep_IsSentUntilItPasses_HoweverManyMissesThatTakes()
+    {
+        _w.ServerFlags[ScrollFlag] = 1;
+        int tries = 0;
+        _w.Respond["study tome"] = () =>
+        {
+            if (++tries == 60) _w.ServerFlags[ScrollFlag] = 2;
+        };
+
+        await _w.Runner.StartAsync(ScrollFlag, 0);
+        for (int i = 0; i < 60; i++) _w.Wait(Settle + TimeSpan.FromSeconds(10));
+
+        Assert.Equal(60, _w.Sent.Count);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    // `testskill intellect 30` passes only when intellect is at least the roll plus 30, so
+    // an intellect under 30 never passes: the run pauses rather than sending it for ever.
+    [Fact]
+    public async Task ARolledStep_TheCharactersSkillCantPass_Pauses()
+    {
+        _w.ServerFlags[ScrollFlag] = 1;
+        _w.Skills["intellect"] = 25;
+
+        await _w.Runner.StartAsync(ScrollFlag, 0);
+
+        Assert.Empty(_w.Sent);
+        Assert.Equal(QuestRunState.Paused, _w.Status.State);
+        Assert.EndsWith("rolls your intellect against 30 and yours is 25: it can't pass until it is at least 30", _w.Status.Reason);
+    }
+
+    // A party run (user, 2026-12-06): the leader passing a rolled step at once mustn't walk
+    // the party on with a member still short of it. The members are asked for the flag, and
+    // the step is said to the party again until each has it.
+    [Fact]
+    public async Task APartyRun_SaysARolledStepAgain_UntilEveryMemberHasPassedIt()
+    {
+        _w.ServerFlags[ScrollFlag] = 1;
+        _w.Party = 3;
+        _w.MemberFlags["Bo"] = 1;
+        _w.MemberFlags["Cy"] = 2;
+        _w.Respond["study tome"] = () => _w.ServerFlags[ScrollFlag] = 2;
+
+        await _w.Runner.StartAsync(ScrollFlag, 0, party: true);
+        _w.Wait(Settle + TimeSpan.FromSeconds(10));       // the leader passed; Bo hasn't
+
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.Equal(new[] { ".@party study tome", "study tome", ".@party study tome" }, _w.Sent);
+        Assert.Contains("Bo at 1", _w.Status.Action);
+
+        _w.Wait(Settle);                                  // Bo missed again
+        Assert.Equal(4, _w.Sent.Count);
+        _w.MemberFlags["Bo"] = 2;
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Equal(4, _w.Sent.Count);
+    }
+
+    // Past the window the run goes on without the member, and says so in the bug report; a
+    // member who gives no step isn't waited for at all.
+    [Fact]
+    public async Task APartyRun_GoesOnWithoutAMember_StillMissingTheRollAfterItsWindow()
+    {
+        _w.ServerFlags[ScrollFlag] = 1;
+        _w.Party = 3;
+        _w.MemberFlags["Bo"] = 1;
+        _w.SilentMembers.Add("Cy");
+        _w.Runner.PartyRollWindow = TimeSpan.FromSeconds(3);
+        _w.Respond["study tome"] = () => _w.ServerFlags[ScrollFlag] = 2;
+
+        await _w.Runner.StartAsync(ScrollFlag, 0, party: true);
+        _w.Wait(Settle + TimeSpan.FromSeconds(10));
+        _w.Wait(Settle);
+        _w.Wait(Settle);
+        _w.Wait(Settle);
+
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+        Assert.Contains("moved on without Bo (flag 934 at 1)", _w.Runner.Describe());
+        Assert.Contains("no @quest answer from Cy", _w.Runner.Describe());
+    }
+
     // ----- Ways a quest's own stage opens ----------------------------------------------
 
     // The Belfry lets through only a character whose Chime flag is at 1 or more, as the

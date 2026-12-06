@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using MudPlay.Game.GameData;
 using MudPlay.Game.Quests;
+using MudPlay.Game.Quests.Tasks;
 using MudPlay.Models.GameData;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
@@ -21,6 +22,8 @@ namespace MudPlay.Game.Remote;
 //   @quest 126             → same, by flag number.
 //   @quest update          → read every flag this character's quests use and mark the
 //                            completed ones, then report what's marked.
+//   @quest task            → the daily and weekly under way with their goals' counts, and
+//                            the dailies left (QuestTaskReport), from the task ledger.
 //
 // A live read also MARKS what it proves (QuestFlagSyncManager.MarkObserved): a flag at a
 // band's complete value means that band is done, so the reply reflects the fresh marks —
@@ -42,6 +45,7 @@ public sealed class QuestQueryHandler : IDisposable
     private readonly Func<bool> _isParadigm;
     private readonly Func<bool> _canStockRead;
     private readonly Func<string?> _characterName;
+    private readonly Func<QuestTaskLedger?> _taskLedger;
     private readonly LogService? _log;
     private bool _disposed;
 
@@ -54,6 +58,7 @@ public sealed class QuestQueryHandler : IDisposable
         Func<bool> isParadigm,
         Func<bool> canStockRead,
         Func<string?> characterName,
+        Func<QuestTaskLedger?> taskLedger,
         LogService? log = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
@@ -64,6 +69,7 @@ public sealed class QuestQueryHandler : IDisposable
         _isParadigm = isParadigm ?? throw new ArgumentNullException(nameof(isParadigm));
         _canStockRead = canStockRead ?? throw new ArgumentNullException(nameof(canStockRead));
         _characterName = characterName ?? throw new ArgumentNullException(nameof(characterName));
+        _taskLedger = taskLedger ?? throw new ArgumentNullException(nameof(taskLedger));
         _log = log;
 
         if (!RemoteCommandCatalog.TryGetCategory("@quest", out PlayerRemoteControls category))
@@ -95,6 +101,12 @@ public sealed class QuestQueryHandler : IDisposable
         if (string.Equals(query, "update", StringComparison.OrdinalIgnoreCase))
         {
             _ = UpdateAndReplyAsync(ctx);
+            return;
+        }
+
+        if (query.Equals("task", StringComparison.OrdinalIgnoreCase) || query.Equals("tasks", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Reply(QuestTaskReport.Format(_taskLedger()));
             return;
         }
 

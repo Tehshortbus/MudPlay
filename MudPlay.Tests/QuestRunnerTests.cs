@@ -65,6 +65,44 @@ public sealed class QuestRunnerTests : IDisposable
         _w.AssertNothingMoreHappens();
     }
 
+    // Auto-run Party (user, 2026-12-06): each step's command is said to the party first,
+    // so every member's client types it too, and the run is the same run otherwise.
+    [Fact]
+    public async Task APartyRun_SaysEachStepToTheParty_BeforeSendingIt()
+    {
+        ServerPlaysTheRingQuest();
+        _w.Party = 2;
+
+        await _w.Runner.StartAsync(RingFlag, 0, party: true);
+        Assert.True(_w.Runner.Party);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        _w.WalkThere();
+        _w.Wait(Settle);
+        _w.Carry("sealed letter", "silver ring");
+        _w.WalkThere();
+        _w.Wait(Settle);
+
+        Assert.Equal(new[]
+        {
+            ".@party ask annora quest", "ask annora quest", ".@party pull lever", "pull lever",
+            ".@party ask annora return", "ask annora return",
+        }, _w.Sent);
+        Assert.Equal(QuestRunState.Completed, _w.Status.State);
+    }
+
+    [Fact]
+    public async Task APartyRun_WithNoPartyLed_DoesNotStart()
+    {
+        ServerPlaysTheRingQuest();
+
+        await _w.Runner.StartAsync(RingFlag, 0, party: true);
+
+        Assert.Equal(QuestRunState.Idle, _w.Status.State);
+        Assert.Equal($"can't start: {QuestRunner.NoPartyToRelayTo}", _w.Status.Reason);
+        Assert.Empty(_w.Sent);
+    }
+
     // Each value a run reads off the server is kept on the quest log, as an `abil` the
     // player types is: the quest's card is ticked from it as each step is confirmed, and
     // marked complete at the last value.

@@ -62,6 +62,14 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
     private bool _isPreviewing;
     [ObservableProperty] private string _previewTitle = string.Empty;
 
+    // The preview is for Auto-run Party: Start begins a run whose steps each party member
+    // does too.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StartText))]
+    private bool _previewParty;
+
+    public string StartText => PreviewParty ? "Start party run" : "Start solo run";
+
     // Why the picked quest can't be started, empty when it can.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPreviewNote))]
@@ -94,15 +102,16 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
 
     public void Dispose() => _runner.StatusChanged -= OnStatusChanged;
 
-    // A quest's Auto-run… button: reads the quest's flag fresh off the server and lays
+    // A quest's Auto-run Solo… or Auto-run Party… button: reads the quest's flag fresh off the server and lays
     // out what a run would do from there. Starts nothing.
     // guideStage gives the flag value the quest's card shows reached
     // (QuestSectionViewModel.GuideStage): where a run starts when the flag can be read only
     // from the guide (Stock without sys-god powers), asked again at Start and Resume.
-    public async Task PreviewAsync(int flag, int step, string title, Func<int>? guideStage = null)
+    public async Task PreviewAsync(int flag, int step, string title, Func<int>? guideStage = null, bool party = false)
     {
         int request = ++_previewRequest;
         _preview = null;
+        PreviewParty = party;
         _guideStage = guideStage ?? (static () => 0);
         PreviewTitle = title;
         PreviewNote = "Reading the quest's flag from the server…";
@@ -181,7 +190,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
             $"This run fights {string.Join(", ", preview.KeptOutPrey)}, which your Game Data keeps a Friend or a Neutral, "
             + "for the items or kills its steps need. Allow it to fight them while it does? Deny and the run starts, but pauses "
             + "before any fight with them. Game Data is not changed either way.", "Allow");
-        await _runner.StartAsync(preview.Flag, preview.Step, PickedChoices(), evilAgreed, _guideStage(), bossRoomsAgreed, preyAgreed);
+        await _runner.StartAsync(preview.Flag, preview.Step, PickedChoices(), evilAgreed, _guideStage(), bossRoomsAgreed, preyAgreed,
+            PreviewParty);
         if (Active) Guides.GuideActions.Report(Guides.GuideActions.QuestRunStarted);
     }
 
@@ -212,8 +222,8 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         HasRun = status.State != QuestRunState.Idle;
         RunLabel = status.State switch
         {
-            QuestRunState.Starting or QuestRunState.Running => "Currently running:",
-            QuestRunState.Paused => "Paused:",
+            QuestRunState.Starting or QuestRunState.Running => _runner.Party ? "Currently running for the party:" : "Currently running:",
+            QuestRunState.Paused => _runner.Party ? "Paused party run:" : "Paused:",
             QuestRunState.Completed => "Completed:",
             QuestRunState.Stopped => "Stopped:",
             _ => "Failed:",
@@ -230,7 +240,7 @@ public sealed partial class QuestRunPanelViewModel : ObservableObject, IDisposab
         Reason = status.Reason ?? string.Empty;
         // The preview was laid out from the reading before Start; once a run begins its
         // steps are the run's own to show, and a list still naming a step already done
-        // would mislead. Auto-run… lays out a fresh one, during a run too.
+        // would mislead. Auto-run Solo… or Party… lays out a fresh one, during a run too.
         if (Active && !_runActive) ClearPreview();
         _runActive = Active;
         OnPropertyChanged(nameof(RunActive));

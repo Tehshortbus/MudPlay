@@ -181,6 +181,15 @@ public sealed class QuestRunPorts
     // The copies a gate item is wanted in: one for each member of the party this
     // character leads, 1 alone.
     public Func<int> PartyCopies { get; init; } = static () => 1;
+    // Where a quest flag stands for each member of the party, asked with `@quest <flag>`
+    // and answered within the window (PartyQuestProbe): a party run's check that the
+    // members have the step the leader just passed.
+    public Func<int, TimeSpan, Task<Game.Remote.PartyQuestProbe.Result<int>>> PartyFlags { get; init; } =
+        static (_, _) => Task.FromResult(Game.Remote.PartyQuestProbe.Result<int>.Empty);
+    // Each party member's task of a kind under way, with its counts, asked with `@quest
+    // task` (PartyQuestProbe): a party task run's check of the members.
+    public Func<Tasks.QuestTaskKind, TimeSpan, Task<Game.Remote.PartyQuestProbe.Result<Game.Remote.PartyQuestProbe.TaskAnswer>>> PartyTasks { get; init; } =
+        static (_, _) => Task.FromResult(Game.Remote.PartyQuestProbe.Result<Game.Remote.PartyQuestProbe.TaskAnswer>.Empty);
     // Farms with the loop engine (a library loop, or one through the hunt's Circuit):
     // null when it started, else why it didn't.
     public Func<QuestRunHunt, string?> StartHunt { get; init; } = static _ => "this client has no hunting engine";
@@ -198,6 +207,10 @@ public sealed class QuestRunPorts
     public required Func<int, string?> MonsterHere { get; init; }
     // Engages a named monster through the combat engine's own chooser (the @kill path).
     public required Action<string> Engage { get; init; }
+    // The character's value of a roll's skill word (`intellect`), null when the client
+    // doesn't know it or how that realm's roll is made: a roll the value can't pass pauses
+    // the run rather than being tried for ever.
+    public Func<string, int?> RollSkill { get; init; } = static _ => null;
     // The name of the weapon in the character's hand, null with none or unknown: the
     // plan says so when a step's monster is hit only by another (QuestKillWeapons).
     public Func<string?> WieldedWeapon { get; init; } = static () => null;

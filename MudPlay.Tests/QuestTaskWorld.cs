@@ -4,11 +4,14 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using MudPlay.Game;
 using MudPlay.Game.Map;
 using MudPlay.Game.Quests;
 using MudPlay.Game.Quests.Runner;
 using MudPlay.Game.Quests.Tasks;
+using MudPlay.Game.Remote;
+using MudPlay.Models.Profile;
 using MudPlay.Services;
 
 namespace MudPlay.Tests;
@@ -242,6 +245,10 @@ internal sealed class QuestTaskWorld : IDisposable
             WalkJourney = () => Walker.Journey?.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,
+            PartyCopies = () => Party,
+            PartyTasks = (_, _) => Task.FromResult(new PartyQuestProbe.Result<PartyQuestProbe.TaskAnswer>(
+                MemberTasks.ToDictionary(kv => kv.Key, kv => new PartyQuestProbe.TaskAnswer(kv.Value), StringComparer.OrdinalIgnoreCase),
+                SilentMembers.ToList())),
             TakeMovement = () =>
             {
                 if (!MovementIsThePlayers || MovementBusy is not { } held) return null;
@@ -290,6 +297,18 @@ internal sealed class QuestTaskWorld : IDisposable
     // which a run they start takes back; what it took.
     public bool MovementIsThePlayers { get; set; }
     public List<string> MovementTaken { get; } = new();
+    // The party this character leads, counting itself: 1 alone.
+    public int Party { get; set; } = 1;
+    // Each member's task under way as their `@quest task` answer shows it (null: none), and
+    // the members who give no answer: what the PartyTasks port reports.
+    public Dictionary<string, QuestTaskProgress?> MemberTasks { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> SilentMembers { get; } = new();
+
+    public static QuestTaskProgress Holding(string name, params (string Label, int Done, int Wanted)[] goals) => new()
+    {
+        Name = name,
+        Goals = goals.Select(g => new QuestTaskGoal { Label = g.Label, Done = g.Done, Wanted = g.Wanted }).ToList(),
+    };
     public bool AutoCombatOn { get; set; } = true;
     public HashSet<int> Present { get; } = new();
     public List<string> Engaged { get; } = new();
