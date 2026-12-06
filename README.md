@@ -1,10 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.221.8**
+> **Version 3.221.11**
 >
-> - Time Analysis counts your rests, with rests per lap
-> - Loop laps show damage taken per lap
+> - Select this task, and clicking a task card, now pick the card instead of jumping back to the first one
+> - Auto-run on a quest or task stops your loop, Auto-Lair or walk and takes over
+> - Run this daily again: re-runs a turned-in daily while the day has slots left
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

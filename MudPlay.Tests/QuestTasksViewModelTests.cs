@@ -171,4 +171,29 @@ public sealed class QuestTasksViewModelTests : IDisposable
         Assert.Equal(("Currently running:", "Vermin Control"), (_vm.RunLabel, _vm.RunName));
         Assert.All(_vm.Cards, c => Assert.False(c.CanRun));
     }
+
+    // A daily turned in with slots left: the strip offers to run it again, and that starts
+    // a run of the same daily, while the day has a slot left.
+    [Fact]
+    public void ADailyTurnedIn_WithSlotsLeft_CanBeRunAgain()
+    {
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger("Vermin Control", 4, ("giant rats killed", 25, 25), ("Greater Rat defeated", 1, 1)));
+        _vm.Kind = QuestTaskKind.Daily;
+        _vm.Cards.Single(c => c.Name == "Vermin Control").RunCommand!.Execute(null);
+        _w.Wait(TimeSpan.FromSeconds(2));
+        _w.WalkThere();
+        _w.Answers(Ledger(null, 3));
+        _w.Wait(TimeSpan.FromSeconds(2));
+        _w.Wait(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(("Turned in:", true), (_vm.RunLabel, _vm.CanRunAgain));
+        Read(Ledger(null, 0));
+        Assert.False(_vm.CanRunAgain);
+        Read(Ledger(null, 3));
+        Assert.True(_vm.CanRunAgain);
+
+        _vm.RunAgainCommand.Execute(null);
+        Assert.Equal(("Currently running:", "Vermin Control", false), (_vm.RunLabel, _vm.RunName, _vm.CanRunAgain));
+    }
 }

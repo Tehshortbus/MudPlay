@@ -70,6 +70,33 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Assert.Equal(new[] { "Vermin Control" }, _w.Tracker.Ledger()!.DoneToday);
     }
 
+    // Auto-run pressed while the player's loop or Auto-Lair runs stops it and walks to the
+    // giver (user, 2026-12-05); an errand isn't the player's to hand over, so the run waits.
+    [Fact]
+    public void AStart_TakesMovementBackFromThePlayersLoop_ButNotFromAnErrand()
+    {
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger(null, 5));
+        _w.MovementBusy = "Auto-Lair";
+        _w.MovementIsThePlayers = true;
+
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
+        _w.Wait(Poll);
+
+        Assert.Equal(new[] { "Auto-Lair" }, _w.MovementTaken);
+        Assert.Equal(Giver, _w.Walker.Destination);
+
+        _w.Runner.Stop();
+        _w.Walker.Stop("test");
+        _w.MovementBusy = "an errand (deposit or sell trip)";
+        _w.MovementIsThePlayers = false;
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
+        _w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Equal("movement belongs to an errand (deposit or sell trip)", Reason);
+    }
+
     // Up to the Greater Rat's call: the daily taken, the 25 rats counted, the walk to the
     // dead end and `call rat`.
     private void RunToTheBossCall()

@@ -308,6 +308,8 @@ public sealed class QuestRunner
             return;
         }
 
+        if (_p.MovementBusy() is not null && _p.TakeMovement() is { } stopped)
+            _p.Log?.Info(LogCategory, $"Stopped {stopped} for the run of {plan.QuestName}.");
         if (_p.MovementBusy() is { } busy)
         {
             _state = QuestRunState.Idle;

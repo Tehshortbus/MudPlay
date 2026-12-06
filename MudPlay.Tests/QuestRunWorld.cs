@@ -676,6 +676,10 @@ internal sealed class QuestRunWorld : IDisposable
     // The trades the game data has for an item nothing else gives, by item.
     public Dictionary<int, List<QuestItemSource>> Trades { get; } = new();
     public string? MovementBusy { get; set; }
+    // The movement holding the character is the player's own loop, Auto-Lair or walk,
+    // which a run they start takes back; what it took.
+    public bool MovementIsThePlayers { get; set; }
+    public List<string> MovementTaken { get; } = new();
     public bool AutoCombatOn { get; set; } = true;
     public bool InGame { get; set; } = true;
     public string? Identity { get; set; } = "Test BBS/Realm/Ermias";
@@ -855,6 +859,13 @@ internal sealed class QuestRunWorld : IDisposable
                 StopMazeSolve(reason);
             },
             MovementBusy = () => MovementBusy ?? (_solver.Goal is null ? null : "a loop or walk under way"),
+            TakeMovement = () =>
+            {
+                if (!MovementIsThePlayers || MovementBusy is not { } held) return null;
+                MovementBusy = null;
+                MovementTaken.Add(held);
+                return held;
+            },
             MazeMouth = room => Mazes.TryGetEntrance(room, out RoomKey mouth, out _) ? mouth : null,
             MazeSolverOn = () => MazeSolverOn,
             Following = () => Following,

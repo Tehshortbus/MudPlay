@@ -242,6 +242,13 @@ internal sealed class QuestTaskWorld : IDisposable
             WalkJourney = () => Walker.Journey?.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,
+            TakeMovement = () =>
+            {
+                if (!MovementIsThePlayers || MovementBusy is not { } held) return null;
+                MovementBusy = null;
+                MovementTaken.Add(held);
+                return held;
+            },
             StartHunt = hunt =>
             {
                 if (HuntRefusal is { } why) return why;
@@ -279,6 +286,10 @@ internal sealed class QuestTaskWorld : IDisposable
     public string? Identity { get; set; } = "Test BBS/Anomaly/Ermias";
     public string? SurvivalBusy { get; set; }
     public string? MovementBusy { get; set; }
+    // The movement holding the character is the player's own loop, Auto-Lair or walk,
+    // which a run they start takes back; what it took.
+    public bool MovementIsThePlayers { get; set; }
+    public List<string> MovementTaken { get; } = new();
     public bool AutoCombatOn { get; set; } = true;
     public HashSet<int> Present { get; } = new();
     public List<string> Engaged { get; } = new();

@@ -372,6 +372,10 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
                                     <Button Content="Select this task" Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).SelectRunningTaskCommand}"
                                             IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).RunningTaskNotPicked, FallbackValue=False}"/>
+                                    <Button Content="Run this daily again"
+                                            Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunAgainCommand, FallbackValue={x:Null}}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.CanRunAgain, FallbackValue=False}"
+                                            ToolTip.Tip="Auto-run the daily just turned in once more: the day has slots left."/>
                                     <Button Content="Pause"
                                             Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.PauseRunCommand, FallbackValue={x:Null}}"
                                             IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).Tasks.RunActive, FallbackValue=False}"

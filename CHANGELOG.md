@@ -1,5 +1,11 @@
 # Version history
 
+## 3.221.11
+
+- Select this task, and clicking a task card, now pick the card instead of jumping back to the first one
+- Auto-run on a quest or task stops your loop, Auto-Lair or walk and takes over
+- Run this daily again: re-runs a turned-in daily while the day has slots left
+
 ## 3.221.8
 
 - Time Analysis counts your rests, with rests per lap

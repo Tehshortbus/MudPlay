@@ -164,7 +164,8 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     public QuestSectionViewModel(PlayerStats stats, GameDataCache gameData,
                                  ProfileService profile, QuestStore quests, QuestBonusState bonusState,
                                  Game.Inventory.InventoryManager? inventory = null, Func<int, int>? held = null,
-                                 Func<TimeSpan, Action, IDisposable>? schedule = null)
+                                 Func<TimeSpan, Action, IDisposable>? schedule = null,
+                                 QuestTaskTracker? taskTracker = null, QuestTaskRunner? taskRunner = null)
     {
         _schedule = schedule ?? DispatcherTicks.Once;
         ArgumentNullException.ThrowIfNull(stats);
@@ -197,10 +198,12 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         if (RunPanel is not null) RunPanel.PropertyChanged += OnRunPanelChanged;
         // Anomaly's daily and weekly tasks. Opening the tab sends nothing: the ledger is read
         // on entering the game and after each accept, turn-in and give-up (user, 2026-12-04).
-        if (AppServices.CurrentOrNull?.QuestTasks is { } tasks)
+        // taskTracker / taskRunner name the character's own when the client isn't built
+        // around the tab (a test drives it); otherwise they're the client's.
+        if ((taskTracker ?? AppServices.CurrentOrNull?.QuestTasks) is { } tasks)
         {
-            Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule, AppServices.CurrentOrNull?.QuestTaskRun,
-                LevelExpSpan);
+            Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule,
+                taskRunner ?? AppServices.CurrentOrNull?.QuestTaskRun, LevelExpSpan);
             Tasks.PropertyChanged += OnTasksChanged;
             Tasks.Filtered += OnTasksFiltered;
             _taskShownLast = Tasks.HasRun && RunPanel?.RunActive != true;
@@ -592,7 +595,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
             foreach (QuestTaskCardViewModel task in tasks) if (task.Shelf == shelf) Entries.Add(task);
             foreach (QuestCardViewModel quest in Quests) if (quest.Shelf == shelf) Entries.Add(quest);
         }
-        SelectedEntry = picked is not null && Entries.Contains(picked) ? picked : Entries.FirstOrDefault();
+        SelectedEntry = StillListed(picked) ?? Entries.FirstOrDefault();
         OnPropertyChanged(nameof(HasNoMatches));
         foreach (string name in new[]
                  {
@@ -601,6 +604,19 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
                  })
             OnPropertyChanged(name);
     }
+
+    // The entry picked, as the list now holds it. The task cards are built afresh on every
+    // ledger read and each minute's tick, so a task is found again by its kind and name.
+    private object? StillListed(object? picked) => picked switch
+    {
+        null => null,
+        _ when Entries.Contains(picked) => picked,
+        QuestTaskCardViewModel task => Entries.OfType<QuestTaskCardViewModel>().FirstOrDefault(c =>
+            c.Task.Kind == task.Task.Kind && c.Name.Equals(task.Name, StringComparison.OrdinalIgnoreCase)),
+        QuestCardViewModel quest => Entries.OfType<QuestCardViewModel>().FirstOrDefault(c =>
+            (c.Flag, c.Step) == (quest.Flag, quest.Step)),
+        _ => null,
+    };
 
     // The entry the detail pane shows: a quest or a task.
     [ObservableProperty]
