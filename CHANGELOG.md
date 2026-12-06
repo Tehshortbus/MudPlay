@@ -1,5 +1,10 @@
 # Version history
 
+## 3.222.0
+
+- Auto-run is now Auto-run Solo, with Auto-run Party beside it on quests and daily/weekly tasks
+- Auto-run Party says each step to the party as `.@party <command>`, so every member does it too
+
 ## 3.221.11
 
 - Select this task, and clicking a task card, now pick the card instead of jumping back to the first one

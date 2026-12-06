@@ -435,8 +435,8 @@
                                                Foreground="{StaticResource ChromeFgBrush}"
                                                FontSize="{StaticResource FontSizeMd}" FontWeight="SemiBold"
                                                VerticalAlignment="Center"/>
-                                    <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.QuestRunStartButton}" Grid.Column="2" Content="Start" Command="{Binding StartCommand}"
-                                            ToolTip.Tip="Run this quest from where the server says you are: gather, travel, fight and turn in, confirming each step with the server. It hands over and buys only what is listed here."/>
+                                    <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.QuestRunStartButton}" Grid.Column="2" Content="{Binding StartText}" Command="{Binding StartCommand}"
+                                            ToolTip.Tip="Run this quest from where the server says you are: gather, travel, fight and turn in, confirming each step with the server. It hands over and buys only what is listed here. A party run also says each step as .@party &lt;command&gt; for the party you lead."/>
                                 </Grid>
                                 <TextBlock Text="{Binding PreviewNote}" IsVisible="{Binding HasPreviewNote}"
                                            TextWrapping="Wrap"
@@ -633,12 +633,21 @@
                         <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
                                    Foreground="{StaticResource ChromeFgBrush}"/>
-                        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TaskAutoRunButton}" Grid.Column="1" Content="Auto-run" Padding="8,2" VerticalAlignment="Center"
-                                Command="{Binding RunCommand}" IsVisible="{Binding CanRun}"
-                                ToolTip.Tip="Walk to the giver, take this task, do its goals in order and turn it in. A goal the run can't do pauses it with the directions. Its state shows in the strip above."/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                                    IsVisible="{Binding CanRun}">
+                            <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TaskAutoRunButton}" Content="Auto-run Solo" Padding="8,2"
+                                    Command="{Binding RunCommand}"
+                                    ToolTip.Tip="Walk to the giver, take this task, do its goals in order and turn it in. A goal the run can't do pauses it with the directions. Its state shows in the strip above."/>
+                            <Button Content="Auto-run Party" Padding="8,2"
+                                    Command="{Binding PartyRunCommand}"
+                                    ToolTip.Tip="Auto-run Solo for the party you lead: each command the run sends to take the task, do a goal or turn it in is also said as .@party &lt;command&gt;, so every member's MudPlay types it too."/>
+                        </StackPanel>
                         <Panel Grid.Column="1" VerticalAlignment="Center" IsVisible="{Binding IsSpent}"
                                ToolTip.Tip="No slot of this kind is left until the reset: the task can be read, not run.">
-                            <Button Content="Auto-run" Padding="8,2" IsEnabled="False"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button Content="Auto-run Solo" Padding="8,2" IsEnabled="False"/>
+                                <Button Content="Auto-run Party" Padding="8,2" IsEnabled="False"/>
+                            </StackPanel>
                             <TextBlock Classes="SpentMark" Text="✕" FontSize="{StaticResource FontSizeXL}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                         </Panel>
@@ -701,7 +710,7 @@
                           IsVisible="{Binding ShowsQuestDetail}">
                 <StackPanel DataContext="{Binding SelectedQuest}" x:DataType="vm:QuestCardViewModel"
                             Spacing="10" Margin="0,0,10,0">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
                         <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
                             <Run Text="{Binding Title}" FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
                                  Foreground="{StaticResource ChromeFgBrush}"/>
@@ -712,14 +721,19 @@
                                 Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).OpenQuestFlagsCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="Everything the game data's scripts do with this quest's flag, step by step: the Quest Flag Steps window from Game Data → Quest Flags."/>
-                        <!-- Picks this quest for an automatic run: its preview shows in the
-                             strip above the list, where Start is. -->
-                        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.QuestAutoRunButton}" Grid.Column="2" Content="Auto-run…" Padding="8,2" VerticalAlignment="Center"
+                        <!-- Picks this quest for an automatic run, solo or for the party: its
+                             preview shows in the strip above the list, where Start is. -->
+                        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.QuestAutoRunButton}" Grid.Column="2" Content="Auto-run Solo…" Padding="8,2" VerticalAlignment="Center"
                                 IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).HasRunPanel}"
                                 Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).PreviewRunCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="What an automatic run of this quest would do from where the server says you are: its next actions, what it hands in and buys, and where it would pause. Starts nothing."/>
-                        <CheckBox Grid.Column="3" Content="Complete" IsChecked="{Binding IsComplete, Mode=TwoWay}"
+                        <Button Grid.Column="3" Content="Auto-run Party…" Padding="8,2" VerticalAlignment="Center"
+                                IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).HasRunPanel}"
+                                Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).PreviewPartyRunCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="The same preview, for a run with the party you lead: each step's command the run sends is also said as .@party &lt;command&gt;, so every member's MudPlay types it too. Starts nothing."/>
+                        <CheckBox Grid.Column="4" Content="Complete" IsChecked="{Binding IsComplete, Mode=TwoWay}"
                                   VerticalAlignment="Center"/>
                     </Grid>
 

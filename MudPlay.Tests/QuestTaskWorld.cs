@@ -242,6 +242,7 @@ internal sealed class QuestTaskWorld : IDisposable
             WalkJourney = () => Walker.Journey?.Destination,
             StopWalk = reason => Walker.Stop(reason),
             MovementBusy = () => MovementBusy,
+            PartyCopies = () => Party,
             TakeMovement = () =>
             {
                 if (!MovementIsThePlayers || MovementBusy is not { } held) return null;
@@ -290,6 +291,8 @@ internal sealed class QuestTaskWorld : IDisposable
     // which a run they start takes back; what it took.
     public bool MovementIsThePlayers { get; set; }
     public List<string> MovementTaken { get; } = new();
+    // The party this character leads, counting itself: 1 alone.
+    public int Party { get; set; } = 1;
     public bool AutoCombatOn { get; set; } = true;
     public HashSet<int> Present { get; } = new();
     public List<string> Engaged { get; } = new();

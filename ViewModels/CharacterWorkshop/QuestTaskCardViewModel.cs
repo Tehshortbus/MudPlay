@@ -11,19 +11,21 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // One daily or weekly task in Quest Status, shown as a quest is: a card in the list
 // under the Daily or Weekly chip, and in full in the detail pane. Where it stands for
 // this character comes from the server's ledger (done since the reset, given up, under
-// way with its counts, or open). Run is its Auto-run, null while one can't be offered
-// (no runner, a run under way, or no slot of its kind left); Walk takes the character to
-// its giver. spent: no slot of its kind is left (five dailies today, this week's weekly).
+// way with its counts, or open). Run is its Auto-run Solo and PartyRun its Auto-run Party,
+// null while one can't be offered (no runner, a run under way, or no slot of its kind
+// left); Walk takes the character to its giver. spent: no slot of its kind is left (five
+// dailies today, this week's weekly).
 public sealed partial class QuestTaskCardViewModel : ObservableObject
 {
     public QuestTaskCardViewModel(QuestTask task, QuestTaskGiver giver, bool yourBand, QuestTaskLedger? ledger,
-        IRelayCommand? run, IRelayCommand? walk, bool spent = false)
+        IRelayCommand? run, IRelayCommand? partyRun, IRelayCommand? walk, bool spent = false)
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(giver);
         Task = task;
         IsYourBand = yourBand;
         RunCommand = run;
+        PartyRunCommand = partyRun;
         WalkCommand = walk;
         Room = giver.Room ?? task.TurnIn;
         Levels = task.LevelTo >= 9999
@@ -156,6 +158,8 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
     public IRelayCommand? RunCommand { get; }
 
     public bool CanRun => RunCommand is not null;
+
+    public IRelayCommand? PartyRunCommand { get; }
 
     [ObservableProperty] private bool _isSelected;
 }

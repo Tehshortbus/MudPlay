@@ -29,10 +29,45 @@ public sealed class QuestTaskRunnerTests : IDisposable
     [Fact]
     public void ADaily_IsTaken_Done_AndTurnedIn()
     {
+        RunVerminControl(party: false);
+
+        Assert.Equal(new[] { "quest", "ask noble paladin winterhawk daily", "accept 1", "quest", "call rat", "quest", "turn in", "quest" }, _w.Sent);
+    }
+
+    // Auto-run Party (user, 2026-12-06): taking the task and turning it in are said to the
+    // party first, so every member's client types them too; the boss's call, which one
+    // character's is enough for, isn't.
+    [Fact]
+    public void APartyRun_RelaysTheTaskSteps_ButNotTheBossCall()
+    {
+        _w.Party = 3;
+        RunVerminControl(party: true);
+
+        Assert.True(_w.Runner.Party);
+        Assert.Equal(new[]
+        {
+            "quest", ".@party ask noble paladin winterhawk daily", "ask noble paladin winterhawk daily",
+            ".@party accept 1", "accept 1", "quest", "call rat", "quest", ".@party turn in", "turn in", "quest",
+        }, _w.Sent);
+    }
+
+    [Fact]
+    public void APartyRun_WithNoPartyLed_DoesNotStart()
+    {
         _w.Rooms.SetLocated(Road);
         _w.Answers(Ledger(null, 5));
 
-        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
+        Assert.Equal(QuestRunner.NoPartyToRelayTo, _w.Runner.Start(Daily("Vermin Control"), party: true));
+        Assert.Empty(_w.Sent);
+        Assert.False(_w.Runner.Active);
+    }
+
+    private void RunVerminControl(bool party)
+    {
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger(null, 5));
+
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control"), party));
         _w.Wait(Poll);
         Assert.Equal(Giver, _w.Walker.Destination);
         _w.WalkThere();
@@ -66,7 +101,6 @@ public sealed class QuestTaskRunnerTests : IDisposable
         _w.Wait(Poll);
 
         Assert.Equal(QuestTaskRunState.Done, _w.Status.State);
-        Assert.Equal(new[] { "quest", "ask noble paladin winterhawk daily", "accept 1", "quest", "call rat", "quest", "turn in", "quest" }, _w.Sent);
         Assert.Equal(new[] { "Vermin Control" }, _w.Tracker.Ledger()!.DoneToday);
     }
 

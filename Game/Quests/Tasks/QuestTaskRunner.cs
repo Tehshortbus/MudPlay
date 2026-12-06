@@ -65,6 +65,8 @@ public sealed class QuestTaskRunner
     private DateTimeOffset _sentAt;
     private bool _acceptSent;
     private bool _turnInSent;
+    // Auto-run Party: the run's own commands go to the party too (SendStep).
+    private bool _party;
     private RoomKey? _walkingTo;
     private int _walkTries;
 
@@ -125,12 +127,17 @@ public sealed class QuestTaskRunner
     // The task the last run was for, null before any.
     public QuestTask? Task => _task;
 
-    // Starts the run, null when it started, else why it didn't.
-    public string? Start(QuestTask task)
+    // Whether the last run started was a party run (Auto-run Party).
+    public bool Party => _party;
+
+    // Starts the run, null when it started, else why it didn't. party: Auto-run Party,
+    // whose taking, goals and turn-in each member of the party this character leads does too.
+    public string? Start(QuestTask task, bool party = false)
     {
         ArgumentNullException.ThrowIfNull(task);
         if (Active) return $"the run for {_task!.Name} is under way";
         if (_otherRun() is { } other) return $"{other} holds the character";
+        if (party && _p.PartyCopies() <= 1) return QuestRunner.NoPartyToRelayTo;
         if (_tracker.Givers.FirstOrDefault(g => g.Name.Equals(task.Giver, StringComparison.OrdinalIgnoreCase)) is not { } giver)
             return $"the game data has no giver named {task.Giver}";
         int level = _level();
@@ -141,6 +148,7 @@ public sealed class QuestTaskRunner
             _p.Log?.Info(QuestTaskTracker.LogCategory, $"Stopped {stopped} for the run of {task.Name}.");
         _task = task;
         _giver = giver;
+        _party = party;
         _identity = _p.Identity();
         _acceptSent = _turnInSent = false;
         _walkingTo = null;
@@ -148,7 +156,8 @@ public sealed class QuestTaskRunner
         NewGoal(null);
         _state = QuestTaskRunState.Running;
         _reason = null;
-        _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run started: {task.Name} ({Kind(task)} from {task.Giver}).");
+        _p.Log?.Info(QuestTaskTracker.LogCategory,
+            $"Task run started{(party ? " for the party" : string.Empty)}: {task.Name} ({Kind(task)} from {task.Giver}).");
         Read("the run started");
         return null;
     }
@@ -207,7 +216,21 @@ public sealed class QuestTaskRunner
     // One line for the bug report.
     public string Describe() => _state == QuestTaskRunState.Idle
         ? "no task run"
-        : $"{_state} {_task?.Name} (stage {_stage}, goal {_goal ?? "none"}): {_doing}{(_reason is null ? "" : $"; {_reason}")}";
+        : $"{_state} {(_party ? "party " : "")}{_task?.Name} (stage {_stage}, goal {_goal ?? "none"}): {_doing}{(_reason is null ? "" : $"; {_reason}")}";
+
+    // Taking the task, a goal's own command and the turn-in: in a party run each member
+    // types it too, told by `.@party <command>` said in the room first
+    // (PartyEssentialHandlers). A boss's call isn't relayed: one brings it for the party.
+    // Nothing is said once no member is left to hear it.
+    private void SendStep(string command)
+    {
+        if (_party && _p.PartyCopies() > 1)
+        {
+            _p.Log?.Info(QuestTaskTracker.LogCategory, $"Party run: relaying `{command}` to the party.");
+            _p.Send($".@party {command}");
+        }
+        _p.Send(command);
+    }
 
     // ----- The run ------------------------------------------------------------------------
 
@@ -268,7 +291,7 @@ public sealed class QuestTaskRunner
                 // The stage moves first: the giver's answer can come before Send returns.
                 _stage = Stage.Accepting;
                 _acceptSent = false;
-                _p.Send($"ask {giver.Name.ToLowerInvariant()} {Kind(task)}");
+                SendStep($"ask {giver.Name.ToLowerInvariant()} {Kind(task)}");
                 Wait(AnswerWait, $"asking {giver.Name} for a {Kind(task)} task");
                 break;
             case Stage.Accepting:
@@ -280,7 +303,7 @@ public sealed class QuestTaskRunner
                 }
                 else if (!_acceptSent)
                 {
-                    _p.Send(string.Create(CultureInfo.InvariantCulture, $"accept {task.Number}"));
+                    SendStep(string.Create(CultureInfo.InvariantCulture, $"accept {task.Number}"));
                     _acceptSent = true;
                     _sentAt = _p.Now();
                     _doing = $"accepting {task.Name}";
@@ -302,7 +325,7 @@ public sealed class QuestTaskRunner
                 _turnInSent = true;
                 _stage = Stage.TurningIn;
                 _sentAt = _p.Now();
-                _p.Send("turn in");
+                SendStep("turn in");
                 _doing = $"turning {task.Name} in";
                 Publish();
                 break;
@@ -576,7 +599,7 @@ public sealed class QuestTaskRunner
         RoomKey? here = _p.CurrentRoom();
         if (here is { } room && plan.Rooms.Contains(room) && _tried.Add(room))
         {
-            _p.Send(command);
+            SendStep(command);
             Wait(AnswerWait, $"`{command}` for {_goal} ({count})");
             return;
         }
@@ -660,7 +683,7 @@ public sealed class QuestTaskRunner
             _triedIn = room;
             _triedAt = now;
             _countBefore = goal.Done;
-            _p.Send(command);
+            SendStep(command);
             _doing = $"`{command}` for {_goal} ({count})";
             Publish();
             return;

@@ -188,16 +188,16 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void RunAgain()
     {
-        if (CanRunAgain && _runner?.Task is { } task) StartRun(task);
+        if (CanRunAgain && _runner?.Task is { } task) StartRun(task, _runner.Party);
     }
 
     // Why the last Auto-run pressed didn't start, shown until the run's state moves.
     private (QuestTask Task, string Why)? _refusal;
 
-    private void StartRun(QuestTask task)
+    private void StartRun(QuestTask task, bool party)
     {
         if (_runner is null) return;
-        if (_runner.Start(task) is not { } refused)
+        if (_runner.Start(task, party) is not { } refused)
         {
             Guides.GuideActions.Report(Guides.GuideActions.TaskRunStarted);
             return;
@@ -238,8 +238,8 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         HasRun = true;
         RunLabel = status.State switch
         {
-            QuestTaskRunState.Running => "Currently running:",
-            QuestTaskRunState.Paused => "Paused:",
+            QuestTaskRunState.Running => _runner.Party ? "Currently running for the party:" : "Currently running:",
+            QuestTaskRunState.Paused => _runner.Party ? "Paused party run:" : "Paused:",
             QuestTaskRunState.Done => "Turned in:",
             QuestTaskRunState.Stopped => "Stopped:",
             _ => "Couldn't run:",
@@ -278,7 +278,8 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
             foreach (QuestTask task in tasks)
             {
                 bool spent = task.Kind == QuestTaskKind.Daily ? dailiesSpent : weeklySpent;
-                _all.Add(new QuestTaskCardViewModel(task, giver, yours, ledger, spent ? null : RunFor(task), walk, spent));
+                _all.Add(new QuestTaskCardViewModel(task, giver, yours, ledger,
+                    spent ? null : RunFor(task, party: false), spent ? null : RunFor(task, party: true), walk, spent));
             }
         }
         // Under way first, then open, then done or given up; within that, by level band
@@ -300,8 +301,8 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
 
     private static int Rank(QuestTaskCardViewModel card) => card.IsUnderWay ? 0 : card.IsOpen ? 1 : 2;
 
-    private IRelayCommand? RunFor(QuestTask task) =>
-        _runner is null || _runner.Active ? null : new RelayCommand(() => StartRun(task));
+    private IRelayCommand? RunFor(QuestTask task, bool party) =>
+        _runner is null || _runner.Active ? null : new RelayCommand(() => StartRun(task, party));
 
     private void Filter()
     {

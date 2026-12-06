@@ -162,6 +162,8 @@ public sealed class QuestRunner
     // keeps a Friend or a Neutral (QuestRunPreview.KeptOutPrey); those monsters.
     private bool _preyAgreed;
     private readonly HashSet<int> _disclosedPrey = new();
+    // Auto-run Party: each step's own command goes to the party too (SendStep).
+    private bool _party;
     // Evil warnings this run switched off: the game's refusal showed them on, so on is
     // how the run leaves them when it ends.
     private bool _warningsOffByRun;
@@ -278,11 +280,15 @@ public sealed class QuestRunner
     // Settings → Teleports allows automatic walks, and no others.
     public Task StartAsync(int flag, int step,
         IReadOnlyDictionary<int, string>? choices = null, bool evilActsAgreed = false, int guideStage = 0,
-        bool bossRoomsAgreed = false, bool preyAgreed = false) =>
-        Guarded(() => BeginRunAsync(flag, step, choices, evilActsAgreed, guideStage, bossRoomsAgreed, preyAgreed), "starting the run");
+        bool bossRoomsAgreed = false, bool preyAgreed = false, bool party = false) =>
+        Guarded(() => BeginRunAsync(flag, step, choices, evilActsAgreed, guideStage, bossRoomsAgreed, preyAgreed, party), "starting the run");
+
+    // Whether the run under way, or the last one, is a party run (Auto-run Party).
+    public bool Party => _party;
 
     private async Task BeginRunAsync(int flag, int step,
-        IReadOnlyDictionary<int, string>? choices, bool evilActsAgreed, int guideStage, bool bossRoomsAgreed, bool preyAgreed)
+        IReadOnlyDictionary<int, string>? choices, bool evilActsAgreed, int guideStage, bool bossRoomsAgreed, bool preyAgreed,
+        bool party)
     {
         await LearnAlignmentAsync().ConfigureAwait(true);
         if (Active)
@@ -295,10 +301,12 @@ public sealed class QuestRunner
         _evilAgreed = evilActsAgreed;
         _bossRoomsAgreed = bossRoomsAgreed;
         _preyAgreed = preyAgreed;
+        _party = party;
         _guideStage = guideStage;
         if (choices is not null)
             foreach ((int value, string way) in choices) _choices[value] = way;
         (QuestRunTarget? target, QuestRunPlan? plan, string? cannot) = Prepare(flag, step);
+        if (cannot is null && party && _p.PartyCopies() <= 1) cannot = NoPartyToRelayTo;
         if (cannot is not null || plan is null || target is null)
         {
             _state = QuestRunState.Idle;
@@ -327,7 +335,7 @@ public sealed class QuestRunner
         _state = QuestRunState.Starting;
         _phase = QuestRunPhase.Planning;
         _action = $"reading flag {flag}";
-        _p.Log?.Info(LogCategory, $"Run started: {plan.QuestName} (flag {flag}, step {step}, complete at {plan.CompleteValue})"
+        _p.Log?.Info(LogCategory, $"Run started{(party ? " for the party" : string.Empty)}: {plan.QuestName} (flag {flag}, step {step}, complete at {plan.CompleteValue})"
             + (_choices.Count == 0 ? string.Empty
                 : "; ways picked: " + string.Join(", ", _choices.Select(c => string.Create(CultureInfo.InvariantCulture, $"to {c.Key} by {c.Value}"))))
             + ".");
@@ -559,6 +567,7 @@ public sealed class QuestRunner
             : string.Empty;
         string reason = _reason is null ? string.Empty : $"; reason: {_reason}";
         string reval = (_needsRevalidation ? "; needs revalidation" : string.Empty)
+            + (_party ? "; party run: each step is relayed with .@party" : string.Empty)
             + (_bossRoomsAgreed ? "; walks into the stop-before boss rooms its steps are in (agreed at Start)" : string.Empty)
             + (_leaveAgreed ? "; may leave the game and enter it again to get out of a maze" : string.Empty)
             + (_pendingLeave ? "; Resume would let it leave the game and enter it again" : string.Empty);
@@ -1275,7 +1284,7 @@ public sealed class QuestRunner
                 FreshInventoryThen(() => { if (_step is { } step) Begin(step); }, "no fresh inventory after a hand-over that didn't answer");
             });
             _gatherSent = true;
-            _p.Send(g.Command);
+            SendStep(g.Command);
         });
     }
 
@@ -2288,7 +2297,7 @@ public sealed class QuestRunner
         _readTries = 0;
         Publish();
         Arm(SettleWindow + step.Delay, ConfirmRead);
-        _p.Send(step.Command!);
+        SendStep(step.Command!);
     }
 
     private void Fight(QuestRunStep step, string name, bool engage)
@@ -2688,6 +2697,23 @@ public sealed class QuestRunner
         if (_p.Epoch() == _epoch) return true;
         NeedRevalidation("the server's flag data was reset (disconnect or session change) — revalidate, then Resume");
         return false;
+    }
+
+    public const string NoPartyToRelayTo = "a party run needs a party you lead with members in it";
+
+    // A step's own command, and a quest-script line that hands over what a step needs.
+    // In a party run each member does it too: `.@party <command>` said in the room first
+    // has every member's client type it (PartyEssentialHandlers), before the leader's own
+    // can take the leader anywhere. A summons, a pick-up or a setting isn't relayed: one
+    // is enough for the party. Nothing is said once no member is left to hear it.
+    private void SendStep(string command)
+    {
+        if (_party && _p.PartyCopies() > 1)
+        {
+            _p.Log?.Info(LogCategory, $"Party run: relaying `{command}` to the party.");
+            _p.Send($".@party {command}");
+        }
+        _p.Send(command);
     }
 
     private void ResetRun()

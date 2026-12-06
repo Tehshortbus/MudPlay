@@ -236,14 +236,19 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     // Anomaly's daily and weekly tasks; null with no app services.
     public QuestTasksViewModel? Tasks { get; }
 
-    // The picked quest's Auto-run… button: shows what a run of it would do. Starting is
-    // the strip's own Start.
+    // The picked quest's Auto-run Solo… and Auto-run Party… buttons: show what a run of it
+    // would do. Starting is the strip's own Start.
     [RelayCommand]
-    private async Task PreviewRunAsync(QuestCardViewModel? card)
+    private Task PreviewRunAsync(QuestCardViewModel? card) => PreviewAsync(card, party: false);
+
+    [RelayCommand]
+    private Task PreviewPartyRunAsync(QuestCardViewModel? card) => PreviewAsync(card, party: true);
+
+    private async Task PreviewAsync(QuestCardViewModel? card, bool party)
     {
         if (card is null || RunPanel is null) return;
         Guides.GuideActions.Report(Guides.GuideActions.QuestPreviewed);
-        await RunPanel.PreviewAsync(card.Flag, card.Step, card.Title, () => GuideStage(card));
+        await RunPanel.PreviewAsync(card.Flag, card.Step, card.Title, () => GuideStage(card), party);
     }
 
     // The flag value the card shows reached (user, 2026-12-03: on Stock, where the flag
