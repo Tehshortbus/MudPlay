@@ -75,6 +75,21 @@ public sealed class QuestRunnerLifecycleTests : IDisposable
         Assert.Null(_w.Walker.Destination);
     }
 
+    // The player's own loop or Auto-Lair is stopped for the run they pressed Auto-run on,
+    // with no stop of theirs first (user, 2026-12-05).
+    [Fact]
+    public async Task Start_TakesMovementBack_FromThePlayersOwnLoop()
+    {
+        _w.MovementBusy = "the loop 'Cleared Fields'";
+        _w.MovementIsThePlayers = true;
+
+        await _w.Runner.StartAsync(RingFlag, 0);
+
+        Assert.Equal(new[] { "the loop 'Cleared Fields'" }, _w.MovementTaken);
+        Assert.Equal(QuestRunState.Running, _w.Status.State);
+        Assert.NotNull(_w.Walker.Destination);
+    }
+
     [Fact]
     public async Task ADoorWhoseKeyNothingYields_PausesTheRun_WithoutAWalk()
     {

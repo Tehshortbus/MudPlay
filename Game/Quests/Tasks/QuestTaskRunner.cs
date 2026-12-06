@@ -137,6 +137,8 @@ public sealed class QuestTaskRunner
         if (level > 0 && (level < task.LevelFrom || level > task.LevelTo))
             return string.Create(CultureInfo.InvariantCulture, $"{task.Name} is for levels {task.LevelFrom} to {task.LevelTo}");
         if (_p.CurrentRoom() is null) return "the current room isn't known";
+        if (_p.MovementBusy() is not null && _p.TakeMovement() is { } stopped)
+            _p.Log?.Info(QuestTaskTracker.LogCategory, $"Stopped {stopped} for the run of {task.Name}.");
         _task = task;
         _giver = giver;
         _identity = _p.Identity();

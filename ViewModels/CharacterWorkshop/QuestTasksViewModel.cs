@@ -181,6 +181,16 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StopRun() => _runner?.Stop();
 
+    // A daily turned in while the day has slots left: the strip offers to run it again
+    // (the same daily may fill every slot; GAME_MECHANICS "Anomaly daily and weekly tasks").
+    [ObservableProperty] private bool _canRunAgain;
+
+    [RelayCommand]
+    private void RunAgain()
+    {
+        if (CanRunAgain && _runner?.Task is { } task) StartRun(task);
+    }
+
     // Why the last Auto-run pressed didn't start, shown until the run's state moves.
     private (QuestTask Task, string Why)? _refusal;
 
@@ -221,6 +231,7 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
             RunKind = refusal.Task.Kind;
             RunAction = string.Empty;
             RunReason = refusal.Why;
+            CanRunAgain = false;
             return;
         }
         if (status.State == QuestTaskRunState.Idle) return;
@@ -237,6 +248,8 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         RunKind = _runner.Task?.Kind ?? RunKind;
         RunAction = status.State is QuestTaskRunState.Running or QuestTaskRunState.Paused ? status.Doing : string.Empty;
         RunReason = status.Reason ?? string.Empty;
+        CanRunAgain = status.State == QuestTaskRunState.Done && !_runner.Active
+            && _runner.Task?.Kind == QuestTaskKind.Daily && _tracker.Ledger()?.DailiesLeft is > 0;
     }
 
     // ----- Building ------------------------------------------------------------------

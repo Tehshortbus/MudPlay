@@ -98,6 +98,10 @@ public sealed class QuestRunPorts
     public required Action<string> StopWalk { get; init; }
     // Why movement belongs to something else right now (a loop, Auto-Lair, an errand), or null.
     public required Func<string?> MovementBusy { get; init; }
+    // A run the player just pressed Auto-run on takes movement back from their own loop,
+    // Auto-Lair or walk, as the toolbar's Stop would; returns what it stopped, or null when
+    // nothing was or what holds it isn't the player's to hand over (an errand, Auto-All off).
+    public Func<string?> TakeMovement { get; init; } = static () => null;
 
     // For a room inside a maze of random teleports (the Warped Asylum), the room outside
     // it whose exit is the maze's one-way mouth (TeleportMazeIndex.TryGetEntrance); null

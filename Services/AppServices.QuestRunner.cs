@@ -111,6 +111,7 @@ public sealed partial class AppServices
             PyramidSolver.Cancel(reason);
         },
         MovementBusy = movementBusy,
+        TakeMovement = QuestRunTakeMovement,
         MazeMouth = room => MazeIndex.TryGetEntrance(room, out RoomKey mouth, out _) ? mouth : null,
         MazeSolverOn = () => MazeSolver.Enabled,
         Following = () => PartyState.IsInParty && !PartyState.SelfIsLeader,
@@ -549,6 +550,23 @@ public sealed partial class AppServices
         if (ShopSpells.IsBusy) return "the spell-shop trip";
         if (MovementControl.IsActive || Walker.State != WalkState.Idle) return "a loop or walk under way";
         return null;
+    }
+
+    // A run the player started takes movement back from their loop, Auto-Lair or walk
+    // through the toolbar's Stop (user, 2026-12-05). An errand, the spell-shop trip, the
+    // master switch and a run's own farm loop aren't the player's to hand over: the run
+    // still waits on them.
+    private string? QuestRunTakeMovement()
+    {
+        if (AutoModeController.KillSwitchEngaged || ErrandOwnsWalk() || ShopSpells.IsBusy || _questFarm is not null)
+            return null;
+        string? what = AutoLair.IsActive ? "Auto-Lair"
+            : LoopRunner.State != LoopState.Idle ? $"the loop '{LoopRunner.CurrentLoop?.Name ?? "loop"}'"
+            : MovementControl.IsActive || Walker.State != WalkState.Idle ? "the walk under way"
+            : null;
+        if (what is null) return null;
+        MovementControl.Stop("a quest run took over");
+        return what;
     }
 
     // What keeps the character busy: the run waits for it, and sends nothing meanwhile.
