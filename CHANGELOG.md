@@ -1,5 +1,10 @@
 # Version history
 
+## 3.223.1
+
+- A saved Go To or recent destination missing from the loaded game data says so and starts no walk
+- Such rooms are marked (not in this game data) in the GOTO lists and menus
+
 ## 3.223.0
 
 - Paradigm boss marks: `(Petrified)` monsters and refused attacks are left out of combat

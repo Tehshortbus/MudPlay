@@ -1,20 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.223.0**
+> **Version 3.223.1**
 >
-> - Paradigm boss marks: `(Petrified)` monsters and refused attacks are left out of combat
-> - Room spells still hit the other monsters beside a marked boss; resting goes on beside it
-> - Spells and heals on others the game refuses for a boss mark wait until you leave the room
-> - Your own lootbox is collected after the fight (Cash + Items setting, on by default)
-> - Lootboxes and the Adventurer's Board are never picked up; lootbox passwords are masked
-> - A boss's natural-kill line sets its earliest respawn window to open when the line says
-> - Weekly quest hand-ins, rewards and returned quest items keep the inventory right
-> - Experimental realm checkbox (BBS settings, Paradigm data): death HP by level, personal boss spawns
-> - Bosses table: a Your mark column on an experimental realm
-> - Boss marks are read with `spawns` on entering an experimental realm
-> - Exp estimates on an experimental realm: +10% per kill, about half for a boss
-> - A login lockout is waited out before redialling
+> - A saved Go To or recent destination missing from the loaded game data says so and starts no walk
+> - Such rooms are marked (not in this game data) in the GOTO lists and menus
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

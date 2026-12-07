@@ -1139,7 +1139,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
     {
         // Before the Stop: a run frozen by the master switch is not given up for
         // a walk that won't start.
-        if (AppServices.Current.RefuseStartForMasterSwitch("Walk")) return;
+        if (AppServices.Current.RefuseWalkStart(room)) return;
         AppServices.Current.MovementControl.Stop();
         await Navigation.RouteChoicePrompt.WalkAsync(AppServices.Current, room);
     }

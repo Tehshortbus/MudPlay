@@ -2133,7 +2133,7 @@
                                                                Foreground="{StaticResource AccentAmberBrush}"
                                                                ToolTip.Tip="In the right-click Favorites menu"/>
                                                     <Button Grid.Column="1"
-                                                            Content="{Binding Label}"
+                                                            Content="{Binding DisplayLabel}"
                                                             ToolTip.Tip="{Binding LabelWithKey}"
                                                             HorizontalAlignment="Stretch"
                                                             HorizontalContentAlignment="Left"

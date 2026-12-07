@@ -182,6 +182,24 @@ public sealed partial class AppServices
         return true;
     }
 
+    // A walk the user starts, refused before anything is stopped for it: the master
+    // switch is off, or the room isn't in the active game data.
+    public bool RefuseWalkStart(Game.Map.RoomKey destination) =>
+        RefuseStartForMasterSwitch("Walk") || RefuseMissingRoom(destination);
+
+    // A favourite or recent destination saved under other game data can name a room
+    // the active data doesn't have (Anomaly's has no 16/9505), which no route reaches.
+    // The user is told rather than left with a walk that fails where only the walk
+    // status shows it.
+    public bool RefuseMissingRoom(Game.Map.RoomKey destination)
+    {
+        if (RoomGraph.GetRoom(destination) is not null) return false;
+        string data = GameData.ActiveSet is { Length: > 0 } set ? $"the {set} game data" : "the active game data";
+        Log.Warn("Navigation", $"Walk to {destination} cannot start: {data} has no such room.");
+        WriteTerminalNotice($"[Walk cannot start: room {destination.Map}/{destination.Room} isn't in {data}]");
+        return true;
+    }
+
     // Toggle the Profile Management window. The window is owned by the main VM
     // (it borrows that VM's connection gate + profile-swap path), so non-main
     // surfaces — the Settings → BBS tab's "Open Profile Management" button —

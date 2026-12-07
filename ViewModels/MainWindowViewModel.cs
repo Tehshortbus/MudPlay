@@ -1140,6 +1140,8 @@ public partial class MainWindowViewModel : ObservableObject
         // on profile swap, which GotoHistoryStore fires Changed for).
         RebuildRecentDestinationsMenu();
         AppServices.Current.GotoHistory.Changed += QueueRecentDestinationsRebuild;
+        // A room the new game data hasn't is marked so.
+        AppServices.Current.GameData.ActiveSetChanged += _ => QueueRecentDestinationsRebuild();
 
         // Sys Goto flyout, rebuilt on profile load (character/BBS swap) and on any
         // profile mutation (a credentials edit fires ProfileMutated) so toggling the
@@ -5803,9 +5805,9 @@ public partial class MainWindowViewModel : ObservableObject
         foreach (FavoriteRoom f in s.Favorites.StarredFavorites())
         {
             Game.Map.RoomKey key = new(f.Map, f.Room);
-            string label = !string.IsNullOrWhiteSpace(f.Label)
-                ? f.Label!
-                : s.RoomGraph.GetRoom(key) is { } r ? r.Name : key.ToString();
+            Game.Map.Room? room = s.RoomGraph.GetRoom(key);
+            string label = !string.IsNullOrWhiteSpace(f.Label) ? f.Label! : room is not null ? room.Name : key.ToString();
+            if (room is null) label += " " + Navigation.FavoriteRowViewModel.NotInGameData;
             roomRows.Add((label, key));
         }
         roomRows.Sort((a, b) => string.Compare(a.label, b.label, StringComparison.OrdinalIgnoreCase));
@@ -5914,8 +5916,9 @@ public partial class MainWindowViewModel : ObservableObject
         {
             Game.Map.RoomKey target = key;
             string name = s.RoomGraph.GetRoom(key) is { } r ? r.Name : key.ToString();
+            string missing = s.RoomGraph.GetRoom(key) is null ? " " + Navigation.FavoriteRowViewModel.NotInGameData : "";
             RecentDestinations.Add(new FavoriteMenuItem($"{++number})",
-                $"{name} ({key.Map}/{key.Room})", GotoFavBrush,
+                $"{name} ({key.Map}/{key.Room}){missing}", GotoFavBrush,
                 new AsyncRelayCommand(() => WalkToFavoriteRoomAsync(target))));
         }
         _hasRecentDestinations = RecentDestinations.Count > 0;
@@ -5962,7 +5965,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         // Before the Stop: a run frozen by the master switch is not given up for
         // a walk that won't start.
-        if (AppServices.Current.RefuseStartForMasterSwitch("Walk")) return;
+        if (AppServices.Current.RefuseWalkStart(key)) return;
         MovementStop();
         await MudPlay.ViewModels.Navigation.RouteChoicePrompt.WalkAsync(AppServices.Current, key);
     }
