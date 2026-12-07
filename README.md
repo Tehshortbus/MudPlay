@@ -12,6 +12,8 @@
 > - Weekly quest hand-ins, rewards and returned quest items keep the inventory right
 > - Experimental realm checkbox (BBS settings, Paradigm data): death HP by level, personal boss spawns
 > - Bosses table: a Your mark column on an experimental realm
+> - Boss marks are read with `spawns` on entering an experimental realm
+> - Exp estimates on an experimental realm: +10% per kill, about half for a boss
 > - A login lockout is waited out before redialling
 <!-- current-version:end -->
 

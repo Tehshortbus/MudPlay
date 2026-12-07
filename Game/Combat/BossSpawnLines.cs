@@ -39,6 +39,18 @@ public static partial class BossSpawnLines
     // charge. (<n> remaining)`.
     public static bool IsSummonCharge(string line) => SummonCharge().IsMatch(line.TrimEnd());
 
+    // `spawns`: `Active boss spawn flags:`, a row per mark (the monster padded to a
+    // column, then <time>), then `Summon charges: <have>/<max>` and indented progress
+    // rows.
+    public const string SpawnsHeader = "Active boss spawn flags:";
+
+    public static bool IsSpawnsHeader(string line) => line.Trim() == SpawnsHeader;
+
+    public static bool IsSpawnsCharges(string line) => SpawnsCharges().IsMatch(line.Trim());
+
+    public static bool TrySpawnsRow(string line, out string monster, out TimeSpan left) =>
+        TryMonsterAndTime(SpawnsRow().Match(line.Trim()), out monster, out left);
+
     // A row that opens one of the wrapped lines and doesn't finish it.
     public static bool OpensWrapped(string line)
     {
@@ -61,7 +73,9 @@ public static partial class BossSpawnLines
         return IsHealingBlocked(t)
             || EngageRefused().IsMatch(t) || Marked().IsMatch(t) || NaturalKill().IsMatch(t)
             || LootboxAppeared().IsMatch(t) || SummonCharge().IsMatch(t)
-            || WrappedOpener().IsMatch(t) || WrappedTail().IsMatch(t);
+            || WrappedOpener().IsMatch(t) || WrappedTail().IsMatch(t)
+            || IsSpawnsHeader(t) || IsSpawnsCharges(t) || SpawnsProgress().IsMatch(t)
+            || PaddedSpawnsRow().IsMatch(t);
     }
 
     private static bool TryMonsterAndTime(Match m, out string monster, out TimeSpan left)
@@ -95,6 +109,20 @@ public static partial class BossSpawnLines
 
     [GeneratedRegex(@"^You (?:have earned a summoning charge\. \(\d+/\d+\)|expend a summoning charge\. \(\d+ remaining\))$", RegexOptions.CultureInvariant)]
     private static partial Regex SummonCharge();
+
+    [GeneratedRegex(@"^Summon charges: \d+/\d+$", RegexOptions.CultureInvariant)]
+    private static partial Regex SpawnsCharges();
+
+    [GeneratedRegex(@"^(?<monster>\S.*?)\s+" + Time + @"$", RegexOptions.CultureInvariant)]
+    private static partial Regex SpawnsRow();
+
+    // For the candidate queue only, a row as `spawns` pads it, so a line that merely
+    // ends in a time isn't taken for one.
+    [GeneratedRegex(@"^\S.*?\s{2,}" + Time + @"$", RegexOptions.CultureInvariant)]
+    private static partial Regex PaddedSpawnsRow();
+
+    [GeneratedRegex(@"^(?:Exp|Unique monsters|Next timed charge in):\s+\S", RegexOptions.CultureInvariant)]
+    private static partial Regex SpawnsProgress();
 
     [GeneratedRegex(@"^(?:You are marked by the death of |Natural kill! |You have earned a summoning)", RegexOptions.CultureInvariant)]
     private static partial Regex WrappedOpener();

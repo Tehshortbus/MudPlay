@@ -1974,6 +1974,7 @@ public sealed partial class AppServices
     // lines a boss kill prints, and the collect of our own lootbox.
     public Game.Combat.BossMarks BossMarks { get; private set; } = null!;
     public Game.Combat.BossSpawnWatcher BossSpawn { get; private set; } = null!;
+    public Game.Combat.BossSpawnsRead BossSpawnsRead { get; private set; } = null!;
     public Game.Recovery.LootboxCollector Lootboxes { get; private set; } = null!;
     // Built with the leaderboard store; clears a rerolled character's records.
     public Game.PlayerRerollWatcher PlayerRerolls { get; private set; } = null!;
@@ -5020,17 +5021,17 @@ public sealed partial class AppServices
             // attacked, which is what a kill pays (Lallim Whitemane, Sharh'Kur). The
             // boss list names the first, so the boss is worth the most any record of
             // its name gives.
-            long bossExp = def.MonsterNumber is { } n ? MonsterCatalog.Get(n)?.EffectiveExp ?? 0 : 0;
+            long bossExp = def.MonsterNumber is { } n && MonsterCatalog.Get(n) is { } record ? KillExp(record) : 0;
             foreach (Game.Combat.MonsterCatalogEntry sameName in MonsterCatalog.All)
                 if (string.Equals(sameName.Name, def.MatchName, StringComparison.OrdinalIgnoreCase))
-                    bossExp = Math.Max(bossExp, sameName.EffectiveExp);
+                    bossExp = Math.Max(bossExp, KillExp(sameName));
 
             List<long> others = new();
             foreach (int id in MonsterSpawns.MonsterIdsSummonedAt(room))
             {
                 if (id == def.MonsterNumber || MonsterCatalog.Get(id) is not { } other) continue;
                 if (string.Equals(other.Name, def.MatchName, StringComparison.OrdinalIgnoreCase)) continue;
-                others.Add(other.EffectiveExp);
+                others.Add(KillExp(other));
             }
             return (bossExp, others);
         });
@@ -9133,6 +9134,14 @@ public sealed partial class AppServices
         BossSpawn.Marked += (monster, left) => BossMarks.Mark(monster, left, "its death marked us");
         BossSpawn.NaturalKill += (monster, left) =>
             BossTimers.OnNaturalKill(monster, left, RoomTracker.State.CurrentRoom?.Key);
+        // On entering the game, `spawns` gives every mark's time left, so none waits
+        // for its boss to be seen. Held and retried as the inventory reads are.
+        BossSpawnsRead = new Game.Combat.BossSpawnsRead(Router, PersonalBossSpawns,
+            held: () => AutoModeController.Blocks("Info polls") || EngineGate.IsLocked || !InGameCapture.InGame,
+            send: command => SendGameCommand(command),
+            log: Log);
+        BossSpawnsRead.Listed += BossMarks.ReplaceAll;
+        InGameCapture.InGameChanged += inGame => { if (inGame) BossSpawnsRead.OnEnteredGame(); };
         Lootboxes = new Game.Recovery.LootboxCollector(Router, GroundItems,
             ourName: () => Party.LocalCharacterName is { Length: > 0 } live ? live : Profile.Current?.Name,
             enabled: () => ReadAutoModeFlag(d => d.AutoGetItems)
@@ -9145,6 +9154,7 @@ public sealed partial class AppServices
         BossSpawn.LootboxAppeared += Lootboxes.NoteAppeared;
         RoomClassifier.EntitiesObserved += _ => Lootboxes.OnRoomObserved();
         ExpResolver = new Game.Map.RouteExpResolver(RoomGraph, Bfs, LairTimers, GameData, Log);
+        ExpResolver.SetExperimentalRealmProbe(PersonalBossSpawns);
 
         // Loops + lairs are per-game-data-set and share one on-disk tree,
         // so they reload together on every active-set change. Mirrors the
@@ -12762,7 +12772,9 @@ public sealed partial class AppServices
         var world = new Game.Simulation.SimWorld(
             MonsterCatalog.Get, MonsterMagic, SpellReqLevel, MonsterResist, SpellAttackType, SpellTargetType, MonsterLife,
             ExpResolver.DeathSummonsOf,
-            n => SpellCatalog.GetFormulaByNumber(n) is { } f ? Game.Simulation.SimProc.From(f, GameData.ActiveRealm) : null);
+            n => SpellCatalog.GetFormulaByNumber(n) is { } f ? Game.Simulation.SimProc.From(f, GameData.ActiveRealm) : null,
+            // Read once here: a run plays on off the UI thread.
+            PersonalBossSpawns() ? ExperimentKillExp : null);
         return (character, world);
     }
 
@@ -13762,6 +13774,7 @@ public sealed partial class AppServices
         if (deathReadDue && !InventoryAfterDeath.Due) PurseRead.CoveredByAnotherRead();
         else PurseRead.Retry();
         GangSatchel.Retry();
+        BossSpawnsRead.Retry();
     }
 
     // A Grab-All boss's loot just hit the floor: fire a blind `get <item>` for every
@@ -13827,7 +13840,7 @@ public sealed partial class AppServices
         {
             int num = next.Dequeue();
             if (MonsterCatalog.Get(num) is not { } m) continue;
-            chain.Add(new Game.Inventory.BossDeathLoot.ChainMonster(num, m.Name, m.EffectiveExp));
+            chain.Add(new Game.Inventory.BossDeathLoot.ChainMonster(num, m.Name, KillExp(m)));
             foreach (int summoned in ExpResolver?.DeathSummonsOf(num) ?? Array.Empty<int>())
                 if (seen.Add(summoned)) next.Enqueue(summoned);
         }
@@ -17182,6 +17195,18 @@ public sealed partial class AppServices
     // The active realm is ticked Experimental, so its bosses spawn per character and
     // the Bosses table shows this character's marks.
     public bool PersonalBossSpawns() => PeekActiveRealm()?.Realm.ExperimentalRealm == true;
+
+    // What killing the monster pays on the active realm: its record's exp, or an
+    // Experimental realm's share of it (ExperimentExp).
+    public long KillExp(Game.Combat.MonsterCatalogEntry monster)
+    {
+        ArgumentNullException.ThrowIfNull(monster);
+        return PersonalBossSpawns() ? ExperimentKillExp(monster) : monster.EffectiveExp;
+    }
+
+    private long ExperimentKillExp(Game.Combat.MonsterCatalogEntry monster) =>
+        Game.ExperimentExp.Kill(monster.EffectiveExp,
+            monster.RegenTime > 0 && Game.GameData.BossCatalog.IsBoss(GameData, monster.Number, monster.GameLimit));
 
     public (Models.Settings.BbsProfile Bbs, Models.Settings.RealmProfile Realm)? PeekActiveRealm() =>
         RealmPlayedOn(PeekActiveBbs());

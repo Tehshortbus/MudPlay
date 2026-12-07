@@ -52,8 +52,9 @@ public sealed class RealmProfile
     // An experimental Paradigm realm (The Experiment). A character dies at -30 HP and 2
     // lower for each level, -70 at level 20 (GAME_MECHANICS "Death threshold &
     // consequences"), so the floor is worked out from the level and PlayerDiesAtHp and
-    // the floor tracer stand aside. Bosses spawn per character, so the Bosses table
-    // shows the character's marks. Nothing the game prints
+    // the floor tracer stand aside. Bosses spawn per character, so the marks are read
+    // with `spawns` and shown on the Bosses table, and a kill pays the realm's exp
+    // (ExperimentExp). Nothing the game prints
     // says a realm does either, so the user ticks it. Offered only on a realm whose
     // game data is Paradigm's (user, 2026-12-06).
     public bool ExperimentalRealm { get; set; }

@@ -69,6 +69,14 @@ public sealed class RouteExpResolver : IDisposable
 
     public void Dispose() => _cache.ActiveSetChanged -= OnSetChanged;
 
+    // The realm is ticked Experimental, so kills pay its exp (ExperimentExp). Unbound,
+    // none is.
+    public void SetExperimentalRealmProbe(Func<bool> experimental) =>
+        _experimental = experimental ?? throw new ArgumentNullException(nameof(experimental));
+
+    private Func<bool> _experimental = static () => false;
+    private bool _monstersExperimental;
+
     private void OnSetChanged(string? _)
     {
         _monsters = null;
@@ -389,7 +397,11 @@ public sealed class RouteExpResolver : IDisposable
 
     private Dictionary<int, MonsterInfo> Monsters()
     {
-        if (_monsters is not null) return _monsters;
+        // Every cache holds exp, so the box being ticked or cleared drops them all.
+        bool experimental = _experimental();
+        if (_monsters is not null && experimental == _monstersExperimental) return _monsters;
+        if (_monsters is not null) OnSetChanged(null);
+        _monstersExperimental = experimental;
         var map = new Dictionary<int, MonsterInfo>();
         IReadOnlySet<int> shops = Game.GameData.BossCatalog.ShopMonsters(_cache);
         if (_cache.GetTable("Monsters") is { } doc)
@@ -408,7 +420,8 @@ public sealed class RouteExpResolver : IDisposable
                     ? nm.GetString() ?? string.Empty : string.Empty;
                 int deathSpell = row.TryGetProperty("DeathSpell", out GameValue ds) && ds.TryGetInt32(out int dv) ? dv : 0;
                 bool isBoss = Game.GameData.BossCatalog.IsBoss(_cache, id, limit);
-                map[id] = new MonsterInfo(baseExp * multi, isBoss, Math.Max(1, regen), name, deathSpell, regen > 0,
+                int exp = experimental ? (int)ExperimentExp.Kill((long)baseExp * multi, isBoss && regen > 0) : baseExp * multi;
+                map[id] = new MonsterInfo(exp, isBoss, Math.Max(1, regen), name, deathSpell, regen > 0,
                     Shopkeeper: shops.Contains(id));
             }
         }

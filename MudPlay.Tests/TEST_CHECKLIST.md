@@ -468,9 +468,9 @@ How to keep it current:
 - Why: Bosses-tab reach filters.
 
 ### BossSpawnTests.cs
-- Covers: Game/EngineTimeLeft, Game/Combat/BossSpawnLines, BossSpawnWatcher, BossMarks
-- Checks: every `<time>` form (`126s`, `42m`, `5h`, `6d 23h 14m`) and other text rejected; the refusal and both mark forms read; every row of the lines, wrapped rows included, known to the candidate queue. Off the wire: the kill's lootbox, mark and natural-kill lines read in order, a wrapped mark line joined, a prompt dropping a held row. Marks run for the time given (`ManualClock`), the (Petrified) tag marks and an untagged display clears, a timed mark included.
-- Why: a marked monster can't be fought; combat and the walker gate must leave it out (the Paradigm client-developer handoff (2026-12-06)).
+- Covers: Game/EngineTimeLeft, Game/Combat/BossSpawnLines, BossSpawnWatcher, BossSpawnsRead, BossMarks, Game/ExperimentExp
+- Checks: every `<time>` form (`126s`, `42m`, `5h`, `6d 23h 14m`) and other text rejected; the refusal and both mark forms read; every row of the lines, wrapped rows included, known to the candidate queue. Off the wire: the kill's lootbox, mark and natural-kill lines read in order, a wrapped mark line joined, a prompt dropping a held row. Marks run for the time given (`ManualClock`), the (Petrified) tag marks and an untagged display clears, a timed mark included. A `spawns` listing read off the wire (rows, charges and progress rows known to the queue, a line merely ending in a time not); `spawns` sent once on entering the game, only on an Experimental realm and only once sending is allowed; the listing replaces every mark held. The Experiment's kill exp (+10%, a boss 45% first, rounded up in whole numbers).
+- Why: a marked monster can't be fought; combat and the walker gate must leave it out (the Paradigm client-developer handoff (2026-12-06)); `spawns` said on another realm would go out as speech, and The Experiment's launch page gives its exp rates.
 
 ### BossStoreTests.cs
 - Covers: Services/BossStore
@@ -3925,8 +3925,8 @@ How to keep it current:
 
 ### RouteExpResolverSummonTests.cs
 - Covers: Game/Map/RouteExpResolver (room-spell summon credit), with RoomSummonParser
-- Checks: Reads the textblock number from MinBase or the ability slot, and handles a block-less spell. Leaves out bosses and room-item lines but counts GameLimit monsters with no regen wait. The simulator lap carries the same tables, and one log line names the summoning spells and what was left out.
-- Why: Exp/hr estimates for summon rooms; user, 2026-10-10 (tyrannosaurs count).
+- Checks: Reads the textblock number from MinBase or the ability slot, and handles a block-less spell. Leaves out bosses and room-item lines but counts GameLimit monsters with no regen wait. The simulator lap carries the same tables, and one log line names the summoning spells and what was left out. An Experimental realm's exp on a placed boss and a summon roll, and back when the box is cleared.
+- Why: Exp/hr estimates for summon rooms; user, 2026-10-10 (tyrannosaurs count); The Experiment's boss and kill exp (its launch page).
 
 ### RouteFloorsTests.cs
 - Covers: Game/Map/RouteFloors with Game/Map/PathItemShopRouter.TrySelectShop and BfsMapper

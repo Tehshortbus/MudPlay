@@ -266,4 +266,41 @@ public sealed class RouteExpResolverSummonTests : IDisposable
             Assert.Contains("5676 farnholme portal line 100: 2738 Lord Skorne (one-at-a-time boss)", lines[1]);
         }
     }
+
+    // A realm ticked Experimental pays 45% of a boss's exp and 10% more on every
+    // kill (the realm's launch page): a placed boss and a summon roll both read it,
+    // and clearing the box puts the record's exp back.
+    [Fact]
+    public void ExperimentalRealm_PaysItsShareOfABossAndTenPercentMoreOnTheRest()
+    {
+        const string rooms = """
+            [
+              { "Map Number": 17, "Room Number": 244, "Name": "Portal", "Spell": 5676, "NPC": 2738, "N": "17/245" },
+              { "Map Number": 17, "Room Number": 245, "Name": "Fortress", "S": "17/244" }
+            ]
+            """;
+        const string spells = """
+            [ { "Number": 5676, "Name": "farnholme portal", "MinBase": 5636, "MaxBase": 5636, "Abil-0": 148, "AbilVal-0": 0 } ]
+            """;
+        (RouteExpResolver resolver, LairTimerStore timers, _) = Build(rooms, spells, TBInfo, Monsters);
+        bool experimental = false;
+        using (timers)
+        using (resolver)
+        {
+            resolver.SetExperimentalRealmProbe(() => experimental);
+            LoopWaypoint[] loop = { new(Portal), new(Fortress) };
+            (double boss, double roll) Read()
+            {
+                ExpRoomVisit portal = resolver.Resolve(loop).Lap.First(v => v.Room == Portal);
+                return (portal.Targets.Single(t => t.IsBoss).ExpPerMob, portal.Summon!.Value.ExpPerRoll);
+            }
+
+            Assert.Equal((2000000.0, 11212.5), Read());
+            experimental = true;
+            // Lord Skorne 2,000,000 × 0.495; a brute zombie 16,250 × 1.1 = 17,875.
+            Assert.Equal((990000.0, 12333.75), Read());
+            experimental = false;
+            Assert.Equal((2000000.0, 11212.5), Read());
+        }
+    }
 }

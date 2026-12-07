@@ -181,4 +181,94 @@ public sealed class BossSpawnTests
 
         Assert.False(marks.IsMarked("stone giant"));
     }
+
+    // ----- `spawns` -----------------------------------------------------
+
+    private static (BossSpawnsRead read, ServerFeed feed, List<string> sent, List<string> listed) SpawnsRead(
+        Func<bool> personal, Func<bool>? held = null)
+    {
+        MessageRouter router = new();
+        DefaultPatterns.Seed(router);
+        List<string> sent = new(), listed = new();
+        BossSpawnsRead read = new(router, personal, held ?? (() => false), sent.Add);
+        read.Listed += rows => listed.Add(string.Join("; ", rows.Select(r => $"{r.Monster} {r.Left}")));
+        return (read, new ServerFeed(router), sent, listed);
+    }
+
+    // The launch page's listing: a row per mark, then the charges and progress.
+    [Fact]
+    public void SpawnsListing_IsRead()
+    {
+        var (read, feed, _, listed) = SpawnsRead(() => true);
+        using (read)
+        {
+            feed.Line("Active boss spawn flags:");
+            feed.Line("ancient sand dragon            3h");
+            feed.Line("minotaur champion              6d 23h 14m");
+            feed.Line("Summon charges: 0/1");
+            feed.Line("  Exp:                   8,120/13,330");
+            feed.Line("  Next timed charge in:  4d 2h 14m");
+            feed.Prompt();
+        }
+
+        Assert.Equal(new[] { $"ancient sand dragon {TimeSpan.FromHours(3)}; minotaur champion {new TimeSpan(6, 23, 14, 0)}" }, listed);
+        Assert.True(BossSpawnLines.IsKnown("Active boss spawn flags:"));
+        Assert.True(BossSpawnLines.IsKnown("minotaur champion              15h"));
+        Assert.True(BossSpawnLines.IsKnown("Next timed charge in:  4d 2h 14m"));
+        Assert.False(BossSpawnLines.IsKnown("The giant rat bites you for 5h"));
+    }
+
+    // Sent once on entering the game, only on a realm ticked Experimental (elsewhere
+    // the word is said aloud), and held until sending is allowed.
+    [Fact]
+    public void Spawns_IsSentOnEnteringTheGame_OnlyOnAnExperimentalRealm()
+    {
+        bool personal = false, held = true;
+        var (read, _, sent, _) = SpawnsRead(() => personal, () => held);
+        using (read)
+        {
+            read.OnEnteredGame();
+            held = false;
+            read.Retry();
+            Assert.Empty(sent);
+
+            personal = true;
+            held = true;
+            read.OnEnteredGame();
+            Assert.Empty(sent);
+            Assert.True(read.Owed);
+            held = false;
+            read.Retry();
+            read.Retry();
+        }
+
+        Assert.Equal(new[] { BossSpawnsRead.Command }, sent);
+        Assert.False(read.Owed);
+    }
+
+    // The listing is every mark held: listed ones take its time, the rest end.
+    [Fact]
+    public void Marks_ReplacedByTheListing()
+    {
+        var (marks, _) = Marks();
+        marks.NoteRoster(new[] { Monster("stone giant", petrified: true) });
+        marks.Mark("cave bear", TimeSpan.FromHours(2), "test");
+
+        marks.ReplaceAll(new[] { ("stone giant", TimeSpan.FromHours(5)) });
+
+        Assert.Equal(TimeSpan.FromHours(5), marks.Left("stone giant"));
+        Assert.False(marks.IsMarked("cave bear"));
+    }
+
+    // The Experiment's kill exp: +10%, and a boss 45% before that; whole numbers,
+    // rounded up.
+    [Theory]
+    [InlineData(100, false, 110)]
+    [InlineData(16250, false, 17875)]
+    [InlineData(2000000, true, 990000)]
+    [InlineData(1001, true, 496)]
+    [InlineData(0, true, 0)]
+    public void ExperimentExp_Kill(long exp, bool boss, long paid) =>
+        Assert.Equal(paid, ExperimentExp.Kill(exp, boss));
 }
+

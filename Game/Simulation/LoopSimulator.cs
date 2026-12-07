@@ -89,9 +89,9 @@ public static class LoopSimulator
         var credits = new List<ExpBossStat>();
         foreach (int id in lap.SelectMany(r => r.Bosses ?? Array.Empty<int>()).Distinct())
         {
-            if (world.Monster(id) is not { } e || e.EffectiveExp <= 0) continue;
+            if (world.Monster(id) is not { } e || world.ExpOf(e) <= 0) continue;
             double regenHours = Math.Max(1, e.RegenTime);
-            credits.Add(new ExpBossStat(e.Name, e.EffectiveExp / regenHours, (int)Math.Round(regenHours)));
+            credits.Add(new ExpBossStat(e.Name, world.ExpOf(e) / regenHours, (int)Math.Round(regenHours)));
         }
         return credits;
     }
@@ -615,7 +615,7 @@ public static class LoopSimulator
             mob.Hp = (int)Math.Min(mob.Entry.Hp, mob.Hp - amount);   // a negative amount heals, never past max
             if (mob.Alive) return;
 
-            _exp += mob.Entry.EffectiveExp;
+            _exp += _world.ExpOf(mob.Entry);
             _kills++;
             RoomState room = Here();
             double readyAt = Now + _lap[_pos].RespawnSeconds;

@@ -60,6 +60,24 @@ public sealed class BossMarks
         Changed?.Invoke();
     }
 
+    // A `spawns` listing names every mark the character holds: those are set to the
+    // time it gives, and a mark it leaves out has ended.
+    public void ReplaceAll(IReadOnlyList<(string Monster, TimeSpan Left)> listed)
+    {
+        ArgumentNullException.ThrowIfNull(listed);
+        if (_profile.Current is not { } prof) return;
+        Dictionary<string, BossMark> marks = new();
+        foreach ((string monster, TimeSpan left) in listed)
+            marks[Key(_species(monster))] = new BossMark(_now() + left, _now());
+        List<string> ended = (prof.BossMarks ?? new Dictionary<string, BossMark>()).Keys
+            .Where(k => !marks.ContainsKey(k)).ToList();
+        prof.BossMarks = marks;
+        _profile.Save();
+        _log?.Info(LogCategory, $"`spawns` listed {marks.Count} mark(s)"
+            + (ended.Count > 0 ? $"; ended: {string.Join(", ", ended)}" : ""));
+        Changed?.Invoke();
+    }
+
     // A text room display: a monster tagged (Petrified) is marked, one shown untagged
     // is not, whatever was held for it.
     public void NoteRoster(IEnumerable<RoomEntity> entities)
