@@ -6393,7 +6393,7 @@ public sealed partial class CombatManager : IDisposable
         _roomChannelSpell = null;   // switched off the room spell onto the weapon
         string verb = string.IsNullOrWhiteSpace(command) ? "a" : command.Trim();
         WarnOnDeadAttackWord(verb);
-        string line = $"{verb} {target}";
+        string line = $"{verb} {CommandTarget.Of(target)}";
         if (priority is { } prio)
             _log?.Combat(LogCategory, $"attack target={target} cmd={verb} prio={prio}");
         else
@@ -6415,7 +6415,7 @@ public sealed partial class CombatManager : IDisposable
         _roomChannelSpell = null;   // switched off the room spell onto the weapon
         string verb = string.IsNullOrWhiteSpace(command) ? "a" : command.Trim();
         WarnOnDeadAttackWord(verb);
-        string line = $"{verb} {target}";
+        string line = $"{verb} {CommandTarget.Of(target)}";
         _log?.Combat(LogCategory,
             $"re-fire target={target} cmd={verb} timing={refireReason}");
         _lastAttackCommand = line;

@@ -84,6 +84,15 @@ public sealed class CastCoordinatorTests
         Assert.Equal("heal MudPlay", h.LastSent);
     }
 
+    // A boss named with a comma is cast at by the part before the comma.
+    [Fact]
+    public void TryCast_AtANameWithAComma_NamesThePartBeforeIt()
+    {
+        using Harness h = new();
+        Assert.True(h.Cast.TryCast("mmis", "Hraldir, the First Stormking", bypassRoundCooldown: true));
+        Assert.Equal("mmis Hraldir", h.LastSent);
+    }
+
     [Fact]
     public void TryCast_EmptySpell_NoOp()
     {

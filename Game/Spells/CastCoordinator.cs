@@ -265,7 +265,7 @@ public sealed class CastCoordinator : IDisposable
         string spell = spellName.Trim();
         string line = string.IsNullOrWhiteSpace(target)
             ? spell
-            : $"{spell} {target.Trim()}";
+            : $"{spell} {Combat.CommandTarget.Of(target)}";
         _wireSender(Encoding.Latin1.GetBytes(line + "\r"));
         if (attackSlot) _lastAttackSentAt = now; else _lastBetweenRoundSentAt = now;
         _lastCastWasAttackSlot = attackSlot;

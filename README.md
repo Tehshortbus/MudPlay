@@ -1,9 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.223.2**
+> **Version 3.223.3**
 >
-> - Navigation Management's Go To tab re-marks missing rooms when the game data changes while it is open
+> - Monsters named with a comma (Anomaly bosses like Hraldir, the First Stormking) are recognised and attacked
+> - Attacks and casts at such a boss name it by the part before the comma
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

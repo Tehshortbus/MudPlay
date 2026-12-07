@@ -1,5 +1,10 @@
 # Version history
 
+## 3.223.3
+
+- Monsters named with a comma (Anomaly bosses like Hraldir, the First Stormking) are recognised and attacked
+- Attacks and casts at such a boss name it by the part before the comma
+
 ## 3.223.2
 
 - Navigation Management's Go To tab re-marks missing rooms when the game data changes while it is open
