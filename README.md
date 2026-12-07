@@ -1,10 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.223.1**
+> **Version 3.223.2**
 >
-> - A saved Go To or recent destination missing from the loaded game data says so and starts no walk
-> - Such rooms are marked (not in this game data) in the GOTO lists and menus
+> - Navigation Management's Go To tab re-marks missing rooms when the game data changes while it is open
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

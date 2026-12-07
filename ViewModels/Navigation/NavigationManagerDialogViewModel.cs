@@ -188,11 +188,16 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
         // GOTO tab: favourites + their own (profile-backed) folder set. Their
         // Changed event covers both favourite and folder mutations.
         if (_favorites is not null) _favorites.Changed += RebuildFavorites;
+        // A Go To is the character's, kept across game data: other data is read in
+        // with the dialog open, so each row is marked again for whether it has the room.
+        _graph.GraphReloaded += OnGraphReloaded;
         RebuildLoops();
         RebuildLairSetups();
         RebuildFavorites();
         SelectTab(startOnGotoTab);
     }
+
+    private void OnGraphReloaded() => Avalonia.Threading.Dispatcher.UIThread.Post(RebuildFavorites);
 
     private void OnFoldersChanged()
     {
@@ -1117,6 +1122,7 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
         _lairSetups.SetupsChanged -= RebuildLairSetups;
         if (_folders is not null) _folders.FoldersChanged -= OnFoldersChanged;
         if (_favorites is not null) _favorites.Changed -= RebuildFavorites;
+        _graph.GraphReloaded -= OnGraphReloaded;
         CloseRequested?.Invoke(true);
     }
 }
