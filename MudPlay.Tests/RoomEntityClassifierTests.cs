@@ -452,6 +452,31 @@ public sealed class RoomEntityClassifierTests
         }
     }
 
+    // A boss named with a comma lists as one monster beside the others, tags and
+    // all, and two monsters listed side by side are never read as one name.
+    [Fact]
+    public void AMonsterNamedWithAComma_IsOneEntry()
+    {
+        (GameDataCache cache, string dir) = MonstersTable(
+            """[ { "Number": 4400, "Name": "Hraldir, the First Stormking" }, { "Number": 82, "Name": "kobold" }, { "Number": 5, "Name": "giant rat" } ]""");
+        try
+        {
+            using Harness h = new(cache);
+            h.Feed("Also here: kobold, giant rat, and Hraldir, the First Stormking (Petrified).");
+
+            RoomEntity[] seen = h.Classifier.Current!.Value.Entities.ToArray();
+            Assert.Equal(["kobold", "giant rat", "Hraldir, the First Stormking"], seen.Select(e => e.RawName));
+            Assert.All(seen, e => Assert.Equal(EntityKind.Monster, e.Kind));
+            Assert.Equal([82, 5, 4400], seen.Select(e => e.MonsterNumber));
+            Assert.True(seen[2].Petrified);
+            Assert.DoesNotContain(h.LogEntries, e => e.Source == RoomEntityClassifier.MissingFlavorCategory);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     // A monster whose Monsters-table row exists but whose leading flavor word
     // isn't in any MonsterMessageRecord resolves by stripping the first word.
     [Fact]
