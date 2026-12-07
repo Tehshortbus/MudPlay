@@ -84,7 +84,7 @@ public static class RouteChoicePrompt
 
         // Ahead of the cards and the errand question: nothing is asked about a
         // walk that isn't going to start.
-        if (services.RefuseStartForMasterSwitch("Walk")) return false;
+        if (services.RefuseWalkStart(destination)) return false;
 
         // Stop is holding an errand: ask whether it goes first. The walk comes back
         // through here once that is settled — after the errand, or straight away.

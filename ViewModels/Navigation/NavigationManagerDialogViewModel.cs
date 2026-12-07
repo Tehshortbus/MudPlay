@@ -380,7 +380,8 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
                 string label = !string.IsNullOrWhiteSpace(f.Label)
                     ? f.Label!
                     : _graph.GetRoom(key) is { } r ? r.Name : key.ToString();
-                entries.Add(new FavoriteRowViewModel(key, label, _favorites.FolderOf(key), f.Starred));
+                entries.Add(new FavoriteRowViewModel(key, label, _favorites.FolderOf(key), f.Starred,
+                    _graph.GetRoom(key) is not null));
             }
             entries.Sort((a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
             foreach (FavoriteRowViewModel e in entries) Favorites.Add(e);
@@ -518,7 +519,7 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
         if (row is null || _walker is null) return;
         // Before the Stop: a run frozen by the master switch is not given up for
         // a walk that won't start.
-        if (AppServices.Current.RefuseStartForMasterSwitch("Walk")) return;
+        if (AppServices.Current.RefuseWalkStart(row.Key)) return;
         _movement?.Stop();
         Close();
         await RouteChoicePrompt.WalkAsync(AppServices.Current, row.Key, startMode: mode);
@@ -1095,7 +1096,7 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
         }
         if (dest is not { } target) return;
 
-        if (AppServices.Current.RefuseStartForMasterSwitch("Walk")) return;
+        if (AppServices.Current.RefuseWalkStart(target)) return;
         _movement?.Stop();
         // Close this manager first, then hand off — the route picker (when a
         // shorter gated shortcut exists) opens as its own modeless window rather

@@ -248,6 +248,10 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     {
         Simulator.GameDataChanged(set);
         DropLoopBuiltOnOtherGameData(set);
+        // Rooms are the new data's now: a queued one it hasn't is unqueued, and the
+        // saved gotos are marked again.
+        if (QueuedDestination is { } queued && _services.RoomGraph.GetRoom(queued) is null) QueuedDestination = null;
+        RefreshFavorites();
     }
 
     // Nothing made of one game data's room numbers is saved under another: a loop
@@ -1722,10 +1726,11 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     partial void OnSelectedGotoHistoryChanged(GotoHistoryRowViewModel? value)
     {
         if (value is null) return;
+        SelectedGotoHistory = null;
+        if (_services.RefuseMissingRoom(value.Key)) return;
         JumpTo(value.Key);
         SelectedRoomKey = value.Key;
         QueuedDestination = value.Key;
-        SelectedGotoHistory = null;
     }
 
     // ----- Section expand/collapse state (right rail) ---------------
@@ -1842,6 +1847,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // Same arming as a search-result pick: pan the map and light the Run button.
     public void QueueDestination(RoomKey key)
     {
+        if (_services.RefuseMissingRoom(key)) return;
         JumpTo(key);
         SelectedRoomKey = key;
         QueuedDestination = key;
@@ -1854,6 +1860,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // route picker is cancelled the destination stays queued for a manual Run.
     public Task QueueAndStartWalkTo(RoomKey key, bool askOnlyOverAvoids = false)
     {
+        if (_services.RefuseMissingRoom(key)) return Task.CompletedTask;
         QueueDestination(key);
         return WalkToRoom(key, askOnlyOverAvoids);
     }
@@ -2383,7 +2390,8 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
                 : _services.RoomGraph.GetRoom(key) is { } r
                     ? r.Name
                     : key.ToString();
-            entries.Add(new FavoriteRowViewModel(key, label, _services.Favorites.FolderOf(key), f.Starred));
+            entries.Add(new FavoriteRowViewModel(key, label, _services.Favorites.FolderOf(key), f.Starred,
+                _services.RoomGraph.GetRoom(key) is not null));
         }
         entries.Sort((a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
         foreach (FavoriteRowViewModel e in entries) Favorites.Add(e);
@@ -2433,7 +2441,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void GoToFavorite(FavoriteRowViewModel? row)
     {
-        if (row is null) return;
+        if (row is null || _services.RefuseMissingRoom(row.Key)) return;
         JumpTo(row.Key);
         SelectedRoomKey = row.Key;
         QueuedDestination = row.Key;
@@ -3063,9 +3071,10 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // out of loop-build, record the destination, then hand to the route picker.
     private async Task WalkToRoom(Game.Map.RoomKey k, bool askOnlyOverAvoids = false)
     {
-        // Before the stops below: a run frozen by the master switch is not given
-        // up for a walk that won't start.
-        if (_services.RefuseStartForMasterSwitch("Walk")) return;
+        // Before the stops below: a run frozen by the master switch, or one going
+        // to a room this game data hasn't, is not given up for a walk that won't
+        // start.
+        if (_services.RefuseWalkStart(k)) return;
         // If a loop or Auto-Lair is currently driving movement, stop
         // it before handing control to the walker — the user's explicit
         // walk-to takes precedence over the automation in the
@@ -5093,6 +5102,13 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
             // frozen by the master switch is not given up for a walk that won't
             // start.
             if (_services.RefuseStartForMasterSwitch("Walk")) return;
+            // A room the game data hasn't can't be walked to: it is unqueued, and
+            // nothing running is stopped for it.
+            if (_services.RefuseMissingRoom(queued))
+            {
+                QueuedDestination = null;
+                return;
+            }
             // Only pre-clear the user-pause gate when a loop/lair was actually
             // stopped here: leaving that engine idle behind a stale UserGate would
             // re-pause the next loop start, so we lift it up front. A bare paused
