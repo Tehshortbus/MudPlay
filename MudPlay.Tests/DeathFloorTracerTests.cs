@@ -292,7 +292,7 @@ public sealed class DeathFloorTracerTests
     public void ExperimentRealm_ASlowDeath_DoesNotRefineTheRealmFloor()
     {
         using Harness h = new();
-        h.Realm!.ExperimentDeathHp = true;
+        h.Realm!.ExperimentalRealm = true;
         h.SetMaxHp(200);
         h.Feed(30, 0, -8, -16, -24, -32, -40);
         h.Tracer.RecordDeath();

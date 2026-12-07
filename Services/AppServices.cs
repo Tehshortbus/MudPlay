@@ -5363,8 +5363,10 @@ public sealed partial class AppServices
             // Hostile-aware gate for the emergency hangup: only bail while a
             // hostile is actually here. HasHostileMonster (unlike
             // HasEngageableHostiles) ignores the auto-attack master switch, so a
-            // manual player still hangs up when a mob shows up.
-            hasHostileInRoom: () => CombatTracker.HasHostileMonster,
+            // manual player still hangs up when a mob shows up. A boss we're marked for
+            // counts here, not for resting: it can't be fought, but its area spells
+            // can still bring us down while someone else fights it.
+            hasHostileInRoom: () => CombatTracker.HasHostileMonster || CombatTracker.HasMarkedHostileMonster,
             // Reverse-flee routing: BFS from the current room back to the active
             // engine's start. No filter so gates / avoided rooms never block an
             // escape — a flee just needs to physically retreat along the graph.
@@ -17168,14 +17170,18 @@ public sealed partial class AppServices
     // death floor and coin name read per line.
     // The HP at which the character dies on the active realm: its floor, or on an
     // experimental realm -30 HP and 2 lower per level once the level is known
-    // (RealmProfile.ExperimentDeathHp; GAME_MECHANICS "Death threshold & consequences").
+    // (RealmProfile.ExperimentalRealm; GAME_MECHANICS "Death threshold & consequences").
     public int DeathFloor()
     {
         Models.Settings.RealmProfile? realm = PeekActiveRealm()?.Realm;
         if (realm is null) return -25;
-        if (realm.ExperimentDeathHp && PlayerStats.Level > 0) return Game.Health.DeathFloorTracer.ExperimentFloor(PlayerStats.Level);
+        if (realm.ExperimentalRealm && PlayerStats.Level > 0) return Game.Health.DeathFloorTracer.ExperimentFloor(PlayerStats.Level);
         return realm.PlayerDiesAtHp;
     }
+
+    // The active realm is ticked Experimental, so its bosses spawn per character and
+    // the Bosses table shows this character's marks.
+    public bool PersonalBossSpawns() => PeekActiveRealm()?.Realm.ExperimentalRealm == true;
 
     public (Models.Settings.BbsProfile Bbs, Models.Settings.RealmProfile Realm)? PeekActiveRealm() =>
         RealmPlayedOn(PeekActiveBbs());

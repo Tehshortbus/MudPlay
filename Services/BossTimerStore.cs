@@ -177,10 +177,12 @@ public sealed class BossTimerStore
     }
 
     // `Natural kill! <monster> can respawn in <time>.`, on a realm with personal boss
-    // spawns: the kill restarted the boss's own regen timer and says how long it runs.
-    // The boss of that name whose ground the kill was on takes it (any of that name
-    // with no room known), stamped back so its timer runs out when the line says. The
-    // kill itself, and its loot, were read from the death already.
+    // spawns: the kill restarted the boss's own regen timer, and the time is to its
+    // earliest respawn, the timer's first early window (GAME_MECHANICS "Personal boss
+    // spawns, marks and lootboxes"). The boss of that name whose ground the kill was on
+    // takes it (any of that name with no room known), stamped back so that window
+    // opens when the line says. The kill itself, and its loot, were read from the
+    // death already.
     public void OnNaturalKill(string monster, TimeSpan left, RoomKey? here)
     {
         List<BossDef> named = _bosses.Current
@@ -193,9 +195,13 @@ public sealed class BossTimerStore
             return;
         }
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        DateTimeOffset killed = BossCatalog.EffectiveRegenHours(_gameData, def) is { } hours && hours > 0
-            ? now - (TimeSpan.FromHours(hours) - left)
-            : now;
+        DateTimeOffset killed = now;
+        if (BossCatalog.EffectiveRegenHours(_gameData, def) is { } hours && hours > 0)
+        {
+            double earliest = BossTimerMath.SpawnFractions(
+                BossTimerMath.RulesFor(_gameData.ActiveRealm, _gameData.ActiveSetIsAnomaly), hours)[0];
+            killed = now - (TimeSpan.FromHours(hours * earliest) - left);
+        }
         MarkKilled(def.Name, killed > now ? now : killed);
     }
 

@@ -5,6 +5,7 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game;
+using MudPlay.Game.Combat;
 using MudPlay.Game.Map;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
@@ -23,6 +24,7 @@ public sealed partial class BossRowViewModel : ObservableObject
     private const long InactiveSort = long.MaxValue;
 
     private readonly BossTimerStore _timers;
+    private readonly BossMarks? _marks;
     private readonly Action _onEdit;
     private readonly Action<BossRowViewModel> _onMarkRequested;
     // The resolved def this row came from. Only StopBefore is inline-editable; every
@@ -96,17 +98,25 @@ public sealed partial class BossRowViewModel : ObservableObject
     [ObservableProperty] private string _lastKilledDisplay = string.Empty;
     [ObservableProperty] private long _lastKilledSortKey = long.MinValue;
 
+    // This character's mark on the boss, on a realm with personal boss spawns: the time
+    // it has left, "marked" when only a (Petrified) tag told us, blank when there is
+    // none. Sort key is the seconds left; an unknown time sorts after every known one,
+    // and no mark (InactiveSort) after that.
+    [ObservableProperty] private string _markDisplay = string.Empty;
+    [ObservableProperty] private long _markSortKey = InactiveSort;
+
     public BossRespawnType RespawnType { get; }
 
     public BossRowViewModel(
         BossDef def, BossTimerRules rules, int? respawnHours, BossTimerStore timers,
-        Action onEdit, Action<BossRowViewModel> onMarkRequested, bool canGrabAll = true)
+        Action onEdit, Action<BossRowViewModel> onMarkRequested, bool canGrabAll = true, BossMarks? marks = null)
     {
         ArgumentNullException.ThrowIfNull(def);
         ArgumentNullException.ThrowIfNull(timers);
         ArgumentNullException.ThrowIfNull(onEdit);
         ArgumentNullException.ThrowIfNull(onMarkRequested);
         _timers = timers;
+        _marks = marks;
         _onEdit = onEdit;
         _onMarkRequested = onMarkRequested;
         _def = def;
@@ -147,6 +157,7 @@ public sealed partial class BossRowViewModel : ObservableObject
         // Last-killed stamp is independent of the live countdown — it's meaningful even
         // for an expired / cleanup / idle row, so compute it before the state branches.
         RefreshLastKilled();
+        RefreshMark();
 
         // Cleanup bosses read a DEAD / ALIVE state, not a countdown: DEAD once marked
         // until the next BBS cleanup flips them back to ALIVE. No early windows.
@@ -207,6 +218,25 @@ public sealed partial class BossRowViewModel : ObservableObject
         {
             LastKilledDisplay = string.Empty;
             LastKilledSortKey = long.MinValue;
+        }
+    }
+
+    private void RefreshMark()
+    {
+        if (_marks is null || !_marks.IsMarked(_def.MatchName))
+        {
+            MarkDisplay = string.Empty;
+            MarkSortKey = InactiveSort;
+        }
+        else if (_marks.Left(_def.MatchName) is { } left)
+        {
+            MarkDisplay = BossSpawnLines.Describe(left);
+            MarkSortKey = Math.Max(0, (long)left.TotalSeconds);
+        }
+        else
+        {
+            MarkDisplay = "marked";
+            MarkSortKey = InactiveSort - 1;
         }
     }
 

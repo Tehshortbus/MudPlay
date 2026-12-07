@@ -192,19 +192,25 @@ public sealed class BossTimerTests : IDisposable
         return (bosses, timers, cache);
     }
 
-    // `Natural kill! <monster> can respawn in <time>.` says when the boss's own timer
-    // ends: the kill is stamped back so the timer runs out then, not a full regen on.
-    [Fact]
-    public void NaturalKill_StampsTheKillSoTheTimerEndsWhenTheLineSays()
+    // `Natural kill! <monster> can respawn in <time>.` gives the time to the earliest
+    // respawn, the -20% window on Paradigm: a 15h boss reads 12h at its kill (the
+    // realm's launch page). The kill is stamped so that window opens when the line says.
+    [Theory]
+    [InlineData(15, 12, 0)]
+    [InlineData(24, 5, 14.2)]
+    public void NaturalKill_StampsTheKillSoTheEarliestWindowOpensWhenTheLineSays(int regen, int left, double ago)
     {
-        SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
+        SeedGameData(RealmType.ParaMud, ("ogre king", 50, regen, 1));
         SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
         var (_, timers, _) = NewStores();
 
-        timers.OnNaturalKill("ogre king", TimeSpan.FromHours(5), here: null);
+        timers.OnNaturalKill("ogre king", TimeSpan.FromHours(left), here: null);
 
         TimeSpan since = DateTimeOffset.UtcNow - timers.KilledAt("ogre king")!.Value;
-        Assert.InRange(since.TotalHours, 18.9, 19.1);
+        Assert.InRange(since.TotalHours, ago - 0.05, ago + 0.05);
+        (string label, TimeSpan remaining) = timers.EarlyWindowsFor(Boss("ogre king", number: 50, rooms: "3/300"), RealmType.ParaMud)[0];
+        Assert.Equal("-20%", label);
+        Assert.InRange(remaining.TotalHours, left - 0.05, left + 0.05);
     }
 
     [Fact]
@@ -2985,6 +2991,34 @@ public sealed class BossTimerTests : IDisposable
         Assert.Equal(new[] { 0.875 }, BossTimerMath.EarlyFractionsInDisplayOrder(BossTimerRules.Stock, 24));
         Assert.Equal(new[] { "-5%", "-10%", "-20%" }, BossTimerMath.EarlyColumnLabels(BossTimerRules.Paradigm));
         Assert.Equal(new[] { "87.5%" }, BossTimerMath.EarlyColumnLabels(BossTimerRules.Stock));
+    }
+
+    // The Your mark column: the time a mark line gave, "marked" when only the
+    // (Petrified) tag said so, blank with no mark.
+    [Fact]
+    public void Row_ShowsTheCharactersMark()
+    {
+        SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
+        SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"), Boss("cave bear", number: 51, rooms: "3/301"));
+        var (_, timers, _) = NewStores();
+        ManualClock clock = new();
+        BossMarks marks = new(TestProfiles.Loaded(), species: n => n, now: () => clock.Now);
+        BossRowViewModel ogre = new(Boss("ogre king", number: 50, rooms: "3/300"), BossTimerRules.Paradigm, 24,
+            timers, () => { }, _ => { }, marks: marks);
+        BossRowViewModel bear = new(Boss("cave bear", number: 51, rooms: "3/301"), BossTimerRules.Paradigm, 24,
+            timers, () => { }, _ => { }, marks: marks);
+        Assert.Equal(string.Empty, ogre.MarkDisplay);
+
+        marks.Mark("ogre king", TimeSpan.FromDays(6) + TimeSpan.FromHours(23), "mark line");
+        marks.NoteRoster(new[] { new RoomEntity("cave bear", "cave bear", EntityKind.Monster, 1, Petrified: true) });
+        timers.MarkKilled("ogre king");
+        ogre.RefreshStatus();
+        bear.RefreshStatus();
+
+        Assert.Equal("6d 23h 0m", ogre.MarkDisplay);
+        Assert.Equal("marked", bear.MarkDisplay);
+        Assert.True(ogre.MarkSortKey < bear.MarkSortKey);
+        Assert.NotEqual(string.Empty, ogre.StatusDisplay);
     }
 
     // ----- row VM live columns (blank-when-expired) --------------------------

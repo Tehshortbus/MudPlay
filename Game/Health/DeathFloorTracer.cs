@@ -147,7 +147,7 @@ public sealed class DeathFloorTracer : IDisposable
 
     // On an experimental realm the floor goes by level, so one character's death says
     // nothing of another's: the single realm floor isn't refined there.
-    private static bool Refines(RealmProfile realm) => realm.AutoRefineDeathFloor && !realm.ExperimentDeathHp;
+    private static bool Refines(RealmProfile realm) => realm.AutoRefineDeathFloor && !realm.ExperimentalRealm;
 
     // An experimental Paradigm realm's death HP: -30, and 2 lower for every level
     // (GAME_MECHANICS "Death threshold & consequences").

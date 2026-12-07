@@ -180,6 +180,13 @@ public sealed class CombatStateTracker : IDisposable
     // "is a hostile in the room?" for a character who isn't auto-fighting.
     public bool HasHostileMonster => _hostilePresent;
 
+    // An on-sight attacker the character is boss-marked for is here. It is left out of
+    // HasHostileMonster, so resting goes on beside it: it never targets a marked
+    // character and casts only while someone else fights it (user, 2026-12-06). Its
+    // area spells still hit, so the emergency hang-up counts it.
+    public bool HasMarkedHostileMonster => _markedHostilePresent;
+    private bool _markedHostilePresent;
+
     // True while the current room contains at least one NPC / monster of any
     // relationship (Enemy, Friend, Neutral — shopkeepers and quest-givers
     // included). Sneak cannot be established while any NPC is present, so the
@@ -663,7 +670,7 @@ public sealed class CombatStateTracker : IDisposable
         _anyNpcPresent = false;
         int targetable = 0;
         int actionable = 0;
-        int attacking = 0;
+        int attacking = 0, markedAttacking = 0;
         string? first = null;
         bool roomHasSeeHidden = false;
         foreach (RoomEntity e in obs.Entities)
@@ -683,6 +690,7 @@ public sealed class CombatStateTracker : IDisposable
             // On-sight attackers only (Enemy relationship) — a passive KOS-neutral is
             // engageable but never attacks until we hit it, so it doesn't count here.
             if (IsAttackingHostile(e)) attacking++;
+            else if (BossMarked(e) && AttacksOnSight(e)) markedAttacking++;
             LogMonsterDecision(e, engageable);
             if (!roomHasSeeHidden && e.MonsterNumber is int n
                 && _hasSeeHidden?.Invoke(n) == true)
@@ -698,6 +706,7 @@ public sealed class CombatStateTracker : IDisposable
         // (on-sight attackers) only — a passive KOS-neutral is engageable but not a
         // threat until we hit it, so it must not read as "a hostile is here."
         _hostilePresent = attacking > 0;
+        _markedHostilePresent = markedAttacking > 0;
 
         // See-hidden clear for stealth runners — applies with auto-attack ON or OFF
         // (hoisted above the split). A stealth character (AutoSneak on) sprinting a
@@ -938,9 +947,10 @@ public sealed class CombatStateTracker : IDisposable
     // even a KillOnSight one we intend to fight — never attacks first, so it is NOT an
     // attacking hostile (it only hits back once we engage it, which the InCombat flag
     // then reflects). Backs HasHostileMonster / the rest-block.
-    private bool IsAttackingHostile(RoomEntity e)
+    private bool IsAttackingHostile(RoomEntity e) => !BossMarked(e) && AttacksOnSight(e);
+
+    private bool AttacksOnSight(RoomEntity e)
     {
-        if (BossMarked(e)) return false;
         if (e.MonsterNumber is not int n) return true;   // unknown → assume enemy (fail-safe)
         if (_resolveOverlay is null) return true;
         MonsterOverlay overlay;

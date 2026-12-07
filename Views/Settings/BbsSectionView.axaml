@@ -426,13 +426,14 @@
                                       Content="Auto-refine the floor from slow deaths"
                                       ToolTip.Tip="Learn the realm's true death floor from deaths where you bled out gradually (which land right at the floor). A single big overkill hit blows past the floor and is ignored. Turn off to keep the value you set above."/>
 
-                            <!-- An experimental Paradigm realm kills by level; offered only
-                                 for a realm on Paradigm's game data. -->
-                            <CheckBox IsChecked="{Binding ExperimentDeathHp, Mode=TwoWay}"
+                            <!-- An experimental Paradigm realm kills by level and spawns
+                                 bosses per character; offered only for a realm on
+                                 Paradigm's game data. -->
+                            <CheckBox IsChecked="{Binding ExperimentalRealm, Mode=TwoWay}"
                                       IsVisible="{Binding RealmOnParadigmData}"
                                       Margin="0,6,0,0"
-                                      Content="Experimental realm: dies at -30 HP, 2 lower per level"
-                                      ToolTip.Tip="Tick for an experimental Paradigm realm such as The Experiment, where a character dies at -30 HP and 2 HP lower for every level (-70 at level 20, -130 at level 50). The death floor is then worked out from the character's level, and the value and auto-refine above are not used."/>
+                                      Content="Experimental realm: death HP by level, personal boss spawns"
+                                      ToolTip.Tip="Tick for an experimental Paradigm realm such as The Experiment. A character dies at -30 HP and 2 HP lower for every level (-70 at level 20, -130 at level 50), so the death floor is worked out from the character's level and the value and auto-refine above are not used. Bosses spawn for each character on their own, and the Bosses table adds a Your mark column with the time left on each boss you are marked for."/>
 
                             <!-- Nothing in the game's output says whether players can attack
                                  one another on a realm, so the user tells us. -->

@@ -318,9 +318,10 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     // value. Default on.
     [ObservableProperty] private bool _autoRefineDeathFloor = true;
 
-    // The selected realm is an experimental Paradigm realm whose death HP goes by level
-    // (RealmProfile.ExperimentDeathHp). Shown only while its game data is Paradigm's.
-    [ObservableProperty] private bool _experimentDeathHp;
+    // The selected realm is an experimental Paradigm realm: death HP by level, personal
+    // boss spawns (RealmProfile.ExperimentalRealm). Shown only while its game data is
+    // Paradigm's.
+    [ObservableProperty] private bool _experimentalRealm;
 
     public bool RealmOnParadigmData =>
         (StoredRealmSet() ?? _globalSettings.Current.DefaultGameDataSet) is { Length: > 0 } set
@@ -966,7 +967,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         GameExitCommand = realm.GameExitCommand;
         PlayerDiesAtHp = realm.PlayerDiesAtHp;
         AutoRefineDeathFloor = realm.AutoRefineDeathFloor;
-        ExperimentDeathHp = realm.ExperimentDeathHp;
+        ExperimentalRealm = realm.ExperimentalRealm;
         PvpEnabled = realm.PvpEnabled;
         HangupPenaltyEnabled = realm.HangupPenaltyEnabled;
         (HangupPvpHpFromPercent, HangupPvpHpToPercent) = Game.Health.HangupPenaltyNotice.HpRange(
@@ -1480,7 +1481,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         // (0 HP already means dropped), so clamp to <= 0 at the point of storage.
         realm.PlayerDiesAtHp = Math.Min(0, PlayerDiesAtHp);
         realm.AutoRefineDeathFloor = AutoRefineDeathFloor;
-        realm.ExperimentDeathHp = ExperimentDeathHp && RealmOnParadigmData;
+        realm.ExperimentalRealm = ExperimentalRealm && RealmOnParadigmData;
         realm.PvpEnabled = PvpEnabled;
         // The figures are kept when a switch goes off, so ticking it again brings
         // back what was entered. Stored inside the board's own limits.
@@ -1585,7 +1586,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     partial void OnGameExitCommandChanged(string value)         { PushToCache(); Dirty(); }
     partial void OnPlayerDiesAtHpChanged(int value)             { PushToCache(); Dirty(); }
     partial void OnAutoRefineDeathFloorChanged(bool value)      { PushToCache(); Dirty(); }
-    partial void OnExperimentDeathHpChanged(bool value)         { PushToCache(); Dirty(); }
+    partial void OnExperimentalRealmChanged(bool value)         { PushToCache(); Dirty(); }
     partial void OnPvpEnabledChanged(bool value)                { PushToCache(); Dirty(); }
     partial void OnHangupPenaltyEnabledChanged(bool value)      { PushToCache(); Dirty(); }
     partial void OnHangupPvpItemsDroppedChanged(int value)      { PushToCache(); Dirty(); }
