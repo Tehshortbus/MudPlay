@@ -112,6 +112,7 @@ public sealed partial class CashSectionViewModel : SettingsSectionViewModel
     [ObservableProperty] private bool _collectAfterCombatFinished;
     // The default is CashSettings' own.
     [ObservableProperty] private bool _lookAfterKillingDropper = new CashSettings().LookAfterKillingDropper;
+    [ObservableProperty] private bool _collectOwnLootbox = new CashSettings().CollectOwnLootbox;
     [ObservableProperty] private bool _dropSmallerForLarger;
 
     // ----- Item encumbrance gate (independent of the coin gate) ------
@@ -200,6 +201,7 @@ public sealed partial class CashSectionViewModel : SettingsSectionViewModel
             SkipCollectPast90Percent   = SkipCollectPast90Percent,
             CollectAfterCombatFinished = CollectAfterCombatFinished,
             LookAfterKillingDropper    = LookAfterKillingDropper,
+            CollectOwnLootbox          = CollectOwnLootbox,
             DropSmallerForLarger       = DropSmallerForLarger,
 
             SkipGetItemIfMakesLight    = SkipGetItemIfMakesLight,
@@ -279,6 +281,7 @@ public sealed partial class CashSectionViewModel : SettingsSectionViewModel
         SkipCollectPast90Percent   = dto.SkipCollectPast90Percent;
         CollectAfterCombatFinished = dto.CollectAfterCombatFinished;
         LookAfterKillingDropper    = dto.LookAfterKillingDropper;
+        CollectOwnLootbox          = dto.CollectOwnLootbox;
         DropSmallerForLarger       = dto.DropSmallerForLarger;
 
         SkipGetItemIfMakesLight    = dto.SkipGetItemIfMakesLight;
@@ -369,6 +372,7 @@ public sealed partial class CashSectionViewModel : SettingsSectionViewModel
     partial void OnSkipCollectPast90PercentChanged(bool value)         => MarkDirty();
     partial void OnCollectAfterCombatFinishedChanged(bool value)      => MarkDirty();
     partial void OnLookAfterKillingDropperChanged(bool value)         => MarkDirty();
+    partial void OnCollectOwnLootboxChanged(bool value)               => MarkDirty();
     partial void OnDropSmallerForLargerChanged(bool value)            => MarkDirty();
 
     // ----- Item encumbrance-gate cascade ----------------------------

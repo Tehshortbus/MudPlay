@@ -27,4 +27,14 @@ public enum CastFailureReason
     // Server: "Your spell has no effect in this room!" — a room-wide spell found
     // nothing to act on.
     NoTargets,
+
+    // Server, on a realm with personal boss spawns: "You cannot engage the <monster>
+    // again so soon! (<time> remaining)" — the spell was aimed at, or would have
+    // reached, a monster this character is boss-marked for. Not cast again in this room.
+    BossMarkRefused,
+
+    // Server, the same realms: "A dark force prevents your healing magic here!" — a
+    // heal on anyone but the caster, while a monster this character is boss-marked for
+    // lives in the room. Heals on others wait for another room.
+    HealingBlocked,
 }

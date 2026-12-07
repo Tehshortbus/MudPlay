@@ -133,7 +133,7 @@ public sealed class DeathFloorTracer : IDisposable
     private void RefineFloorFromLiveSurvival(int survivedHp)
     {
         int bound = survivedHp - 1;
-        if (_resolveRealm() is not { } active || !active.Realm.AutoRefineDeathFloor) return;
+        if (_resolveRealm() is not { } active || !Refines(active.Realm)) return;
         RealmProfile realm = active.Realm;
         if (bound >= realm.PlayerDiesAtHp) return;   // estimate already at least this deep
 
@@ -144,6 +144,14 @@ public sealed class DeathFloorTracer : IDisposable
             $"alive at HP {survivedHp} (floor was {old}) — a survived reading can't sit at or below the floor; " +
             $"refined {old} → {bound} (realm '{realm.Name}' on BBS '{active.Bbs.Name}').");
     }
+
+    // On an experimental realm the floor goes by level, so one character's death says
+    // nothing of another's: the single realm floor isn't refined there.
+    private static bool Refines(RealmProfile realm) => realm.AutoRefineDeathFloor && !realm.ExperimentalRealm;
+
+    // An experimental Paradigm realm's death HP: -30, and 2 lower for every level
+    // (GAME_MECHANICS "Death threshold & consequences").
+    public static int ExperimentFloor(int level) => -30 - 2 * Math.Max(0, level);
 
     // The local player just died (wired to DeathLineWatcher.PlayerDied, whose line
     // comes before the respawn's full-HP prompt). Classify the death off the
@@ -161,7 +169,7 @@ public sealed class DeathFloorTracer : IDisposable
         _sawBleedTick = false;
         _maxInBandStep = 0;
 
-        if (_resolveRealm() is not { } active || !active.Realm.AutoRefineDeathFloor) return;
+        if (_resolveRealm() is not { } active || !Refines(active.Realm)) return;
         RealmProfile realm = active.Realm;
 
         if (!IsSlowDeath(deathHp, sawBleed, maxStep, _state.MaxHp, out int measured, out string reason))

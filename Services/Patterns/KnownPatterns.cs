@@ -278,6 +278,15 @@ public static class KnownPatterns
     // bookkeeping for it rolls back.
     public const string SpellNoEffectInRoom  = "spell.no-effect-in-room";
 
+    // "You cannot engage the <monster> again so soon! (<time> remaining)" — a realm with
+    // personal boss spawns refusing an attack or spell for a monster this character is
+    // boss-marked for. Groups: monster, time.
+    public const string BossEngageRefused    = "boss.engage-refused";
+
+    // "A dark force prevents your healing magic here!" — the same realms refusing a heal
+    // on another while such a monster lives in the room.
+    public const string BossHealingBlocked   = "boss.healing-blocked";
+
     // "<name> retches uncontrollably!" and its siblings — the room's view of a
     // confused monster or player losing an action. The first-person wordings are
     // data (a Confused record's ConfuseFumbleLine) because a fumble eats our own

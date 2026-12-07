@@ -161,6 +161,13 @@
                                     Binding="{ReflectionBinding Early3Display}"
                                     FontFamily="{StaticResource FontMono}"
                                     Foreground="{StaticResource ChromeFgSecBrush}"/>
+                <!-- This character's boss mark (index 8), shown only on a realm with
+                     personal boss spawns. -->
+                <DataGridTextColumn Header="Your mark" Width="120" IsReadOnly="True" SortMemberPath="MarkSortKey"
+                                    IsVisible="False"
+                                    Binding="{ReflectionBinding MarkDisplay}"
+                                    FontFamily="{StaticResource FontMono}"
+                                    Foreground="{StaticResource ChromeFgSecBrush}"/>
                 <!-- Manual timer control. Cell DataContext is the row VM. Mark sets a
                      custom / back-dated time; Reset stamps now; Clear removes it. -->
                 <DataGridTemplateColumn Header="Timer" Width="185" CanUserSort="False">
@@ -183,8 +190,8 @@
                 <!-- When this boss's timer was last set — by a Mark / Now button, a
                      back-dated Mark, or an auto-detected kill. Blank when never
                      recorded. Sits between Timer and Notes; both are after the
-                     early-window columns (5-7) the code-behind relabels, so those
-                     indices stay put. -->
+                     early-window and mark columns (5-8) the code-behind relabels,
+                     so those indices stay put. -->
                 <DataGridTextColumn Header="Last Killed" Width="150" IsReadOnly="True" SortMemberPath="LastKilledSortKey"
                                     Binding="{ReflectionBinding LastKilledDisplay}"
                                     FontFamily="{StaticResource FontMono}"
@@ -192,8 +199,8 @@
                 <!-- Free-text notes from the Manage dialog, shown read-only here.
                      Trimmed to the column width (resize / widen to read a long
                      one, or edit it in Manage). Appended after Timer so the
-                     early-window column indices (5-7) the code-behind relabels
-                     stay put. -->
+                     early-window and mark column indices (5-8) the code-behind
+                     relabels stay put. -->
                 <DataGridTextColumn Header="Notes" Width="240" IsReadOnly="True" CanUserSort="False"
                                     Binding="{ReflectionBinding Notes}"
                                     Foreground="{StaticResource ChromeFgSecBrush}"/>

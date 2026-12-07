@@ -55,7 +55,10 @@ public static partial class BenignChatterMatcher
             || OthersDoorRx().IsMatch(text)
             || PartyDisbandedRx().IsMatch(text)
             || ExitListTailRx().IsMatch(text)
-            || PlayerLookRowRx().IsMatch(text);
+            || PlayerLookRowRx().IsMatch(text)
+            || ParadigmRealmFeatureRx().IsMatch(text)
+            || Combat.BossSpawnLines.IsKnown(text)
+            || Recovery.LootboxLines.IsKnown(text);
     }
 
     // The first line of a server listing whose rows are free text: the shop stock
@@ -178,6 +181,16 @@ public static partial class BenignChatterMatcher
         @"^(?:But, due to a miracle, you have been saved\.|You have \d+ lives left\.|You begin to pick through the corpse of .+\.\.\.|You have recovered the corpse of .+\.)$",
         RegexOptions.CultureInvariant)]
     private static partial Regex DeathAndCorpseRx();
+
+    // A Paradigm realm's weekly quests, loot record and realm options (GAME_MECHANICS
+    // "Weekly quests on Paradigm", "Personal boss spawns, marks and lootboxes"): the
+    // quest's progress and reward lines, the Adventurer's Board frame, a stamped item's
+    // `Earned by:` line, the realm list's option lines, `sortbags`, and the bare
+    // ambiguity refusal. A wrapped quest line's later rows aren't caught.
+    [GeneratedRegex(
+        @"^(?:.+ may have a task for you \(.+\)|You have started the weekly quest "".+|Weekly quest "".+|You have completed the weekly quest "".+|The weekly quest "".+ has ended\. Your progress is lost\.|Your weekly buff has worn off: "".+|You gain "".+"" for 7 days\.|You receive .+\.|It replaces "".+""\.|Reward: .+ Ends .+|(?:\[\d+ of \d+\] )?Earned by: .+|(?:Personal Monster Spawns|Lootboxes|Loot Tracking|Weekly Quests) On|You sort through your belongings\.|Please be more specific\.|[+|][-+| ]*[+|]|\|.*\|)$",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex ParadigmRealmFeatureRx();
 
     // A row of the `profile` readout, for one that lands outside its block.
     [GeneratedRegex(

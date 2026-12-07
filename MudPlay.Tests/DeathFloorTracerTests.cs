@@ -274,4 +274,30 @@ public sealed class DeathFloorTracerTests
         Assert.Equal(1, h.SaveCount);
         Assert.Equal(-29, h.Realm!.PlayerDiesAtHp);
     }
+
+    // ----- experimental realm ---------------------------------------
+    //
+    // The Experiment's death HP goes by level: -30, and 2 lower per level.
+
+    [Theory]
+    [InlineData(1, -32)]
+    [InlineData(25, -80)]
+    [InlineData(0, -30)]
+    public void ExperimentFloor_GoesByLevel(int level, int floor) =>
+        Assert.Equal(floor, DeathFloorTracer.ExperimentFloor(level));
+
+    // One character's death says nothing of another's floor there, so the realm's
+    // single floor is left alone.
+    [Fact]
+    public void ExperimentRealm_ASlowDeath_DoesNotRefineTheRealmFloor()
+    {
+        using Harness h = new();
+        h.Realm!.ExperimentalRealm = true;
+        h.SetMaxHp(200);
+        h.Feed(30, 0, -8, -16, -24, -32, -40);
+        h.Tracer.RecordDeath();
+
+        Assert.Equal(-25, h.Realm.PlayerDiesAtHp);
+        Assert.Equal(0, h.SaveCount);
+    }
 }

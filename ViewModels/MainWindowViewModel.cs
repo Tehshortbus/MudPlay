@@ -1079,6 +1079,7 @@ public partial class MainWindowViewModel : ObservableObject
         // the 5s cycle to a single long-delay attempt at now +
         // CleanupPeriodMinutes.
         AppServices.Current.Cleanup.CleanupModeDetected += OnCleanupModeDetected;
+        AppServices.Current.Cleanup.LoginLockedOut += OnLoginLockedOut;
 
         // Forward DisplayConfig.FontSize changes to TerminalFontSize so the
         // bound TerminalControl re-renders when Settings → General changes
@@ -3021,6 +3022,17 @@ public partial class MainWindowViewModel : ObservableObject
         });
     }
 
+    private void OnLoginLockedOut(int minutes)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            WriteTerminalStatus($"[LOGIN LOCKED OUT FOR {minutes} MIN - TOO MANY FAILED LOGINS. CHECK THE PASSWORD.]",
+                TerminalStatusKind.Error);
+            AppServices.Current.Log.Warn("Reconnect",
+                $"The server locked out logins for {minutes} minute(s) after too many failed attempts; any redial waits it out.");
+        });
+    }
+
     // ----- Stable-connection counter reset -----------------------------
 
     // Arm a one-shot 30s timer that resets _reactiveReconnectCount only
@@ -3309,6 +3321,11 @@ public partial class MainWindowViewModel : ObservableObject
         TimeSpan delay = cleanupMode && bbs.CleanupPeriodMinutes > 0
             ? TimeSpan.FromMinutes(bbs.CleanupPeriodMinutes)
             : TimeSpan.FromSeconds(infinite ? 3 : Math.Max(1, bbs.RedialPauseSeconds));
+        // A login lockout closed the connection: every redial inside it fails again
+        // and adds to the failed logins, so the redial waits it out, with a margin.
+        int? lockedOutFor = AppServices.Current.Cleanup.LoginLockoutMinutes;
+        if (lockedOutFor is int lockMinutes)
+            delay = TimeSpan.FromMinutes(lockMinutes) + TimeSpan.FromSeconds(30);
 
         _cleanupReconnectCts?.Cancel();
         _cleanupReconnectCts?.Dispose();
@@ -3316,7 +3333,9 @@ public partial class MainWindowViewModel : ObservableObject
         NotifyReconnectPendingChanged();
         CancellationToken token = _cleanupReconnectCts.Token;
 
-        string reasonLabel = cleanupMode
+        string reasonLabel = lockedOutFor is not null
+            ? "login locked out"
+            : cleanupMode
             ? "BBS in cleanup"
             : _lastDisconnectCause == DisconnectCause.NoResponse
                 ? "no response"

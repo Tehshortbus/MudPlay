@@ -814,10 +814,14 @@ public sealed partial class InventoryManager : IDisposable
             return;
         }
 
-        // Give away, same wording: "You give 2 darkwood ring to Bob."
+        // Give away, same wording: "You give 2 darkwood ring to Bob." A weekly quest's
+        // giver takes its quest items in it too ("You give 3 wolf pelt to old gypsy
+        // woman."), unasked and with no record behind the item, so a name the pack
+        // holds is taken as well (GAME_MECHANICS "Weekly quests on Paradigm").
         Match handedAway = HandedAwayRegex().Match(line);
         if (handedAway.Success
-            && TryReadHandedName(handedAway.Groups[1].Value, out string awayItem, out int awayCount))
+            && (TryReadHandedName(handedAway.Groups[1].Value, out string awayItem, out int awayCount)
+                || TryReadHeldName(handedAway.Groups[1].Value, out awayItem, out awayCount)))
         {
             RemoveHeld(awayItem, awayCount);
             AdjustItemWeight(awayItem, -awayCount);
@@ -885,6 +889,38 @@ public sealed partial class InventoryManager : IDisposable
         {
             _log?.Debug(LogCategory, $"give refused: {line}");
             GiveRefused?.Invoke(refusedBy.Success ? refusedBy.Groups[1].Value : null);
+            return;
+        }
+
+        // A weekly quest's reward or end: "You receive <item>." / "You receive 2 x
+        // <item>." add to the pack with no encumbrance check, "You receive 2 platinum
+        // 50 gold." to the purse, and "Your <item> has been returned to its proper
+        // place" takes a quest item's whole stack away (GAME_MECHANICS "Weekly quests
+        // on Paradigm").
+        if (line.StartsWith("You have completed the weekly quest ", StringComparison.Ordinal))
+        {
+            _questRewardLinesLeft = QuestRewardLines;
+            return;
+        }
+        if (_questRewardLinesLeft > 0)
+        {
+            _questRewardLinesLeft--;
+            if (TryApplyQuestReward(line)) return;
+        }
+        Match questItemGone = QuestItemReturnedRegex().Match(line);
+        if (questItemGone.Success)
+        {
+            string gone = questItemGone.Groups[1].Value.Trim();
+            int copies = UnwornCopies(gone);
+            if (copies > 0)
+            {
+                AsOneChange(() =>
+                {
+                    RemoveHeld(gone, copies);
+                    AdjustItemWeight(gone, -copies);
+                });
+                _log?.Info(LogCategory, $"quest item '{gone}' returned to its place — {copies} copy(ies) taken off what is held");
+            }
             return;
         }
 
@@ -1477,6 +1513,49 @@ public sealed partial class InventoryManager : IDisposable
         return true;
     }
 
+    // The reward lines follow the completion line, one per reward, the wrapped
+    // rows of a long title among them. Read only there: "You receive …" is too
+    // plain a shape to take from anywhere.
+    private const int QuestRewardLines = 12;
+    private int _questRewardLinesLeft;
+
+    // A give-away of an item no record names (a weekly quest's item, made by the
+    // engine for the quest): taken when the pack holds that name.
+    private bool TryReadHeldName(string text, out string name, out int count)
+    {
+        (count, name) = CountedCommand.SplitLeadingCount(text);
+        if (UnwornCopies(name) > 0) return true;
+        if (UnwornCopies(text) == 0) return false;
+        (count, name) = (1, text);
+        return true;
+    }
+
+    private bool TryApplyQuestReward(string line)
+    {
+        Match m = QuestRewardRegex().Match(line);
+        if (!m.Success) return false;
+        string what = m.Groups[1].Value.Trim();
+        Match coins = RewardCoinsRegex().Match(what);
+        if (coins.Success)
+        {
+            bool any = false;
+            foreach (Match pair in RewardCoinPairRegex().Matches(what))
+                any |= TryApplyCoinHandOver(pair.Groups[1].Value, pair.Groups[2].Value, +1);
+            if (any) return true;
+        }
+        Match counted = RewardCountRegex().Match(what);
+        (int count, string item) = counted.Success
+            ? (int.Parse(counted.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), counted.Groups[2].Value.Trim())
+            : (1, what);
+        _log?.Info(LogCategory, $"quest reward: {count} {item}");
+        AsOneChange(() =>
+        {
+            AddHeld(item, count);
+            AdjustItemWeight(item, +count);
+        });
+        return true;
+    }
+
     // givenTo: the recipient a hand-over of ours names; null for coins handed to us.
     private bool TryApplyCoinHandOver(string countText, string coin, int sign, string? givenTo = null)
     {
@@ -1932,8 +2011,27 @@ public sealed partial class InventoryManager : IDisposable
     [GeneratedRegex(@"^(\S+) gives you (.+)\.$")]
     private static partial Regex HandedItemRegex();
 
-    [GeneratedRegex(@"^You give (.+) to (\S+)\.$")]
+    // The recipient is what follows the last " to ": a player's first name, or an
+    // NPC's name of several words.
+    [GeneratedRegex(@"^You give (.+) to (.+?)\.$")]
     private static partial Regex HandedAwayRegex();
+
+    [GeneratedRegex(@"^You receive (.+)\.$")]
+    private static partial Regex QuestRewardRegex();
+
+    // Coins name the coin in one word, largest first: "2 platinum 50 gold".
+    [GeneratedRegex(@"^\d+ [A-Za-z]+(?: \d+ [A-Za-z]+)*$")]
+    private static partial Regex RewardCoinsRegex();
+
+    [GeneratedRegex(@"(\d+) ([A-Za-z]+)")]
+    private static partial Regex RewardCoinPairRegex();
+
+    [GeneratedRegex(@"^(\d+) x (.+)$")]
+    private static partial Regex RewardCountRegex();
+
+    // No full stop, one line per stack.
+    [GeneratedRegex(@"^Your (.+?) has been returned to its proper place\.?$")]
+    private static partial Regex QuestItemReturnedRegex();
 
     // Coins in that wording carry no full stop, which keeps them apart from items.
     [GeneratedRegex(@"^\S+ gives you (\d+) ([^.]+)$")]

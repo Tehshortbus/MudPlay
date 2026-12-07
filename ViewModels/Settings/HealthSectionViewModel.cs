@@ -343,12 +343,12 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
         OnPropertyChanged(nameof(SysGotoAvailable));
     }
 
-    // Active realm's death floor (RealmProfile.PlayerDiesAtHp), read through the same
-    // ResolveActiveBbs path the engine's readDeathFloor uses so the Hang-up
+    // Active realm's death floor (AppServices.DeathFloor), the same reading the
+    // engine's readDeathFloor uses so the Hang-up
     // ticker's lower bound matches where the game actually kills the character.
     private static int TryGetDeathFloor()
     {
-        try { return AppServices.Current.PeekActiveRealm()?.Realm.PlayerDiesAtHp ?? -25; }
+        try { return AppServices.Current.DeathFloor(); }
         catch { return -25; }    // design-time
     }
 

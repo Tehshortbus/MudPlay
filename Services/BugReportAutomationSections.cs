@@ -48,6 +48,11 @@ public static class BugReportAutomationSections
         Line("Lair-entry debuff", () => svc.LairDebuffHold.DescribePending());
         Line("Party inventory probe", () => svc.PartyInventory.DescribePending());
         Line("Party quest probe", () => svc.PartyQuests.DescribePending());
+        Line("Boss marks", () => svc.BossMarks.Describe() is { } marks && marks != "none" ? marks : null);
+        Line("Spawns read", () => svc.BossSpawnsRead.Owed ? "`spawns` owed, waiting to be sent" : null);
+        Line("Lootbox collect", () => svc.Lootboxes.DescribePending());
+        Line("Login lockout", () => svc.Cleanup.LoginLockoutMinutes is int minutes
+            ? $"the server locked out logins for {minutes} minute(s); a redial waits it out" : null);
         Line("Party level probe", () => svc.PartyLevelProbe.DescribePending());
         Line("Party wealth probe", () => svc.PartyWealthProbe.DescribePending());
         Line("Telepaths", () => svc.Telepaths.Queued + svc.Telepaths.InFlight == 0 && !svc.Telepaths.Held ? null

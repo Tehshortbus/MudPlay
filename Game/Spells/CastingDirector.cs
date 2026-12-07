@@ -351,10 +351,29 @@ public sealed partial class CastingDirector : IDisposable
     // hidden / no longer in the new room's occupancy.
     public void NoteRoomChanged()
     {
+        if (_refusedHere.Count > 0 || _healOthersBlockedHere)
+        {
+            _log?.Combat(LogCategory, "moved rooms — spells refused for a boss mark in the last room may go again.");
+            _refusedHere.Clear();
+            _healOthersBlockedHere = false;
+        }
         if (_hiddenTargets.Count == 0) return;
         _hiddenTargets.Clear();
         _log?.Combat(LogCategory, "moved rooms — cleared hidden party-buff back-offs, will retry.");
     }
+    // Spells the game refused in this room for a monster this character is boss-marked
+    // for (a party-area spell that isn't a heal), and whether it refused a heal on
+    // another here. The refusal holds while that monster lives in the room, so they
+    // aren't tried again until we move (GAME_MECHANICS "Personal boss spawns, marks and
+    // lootboxes"). Heals on ourselves are never refused.
+    private readonly HashSet<string> _refusedHere = new(StringComparer.OrdinalIgnoreCase);
+    private bool _healOthersBlockedHere;
+
+    private bool RefusedHere(SpellCategory category, CastCandidate cand) =>
+        _refusedHere.Contains(cand.Spell)
+        || (_healOthersBlockedHere
+            && category is SpellCategory.DownedAllyHeal or SpellCategory.MinorPartyHeal or SpellCategory.MajorPartyHeal);
+
     // Self-buff cast code → the party-wide party buff that removes (supersedes) it while
     // in a party. DueUnifiedBuffs skips a covered slot; the Buff Watchdog labels it.
     private Func<IReadOnlyDictionary<string, string>>? _selfBuffCoverage;
@@ -1893,6 +1912,13 @@ public sealed partial class CastingDirector : IDisposable
         // those are the combat engine's (its debuff mark, its room-attack channel) —
         // never a self-buff timer, whatever code the coordinator last sent.
         if (reason == CastFailureReason.NoTargets) return;
+        if (reason == CastFailureReason.HealingBlocked && !_healOthersBlockedHere)
+        {
+            _healOthersBlockedHere = true;
+            _log?.Info(LogCategory, $"heal {spell} on another refused here for a boss mark — heals on others wait until we move");
+        }
+        if (reason == CastFailureReason.BossMarkRefused && spell is { Length: > 0 } && _refusedHere.Add(spell))
+            _log?.Info(LogCategory, $"{spell} refused here for a boss mark — not cast again until we move");
         if (reason == CastFailureReason.AlreadyCastThisRound)
             _betweenRoundSlotUsedAt = _now();
         RearmWhenFullOnRefusal(reason, spell);
@@ -2565,6 +2591,7 @@ public sealed partial class CastingDirector : IDisposable
 
             if (pick is not { } cand) continue;
             if (string.IsNullOrWhiteSpace(cand.Spell)) continue;
+            if (RefusedHere(category, cand)) continue;
 
             // Mid-burst only the Emergency heal may jump ahead of the settled pass. A due
             // cast the user ranked above it keeps its place: stop here and let the

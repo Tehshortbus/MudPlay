@@ -1,5 +1,20 @@
 # Version history
 
+## 3.223.0
+
+- Paradigm boss marks: `(Petrified)` monsters and refused attacks are left out of combat
+- Room spells still hit the other monsters beside a marked boss; resting goes on beside it
+- Spells and heals on others the game refuses for a boss mark wait until you leave the room
+- Your own lootbox is collected after the fight (Cash + Items setting, on by default)
+- Lootboxes and the Adventurer's Board are never picked up; lootbox passwords are masked
+- A boss's natural-kill line sets its earliest respawn window to open when the line says
+- Weekly quest hand-ins, rewards and returned quest items keep the inventory right
+- Experimental realm checkbox (BBS settings, Paradigm data): death HP by level, personal boss spawns
+- Bosses table: a Your mark column on an experimental realm
+- Boss marks are read with `spawns` on entering an experimental realm
+- Exp estimates on an experimental realm: +10% per kill, about half for a boss
+- A login lockout is waited out before redialling
+
 ## 3.222.0
 
 - Auto-run is now Auto-run Solo, with Auto-run Party beside it on quests and daily/weekly tasks

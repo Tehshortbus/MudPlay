@@ -17,9 +17,9 @@ namespace MudPlay.Views.CharacterWorkshop;
 
 public partial class BossesSectionView : UserControl
 {
-    // Column indices for the three early-window columns (see BossesSectionView.axaml).
-    // Shifted +1 by the "Grab All" column inserted after "Stop before".
-    private const int Early1 = 5, Early2 = 6, Early3 = 7;
+    // Column indices for the three early-window columns and the mark column (see
+    // BossesSectionView.axaml).
+    private const int Early1 = 5, Early2 = 6, Early3 = 7, Mark = 8;
 
     // One key per column, in the order the grid declares them: what a dragged width
     // is remembered under. By position, not header, since the early-window headers
@@ -27,7 +27,7 @@ public partial class BossesSectionView : UserControl
     private static readonly string[] ColumnKeys =
     {
         "StopBefore", "GrabAll", "Boss", "Respawn", "Full", "Early1", "Early2", "Early3",
-        "Timer", "LastKilled", "Notes",
+        "Mark", "Timer", "LastKilled", "Notes",
     };
 
     // The width each column was shown at, so only a column the user dragged is saved.
@@ -101,7 +101,7 @@ public partial class BossesSectionView : UserControl
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BossesSectionViewModel.TimerRules))
+        if (e.PropertyName is nameof(BossesSectionViewModel.TimerRules) or nameof(BossesSectionViewModel.ShowMarks))
             ApplyRealmColumns();
     }
 
@@ -120,7 +120,7 @@ public partial class BossesSectionView : UserControl
 
     // Paradigm shows three early-window columns (5 / 10 / 20% off); Stock collapses
     // them to a single 87.5% column, and Anomaly to one Early column (each boss's own
-    // 70% or 50%).
+    // 70% or 50%). A realm with personal boss spawns adds the character's marks.
     private void ApplyRealmColumns()
     {
         // The x:Name field is null when this runs off DataContextChanged: the view
@@ -130,11 +130,12 @@ public partial class BossesSectionView : UserControl
         // CalculatorsSectionView. Dereferencing the null field here threw out of the
         // View getter and left the whole tab blank.
         DataGrid? grid = BossGrid ?? this.FindControl<DataGrid>("BossGrid");
-        if (grid is null || grid.Columns.Count <= Early3) return;
+        if (grid is null || grid.Columns.Count <= Mark) return;
         BossTimerRules rules = _vm?.TimerRules ?? BossTimerRules.Paradigm;
         bool para = rules == BossTimerRules.Paradigm;
         IReadOnlyList<string> labels = BossTimerMath.EarlyColumnLabels(rules);
         grid.Columns[Early1].Header = labels[0];
+        grid.Columns[Mark].IsVisible = _vm?.ShowMarks == true;
         grid.Columns[Early2].IsVisible = para;
         grid.Columns[Early3].IsVisible = para;
         if (para)
@@ -187,6 +188,9 @@ public partial class BossesSectionView : UserControl
             // kill time within the group — descending floats the most recent to the top.
             "LastKilledSortKey" => (static r => r.LastKilledSortKey == long.MinValue ? 1 : 0,
                                     static (a, b) => a.LastKilledSortKey.CompareTo(b.LastKilledSortKey)),
+            // Marked bosses first, the soonest to end on top; unmarked ones last.
+            "MarkSortKey"       => (static r => r.MarkSortKey == long.MaxValue ? 1 : 0,
+                                    static (a, b) => a.MarkSortKey.CompareTo(b.MarkSortKey)),
             _ => null,
         };
 

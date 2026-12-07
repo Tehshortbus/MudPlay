@@ -336,6 +336,36 @@ public sealed class CombatManagerSpellsTests
         Assert.Equal("giant rat", h.Combat.CurrentTarget);
     }
 
+    // A boss this character is marked for (Petrified) can't be hit, but a room attack
+    // still lands on everything else in the room: it is cast for the others, and the
+    // boss doesn't count toward Min enemies (user, 2026-12-06).
+    [Fact]
+    public void MultiAttack_WithAPetrifiedBoss_IsCastForTheOthers()
+    {
+        using Harness h = new();
+        h.Settings.MultiAttackSpell = new CombatSpellSlot { SpellName = "blast", MinEnemies = 1 };
+        h.AddMonster(1, "giant rat");
+        h.AddMonster(2, "stone giant");
+
+        h.Feed("Also here: stone giant (Petrified), giant rat.");
+
+        Assert.Equal("blast", h.LastSent);
+        Assert.Equal("giant rat", h.Combat.CurrentTarget);
+    }
+
+    [Fact]
+    public void MultiAttack_APetrifiedBossDoesNotCountTowardMinEnemies()
+    {
+        using Harness h = new();
+        h.Settings.MultiAttackSpell = new CombatSpellSlot { SpellName = "blast", MinEnemies = 2 };
+        h.AddMonster(1, "giant rat");
+        h.AddMonster(2, "stone giant");
+
+        h.Feed("Also here: stone giant (Petrified), giant rat.");
+
+        Assert.Equal("a giant rat", h.LastSent);
+    }
+
     [Fact]
     public void MultiAttackBelowMinEnemies_FallsToWeapon()
     {

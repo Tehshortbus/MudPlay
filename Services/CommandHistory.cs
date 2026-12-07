@@ -44,8 +44,10 @@ public sealed class CommandHistory
     internal static string WithoutCorpsePasswords(string line)
     {
         IReadOnlyList<string> steps = MacroStore.SplitTypedInput(line);
-        if (!steps.Any(step => Game.Recovery.CorpseRecoveryLines.TryParseRecoverWithPassword(step, out _, out _)))
+        if (!steps.Any(step => Game.Recovery.CorpseRecoveryLines.TryParseRecoverWithPassword(step, out _, out _)
+                               || Game.Recovery.LootboxLines.WithoutPassword(step) is not null))
             return line;
-        return string.Join(";", steps.Select(Game.Recovery.CorpseRecoveryLines.WithoutPassword));
+        return string.Join(";", steps.Select(step =>
+            Game.Recovery.LootboxLines.WithoutPassword(step) ?? Game.Recovery.CorpseRecoveryLines.WithoutPassword(step)));
     }
 }

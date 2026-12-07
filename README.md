@@ -1,13 +1,20 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.222.0**
+> **Version 3.223.0**
 >
-> - Auto-run is now Auto-run Solo, with Auto-run Party beside it on quests and daily/weekly tasks
-> - Auto-run Party says each step to the party as `.@party <command>`, so every member does it too
-> - Party runs check each member with `@quest` and wait for them on rolls and kills before moving on
-> - A quest step that rolls (the red and blue books) is tried until it passes, not just 10 times
-> - `@quest task` reports your daily and weekly under way, with counts
+> - Paradigm boss marks: `(Petrified)` monsters and refused attacks are left out of combat
+> - Room spells still hit the other monsters beside a marked boss; resting goes on beside it
+> - Spells and heals on others the game refuses for a boss mark wait until you leave the room
+> - Your own lootbox is collected after the fight (Cash + Items setting, on by default)
+> - Lootboxes and the Adventurer's Board are never picked up; lootbox passwords are masked
+> - A boss's natural-kill line sets its earliest respawn window to open when the line says
+> - Weekly quest hand-ins, rewards and returned quest items keep the inventory right
+> - Experimental realm checkbox (BBS settings, Paradigm data): death HP by level, personal boss spawns
+> - Bosses table: a Your mark column on an experimental realm
+> - Boss marks are read with `spawns` on entering an experimental realm
+> - Exp estimates on an experimental realm: +10% per kill, about half for a boss
+> - A login lockout is waited out before redialling
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

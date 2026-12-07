@@ -197,6 +197,73 @@ public sealed class CombatManagerTests
         }
     }
 
+    // ----- boss marks ---------------------------------------------------
+    //
+    // A monster this character is boss-marked for can't be fought: the game refuses
+    // every attack on it. It is shown tagged (Petrified), or known marked from an
+    // earlier line, and combat leaves it out.
+
+    [Fact]
+    public void PetrifiedMonster_IsNotAttacked()
+    {
+        using Harness h = new();
+        h.AddMonster(1, "stone giant");
+
+        h.Feed("Also here: stone giant (Petrified).");
+
+        Assert.DoesNotContain(h.Sent, b => Encoding.Latin1.GetString(b).StartsWith("a ", StringComparison.Ordinal));
+        Assert.Null(h.Combat.CurrentTarget);
+    }
+
+    [Fact]
+    public void PetrifiedMonster_TheOtherOneIsAttacked()
+    {
+        using Harness h = new();
+        h.AddMonster(1, "stone giant");
+        h.AddMonster(2, "giant rat");
+
+        h.Feed("Also here: stone giant (Charmed) (Petrified), giant rat.");
+
+        Assert.Equal("a giant rat", h.LastSent);
+        Assert.Equal("giant rat", h.Combat.CurrentTarget);
+    }
+
+    // A mark learned earlier (the kill's mark line, a refusal) holds even on a display
+    // that, like a GMCP roster, carries no tag.
+    [Fact]
+    public void MarkedByTheProbe_IsNotAttacked()
+    {
+        using Harness h = new();
+        h.AddMonster(1, "stone giant");
+        h.Combat.SetBossMarkProbe(name => name == "stone giant");
+
+        h.Feed("Also here: stone giant.");
+
+        Assert.Null(h.Combat.CurrentTarget);
+    }
+
+    // The refusal drops the target and the re-display, now marked, picks nothing.
+    [Fact]
+    public void EngageRefused_DropsTheTarget()
+    {
+        using Harness h = new();
+        h.AddMonster(1, "stone giant");
+        bool marked = false;
+        h.Combat.SetBossMarkProbe(name => marked && name == "stone giant");
+        h.Router.Subscribe(KnownPatterns.BossEngageRefused, _ => marked = true);
+
+        h.Feed("Also here: stone giant.");
+        Assert.Equal("stone giant", h.Combat.CurrentTarget);
+        int sent = h.Sent.Count;
+
+        h.Feed("You cannot engage the stone giant again so soon! (6d 23h 14m remaining)");
+        Assert.Null(h.Combat.CurrentTarget);
+        h.Feed("Also here: stone giant.");
+
+        Assert.Null(h.Combat.CurrentTarget);
+        Assert.DoesNotContain(h.Sent.Skip(sent), b => Encoding.Latin1.GetString(b).StartsWith("a ", StringComparison.Ordinal));
+    }
+
     // ----- master switch -----------------------------------------------
 
     [Fact]

@@ -1598,6 +1598,7 @@ public sealed partial class CombatManager
         {
             RoomEntity e = obs.Entities[i];
             if (e.Kind != EntityKind.Monster) continue;
+            if (BossMarked(e)) continue;
             if (e.MonsterNumber is not int n)
             {
                 count++;   // unknown number → assume engageable (room-nuke hits it)
@@ -1621,6 +1622,7 @@ public sealed partial class CombatManager
         {
             RoomEntity e = obs.Entities[i];
             if (e.Kind != EntityKind.Monster) continue;
+            if (BossMarked(e)) continue;
             if (e.MonsterNumber is not int n) { keys.Add(e.RawName); continue; }
             if (MonsterEngagement.IsEngageable(ResolveOverlay(n), _userEngagedInstances.Contains(e.RawName)))
                 keys.Add(e.RawName);

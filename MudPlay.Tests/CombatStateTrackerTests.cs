@@ -320,6 +320,41 @@ public sealed class CombatStateTrackerTests
         Assert.True(h.Tracker.HasHostileMonster);  // but the danger is real
     }
 
+    // A boss this character is marked for can't be fought and never targets them, so
+    // it neither holds the walker nor blocks a rest. Its area spells still hit while
+    // someone else fights it, so it is reported apart for the emergency hang-up.
+    [Fact]
+    public void PetrifiedBoss_IsNotAHostile_ButIsAMarkedOne()
+    {
+        using Harness h = new();
+        h.AddMonster(1, "stone giant");
+
+        h.Feed("Also here: stone giant (Petrified).");
+
+        Assert.False(h.CombatGateHeld);
+        Assert.False(h.Tracker.HasHostileMonster);
+        Assert.True(h.Tracker.HasMarkedHostileMonster);
+    }
+
+    [Fact]
+    public void MarkedByTheGate_WithAnotherHostile_FightsTheOther()
+    {
+        using Harness h = new();
+        h.AddMonster(1, "stone giant");
+        h.AddMonster(2, "giant rat");
+        h.Tracker.SetBossMarkGate(name => name == "stone giant");
+
+        h.Feed("Also here: stone giant, giant rat.");
+
+        Assert.True(h.CombatGateHeld);
+        Assert.True(h.Tracker.HasHostileMonster);
+        Assert.True(h.Tracker.HasMarkedHostileMonster);
+
+        h.Feed("Also here: stone giant.");
+        Assert.False(h.CombatGateHeld);
+        Assert.False(h.Tracker.HasHostileMonster);
+    }
+
     [Fact]
     public void HasHostileMonster_FalseWhenRoomClear()
     {

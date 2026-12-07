@@ -217,6 +217,59 @@ public sealed class CastCoordinatorTests
         Assert.True(h.Cast.TryCast("hsto", bypassRoundCooldown: true));
     }
 
+    // ----- boss marks: refusals that spend nothing ---------------------
+    //
+    // A marked monster refuses a party-area spell, and a dark force refuses a heal on
+    // another, while it lives in the room. The refusal is the cast's when it answers
+    // our cast; nothing was spent, so the coordinator isn't blocked.
+
+    [Fact]
+    public void BossMarkRefusal_AnsweringOurCast_ReportsItWithoutBlocking()
+    {
+        using Harness h = new();
+        h.Cast.TryCast("stnk");
+        h.FeedEcho("stnk");
+        h.Feed("You cannot engage the stone giant again so soon! (5h remaining)");
+
+        var f = Assert.Single(h.Failures);
+        Assert.Equal((CastFailureReason.BossMarkRefused, "stnk"), (f.Reason, f.Spell));
+        Assert.True(h.Cast.TryCast("hsto", bypassRoundCooldown: true));
+    }
+
+    [Fact]
+    public void HealingBlocked_AnsweringOurCast_IsReported()
+    {
+        using Harness h = new();
+        h.Cast.TryCast("mihe", "Bob");
+        h.Feed("A dark force prevents your healing magic here!");
+
+        Assert.Equal(CastFailureReason.HealingBlocked, Assert.Single(h.Failures).Reason);
+    }
+
+    // The same refusal answers a melee attack: that one isn't ours to latch.
+    [Fact]
+    public void BossMarkRefusal_AnsweringAnAttack_IsNotTheCasts()
+    {
+        using Harness h = new();
+        h.Cast.TryCast("stnk");
+        h.FeedEcho("a stone giant");
+        h.Feed("You cannot engage the stone giant again so soon! (5h remaining)");
+
+        Assert.Empty(h.Failures);
+    }
+
+    // With no echo read, only a cast sent a moment ago takes it.
+    [Fact]
+    public void BossMarkRefusal_LongAfterTheCast_IsNotTheCasts()
+    {
+        using Harness h = new();
+        h.Cast.TryCast("stnk");
+        h.Clock.Advance(TimeSpan.FromSeconds(10));
+        h.Feed("You cannot engage the stone giant again so soon! (5h remaining)");
+
+        Assert.Empty(h.Failures);
+    }
+
     [Fact]
     public void AlreadyCastThisRound_OnAttackSlot_BlocksAndFiresFailure()
     {

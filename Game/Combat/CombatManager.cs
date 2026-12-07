@@ -124,6 +124,7 @@ public sealed partial class CombatManager : IDisposable
     private readonly IDisposable _mobMissesSub;
     private readonly IDisposable _mobWeaponBlowSub;
     private readonly IDisposable _targetGoneSub;
+    private readonly IDisposable _bossRefusedSub;
     private readonly IDisposable _weaponNoEffectSub;
     private readonly IDisposable _weaponLandedSub;
     private readonly IDisposable _fistsNoEffectSub;
@@ -1149,6 +1150,7 @@ public sealed partial class CombatManager : IDisposable
         };
         router.LineDispatched += OnLineUnderUserBreakHold;
         _targetGoneSub = router.Subscribe(KnownPatterns.TargetNotHere, OnTargetNotHere);
+        _bossRefusedSub = router.Subscribe(KnownPatterns.BossEngageRefused, OnBossEngageRefused);
         _weaponNoEffectSub = router.Subscribe(KnownPatterns.WeaponNoEffect, OnWeaponNoEffect);
         _weaponLandedSub   = router.Subscribe(KnownPatterns.UserHits,       OnUserWeaponLanded);
         _fistsNoEffectSub  = router.Subscribe(KnownPatterns.FistsNoEffect,  OnFistsNoEffect);
@@ -1704,6 +1706,22 @@ public sealed partial class CombatManager : IDisposable
         _summonsOnDeath = summonsOnDeath;
     }
 
+    // Whether this character is boss-marked for a species (BossMarks).
+    public void SetBossMarkProbe(Func<string, bool> isMarked)
+    {
+        ArgumentNullException.ThrowIfNull(isMarked);
+        _isBossMarked = isMarked;
+    }
+
+    private Func<string, bool>? _isBossMarked;
+
+    // A monster this character is boss-marked for can't be fought and doesn't attack
+    // them, whatever its relationship or a hand-engage says: every attack on it is
+    // refused (GAME_MECHANICS "Personal boss spawns, marks and lootboxes").
+    private bool BossMarked(RoomEntity e) => e.Petrified || _isBossMarked?.Invoke(e.ResolvedName) == true;
+
+    private bool BossMarked(string resolvedName) => _isBossMarked?.Invoke(resolvedName) == true;
+
     // Called with the corpse still on the roster. When the monster summons as it
     // dies, hold the next pick for the room re-display that will show the summon,
     // and ask for that display.
@@ -2117,6 +2135,7 @@ public sealed partial class CombatManager : IDisposable
         {
             RoomEntity e = obs.Entities[i];
             if (e.Kind != EntityKind.Monster) continue;
+            if (BossMarked(e)) continue;
 
             if (e.MonsterNumber is int n)
             {
@@ -2182,6 +2201,7 @@ public sealed partial class CombatManager : IDisposable
                 foreach (RoomEntity e in obs.Entities)
                 {
                     if (e.Kind != EntityKind.Monster) unknownCount++;
+                    else if (BossMarked(e)) friendlyCount++;
                     else if (e.MonsterNumber is int mn)
                     {
                         MonsterOverlay ov = ResolveOverlay(mn);
@@ -4221,6 +4241,16 @@ public sealed partial class CombatManager : IDisposable
         DropMissingTarget("target-not-here");
     }
 
+    // `You cannot engage the <monster> again so soon!`: the game refused the attack for
+    // a boss mark, which BossMarks has taken by the time the room re-displays. Drop the
+    // target and re-pick from what else the room holds; the marked one is left out.
+    private void OnBossEngageRefused(MatchResult m)
+    {
+        if (_currentTarget is null) return;
+        string named = m.Groups.Count > 0 ? m.Groups[0] : "?";
+        DropMissingTarget($"boss-mark refusal for '{named}'");
+    }
+
     // Our attack came back as speech: `a kobold thief` answered with `You say "a kobold
     // thief"`. With no monster of that name in the room and talk-slow off, the server
     // reads the attack as a say (with talk-slow on it's "Your command had no effect.",
@@ -4970,6 +5000,7 @@ public sealed partial class CombatManager : IDisposable
         if (!Fighting()) return;
         NoteUserAttackOverride($"{WhoseCommand(askedBy)} '{word}' took the break hold off", target ?? held);
         if (aimedAt is { } cand
+            && !BossMarked(cand.ResolvedName)
             && MonsterEngagement.IsEngageable(
                 ResolveOverlay(cand.MonsterNumber), _userEngagedInstances.Contains(cand.RawName)))
             _currentTarget = cand.RawName;
@@ -6301,6 +6332,7 @@ public sealed partial class CombatManager : IDisposable
         {
             RoomEntity e = obs.Entities[i];
             if (e.Kind != EntityKind.Monster) continue;
+            if (BossMarked(e)) continue;
             if (e.MonsterNumber is not int n) return true; // unknown → assume engageable
             MonsterOverlay overlay = ResolveOverlay(n);
             if (MonsterEngagement.IsEngageable(overlay, _userEngagedInstances.Contains(e.RawName)))
@@ -6589,6 +6621,7 @@ public sealed partial class CombatManager : IDisposable
         _mobMissesSub.Dispose();
         _mobWeaponBlowSub.Dispose();
         _targetGoneSub.Dispose();
+        _bossRefusedSub.Dispose();
         _weaponNoEffectSub.Dispose();
         _weaponLandedSub.Dispose();
         _fistsNoEffectSub.Dispose();

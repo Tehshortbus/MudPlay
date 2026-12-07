@@ -30,6 +30,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
 {
     private readonly BossStore _bosses;
     private readonly BossTimerStore _timers;
+    private readonly Game.Combat.BossMarks? _marks;
     private readonly GameDataCache _gameData;
     private readonly TickEngine _tick;
     private readonly ObservableCollection<BossRowViewModel> _allRows = new();
@@ -53,6 +54,11 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
     // Whose respawn windows the early columns show: Stock's one, Paradigm's three,
     // Anomaly's one (each boss's own 70% or 50%).
     [ObservableProperty] private BossTimerRules _timerRules;
+    // The realm is ticked Experimental: bosses spawn per character, so the Your mark
+    // column shows this character's marks. Re-read on the heartbeat, since the box
+    // lives in another window.
+    [ObservableProperty] private bool _showMarks;
+    private readonly Func<bool>? _personalSpawns;
     [ObservableProperty] private bool _hasBosses;
     [ObservableProperty] private string _activeSummary = string.Empty;
     [ObservableProperty] private string _filterText = string.Empty;
@@ -88,10 +94,13 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
     }
 
     public BossesSectionViewModel(GameDataCache gameData, BossStore bosses, BossTimerStore timers, TickEngine tick,
-        ProfileService? profile = null, Func<BossDef, (int HitMagic, int SpellLevel)>? reach = null)
+        ProfileService? profile = null, Func<BossDef, (int HitMagic, int SpellLevel)>? reach = null,
+        Game.Combat.BossMarks? marks = null, Func<bool>? personalSpawns = null)
     {
         _profile = profile;
         _reach = reach;
+        _marks = marks;
+        _personalSpawns = personalSpawns;
         ArgumentNullException.ThrowIfNull(gameData);
         ArgumentNullException.ThrowIfNull(bosses);
         ArgumentNullException.ThrowIfNull(timers);
@@ -104,6 +113,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
         _gameData.ActiveSetChanged += OnActiveSetChanged;
         _timers.Changed += OnTimersChanged;
         _tick.HeartbeatElapsed += OnHeartbeat;
+        if (_marks is not null) _marks.Changed += OnTimersChanged;
         Rebuild();
     }
 
@@ -112,6 +122,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
         _gameData.ActiveSetChanged -= OnActiveSetChanged;
         _timers.Changed -= OnTimersChanged;
         _tick.HeartbeatElapsed -= OnHeartbeat;
+        if (_marks is not null) _marks.Changed -= OnTimersChanged;
     }
 
     private void OnActiveSetChanged(string? _) => Rebuild();
@@ -124,6 +135,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
 
     private void OnHeartbeat()
     {
+        ShowMarks = _personalSpawns?.Invoke() == true;
         RefreshStatuses();
         if (_resortPending) Resort();
     }
@@ -211,6 +223,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
         _suppress = true;
         RealmType realm = _gameData.ActiveRealm;
         TimerRules = BossTimerMath.RulesFor(_gameData);
+        ShowMarks = _personalSpawns?.Invoke() == true;
         _allRows.Clear();
         foreach (BossDef def in _bosses.ResolveForRealm(realm)
                      .Where(b => b.ShowInTable)
@@ -223,7 +236,7 @@ public sealed partial class BossesSectionViewModel : WorkshopSectionViewModel
             // item; otherwise the row hides the checkbox (shows a "cannot resolve" tip).
             bool canGrabAll = BossGrabClassifier.Classify(_gameData, def) != Game.Inventory.BossGrabKind.None;
             (int hitMagic, int spellLevel) = _reach?.Invoke(def) ?? default;
-            _allRows.Add(new BossRowViewModel(def, TimerRules, hrs, _timers, OnRowEdited, OnMarkRequested, canGrabAll)
+            _allRows.Add(new BossRowViewModel(def, TimerRules, hrs, _timers, OnRowEdited, OnMarkRequested, canGrabAll, _marks)
             {
                 HitMagicNeeded = hitMagic,
                 SpellLevelNeeded = spellLevel,

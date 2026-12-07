@@ -38,6 +38,16 @@ public sealed class BenignChatterMatcherTests
     [InlineData("granted: DaoLordQuest(134)          0007")]
     [InlineData("worn:    ManaRegen(145)             0350")]
     [InlineData("spells:  ManaRegen(145)             -063")]
+    // A Paradigm realm with personal boss spawns, lootboxes and weekly quests.
+    [InlineData("You are marked by the death of the stone giant for 6d 23h 14m.")]
+    [InlineData("Natural kill! stone giant can respawn in 5h.")]
+    [InlineData("You cannot engage the stone giant again so soon! (126s remaining)")]
+    [InlineData("A lootbox for Raijin materializes on the ground!")]
+    [InlineData("The lootbox for Raijin remains.")]
+    [InlineData("You have completed the weekly quest \"Pelts for the Gypsy\".")]
+    [InlineData("You gain \"Gypsy's Blessing\" for 7 days.")]
+    [InlineData("[1 of 2] Earned by: Raijin")]
+    [InlineData("Personal Monster Spawns On")]
     public void IsBenign_RecognizesKnownChatter(string line)
         => Assert.True(BenignChatterMatcher.IsBenign(line));
 

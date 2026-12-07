@@ -98,7 +98,8 @@ public sealed record MonsterCatalogEntry(
     // Distinct elements ("Fire", "Cold", ...) this monster can cast, resolved by
     // cross-referencing each spell-attack slot's Accuracy-as-spell-Number and
     // each mid-spell slot's SpellId against Spells.AttType.
-    IReadOnlyList<string> CastsElements)
+    IReadOnlyList<string> CastsElements,
+    int GameLimit = 0)
 {
     // True experience awarded: the raw EXP field × its ExpMulti multiplier
     // (default 1) — the MDB stores a base and a multiplier, and the awarded value
@@ -527,7 +528,8 @@ public sealed class MonsterCatalog
             SpellImmunity: spellImmune,
             Dodge: dodge,
             NonLiving: nonLiving,
-            CastsElements: new List<string>(castsElements));
+            CastsElements: new List<string>(castsElements),
+            GameLimit: ReadInt(row, "GameLimit"));
     }
 
     // The single-cast damage range for a monster's assigned spell: the linked
