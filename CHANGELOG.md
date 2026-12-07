@@ -1,5 +1,9 @@
 # Version history
 
+## 3.223.2
+
+- Navigation Management's Go To tab re-marks missing rooms when the game data changes while it is open
+
 ## 3.223.1
 
 - A saved Go To or recent destination missing from the loaded game data says so and starts no walk
