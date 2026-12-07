@@ -280,6 +280,10 @@ public sealed class CharacterProfile
     // the choices the realm's list held from when it carried them (BossStore).
     public Dictionary<string, BossFlagChoice>? BossFlags { get; set; }
 
+    // The monsters this character is boss-marked for on a realm with personal boss
+    // spawns, by species name (BossMarks). A mark runs in real time, offline included.
+    public Dictionary<string, BossMark>? BossMarks { get; set; }
+
     // Rooms the user has flagged as drop-off / stash points. Per-character only.
     // null or empty = no stash rooms flagged.
     public List<RoomRef>? StashRooms { get; set; }

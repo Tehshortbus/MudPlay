@@ -32,10 +32,12 @@ public enum EntityKind
 // sends RawName so the server engages that instance, and keys its per-species
 // state on ResolvedName. Kind is Player / Monster / Unknown. MonsterNumber is
 // MonsterRecord.Number when Kind is Monster, else null; CombatManager resolves
-// the monster's overlay (relationship, priority) by it.
+// the monster's overlay (relationship, priority) by it. Petrified: the room display
+// tagged it ` (Petrified)`, a monster this character is boss-marked for (BossMarks).
 public readonly record struct RoomEntity(
     string RawName,
     string ResolvedName,
     EntityKind Kind,
     int? MonsterNumber,
-    long? RuntimeId = null);
+    long? RuntimeId = null,
+    bool Petrified = false);

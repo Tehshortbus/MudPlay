@@ -413,7 +413,7 @@ How to keep it current:
 
 ### BenignChatterMatcherTests.cs
 - Covers: Game/BenignChatterMatcher
-- Checks: known chatter shapes (departures, disconnects, also-here, the suicide-password block, the 2026-10-08 export families, an `abil` reply's rows bare and under `granted:` / `worn:` / `spells:`) are benign; player look headers; look-alike and genuine spell lines are left alone; gear swaps only for known players.
+- Checks: known chatter shapes (departures, disconnects, also-here, the suicide-password block, the 2026-10-08 export families, an `abil` reply's rows bare and under `granted:` / `worn:` / `spells:`, the boss-mark, lootbox and weekly-quest lines of a Paradigm realm with personal boss spawns) are benign; player look headers; look-alike and genuine spell lines are left alone; gear swaps only for known players.
 - Why: the unrecognized-line review queue (MessageCandidateWatcher) must drop noise without swallowing real spell lines.
 
 ### BfsMapperTests.cs
@@ -467,6 +467,11 @@ How to keep it current:
 - Checks: hit-magic min/max and spell-immunity filter options and bounds.
 - Why: Bosses-tab reach filters.
 
+### BossSpawnTests.cs
+- Covers: Game/EngineTimeLeft, Game/Combat/BossSpawnLines, BossSpawnWatcher, BossMarks
+- Checks: every `<time>` form (`126s`, `42m`, `5h`, `6d 23h 14m`) and other text rejected; the refusal and both mark forms read; every row of the lines, wrapped rows included, known to the candidate queue. Off the wire: the kill's lootbox, mark and natural-kill lines read in order, a wrapped mark line joined, a prompt dropping a held row. Marks run for the time given (`ManualClock`), the (Petrified) tag marks and an untagged display clears, a timed mark included.
+- Why: a marked monster can't be fought; combat and the walker gate must leave it out (the Paradigm client-developer handoff (2026-12-06)).
+
 ### BossStoreTests.cs
 - Covers: Services/BossStore
 - Checks: seed/overlay resolve, tombstones, realm visibility, delta-only save, legacy-set copy, multi-client file pickup, StopBefore/GrabAll defaults, per-character flags, FindInCatalog; a null boss or a boss with no Name is dropped from the seed and the realm's list, the rest resolving.
@@ -494,7 +499,7 @@ How to keep it current:
 
 ### BossTimerTests.cs
 - Covers: Game/Map/BossTimerMath, Services/BossTimerStore, Game/Remote/BossTimerQueryHandler, ViewModels BossTimerSyncViewModel/BossRowViewModel/MarkTimer/ManageBosses dialogs, BossCatalog regen
-- Checks: window math per realm, Anomaly's one early point by the boss's timer (70% of a 1-hour timer, 50% of a 4-hour one, the Early column); the store reading Anomaly's rules off game data whose TBInfo uses one of Anomaly's own directives (GameDataCache.ActiveSetIsAnomaly), and Paradigm's off data that doesn't; mark/reset/persist across clients; kill detection (name, roster fallback, dark-den exp, a boss followed off its rooms, a room its own record spawns it in); @timer reply format and broadcast budget; the merge window end to end; cleanup bosses; summoned-loot drops.
+- Checks: window math per realm, Anomaly's one early point by the boss's timer (70% of a 1-hour timer, 50% of a 4-hour one, the Early column); the store reading Anomaly's rules off game data whose TBInfo uses one of Anomaly's own directives (GameDataCache.ActiveSetIsAnomaly), and Paradigm's off data that doesn't; mark/reset/persist across clients; kill detection (name, roster fallback, dark-den exp, a boss followed off its rooms, a room its own record spawns it in); @timer reply format and broadcast budget; the merge window end to end; cleanup bosses; summoned-loot drops; a `Natural kill!` line stamps the kill so the timer ends when the line says, and one naming no boss on the list starts none.
 - Why: reports paradigm-20260928-163621, paradigm-20261028-182509 and others; user 2026-10-07 and 2026-10-17 rulings; Anomaly's boss window (the realm's own help, user 2026-12-04).
 
 ### BoundedRun.cs
@@ -631,8 +636,8 @@ How to keep it current:
 
 ### CastCoordinatorTests.cs
 - Covers: Game/Spells/CastCoordinator
-- Checks: wire emission; cooldown; failure latches; the cooldown and a fizzle's latch running out on a `ManualClock` with no combat tick; independent attack vs between-round slots; already-cast attribution.
-- Why: reports paradigm-20260923-103506, -20260916-113009, -20260831-091839.
+- Checks: wire emission; cooldown; failure latches; the cooldown and a fizzle's latch running out on a `ManualClock` with no combat tick; independent attack vs between-round slots; already-cast attribution; the boss-mark refusal and the `A dark force prevents your healing magic here!` line reported as the cast's failure without latching a block, and not taken when the echo before it is an attack or the cast went out long before.
+- Why: reports paradigm-20260923-103506, -20260916-113009, -20260831-091839; the Paradigm client-developer handoff (2026-12-06).
 
 ### CastWalkTeleportTests.cs
 - Covers: Game/Map/RoomGraphManager, RoomTracker, AutoWalkManager, LoopRunner, MovementFilter (cast-on-walk exits)
@@ -657,7 +662,7 @@ How to keep it current:
 
 ### CastingDirectorTests.cs
 - Covers: Game/Spells/CastingDirector (+ CastCoordinator, ConditionTracker, TickEngine)
-- Checks: heal tiers and priorities; mana gates; cures; buff slot walk, timers and margins; burst-settle; pause/resume and restore; party heal, cure and bless; a requested heal: a party member's Major heal once whatever `par` shows, a stranger's only once the party (us included) needs none and they're in the room, the Minor when the Major is whole-party, dropped after its window; an others-only buff (Targets 0) with self ticked cast on the member only; negates; draw items; item casts; a between-round cast sent just ahead of a projected round leaves the slot doubted (BetweenRoundSlotMayBeSpent) until the next tick, on a real TickEngine; a between-round cast sent while our move is unanswered spends the round the move lands in (a round tick before the landing doesn't free it, and the landing restarts its count), and with no landing reported it frees at the next tick past three seconds; the rest-time heal goes out while resting, meditating or idle, and standing it is held only while our own walk or loop moves us (logged once, flagged RestHealHeldForMovement), never for a follower. Paradigm one-way removals, wired as AppServices wires them (`WireOneWayRemovals`, from `CastingDirector.CastingBuffs`): the loser is skipped only on the characters the winner is cast on now: a winner ticked for no one or for a member who left covers nothing, a self-only winner leaves a whole-party loser cast for the members (and skipped solo), a single-target loser skips us or the covered member only, and an others-only winner with Self ticked doesn't cover us. A self buff a party buff knocks off (greater zeal under unholy fanaticism, user 2026-11-18) is recast on its shared wear-off line, with a record sharing that line set aside by the clobber guard.
+- Checks: heal tiers and priorities; mana gates; cures; buff slot walk, timers and margins; burst-settle; pause/resume and restore; party heal, cure and bless; a requested heal: a party member's Major heal once whatever `par` shows, a stranger's only once the party (us included) needs none and they're in the room, the Minor when the Major is whole-party, dropped after its window; an others-only buff (Targets 0) with self ticked cast on the member only; negates; draw items; item casts; a between-round cast sent just ahead of a projected round leaves the slot doubted (BetweenRoundSlotMayBeSpent) until the next tick, on a real TickEngine; a between-round cast sent while our move is unanswered spends the round the move lands in (a round tick before the landing doesn't free it, and the landing restarts its count), and with no landing reported it frees at the next tick past three seconds; the rest-time heal goes out while resting, meditating or idle, and standing it is held only while our own walk or loop moves us (logged once, flagged RestHealHeldForMovement), never for a follower. Paradigm one-way removals, wired as AppServices wires them (`WireOneWayRemovals`, from `CastingDirector.CastingBuffs`): the loser is skipped only on the characters the winner is cast on now: a winner ticked for no one or for a member who left covers nothing, a self-only winner leaves a whole-party loser cast for the members (and skipped solo), a single-target loser skips us or the covered member only, and an others-only winner with Self ticked doesn't cover us. A self buff a party buff knocks off (greater zeal under unholy fanaticism, user 2026-11-18) is recast on its shared wear-off line, with a record sharing that line set aside by the clobber guard. A heal on another refused for a boss mark (`A dark force prevents your healing magic here!`) is not cast again in that room, and goes again after a room change.
 - Why: dozens of reports cited inline (unholy fanaticism "covered by" a greater zeal ticked off everywhere: user, 2026-11-04; the doubted slot: paradigm-20261023-001124; the cast behind a move: paradigm-20261113-141913, paradigm-20261113-140650; the follower's standing heal: paradigm-20261027-094915, paradigm-20261027-123536); user rulings 2026-10-10 and 2026-10-17.
 
 ### CharacterCalculatorMatchupProfileTests.cs
@@ -759,8 +764,8 @@ How to keep it current:
 
 ### CleanupWarningWatcherTests.cs
 - Covers: Services/CleanupWarningWatcher
-- Checks: shutdown warning parse (wrapped, CSI, chunked); latest wins; ETA.
-- Why: nightly cleanup log-off trigger.
+- Checks: shutdown warning parse (wrapped, CSI, chunked); latest wins; ETA. A failed-login lockout, by address or by account, keeps its minutes and raises LoginLockedOut until Reset.
+- Why: nightly cleanup log-off trigger; a redial inside a login lockout only fails again (the Paradigm client-developer handoff (2026-12-06)).
 
 ### CombatCalculatorTests.cs
 - Covers: Game/Calculators/CombatCalculator
@@ -807,7 +812,7 @@ How to keep it current:
 
 ### CombatManagerTests.cs
 - Covers: Game/Combat/CombatManager (and MartialArtsCommand, EngineSendGate).
-- Checks: - Target pick (Target Order and priority, relationship filter, Min/Max window), the attack wire command, room-clear and re-pick, kill detection (exp line, unattributed death, AoE re-parse; with the server's room list as the roster a kill asks for no re-display, export `gmcp-20261029-152626`). - Attack-last / attack-after re-fire, follow-leader and follow-member targeting, guard redirect, weapon and alternate no-effect chain (a proc's `Your spell has no effect` under a swing, the weapon's own or a class buff's, keeps the target, report `paradigm-20261102-183246`), magic-hit gating. - Backstab and Hit-and-Run, interrupt resume after Combat Off, engage-verify CR (none once the link has dropped), dark-room CR suppression. - The room re-display for a monster no line brought in (a weapon blow on us or a party member, and none for one on a stranger; Manaspring's summon line, an appear line several monsters share), fed as bytes through a `ServerFeed`. With the harness's `wireRoomEntry`, a `RoomEntryWatcher` built after the combat manager, as in production: an appear line only one monster prints (the golden mist's) puts it on the roster ahead of the combat handler, so it is attacked with no room asked for. An arrival the game data can't name, classed a monster by its colour, keeps that through the room's re-display inside the arrival's settle wait and is attacked (reports `stock-20261107-164322`, `stock-20261108-101445`).
+- Checks: - Target pick (Target Order and priority, relationship filter, Min/Max window), the attack wire command, room-clear and re-pick, kill detection (exp line, unattributed death, AoE re-parse; with the server's room list as the roster a kill asks for no re-display, export `gmcp-20261029-152626`). - Attack-last / attack-after re-fire, follow-leader and follow-member targeting, guard redirect, weapon and alternate no-effect chain (a proc's `Your spell has no effect` under a swing, the weapon's own or a class buff's, keeps the target, report `paradigm-20261102-183246`), magic-hit gating. - Backstab and Hit-and-Run, interrupt resume after Combat Off, engage-verify CR (none once the link has dropped), dark-room CR suppression. - The room re-display for a monster no line brought in (a weapon blow on us or a party member, and none for one on a stranger; Manaspring's summon line, an appear line several monsters share), fed as bytes through a `ServerFeed`. With the harness's `wireRoomEntry`, a `RoomEntryWatcher` built after the combat manager, as in production: an appear line only one monster prints (the golden mist's) puts it on the roster ahead of the combat handler, so it is attacked with no room asked for. An arrival the game data can't name, classed a monster by its colour, keeps that through the room's re-display inside the arrival's settle wait and is attacked (reports `stock-20261107-164322`, `stock-20261108-101445`). - Boss marks: a monster tagged (Petrified), or one the boss-mark probe names, is not attacked while another in the room is; the boss-mark refusal drops the target and the marked one isn't re-picked (the Paradigm client-developer handoff (2026-12-06)).
 - Time: one `ManualClock` read by the combat manager, classifier and death watcher; each fed line lands 1 ms after the last, and a test moves it by a round or a window where the engine's guards need it; a round boundary is the real OnCombatTick. No private member is reached by reflection.
 - Spells: the harness resolves the character's spells by cast code as the spell book does (`SpellsByCode`, empty unless a test adds one), so a spell typed as the attack command (`harm`) is recognised as a spell.
 - Why: many reports (e.g. paradigm-20260814-230258, -20260922-130230, -20261007-185740, stock-20261004-150645, paradigm-20261021-085438, paradigm-20261022-174021, paradigm-20261025-011825); stops a stalled or doubled attack.
@@ -1027,8 +1032,8 @@ How to keep it current:
 
 ### DeathFloorTracerTests.cs
 - Covers: Game/Health/DeathFloorTracer.
-- Checks: a slow death only ever lowers PlayerDiesAtHp (to one below the last HP survived), never raises it; a bleed ended by a hit and other overkills are discarded; live-survival refine; guards.
-- Why: report 193417; the death-floor estimate.
+- Checks: a slow death only ever lowers PlayerDiesAtHp (to one below the last HP survived), never raises it; a bleed ended by a hit and other overkills are discarded; live-survival refine; guards. The experimental realm's floor by level (-30, 2 lower per level), and no refine of the realm floor with its box ticked.
+- Why: report 193417; the death-floor estimate; the experimental realm's death HP (the Paradigm client-developer handoff (2026-12-06), user 2026-12-06).
 
 ### DeathGroundSweepTests.cs
 - Covers: Game/Recovery/DeathGroundSweep.
@@ -1913,8 +1918,8 @@ How to keep it current:
 
 ### InventoryManagerTests.cs
 - Covers: Game/Inventory/InventoryManager
-- Checks: parsing the full `i` dump; incremental changes to coins, items, worn gear, keys and the lit light; give/receive and their events; the weight estimate; carrying encumbrance between sessions.
-- Why: many reports cited inline (paradigm-20260909-074126, -20261007-164408, -20261001-085357, …)
+- Checks: parsing the full `i` dump; incremental changes to coins, items, worn gear, keys and the lit light; give/receive and their events; the weight estimate; carrying encumbrance between sessions. Weekly quests: quest items handed to an NPC of several words leave the pack; rewards after the completion line (coins, `2 x` items, one item) are added, and a `You receive` line elsewhere is not; a quest item returned takes its whole stack.
+- Why: many reports cited inline (paradigm-20260909-074126, -20261007-164408, -20261001-085357, …); the Paradigm client-developer handoff (2026-12-06).
 
 ### InventoryQueryHandlerTests.cs
 - Covers: Game/Remote/InventoryQueryHandler
@@ -2431,6 +2436,11 @@ How to keep it current:
 - Covers: Game/Map/LoopRunner (tolls), Services/MovementFilter, MovementRefusalDetector, OwedPurseRead
 - Checks: loops over unaffordable tolls aren't started, mid-lap refusals read the purse then stop or re-plan round, party-toll refusal, no crash on zero legs.
 - Why: user 2026-10-10; crash from an empty expansion.
+
+### LootboxTests.cs
+- Covers: Game/Recovery/LootboxCollector, LootboxLines, Game/Inventory/GroundItemTracker (lootboxes), CorpseRecoveryLines.Redact, Services/CommandHistory
+- Checks: the floor list keeps lootboxes and the Adventurer's Board out of the items, a corpse in; our box collected once (others left), two of ours one after the other, held while a fight goes on, nothing with the setting off, owed from the materialize line; `remains` and a refusal not asked again in the room, asked again after a room change. A lootbox password masked in `collect` and `set lootboxpw` (not `off`) and left off a recalled command. The collect lines' outcomes.
+- Why: a boss's drops go into lootboxes, not onto the floor (the Paradigm client-developer handoff (2026-12-06); auto-collect on by default, user 2026-12-06); a password must never reach a log or a report.
 
 ### MacroDispatcherTests.cs
 - Covers: Services/MacroDispatcher
@@ -3739,8 +3749,8 @@ How to keep it current:
 
 ### RoomEntityClassifierTests.cs
 - Covers: Game/Combat/RoomEntityClassifier
-- Checks: Also-here parse (monster, flavor prefix, player, unknown); Monsters-table fallbacks; list forms; dead and departed removal; room-change wipe versus fresh keep; room-aware Pass 0; dark-room advance; peek suppression. The server roster's monster numbers are checked against the game data (a number counts under its own name, else the monster is placed by name).
-- Why: reports stock-20260708-000606, paradigm-20260915-130624.
+- Checks: Also-here parse (monster, flavor prefix, player, unknown); Monsters-table fallbacks; list forms; dead and departed removal; room-change wipe versus fresh keep; room-aware Pass 0; dark-room advance; peek suppression. The `(Petrified)` tag after `(Charmed)`, alone, and split by the wrap, with the name still resolved. The server roster's monster numbers are checked against the game data (a number counts under its own name, else the monster is placed by name).
+- Why: reports stock-20260708-000606, paradigm-20260915-130624; the Paradigm client-developer handoff (2026-12-06).
 
 ### RoomEntryWatcherTests.cs
 - Covers: Game/Combat/RoomEntryWatcher

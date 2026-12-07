@@ -49,6 +49,14 @@ public sealed class RealmProfile
     // HP reading is an accurate measurement. Off pins the user's manual value.
     public bool AutoRefineDeathFloor { get; set; } = true;
 
+    // An experimental Paradigm realm (The Experiment): a character dies at -30 HP and 2
+    // lower for each level, -70 at level 20 (GAME_MECHANICS "Death threshold &
+    // consequences"). Nothing the game prints says a realm does this, so the user
+    // ticks it; on, the floor is worked out from the character's level and
+    // PlayerDiesAtHp and the floor tracer stand aside. Offered only on a realm whose
+    // game data is Paradigm's (user, 2026-12-06).
+    public bool ExperimentDeathHp { get; set; }
+
     // Players can attack one another on this realm. Nothing in the game's output
     // says so, so the user tells us; the PvP settings and the room-attack care
     // around other players only apply where this is on.

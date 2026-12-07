@@ -1461,6 +1461,73 @@ public sealed class InventoryManagerTests
         Assert.DoesNotContain("lantern", Carried(h));
     }
 
+    // ----- weekly quests (Paradigm) -------------------------------------
+    //
+    // A quest's items are made for the quest and named by no item record; the giver
+    // takes them in the give wording, an NPC's name of several words after "to".
+
+    [Fact]
+    public void QuestItems_HandedToAnNpc_LeaveThePack()
+    {
+        using Harness h = new(isItemRecordName: IsTestRecordName);
+        h.Feed("You are carrying lantern, 5 wolf pelt.");
+        h.Feed("Wealth:    0 copper farthings");
+        h.Feed("Encumbrance:    50/2880  -  Light  [2%]");
+
+        h.Feed("You give 3 wolf pelt to old gypsy woman.");
+
+        Assert.Contains("2 wolf pelt", Carried(h));
+    }
+
+    // The rewards follow the completion line: coins to the purse, items to the pack.
+    [Fact]
+    public void QuestRewards_AfterTheCompletionLine_AreAdded()
+    {
+        using Harness h = new(isItemRecordName: IsTestRecordName);
+        h.Feed("You are carrying lantern.");
+        h.Feed("Wealth:    0 copper farthings");
+        h.Feed("Encumbrance:    50/2880  -  Light  [2%]");
+
+        h.Feed("You have completed the weekly quest \"Pelts for the Gypsy\".");
+        h.Feed("You receive 2 platinum 50 gold.");
+        h.Feed("You gain 5000 experience.");
+        h.Feed("You receive 2 x torch.");
+        h.Feed("You receive silver ring.");
+
+        Assert.Equal(25_000, h.Inv.Snapshot.Currency.TotalCopperValue);
+        Assert.Contains("2 torch", Carried(h));
+        Assert.Contains("silver ring", Carried(h));
+    }
+
+    // "You receive …" is too plain a shape to read anywhere else.
+    [Fact]
+    public void YouReceive_WithoutTheCompletionLine_IsNotAReward()
+    {
+        using Harness h = new(isItemRecordName: IsTestRecordName);
+        h.Feed("You are carrying lantern.");
+        h.Feed("Wealth:    0 copper farthings");
+        h.Feed("Encumbrance:    50/2880  -  Light  [2%]");
+
+        h.Feed("You receive silver ring.");
+
+        Assert.DoesNotContain("silver ring", Carried(h));
+    }
+
+    // When a quest ends its items go back, the whole stack, with no full stop.
+    [Fact]
+    public void QuestItemReturned_TakesTheWholeStack()
+    {
+        using Harness h = new(isItemRecordName: IsTestRecordName);
+        h.Feed("You are carrying lantern, 5 wolf pelt.");
+        h.Feed("Wealth:    0 copper farthings");
+        h.Feed("Encumbrance:    50/2880  -  Light  [2%]");
+
+        h.Feed("Your wolf pelt has been returned to its proper place");
+
+        Assert.DoesNotContain(Carried(h), c => c.Contains("wolf pelt"));
+        Assert.Contains("lantern", Carried(h));
+    }
+
     // The giver's own line is the one proof a give landed, in either wording: the
     // item, how many, and who was given it. Coins and a refused give raise nothing.
     [Fact]

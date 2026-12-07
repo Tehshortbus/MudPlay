@@ -76,8 +76,32 @@ public sealed class GroundItemTracker : IDisposable
 
     // Item names on the room floor from the latest survey, cash excluded,
     // wording preserved for a get match. Empty until a "You notice" line lands;
-    // cleared on room change.
+    // cleared on room change. A lootbox and the Adventurer's Board are listed among
+    // the items but aren't items (GAME_MECHANICS "Personal boss spawns, marks and
+    // lootboxes", "Weekly quests on Paradigm"), so they are left out; a corpse stays,
+    // since death recovery finds ours here.
     public IReadOnlyList<string> Items => _items;
+
+    // The owners (first names) of the lootboxes the latest survey listed, one per box.
+    public IReadOnlyList<string> Lootboxes => _lootboxes;
+
+    private readonly List<string> _lootboxes = new();
+
+    // `lootbox for <Name>`: the owner, or null.
+    public static string? LootboxOwner(string entry)
+    {
+        const string prefix = "lootbox for ";
+        string e = entry.Trim();
+        return e.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && e.Length > prefix.Length
+            ? e[prefix.Length..].Trim()
+            : null;
+    }
+
+    public static bool IsBoard(string entry) =>
+        entry.Trim().Equals("Adventurer's Board", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsCorpse(string entry) =>
+        entry.TrimStart().StartsWith("corpse of ", StringComparison.OrdinalIgnoreCase);
 
     // Fires after a "You notice" survey rebuilds Items — the floor list is now
     // current. A get-all that found an empty cache can re-survey and grab on this.
@@ -111,6 +135,7 @@ public sealed class GroundItemTracker : IDisposable
     {
         _noticeBuffer = null;
         _items.Clear();
+        _lootboxes.Clear();
     }
 
     // ----- notice parsing ----------------------------------------------
@@ -187,10 +212,12 @@ public sealed class GroundItemTracker : IDisposable
     {
         long started = _timestamp();
         _items.Clear();
+        _lootboxes.Clear();
         foreach (string entry in SplitEntries(list))
         {
-            if (IsCashEntry(entry)) continue;
-            _items.Add(entry);
+            if (IsCashEntry(entry) || IsBoard(entry)) continue;
+            if (LootboxOwner(entry) is { } owner) _lootboxes.Add(owner);
+            else _items.Add(entry);
         }
         LastSurveyReadTime = System.Diagnostics.Stopwatch.GetElapsedTime(started, _timestamp());
         LastSurveySource = _openListSource;

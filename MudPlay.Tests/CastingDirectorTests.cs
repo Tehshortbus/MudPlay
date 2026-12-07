@@ -4220,6 +4220,36 @@ public sealed class CastingDirectorTests
         }
     }
 
+    // ----- boss marks: heals on others refused here ----------------------
+    //
+    // While a boss this character is marked for lives in the room, a heal on anyone
+    // else is refused ("A dark force prevents your healing magic here!") and nothing
+    // is spent. Casting it every round only gets the same line, so heals on others wait
+    // until we move; the room change lets them go again.
+    [Fact]
+    public void HealingBlocked_HealsOnOthersWaitUntilWeMove()
+    {
+        using PartyHarness h = new();
+        ServerFeed server = new(h.Router);
+        h.PartySettings.MinorPartyHealSpell = "mihe";
+        h.AddMember("Tank", hpPercent: 50);
+
+        h.Director.Evaluate();
+        Assert.Equal(new[] { "mihe Tank" }, h.CastsSent);
+        server.Line("A dark force prevents your healing magic here!");
+
+        h.Cast.OnCombatTick();
+        h.Director.NotifyRoundComplete();
+        h.Director.Evaluate();
+        Assert.Single(h.CastsSent);
+
+        h.Director.NoteRoomChanged();
+        h.Cast.OnCombatTick();
+        h.Director.NotifyRoundComplete();
+        h.Director.Evaluate();
+        Assert.Equal(new[] { "mihe Tank", "mihe Tank" }, h.CastsSent);
+    }
+
     // ----- @heal requests ---------------------------------------------
 
     // A party member's @heal is a demand signal: the Major single-target heal goes on

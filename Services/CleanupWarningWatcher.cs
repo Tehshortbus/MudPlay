@@ -36,6 +36,14 @@ public sealed partial class CleanupWarningWatcher
     // outgoing connect attempt).
     public bool InCleanupMode { get; private set; }
 
+    // The minutes a "too many failed login attempts" lockout gave, by address or by
+    // account, the server closing the connection after it (GAME_MECHANICS "Login
+    // lockout"). Null when none was seen since the last Reset. A redial inside it only
+    // fails again, so the reconnect waits it out.
+    public int? LoginLockoutMinutes { get; private set; }
+
+    public event Action<int>? LoginLockedOut;
+
     // Fires every time a pre-shutdown warning line is matched. Payload = the new Latest.
     public event Action<CleanupWarning>? WarningObserved;
 
@@ -51,6 +59,7 @@ public sealed partial class CleanupWarningWatcher
         _state = StripState.Normal;
         Latest = null;
         InCleanupMode = false;
+        LoginLockoutMinutes = null;
     }
 
     // Feed post-IAC display bytes. Strips ANSI escapes inline, appends to a
@@ -104,6 +113,13 @@ public sealed partial class CleanupWarningWatcher
             CleanupModeDetected?.Invoke();
         }
 
+        if (LoginLockoutMinutes is null && LoginLockoutRegex().Match(text) is { Success: true } lockout
+            && int.TryParse(lockout.Groups[1].Value, out int lockedFor))
+        {
+            LoginLockoutMinutes = lockedFor;
+            LoginLockedOut?.Invoke(lockedFor);
+        }
+
         if (lastEnd > 0) _buffer.Remove(0, lastEnd);
         if (_buffer.Length > BufferCap)
             _buffer.Remove(0, _buffer.Length - BufferCap);
@@ -120,6 +136,13 @@ public sealed partial class CleanupWarningWatcher
     [GeneratedRegex(@"this system is not available",
         RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex CleanupModeRegex();
+
+    // `Too many failed login attempts from your address. You may try again in <n>
+    // minute(s).` and `That account is temporarily locked due to too many failed login
+    // attempts. You may try again in <n> minute(s).`
+    [GeneratedRegex(@"too\s+many\s+failed\s+login\s+attempts[^.]*\.\s+You\s+may\s+try\s+again\s+in\s+(\d+)\s+minute",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex LoginLockoutRegex();
 
     private enum StripState : byte { Normal, EscSeen, Csi }
 }

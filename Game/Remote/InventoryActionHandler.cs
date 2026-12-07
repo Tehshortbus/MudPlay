@@ -170,7 +170,7 @@ public sealed class InventoryActionHandler : IDisposable
         foreach (string item in _ground.Items)
         {
             string name = StripArticle(item);
-            if (name.Length == 0) continue;
+            if (name.Length == 0 || GroundItemTracker.IsCorpse(name)) continue;
             // A cursed item, once picked up and worn, can't be dropped again.
             if (_isCursed(name))
             {

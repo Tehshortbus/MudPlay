@@ -115,6 +115,12 @@ public sealed class CashSettings
     // (Game.Inventory.PostKillFloorCheck). On by default (user, 2026-10-26).
     public bool LookAfterKillingDropper { get; set; } = true;
 
+    // With Auto-Get Items on, collect our own `lootbox for <name>` from the floor once
+    // the room's fight is over (Game.Recovery.LootboxCollector). A boss's drops go into
+    // the lootboxes of those who fought it, not onto the floor. On by default (user,
+    // 2026-12-06).
+    public bool CollectOwnLootbox { get; set; } = true;
+
     // When a Collect-flagged currency would push past an encumbrance gate, drop
     // just enough lower-value Collect-flagged held coin to make room. Never
     // sacrifices Ignore-flagged coin.

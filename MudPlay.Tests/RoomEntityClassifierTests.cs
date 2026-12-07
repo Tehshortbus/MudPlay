@@ -915,6 +915,59 @@ public sealed class RoomEntityClassifierTests
         Assert.Equal("kobold thief",  obs.Entities[4].ResolvedName);
     }
 
+    // ----- boss marks: the (Petrified) tag ----------------------------
+    //
+    // On a Paradigm realm with personal boss spawns, a monster this character is
+    // boss-marked for is shown `<name> (Charmed) (Petrified)`. The name must still
+    // resolve with both tags on, and the tag must reach combat as Petrified.
+
+    [Fact]
+    public void PetrifiedTag_AfterCharmed_ResolvesTheNameAndMarksIt()
+    {
+        using Harness h = new();
+        h.AddMonster(1, "giant rat");
+        h.AddMonster(2, "stone giant");
+
+        h.Feed("Also here: giant rat, stone giant (Charmed) (Petrified).");
+
+        IReadOnlyList<RoomEntity> e = h.Observations[0].Entities;
+        Assert.Equal(2, e.Count);
+        Assert.False(e[0].Petrified);
+        Assert.Equal("stone giant", e[1].ResolvedName);
+        Assert.Equal(EntityKind.Monster, e[1].Kind);
+        Assert.True(e[1].Petrified);
+    }
+
+    [Fact]
+    public void CharmedAlone_IsNotPetrified()
+    {
+        using Harness h = new();
+        h.AddMonster(2, "stone giant");
+
+        h.Feed("Also here: stone giant (Charmed).");
+
+        Assert.Equal("stone giant", h.Observations[0].Entities[0].ResolvedName);
+        Assert.False(h.Observations[0].Entities[0].Petrified);
+    }
+
+    // The 80-column wrap can fall inside the tag itself.
+    [Fact]
+    public void PetrifiedTag_SplitByTheWrap_IsStillRead()
+    {
+        using Harness h = new();
+        h.AddMonster(1, "giant rat");
+        h.AddMonster(2, "stone giant");
+        ServerFeed feed = new();
+        h.Classifier.AttachLineExtractor(feed.Lines);
+
+        feed.Line("Also here: giant rat, giant rat, giant rat, giant rat, stone giant (Petri");
+        feed.Line("fied).");
+
+        RoomEntity giant = Assert.Single(h.Observations).Entities[^1];
+        Assert.Equal("stone giant", giant.ResolvedName);
+        Assert.True(giant.Petrified);
+    }
+
     [Fact]
     public void Wrap_AcrossThreeLines_ParsesAllOccupants()
     {

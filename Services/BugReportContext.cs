@@ -177,7 +177,9 @@ public static class BugReportContext
             Kv(sb, "BBS cleanup", $"every {bbs.CleanupPeriodMinutes} min, reconnect after it: {(bbs.ReconnectAfterCleanup ? "yes" : "no")}");
         if (svc.ResolveActiveRealm()?.Realm is { } realm)
             Kv(sb, "Realm", $"enter with `{realm.GameEntryCommand}`, leave with `{realm.GameExitCommand}`, "
-                + $"dies at {realm.PlayerDiesAtHp} HP (refined from deaths: {(realm.AutoRefineDeathFloor ? "yes" : "no")}), "
+                + (realm.ExperimentDeathHp
+                    ? "dies at -30 HP, 2 lower per level (experimental realm), "
+                    : $"dies at {realm.PlayerDiesAtHp} HP (refined from deaths: {(realm.AutoRefineDeathFloor ? "yes" : "no")}), ")
                 + $"cleanup at {realm.CleanupTimeOfDay} {realm.CleanupTimeZoneId}");
     }
 

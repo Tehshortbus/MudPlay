@@ -131,6 +131,7 @@ public sealed class CastCoordinator : IDisposable
     // stale from an external send is the same ambiguity the server's own message
     // already carries, not something this coordinator can resolve further.
     private string? _lastSpellSent;
+    private DateTimeOffset _lastSpellSentAt = DateTimeOffset.MinValue;
     // Read for the command echoed ahead of a refusal that names no spell.
     private readonly MessageRouter _router;
     private readonly Func<DateTimeOffset> _now;
@@ -146,7 +147,12 @@ public sealed class CastCoordinator : IDisposable
         _alreadySub   = router.Subscribe(KnownPatterns.CastAlreadyThisRound, OnAlreadyThisRound);
         _interruptSub = router.Subscribe(KnownPatterns.CastInterrupted,      OnInterrupted);
         _noTargetsSub = router.Subscribe(KnownPatterns.SpellNoEffectInRoom,  OnNoTargets);
+        _bossMarkSub  = router.Subscribe(KnownPatterns.BossEngageRefused,    OnBossMarkRefused);
+        _healBlockSub = router.Subscribe(KnownPatterns.BossHealingBlocked,   OnHealingBlocked);
     }
+
+    private readonly IDisposable _bossMarkSub;
+    private readonly IDisposable _healBlockSub;
 
     // Bind the wire sender — typically the TelnetClient.SendAsync wrapper exposed
     // by MainWindowViewModel. Until set, TryCast short-circuits to false.
@@ -264,6 +270,7 @@ public sealed class CastCoordinator : IDisposable
         if (attackSlot) _lastAttackSentAt = now; else _lastBetweenRoundSentAt = now;
         _lastCastWasAttackSlot = attackSlot;
         _lastSpellSent = spell;
+        _lastSpellSentAt = now;
         _log?.Info(LogCategory, $"cast spell={spell} target={target ?? "<self>"}");
         CastSent?.Invoke(line);
         return true;
@@ -413,6 +420,25 @@ public sealed class CastCoordinator : IDisposable
         CastFailed?.Invoke(CastFailureReason.NoTargets, "no-targets-in-room", _lastSpellSent);
     }
 
+    // The boss-mark refusal answers an attack as often as a cast, and names no spell.
+    // It is the cast's only when the command echoed ahead of it is our last cast code,
+    // or, with no echo read, when that cast went out a moment ago. Nothing was spent,
+    // so no block is latched.
+    private static readonly TimeSpan BossRefusalWindow = TimeSpan.FromSeconds(3);
+
+    private void OnBossMarkRefused(MatchResult _) => ReportBossRefusal(CastFailureReason.BossMarkRefused);
+
+    private void OnHealingBlocked(MatchResult _) => ReportBossRefusal(CastFailureReason.HealingBlocked);
+
+    private void ReportBossRefusal(CastFailureReason reason)
+    {
+        if (_lastSpellSent is null || AnswersAnotherCommand() is not null) return;
+        if (_router.CommandEchoedBeforeLine is null && _now() - _lastSpellSentAt > BossRefusalWindow) return;
+        _log?.Info(LogCategory, $"cast failed reason={reason} spell={_lastSpellSent} — refused for a boss mark here");
+        CastFailed?.Invoke(reason, reason == CastFailureReason.HealingBlocked ? "healing-blocked-here" : "boss-mark-refused",
+            _lastSpellSent);
+    }
+
     private void BlockAndLog(CastFailureReason reason, string detail)
     {
         _castBlocked = true;
@@ -427,6 +453,8 @@ public sealed class CastCoordinator : IDisposable
         _disposed = true;
         _fizzleSub.Dispose();
         _noManaSub.Dispose();
+        _bossMarkSub.Dispose();
+        _healBlockSub.Dispose();
         _alreadySub.Dispose();
         _interruptSub.Dispose();
         _noTargetsSub.Dispose();

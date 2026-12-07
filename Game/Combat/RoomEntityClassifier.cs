@@ -310,15 +310,7 @@ public sealed class RoomEntityClassifier : IDisposable
         if (body.EndsWith(".", StringComparison.Ordinal))
             body = body[..^1];
 
-        List<RoomEntity> entities = new();
-        foreach (string raw in SplitOccupantList(body))
-        {
-            string cleaned = StripTrailingNoise(raw);
-            if (cleaned.Length == 0) continue;
-            entities.Add(Classify(cleaned, rawFirst));
-        }
-
-        RoomEntitiesObservation obs = new(rawFirst, entities, _now());
+        RoomEntitiesObservation obs = new(rawFirst, ClassifyList(body, rawFirst), _now());
         TakeTextRoster(obs);
     }
 
@@ -336,17 +328,30 @@ public sealed class RoomEntityClassifier : IDisposable
         if (string.IsNullOrWhiteSpace(list)) return;
 
         string rawLine = match.Text;
-        List<RoomEntity> entities = new();
+        RoomEntitiesObservation obs = new(rawLine, ClassifyList(list, rawLine), _now());
+        TakeTextRoster(obs);
+    }
 
+    private List<RoomEntity> ClassifyList(string list, string rawLine)
+    {
+        List<RoomEntity> entities = new();
         foreach (string raw in SplitOccupantList(list))
         {
             string cleaned = StripTrailingNoise(raw);
             if (cleaned.Length == 0) continue;
-            entities.Add(Classify(cleaned, rawLine));
+            RoomEntity e = Classify(cleaned, rawLine);
+            entities.Add(IsPetrified(raw) ? e with { Petrified = true } : e);
         }
+        return entities;
+    }
 
-        RoomEntitiesObservation obs = new(rawLine, entities, _now());
-        TakeTextRoster(obs);
+    // ` (Petrified)` after a name, after any ` (Charmed)`; a wrapped display can split
+    // the word itself across two rows, which the join leaves as `(Petri fied)`.
+    private static bool IsPetrified(string raw)
+    {
+        int paren = raw.IndexOf('(');
+        return paren > 0 && string.Concat(raw[paren..].Where(c => !char.IsWhiteSpace(c)))
+            .Contains("(Petrified)", StringComparison.OrdinalIgnoreCase);
     }
 
     private void TakeTextRoster(RoomEntitiesObservation obs)
@@ -375,7 +380,7 @@ public sealed class RoomEntityClassifier : IDisposable
         foreach (RoomEntity known in roster.Entities)
             if (known.Kind != EntityKind.Unknown
                 && string.Equals(known.RawName, seen.RawName, StringComparison.OrdinalIgnoreCase))
-                return known;
+                return known with { Petrified = seen.Petrified };
         return seen;
     }
 
@@ -660,14 +665,15 @@ public sealed class RoomEntityClassifier : IDisposable
     }
 
     // "Raijin (sneaking)" → "Raijin"; "nasty giant rat." → "nasty giant rat".
-    // Strips a trailing parenthetical AND any non-letter trailing characters.
+    // Strips the trailing parentheticals AND any non-letter trailing characters.
     // Preserves spaces inside the name so multi-word monster names ("giant rat")
     // survive.
     private static string StripTrailingNoise(string raw)
     {
         if (string.IsNullOrEmpty(raw)) return string.Empty;
-        // Cut a trailing parenthetical first.
-        int paren = raw.LastIndexOf('(');
+        // Cut from the first parenthetical: a monster can carry two tags,
+        // `(Charmed) (Petrified)`.
+        int paren = raw.IndexOf('(');
         if (paren > 0) raw = raw[..paren].TrimEnd();
         // Then trim non-letter, non-space tail (period, comma…).
         int cut = raw.Length;

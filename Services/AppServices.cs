@@ -1968,6 +1968,13 @@ public sealed partial class AppServices
     public Game.Combat.MonsterEntranceWatcher MonsterEntrances { get; private set; } = null!;
     // A monster's death read from its own death text, for a kill that paid us nothing.
     public Game.Combat.MonsterDeathLineWatcher MonsterDeathLines { get; private set; } = null!;
+
+    // A realm with personal boss spawns and lootboxes (GAME_MECHANICS "Personal boss
+    // spawns, marks and lootboxes"): the monsters this character is marked for, the
+    // lines a boss kill prints, and the collect of our own lootbox.
+    public Game.Combat.BossMarks BossMarks { get; private set; } = null!;
+    public Game.Combat.BossSpawnWatcher BossSpawn { get; private set; } = null!;
+    public Game.Recovery.LootboxCollector Lootboxes { get; private set; } = null!;
     // Built with the leaderboard store; clears a rerolled character's records.
     public Game.PlayerRerollWatcher PlayerRerolls { get; private set; } = null!;
 
@@ -4932,7 +4939,9 @@ public sealed partial class AppServices
             readParty: () => ReadSection<Models.Profile.PartySettings>(Profile.Current, "Party"),
             isEnabled: () => ReadAutoModeFlag(d => d.AutoHeal),
             log: Log,
-            readDeathFloor: () => PeekActiveRealm()?.Realm.PlayerDiesAtHp ?? -25);
+            // A member's level isn't known here, so on a realm whose death HP goes by
+            // level our own stands in for it.
+            readDeathFloor: DeathFloor);
 
         // Mid-room arrival watcher. Subscribes to the
         // RoomEntryArrival pattern + appends to the classifier so the
@@ -5346,7 +5355,7 @@ public sealed partial class AppServices
             // Per-realm negative-HP death floor: keeps the emergency
             // hangup firing through the bleeding-out window down to the
             // point the character actually dies.
-            readDeathFloor: () => PeekActiveRealm()?.Realm.PlayerDiesAtHp ?? -25,
+            readDeathFloor: DeathFloor,
             log: Log,
             // Emergency hangup drops the carrier on purpose — flag it so the
             // reactive-reconnect path doesn't immediately dial back in.
@@ -8346,6 +8355,7 @@ public sealed partial class AppServices
             using (Performance.Measure("room engine", "auto-get")) AutoGetItems.OnRoomChanged();
             using (Performance.Measure("room engine", "floor check")) FloorCheck.OnRoomChanged();
             using (Performance.Measure("room engine", "ground items")) GroundItems.OnRoomChanged();
+            using (Performance.Measure("room engine", "lootboxes")) Lootboxes.OnRoomChanged();
             using (Performance.Measure("room engine", "cash")) Cash.OnRoomChanged();
             using (Performance.Measure("room engine", "Roomba")) GhSweep.OnRoomChanged(t);
             // Pass-through stash runs here — ahead of LoopRunner's StateChanged
@@ -9107,6 +9117,31 @@ public sealed partial class AppServices
             LairTimers.NoteKill(death.At);
             Combat.RequestRoomRefresh($"'{death.Monster}' died to another");
         };
+
+        BossMarks = new Game.Combat.BossMarks(Profile, name => RoomClassifier.Classify(name).ResolvedName, log: Log);
+        RoomClassifier.TextObserved += obs => BossMarks.NoteRoster(obs.Entities);
+        Combat.SetBossMarkProbe(BossMarks.IsMarked);
+        CombatTracker.SetBossMarkGate(BossMarks.IsMarked);
+        Router.Subscribe(Services.Patterns.KnownPatterns.BossEngageRefused, m =>
+        {
+            if (m.Groups.Count >= 2 && Game.EngineTimeLeft.TryParse(m.Groups[1], out TimeSpan left))
+                BossMarks.Mark(m.Groups[0], left, "the game refused to engage it");
+        });
+        BossSpawn = new Game.Combat.BossSpawnWatcher(Router, Log);
+        BossSpawn.Marked += (monster, left) => BossMarks.Mark(monster, left, "its death marked us");
+        BossSpawn.NaturalKill += (monster, left) =>
+            BossTimers.OnNaturalKill(monster, left, RoomTracker.State.CurrentRoom?.Key);
+        Lootboxes = new Game.Recovery.LootboxCollector(Router, GroundItems,
+            ourName: () => Party.LocalCharacterName is { Length: > 0 } live ? live : Profile.Current?.Name,
+            enabled: () => ReadAutoModeFlag(d => d.AutoGetItems)
+                && ReadSection<Models.Profile.CashSettings>(Profile.Current, "Cash").CollectOwnLootbox,
+            fightGoingOn: () => CombatTracker.HasEngageableHostiles,
+            isPeek: () => RoomTracker.IsPeekSuppressed(),
+            log: Log);
+        Lootboxes.SetAcquisitionGate(Acquisition);
+        Lootboxes.SetWireSender(bytes => _engineWireSend?.Invoke(bytes));
+        BossSpawn.LootboxAppeared += Lootboxes.NoteAppeared;
+        RoomClassifier.EntitiesObserved += _ => Lootboxes.OnRoomObserved();
         ExpResolver = new Game.Map.RouteExpResolver(RoomGraph, Bfs, LairTimers, GameData, Log);
 
         // Loops + lairs are per-game-data-set and share one on-disk tree,
@@ -17131,6 +17166,17 @@ public sealed partial class AppServices
     // ResolveActiveRealm on PeekActiveBbs's shared copy, for the same readers: the
     // PvP checks at each room arrival, the bash rule a route search reads, the
     // death floor and coin name read per line.
+    // The HP at which the character dies on the active realm: its floor, or on an
+    // experimental realm -30 HP and 2 lower per level once the level is known
+    // (RealmProfile.ExperimentDeathHp; GAME_MECHANICS "Death threshold & consequences").
+    public int DeathFloor()
+    {
+        Models.Settings.RealmProfile? realm = PeekActiveRealm()?.Realm;
+        if (realm is null) return -25;
+        if (realm.ExperimentDeathHp && PlayerStats.Level > 0) return Game.Health.DeathFloorTracer.ExperimentFloor(PlayerStats.Level);
+        return realm.PlayerDiesAtHp;
+    }
+
     public (Models.Settings.BbsProfile Bbs, Models.Settings.RealmProfile Realm)? PeekActiveRealm() =>
         RealmPlayedOn(PeekActiveBbs());
 

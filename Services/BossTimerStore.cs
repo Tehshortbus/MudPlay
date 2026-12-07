@@ -176,6 +176,29 @@ public sealed class BossTimerStore
         Changed?.Invoke();
     }
 
+    // `Natural kill! <monster> can respawn in <time>.`, on a realm with personal boss
+    // spawns: the kill restarted the boss's own regen timer and says how long it runs.
+    // The boss of that name whose ground the kill was on takes it (any of that name
+    // with no room known), stamped back so its timer runs out when the line says. The
+    // kill itself, and its loot, were read from the death already.
+    public void OnNaturalKill(string monster, TimeSpan left, RoomKey? here)
+    {
+        List<BossDef> named = _bosses.Current
+            .Where(d => d.RespawnType == BossRespawnType.Timed && NameMatches(d.MatchName, monster)).ToList();
+        BossDef? def = here is { } at ? named.FirstOrDefault(d => OnItsGround(d, at)) : null;
+        def ??= named.Count == 1 ? named[0] : null;
+        if (def is null)
+        {
+            _log?.Debug("Bosses", $"natural kill of '{monster}' names no boss on the list here — no timer");
+            return;
+        }
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset killed = BossCatalog.EffectiveRegenHours(_gameData, def) is { } hours && hours > 0
+            ? now - (TimeSpan.FromHours(hours) - left)
+            : now;
+        MarkKilled(def.Name, killed > now ? now : killed);
+    }
+
     // Clear a boss's timer (manual reset / mistaken start).
     public void Reset(string name)
     {

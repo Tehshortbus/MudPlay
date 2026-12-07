@@ -30,8 +30,8 @@ public static partial class CorpseRecoveryLines
         return true;
     }
 
-    // The text with every corpse password masked, for anything that keeps what was
-    // sent or seen (the sent-command trail, the program log, the chat log, a bug
+    // The text with every corpse password masked, and every lootbox one
+    // (LootboxLines.Redact), for anything that keeps what was sent or seen (the sent-command trail, the program log, the chat log, a bug
     // report). Taken a line at a time, so a `recover corpse <name>` with no password
     // never reaches into the line after it. A line that is the command is masked
     // whole; one that only quotes it (`/raijin @do recover corpse …`, a log line)
@@ -40,6 +40,7 @@ public static partial class CorpseRecoveryLines
     // so prose with "recover" in it keeps its words.
     public static string Redact(string text)
     {
+        text = LootboxLines.Redact(text);
         if (string.IsNullOrEmpty(text) || text.IndexOf("recover", StringComparison.OrdinalIgnoreCase) < 0) return text;
         if (text.IndexOf('\n') < 0) return RedactLine(text);
         string[] lines = text.Split('\n');

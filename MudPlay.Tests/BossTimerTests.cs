@@ -192,6 +192,33 @@ public sealed class BossTimerTests : IDisposable
         return (bosses, timers, cache);
     }
 
+    // `Natural kill! <monster> can respawn in <time>.` says when the boss's own timer
+    // ends: the kill is stamped back so the timer runs out then, not a full regen on.
+    [Fact]
+    public void NaturalKill_StampsTheKillSoTheTimerEndsWhenTheLineSays()
+    {
+        SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
+        SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
+        var (_, timers, _) = NewStores();
+
+        timers.OnNaturalKill("ogre king", TimeSpan.FromHours(5), here: null);
+
+        TimeSpan since = DateTimeOffset.UtcNow - timers.KilledAt("ogre king")!.Value;
+        Assert.InRange(since.TotalHours, 18.9, 19.1);
+    }
+
+    [Fact]
+    public void NaturalKill_OfAMonsterNotOnTheList_StartsNoTimer()
+    {
+        SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
+        SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
+        var (_, timers, _) = NewStores();
+
+        timers.OnNaturalKill("cave troll", TimeSpan.FromHours(5), here: null);
+
+        Assert.Null(timers.KilledAt("ogre king"));
+    }
+
     [Fact]
     public void MarkKilled_StartsActiveTimer_AndPersistsAcrossReload()
     {

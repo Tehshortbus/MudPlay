@@ -381,6 +381,20 @@ public sealed class CombatStateTracker : IDisposable
         _isUserEngagedInstance = isUserEngagedInstance;
     }
 
+    // A monster this character is boss-marked for (BossMarks) is neither a target nor an
+    // attacker: it can't be fought and won't pick this character, so it holds neither
+    // the walker gate nor the rest block. Until set, nothing is marked but what the
+    // room display tags (Petrified).
+    public void SetBossMarkGate(Func<string, bool> isMarked)
+    {
+        ArgumentNullException.ThrowIfNull(isMarked);
+        _isBossMarked = isMarked;
+    }
+
+    private Func<string, bool>? _isBossMarked;
+
+    private bool BossMarked(RoomEntity e) => e.Petrified || _isBossMarked?.Invoke(e.ResolvedName) == true;
+
     // Wire the CombatSettings.MinMonstersInRoom / MaxMonstersInRoom reader so
     // this tracker's gate agrees with CombatManager's own min/max skip
     // (OnEntitiesObserved's "min/max gate skip" branch) on whether a room is
@@ -906,7 +920,7 @@ public sealed class CombatStateTracker : IDisposable
     // reactive InCombat path still fights back if such a mob actually attacks us.
     private bool IsEngageable(RoomEntity e)
     {
-        if (e.MonsterNumber is not int n) return false;
+        if (e.MonsterNumber is not int n || BossMarked(e)) return false;
         // A passive neutral the user hand-engaged fights like a hostile until dead, so it
         // holds the walker gate the same way an enemy does — even before its overlay says
         // so, and regardless of the resolver being wired.
@@ -926,6 +940,7 @@ public sealed class CombatStateTracker : IDisposable
     // then reflects). Backs HasHostileMonster / the rest-block.
     private bool IsAttackingHostile(RoomEntity e)
     {
+        if (BossMarked(e)) return false;
         if (e.MonsterNumber is not int n) return true;   // unknown → assume enemy (fail-safe)
         if (_resolveOverlay is null) return true;
         MonsterOverlay overlay;

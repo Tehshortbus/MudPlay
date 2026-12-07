@@ -184,6 +184,9 @@
                 <CheckBox Content="Look after killing a monster that can drop an item"
                           IsChecked="{Binding LookAfterKillingDropper, Mode=TwoWay}"
                           ToolTip.Tip="A monster's drop lands on the floor with no line of its own. When a monster you're credited with killing has any chance in the game data of dropping an item, send one Enter after the kill so the room is shown again and you (and Auto-get) can see whether it dropped. Several kills in one fight share one Enter, sent once the fight is over. Skipped when the room was shown again anyway, after you've moved on, in the dark or while blind. On by default."/>
+                <CheckBox Content="Collect my own lootbox (Paradigm realms with lootboxes)"
+                          IsChecked="{Binding CollectOwnLootbox, Mode=TwoWay}"
+                          ToolTip.Tip="On a Paradigm realm with lootboxes a boss's drops go into a 'lootbox for &lt;name&gt;' for each player who fought it, not onto the floor. With Auto-get items on, the client sends 'collect lootbox for &lt;your name&gt;' once the room's fight is over and holds the walk until it's done. A box that can't be emptied (too heavy) isn't asked again until you come back to the room. On by default."/>
 
                 <!-- ============ Coin Collection Rules ============ -->
                 <TextBlock Classes="SectionHeader" Text="Coin Collection Rules"/>

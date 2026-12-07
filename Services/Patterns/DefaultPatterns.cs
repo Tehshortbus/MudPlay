@@ -376,6 +376,10 @@ public static class DefaultPatterns
         // The room-wide refusal names no target, so the pattern above never sees it.
         yield return new RegexPattern(KnownPatterns.SpellNoEffectInRoom,
             @"^Your spell has no effect in this room!");
+        yield return new RegexPattern(KnownPatterns.BossEngageRefused,
+            @"^You cannot engage (?:the )?(?<monster>.+?) again so soon! \((?<time>[\dsmhd ]+) remaining\)");
+        yield return new RegexPattern(KnownPatterns.BossHealingBlocked,
+            @"^A dark force prevents your healing magic here!");
         // The three room-facing fumble wordings on record; a confusion source with
         // its own message prints another, which joins this list once it's captured.
         yield return new RegexPattern(KnownPatterns.OtherFumbled,

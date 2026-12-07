@@ -124,4 +124,23 @@ public sealed class CleanupWarningWatcherTests
         Assert.NotNull(w.Latest);
         Assert.Equal(7, w.Latest!.Value.MinutesRemaining);
     }
+
+    // A lockout after too many failed logins closes the connection; a redial inside it
+    // only fails again, so the minutes it gives are kept for the reconnect to wait out.
+    [Theory]
+    [InlineData("Too many failed login attempts from your address. You may try again in 15 minutes.", 15)]
+    [InlineData("That account is temporarily locked due to too many failed login attempts. You may try again in 1 minute.", 1)]
+    public void LoginLockout_KeepsTheMinutes_UntilReset(string line, int minutes)
+    {
+        CleanupWarningWatcher w = new();
+        List<int> heard = new();
+        w.LoginLockedOut += heard.Add;
+
+        w.Append(Ascii(line + "\r\n"));
+
+        Assert.Equal(minutes, w.LoginLockoutMinutes);
+        Assert.Equal(new[] { minutes }, heard);
+        w.Reset();
+        Assert.Null(w.LoginLockoutMinutes);
+    }
 }

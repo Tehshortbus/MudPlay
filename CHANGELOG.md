@@ -1,5 +1,16 @@
 # Version history
 
+## 3.223.0
+
+- Paradigm boss marks: `(Petrified)` monsters and refused attacks are left out of combat
+- Spells and heals on others the game refuses for a boss mark wait until you leave the room
+- Your own lootbox is collected after the fight (Cash + Items setting, on by default)
+- Lootboxes and the Adventurer's Board are never picked up; lootbox passwords are masked
+- A boss's natural-kill line sets its timer to end when the line says
+- Weekly quest hand-ins, rewards and returned quest items keep the inventory right
+- Experimental realm death HP checkbox (BBS settings, Paradigm data): -30, 2 lower per level
+- A login lockout is waited out before redialling
+
 ## 3.222.0
 
 - Auto-run is now Auto-run Solo, with Auto-run Party beside it on quests and daily/weekly tasks
