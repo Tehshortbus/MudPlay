@@ -1376,6 +1376,86 @@ public sealed class RouteChoicePlannerTests
         });
     }
 
+    // Teleport: 1/1 ──E(teleport)── 1/9 (1 hop). Walk: 1/1 ──N── 1/2 ──E(Key: 7)── 1/3
+    // ──E── 1/9, past a door whose key the character lacks and can't pick or bash.
+    private const string TeleportPastKeyDoorJson = """
+        [
+          { "Map Number": 1, "Room Number": 1, "Name": "Start", "CMD": 5,
+            "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+            "N": "1/2", "S": "0", "E": "1/9 (Item: 5)", "W": "0",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 2, "Name": "Before The Door",
+            "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+            "N": "0", "S": "1/1", "E": "1/3 (Key: 7)", "W": "0",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 3, "Name": "Past The Door",
+            "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+            "N": "0", "S": "0", "E": "1/9", "W": "1/2",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" },
+          { "Map Number": 1, "Room Number": 9, "Name": "Vault",
+            "Light": 0, "Shop": 0, "Lair": "", "Delay": 0,
+            "N": "0", "S": "0", "E": "0", "W": "1/3",
+            "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+        ]
+        """;
+
+    // A character without the door's key (the teleport's own item is carried), with
+    // no Picklocks and no Strength to bash with.
+    private static void NoKeyNoPicks(RoomHazardIndex _, MovementFilter filter)
+    {
+        filter.StrengthProvider = () => 0;
+        filter.PicklocksProvider = () => 0;
+        filter.InventoryReadyProbe = () => true;
+        filter.ItemCarriedProbe = item => item != 7;
+    }
+
+    // The only walk with no teleport passes a door the character has to get the key
+    // for, so the walk-vs-teleport fork has no walk to set beside the teleport. The
+    // teleport is still a card, beside the walk up to the door (report
+    // paradigm-20261207-203357: the Black Wasteland vortex was taken unasked).
+    [Fact]
+    public void TeleportPastAKeyDoor_IsACard_BesideTheWalkToTheDoor()
+    {
+        WithGraph(TeleportPastKeyDoorJson, (bfs, graph, filter) =>
+        {
+            RoomKey start = new(1, 1), vault = new(1, 9);
+            Assert.Null(RouteChoicePlanner.EvaluateTeleport(bfs, filter, graph, start, vault));
+
+            RouteChoice? choice = RouteChoicePlanner.EvaluateTeleportPastObstacle(bfs, filter, graph, start, vault);
+
+            Assert.NotNull(choice);
+            Assert.Equal(RouteChoiceKind.Teleport, choice!.Kind);
+            Assert.False(choice.HasFreeRoute);
+            Assert.Equal(new[] { start, vault }, choice.GatedPath);
+            NoTeleportWalk onFoot = choice.NoTeleport!;
+            Assert.Equal(new[] { start, new RoomKey(1, 2) }, onFoot.Path);
+            Assert.Equal(new RoomKey(1, 2), onFoot.Block!.StopRoom);
+            Assert.Equal(Direction.E, onFoot.Block.BlockDir);
+        },
+        itemsJson: """[ { "Number": 7, "Name": "dragon key", "Obtained From": "Monster #5(50%)" } ]""",
+        wireHazards: NoKeyNoPicks,
+        tbInfoJson: TeleportTbInfo);
+    }
+
+    // A teleport-free walk that goes all the way is the walk-vs-teleport fork's card,
+    // and the teleport is no card at all when it is the only way.
+    [Fact]
+    public void WalkWithoutTeleport_GoesAllTheWay_OrNowhere()
+    {
+        WithTeleportGraph(TeleportShortcutJson, (bfs, graph, filter) =>
+        {
+            NoTeleportWalk? onFoot = RouteChoicePlanner.WalkWithoutTeleport(bfs, filter, graph, new RoomKey(1, 1), new RoomKey(1, 9));
+            Assert.Null(onFoot!.Block);
+            Assert.Equal(3, onFoot.StepCount);
+            Assert.Null(RouteChoicePlanner.EvaluateTeleportPastObstacle(bfs, filter, graph, new RoomKey(1, 1), new RoomKey(1, 9)));
+        });
+        WithTeleportGraph(TeleportOnlyJson, (bfs, graph, filter) =>
+        {
+            Assert.Null(RouteChoicePlanner.WalkWithoutTeleport(bfs, filter, graph, new RoomKey(1, 1), new RoomKey(1, 9)));
+            Assert.Null(RouteChoicePlanner.EvaluateTeleportPastObstacle(bfs, filter, graph, new RoomKey(1, 1), new RoomKey(1, 9)));
+        });
+    }
+
     // A teleport no shorter than the walk saves nothing: no card (user, 2026-12-03).
     // Teleport: 1/1 ──N(teleport)── 1/9 (1 hop); walk: 1/1 ──E── 1/9 (1 hop).
     private const string TeleportSavesNothingJson = """

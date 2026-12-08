@@ -589,6 +589,60 @@ public sealed class RouteChoiceDialogViewModelTests
         Assert.Null(vm.SelectedRoute);
     }
 
+    // The only teleport-free walk stops at a key door: the teleport is a card beside
+    // the walk up to the door, which names the door, and Go walks to it (report
+    // paradigm-20261207-203357).
+    [Fact]
+    public void TeleportChoice_WithOnlyAWalkToAnObstacle_OffersTheWalkToIt()
+    {
+        IReadOnlyList<RoomKey> toDoor = new[] { new RoomKey(1, 1), new RoomKey(1, 2) };
+        BlockedRoutePlan block = new(new RoomKey(1, 2), Direction.E, new RoomExit(new RoomKey(1, 3), RoomExitHint.KeyLocked, RawHint: "Key: 7"), toDoor);
+        RouteChoice choice = new(0, 2, System.Array.Empty<RouteRequirement>(), System.Array.Empty<RoomKey>(), GatedLine,
+            RouteChoiceKind.Teleport, "Black Wasteland (3/740)",
+            NoTeleport: new NoTeleportWalk(toDoor, block), NoTeleportBlockedBy: "the locked door east (dragon key)");
+        var vm = new RouteChoiceDialogViewModel(choice, "Hidden Bookroom (3/641)", id => null);
+        RouteChoiceResult? closed = null;
+        vm.CloseRequested += r => closed = r;
+
+        Assert.False(vm.ShowFreeCard);
+        Assert.Equal("Teleport — 2 steps", vm.GatedSummary);
+        Assert.True(vm.ShowNoTeleportCard);
+        Assert.Equal("Walk to the obstacle and stop — 1 step, no teleport", vm.NoTeleportSummary);
+        Assert.Contains("the locked door east (dragon key)", vm.NoTeleportDetail);
+
+        vm.SelectNoTeleportCommand.Execute(null);
+        Assert.True(vm.IsNoTeleportSelected);
+        vm.GoCommand.Execute(null);
+        Assert.Equal(RouteChoiceResult.WalkNoTeleport, closed);
+    }
+
+    // Beside a token whose overland walk teleports, the walk that takes none is a card,
+    // and the overland card says which teleport it takes (report paradigm-20261207-174025).
+    [Fact]
+    public void TokenChoice_WithAWalkThatTakesNoTeleport_OffersIt()
+    {
+        IReadOnlyList<RoomKey> onFoot = new[] { new RoomKey(1, 1), new RoomKey(1, 5), new RoomKey(1, 6), new RoomKey(1, 9) };
+        RouteChoice choice = new(FreeStepCount: 2, GatedStepCount: 1, System.Array.Empty<RouteRequirement>(), FreeLine, GatedLine,
+            RouteChoiceKind.Token, "Silvermere (1/1813)", TokenPlace: "Silvermere", TokenLanding: new RoomKey(1, 1813),
+            NoTeleport: new NoTeleportWalk(onFoot, Block: null));
+        var vm = new RouteChoiceDialogViewModel(choice, "Temple Chapel (1/525)", id => null,
+            teleportsOn: r => r == RouteChoiceResult.Free ? "the teleport to Black Wasteland (3/776)" : null);
+
+        Assert.Equal("Walk it — 2 steps, no token — takes the teleport to Black Wasteland (3/776)", vm.FreeSummary);
+        Assert.True(vm.ShowNoTeleportCard);
+        Assert.Equal("Walk it — 3 steps, no teleport", vm.NoTeleportSummary);
+    }
+
+    [Fact]
+    public void TeleportChoice_WithoutAWalkThatTakesNoTeleport_HasNoSuchCard()
+    {
+        var vm = new RouteChoiceDialogViewModel(TeleportChoice(), "Silver River (12/34)", id => null);
+
+        Assert.False(vm.ShowNoTeleportCard);
+        vm.SelectNoTeleportCommand.Execute(null);
+        Assert.Null(vm.SelectedRoute);
+    }
+
     // ----- Avoid-override fork: the card names the rooms ------------------
 
     // Report paradigm-20261007-215302: the card said "3 rooms you marked Avoid" and

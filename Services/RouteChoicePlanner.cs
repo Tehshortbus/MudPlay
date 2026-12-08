@@ -187,7 +187,12 @@ public sealed record RouteChoice(
     // A sys goto shortcut that beats the fork's default route, as a card of its own
     // beside the fork's cards (RouteChoicePrompt.WithSysGotoCard). Every other card
     // is walked as shown, with no shortcut added; this one's pick takes the jump.
-    SysGotoRouteCard? SysGoto = null)
+    SysGotoRouteCard? SysGoto = null,
+    // On a Token or Teleport choice whose other routes all teleport: the walk that
+    // takes none, as a card of its own, whole or up to the obstacle it stops at.
+    // NoTeleportBlockedBy names that obstacle for the card, filled in by the caller.
+    NoTeleportWalk? NoTeleport = null,
+    string? NoTeleportBlockedBy = null)
 {
     // No gate-free alternative — every path to the destination crosses a hazard,
     // so the direct route is the ONLY way there (empty FreePath is the sentinel).
@@ -537,6 +542,36 @@ public static class RouteChoicePlanner
             RouteChoiceKind.Teleport,
             landing,
             TeleportFareCopper: RouteFareCopper(graph, source, tele));
+    }
+
+    // The shortest route teleports and every walk that takes no teleport crosses
+    // something the character has to get first, so EvaluateTeleport has no walk to
+    // set beside it: the teleport route, with the walk up to that obstacle as the
+    // card beside it (WalkWithoutTeleport). Null when the route takes no teleport, a
+    // teleport-free walk goes all the way, or none gets anywhere.
+    public static RouteChoice? EvaluateTeleportPastObstacle(
+        BfsMapper bfs,
+        MovementFilter filter,
+        RoomGraphManager graph,
+        RoomKey source,
+        RoomKey destination,
+        Func<IReadOnlyList<Direction>?>? baseRoute = null)
+    {
+        ArgumentNullException.ThrowIfNull(bfs);
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(graph);
+        IReadOnlyList<Direction>? tele = baseRoute is { } bp ? bp() : bfs.FindPath(source, destination, filter);
+        if (tele is not { Count: > 0 } || FirstTeleportLanding(graph, source, tele) is not { } landing) return null;
+        if (WalkWithoutTeleport(bfs, filter, graph, source, destination) is not { Block: not null } onFoot) return null;
+        return new RouteChoice(
+            0, tele.Count,
+            Array.Empty<RouteRequirement>(),
+            Array.Empty<RoomKey>(),
+            BuildKeyPath(graph, source, tele),
+            RouteChoiceKind.Teleport,
+            landing,
+            TeleportFareCopper: RouteFareCopper(graph, source, tele),
+            NoTeleport: onFoot);
     }
 
     // Compares the shortest route (by hops — the walker's default plan, which crosses
@@ -902,6 +937,40 @@ public static class RouteChoicePlanner
         return names.Count > show ? $"{listed} and {names.Count - show} more" : listed;
     }
 
+    // The walk with no teleport on it, for a card beside a route that teleports (the
+    // token's overland walk, a plain walk through a teleport): the whole way, or, when
+    // every such walk crosses something the character has to get first (a key door, an
+    // item gate), the walk up to the first such obstacle, where the player takes over
+    // (user, 2026-12-07: a teleport into the Black Wasteland was taken because the only
+    // walk passed the dragon-key door). Null when there is no teleport-free way at all,
+    // or the obstacle is on the doorstep.
+    public static NoTeleportWalk? WalkWithoutTeleport(
+        BfsMapper bfs, MovementFilter filter, RoomGraphManager graph, RoomKey source, RoomKey destination)
+    {
+        ArgumentNullException.ThrowIfNull(bfs);
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(graph);
+        if (bfs.FindPath(source, destination, filter, refuseTeleports: true) is { Count: > 0 } walk)
+            return new NoTeleportWalk(BuildKeyPath(graph, source, walk), Block: null);
+
+        IReadOnlyList<Direction>? past;
+        using (filter.SuspendAcquirableGates())
+            past = bfs.FindPath(source, destination, filter, refuseTeleports: true);
+        if (past is not { Count: > 0 }) return null;
+
+        RoomKey cur = source;
+        List<RoomKey> reached = [source];
+        foreach (Direction dir in past)
+        {
+            if (graph.GetRoom(cur) is not { } room || !room.Exits.TryGetValue(dir, out RoomExit exit)) return null;
+            if (filter.IsExitBlocked(in exit) || filter.IsExitRefused(cur, in exit))
+                return cur.Equals(source) ? null : new NoTeleportWalk(reached, new BlockedRoutePlan(cur, dir, exit, reached));
+            cur = exit.Target;
+            reached.Add(cur);
+        }
+        return null;
+    }
+
     // When every route to the destination is blocked — no gate-free route, and
     // even suspending the acquirable gates (item/ticket/key/hazard) doesn't open
     // one — but the destination is physically reachable if the block weren't there,
@@ -1002,7 +1071,7 @@ public static class RouteChoicePlanner
     // The first teleport hop's landing-room label ("Silver River (12/34)"), or
     // null when the route takes no teleport. Names both item / CMD-cast teleport
     // exits and gateway portals — either can shortcut a walk.
-    private static string? FirstTeleportLanding(
+    public static string? FirstTeleportLanding(
         RoomGraphManager graph, RoomKey source, IReadOnlyList<Direction> path)
     {
         RoomKey cur = source;

@@ -1,5 +1,12 @@
 # Version history
 
+## 3.223.6
+
+- Route cards offer a walk with no teleport beside a token whose overland walk teleports
+- A walk whose only way on foot stops at an obstacle (a key door) is a card beside the teleport, not taken unasked
+- GAME_MECHANICS: the dragon key's five fangs, in order, at the Unholy Temple door
+- bug reports addressed: paradigm-20261207-174025, paradigm-20261207-203357, paradigm-20261207-212232
+
 ## 3.223.3
 
 - Monsters named with a comma (Anomaly bosses like Hraldir, the First Stormking) are recognised and attacked

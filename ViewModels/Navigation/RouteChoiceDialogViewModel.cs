@@ -31,6 +31,9 @@ public enum RouteChoiceResult
                       // trap-avoid fork would have offered over the teleport route.
     SysGoto,          // on any fork: jump with a Sys Goto row, then walk on from its
                       // landing (RouteChoice.SysGoto).
+    WalkNoTeleport,   // on a token or teleport fork whose routes all teleport: walk with
+                      // no teleport, all the way or up to the obstacle that stops every
+                      // such walk (RouteChoice.NoTeleport).
 }
 
 // Route picker, shown when RouteChoicePlanner found a fork worth a user decision.
@@ -260,6 +263,14 @@ public sealed partial class RouteChoiceDialogViewModel
     public string SysGotoDetail { get; private set; } = "";
     public bool IsSysGotoSelected => SelectedRoute == RouteChoiceResult.SysGoto;
 
+    // The walk with no teleport, beside a token or teleport fork whose routes all
+    // teleport (RouteChoice.NoTeleport): the whole way, or up to its obstacle.
+    private NoTeleportWalk? _noTeleport;
+    public bool ShowNoTeleportCard => _noTeleport is not null;
+    public string NoTeleportSummary { get; private set; } = "";
+    public string NoTeleportDetail { get; private set; } = "";
+    public bool IsNoTeleportSelected => SelectedRoute == RouteChoiceResult.WalkNoTeleport;
+
     // The Free card is a real, selectable route only when a gate-free route exists.
     // On a sole route it used to render as a disabled "why you can't walk it" note;
     // that's now dropped (the heading + option cards carry it), so hide it entirely
@@ -298,6 +309,7 @@ public sealed partial class RouteChoiceDialogViewModel
     [NotifyPropertyChangedFor(nameof(IsTokenSelected))]
     [NotifyPropertyChangedFor(nameof(IsTrapAvoidSelected))]
     [NotifyPropertyChangedFor(nameof(IsSysGotoSelected))]
+    [NotifyPropertyChangedFor(nameof(IsNoTeleportSelected))]
     [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     [NotifyCanExecuteChangedFor(nameof(GoCombatOffCommand))]
     [NotifyCanExecuteChangedFor(nameof(GoSprintCommand))]
@@ -332,13 +344,14 @@ public sealed partial class RouteChoiceDialogViewModel
         // empty → a plain "Route to Y").
         string sourceLabel = "",
         Func<RouteChoiceResult, string?>? teleportsOn = null,
-        TimeSpan trapAvoidEta = default)
+        TimeSpan trapAvoidEta = default,
+        TimeSpan noTeleportEta = default)
     {
         Heading = ComposeHeading(destinationLabel, sourceLabel);
         Populate(
             choice, itemName, giveNameForItem, shopBuyPhraseForItem,
             dropNameForItem, freeEta, gatedEta, hazardCounterSource, hazardSurvivable,
-            resolvedHazardCounter, economyNote, teleportsOn, trapAvoidEta);
+            resolvedHazardCounter, economyNote, teleportsOn, trapAvoidEta, noTeleportEta);
     }
 
     // "Calculating…" construction: the idle (off-thread) path opens the picker with
@@ -380,7 +393,8 @@ public sealed partial class RouteChoiceDialogViewModel
         // prompt answers.
         Func<RouteChoiceResult, string?>? teleportsOn = null,
         // The fewest-traps card's arrival estimate, when the choice carries one.
-        TimeSpan trapAvoidEta = default)
+        TimeSpan trapAvoidEta = default,
+        TimeSpan noTeleportEta = default)
     {
         ArgumentNullException.ThrowIfNull(choice);
         ArgumentNullException.ThrowIfNull(itemName);
@@ -405,6 +419,22 @@ public sealed partial class RouteChoiceDialogViewModel
             SysGotoDetail = $"Jumps to {landing} with your Sys Goto table, then walks the rest "
                 + $"({(jump.Path.Count - 1 == 1 ? "1 step" : $"{jump.Path.Count - 1} steps")}). "
                 + "The other routes here are walked as shown, with no jump.";
+        }
+
+        _noTeleport = choice.NoTeleport;
+        NoTeleportSummary = string.Empty;
+        NoTeleportDetail = string.Empty;
+        if (_noTeleport is { Block: null } wholeWay)
+        {
+            NoTeleportSummary = $"Walk it — {StepsEta(wholeWay.StepCount, noTeleportEta)}, no teleport";
+            NoTeleportDetail = "Walks the whole way on foot, taking none of the teleports the other routes use.";
+        }
+        else if (_noTeleport is { } toObstacle)
+        {
+            string obstacle = choice.NoTeleportBlockedBy ?? "an obstacle";
+            NoTeleportSummary = $"Walk to the obstacle and stop — {StepsEta(toObstacle.StepCount, noTeleportEta)}, no teleport";
+            NoTeleportDetail = $"Every way there without a teleport is blocked by {obstacle}. "
+                + "The walk stops in front of it: get past it yourself, then walk on.";
         }
 
         // The extra avoid-crossing card (offered beside a hazard/gate route that
@@ -493,7 +523,9 @@ public sealed partial class RouteChoiceDialogViewModel
                         : string.Empty);
             }
             FreeSummary = $"Walk it — {StepsEta(choice.FreeStepCount, freeEta)}, no teleport";
-            GatedSummary = $"Teleport — {StepsEta(choice.GatedStepCount, gatedEta)} — much shorter";
+            GatedSummary = HasFreeRoute
+                ? $"Teleport — {StepsEta(choice.GatedStepCount, gatedEta)} — much shorter"
+                : $"Teleport — {StepsEta(choice.GatedStepCount, gatedEta)}";
             // A paid NPC transport charges every person who asks it; the planner only
             // offers the route when the poorest member can pay, so state the cost.
             string fare = choice.TeleportFareCopper > 0
@@ -888,6 +920,14 @@ public sealed partial class RouteChoiceDialogViewModel
         if (!ShowTrapAvoidCard) return;
         SelectedRoute = RouteChoiceResult.TrapAvoid;
         PreviewRequested?.Invoke(RouteChoiceResult.TrapAvoid);
+    }
+
+    [RelayCommand]
+    private void SelectNoTeleport()
+    {
+        if (!ShowNoTeleportCard) return;
+        SelectedRoute = RouteChoiceResult.WalkNoTeleport;
+        PreviewRequested?.Invoke(RouteChoiceResult.WalkNoTeleport);
     }
 
     [RelayCommand]
