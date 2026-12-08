@@ -7060,6 +7060,20 @@ Among protectable hazards, a further split governs whether the navigator may off
     `GreetTXT` are considered.
   - A hidden exit that nothing else reveals is promoted the same way when a greet keyword of the room's monster opens it and it leads out of the Great Pyramid's floors: that is the ramp from `12/2085` up to the tomb, which the walker crosses with `ask stone sphinx e`, then `u`. The three sphinxes between the pyramid's floors are left unpromoted, so a plain walk never takes the timed first floor or the trapped second: that climb is the pyramid solver's (*Great Pyramid puzzle climb*).
 
+### The dragon key — five fangs in order at the Unholy Temple door
+*Status: CONFIRMED 2026-12-07 (user: "to make a dragon key, we need 5 colored fangs, not just one and they have to be put in the statue in order"); the order and steps [OBSERVED] from TBInfo 475 (Paradigm 1.9.1) · Realm: Paradigm (Stock not recorded)*
+
+- **The door `3/606` W → `3/607` (Unholy Temple) is `Key: 757 [or 81 picklocks]`; the dragon key (#757) is made in that room**, not dropped. The item's `Obtained From` names only `Room(put red fang in slot|insert red fang) 3/606`, the last step.
+- **Five fangs go into the slot in order:** `white fang` (#736), `black fang` (#737), `green fang` (#738), `blue fang` (#739), `red fang` (#740), each with `put <colour> fang in slot` or `insert <colour> fang` (TB 475, called from Room `3/606`). The room's hidden marker items `758`–`762` hold how far the sequence has got.
+  - **The room must be clear of monsters** (`nomonsters 1093` on every line).
+  - **Every fang put in is used up.** A fang out of order resets the sequence to its start.
+  - **The red fang, last, gives the dragon key** (`giveitem 757`, messages 1101 and 1096).
+- **Where the fangs drop** (Items `Obtained From`): white #298 (50%) or #315 (20%); black #299 (50%) or #315 (20%); green #300 (50%) or #315 (20%); blue #301 (50%) only; red #302 (50%) or #315 (20%).
+- **The way to the Hidden Bookroom (`3/641`, the beholder) on foot passes this door** *([OBSERVED] 2026-12-07, the Paradigm 1.9.1 room graph)*. Without the key or 81 picklocks the only other way is through the Black Wasteland: the Darkwood vortex (`3/784` `go vortex` → `3/740`) or the Abandoned House teleport (`3/785` → `3/776`).
+
+**Client use:**
+- `RouteChoicePlanner.WalkWithoutTeleport` / `EvaluateTeleportPastObstacle`: a walk whose only teleport-free way stops at this door offers "Walk to the obstacle and stop" beside the teleport (reports `paradigm-20261207-174025`, `paradigm-20261207-203357`, `paradigm-20261207-212232`). The client doesn't make the key itself.
+
 ### Keyword command forms (`ask <noun> <keyword>` vs verbatim room CMD)
 *Status: `ask` noun rule — as for guardian doors; command-form split CONFIRMED 2026-07-23 (user); keyword model CONFIRMED 2026-09-26 (user)*
 

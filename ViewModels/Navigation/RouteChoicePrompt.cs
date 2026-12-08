@@ -428,9 +428,20 @@ public static class RouteChoicePrompt
         // Paradigm / when disabled, so this costs nothing on other realms.
         RouteChoice? token = services.TryPlanTokenRoute(src, destination);
         if (token is not null)
+        {
+            // The overland card is the plain walk, which takes any teleport on the way:
+            // the walk that takes none goes beside it (report paradigm-20261207-174025).
+            if (BaseRoute() is { } overland
+                && RouteChoicePlanner.FirstTeleportLanding(services.RoomGraph, src, overland) is not null
+                && RouteChoicePlanner.WalkWithoutTeleport(services.Bfs, services.Movement, services.RoomGraph, src, destination)
+                    is { } onFoot
+                && (onFoot.Block is not null || onFoot.StepCount > overland.Count))
+                token = WithNoTeleportCard(services, token, onFoot);
             return new(RoutePlanKind.Token, token,
                 $"route pick {src} -> {destination}: token fork — token to {token.TokenPlace} lands {token.TokenLanding}, "
-                + $"saves {token.FreeStepCount - token.GatedStepCount} room(s) vs overland {token.FreeStepCount}; showing picker");
+                + $"saves {token.FreeStepCount - token.GatedStepCount} room(s) vs overland {token.FreeStepCount}"
+                + NoTeleportNote(token) + "; showing picker");
+        }
 
         // Walk-vs-teleport fork takes precedence over the item-gate fork: if the
         // shortest route teleports and a pure-walking route also exists, let the user
@@ -504,6 +515,17 @@ public static class RouteChoicePrompt
                 return new(RoutePlanKind.BossRoom, boss,
                     $"route pick {src} -> {destination}: boss-room fork — the route passes through stop-before boss room "
                     + $"{boss.BossRoom} ({boss.GatedStepCount} step(s)); a way around is {boss.FreeStepCount}; showing picker");
+            // The walk takes a teleport, and every walk that takes none crosses something
+            // to get first: the teleport isn't taken unasked (report paradigm-20261207-203357).
+            if (RouteChoicePlanner.EvaluateTeleportPastObstacle(
+                    services.Bfs, services.Movement, services.RoomGraph, src, destination, BaseRoute)
+                is { NoTeleport: { } onFoot } pastObstacle)
+            {
+                RouteChoice teleportOnly = WithNoTeleportCard(services, pastObstacle, onFoot);
+                return new(RoutePlanKind.Teleport, teleportOnly,
+                    $"route pick {src} -> {destination}: teleport fork — teleport {teleportOnly.GatedStepCount} hop(s) "
+                    + $"via {teleportOnly.TeleportLanding}" + NoTeleportNote(teleportOnly) + "; showing picker");
+            }
             return new(RoutePlanKind.PlainWalk, null,
                 $"route pick {src} -> {destination}: no fork (free route needs nothing acquirable); plain walk");
         }
@@ -629,6 +651,12 @@ public static class RouteChoicePrompt
         TimeSpan trapAvoidEta = choice.TrapAvoidPath is { } trapAvoidRoute
             ? RouteEtaEstimator.Estimate(
                 trapAvoidRoute, services.AutoLair.TravelCostModel,
+                services.RoomGraph.GetRoom, includeLairDwell: services.IsAutoCombatEnabled,
+                lairWillBeFought: services.LairWillBeFought)
+            : default;
+        TimeSpan noTeleportEta = choice.NoTeleport is { } noTeleportWalk
+            ? RouteEtaEstimator.Estimate(
+                noTeleportWalk.Path, services.AutoLair.TravelCostModel,
                 services.RoomGraph.GetRoom, includeLairDwell: services.IsAutoCombatEnabled,
                 lairWillBeFought: services.LairWillBeFought)
             : default;
@@ -830,7 +858,7 @@ public static class RouteChoicePrompt
             vm.Populate(
                 choice, services.RouteItemLabel, giveName, shopName, dropName,
                 freeEta, gatedEta, hazardCounterSource, crossesSurvivableHazard, resolvedCounter, economyNote,
-                teleportsOn, trapAvoidEta);
+                teleportsOn, trapAvoidEta, noTeleportEta);
         }
         else
         {
@@ -840,7 +868,7 @@ public static class RouteChoicePrompt
                 choice, destLabel, services.RouteItemLabel, giveName, shopName, dropName,
                 freeEta, gatedEta, hazardCounterSource, crossesSurvivableHazard, resolvedCounter,
                 economyNote, sourceLabel: DestinationLabel(services, source),
-                teleportsOn: teleportsOn, trapAvoidEta: trapAvoidEta);
+                teleportsOn: teleportsOn, trapAvoidEta: trapAvoidEta, noTeleportEta: noTeleportEta);
             dialogTask = OpenCard(services, vm);
         }
 
@@ -865,6 +893,7 @@ public static class RouteChoicePrompt
                 RouteChoiceResult.TrapAvoid => choice.TrapAvoidPath,
                 // The jump isn't a graph edge: the walk on from its landing is drawn.
                 RouteChoiceResult.SysGoto => choice.SysGoto?.Path,
+                RouteChoiceResult.WalkNoTeleport => choice.NoTeleport?.Path,
                 _ => null,
             });
             // A pre-selected route (trap-avoid defaults to the trap-free line) draws
@@ -886,10 +915,11 @@ public static class RouteChoicePrompt
                 RouteChoiceResult.Shortcut when choice.ShortcutPath is { } sp => sp,
                 RouteChoiceResult.TrapAvoid when choice.TrapAvoidPath is { } tp => tp,
                 RouteChoiceResult.SysGoto when choice.SysGoto is { } sg => sg.Path,
+                RouteChoiceResult.WalkNoTeleport when choice.NoTeleport is { } nt => nt.Path,
                 _ => choice.GatedPath,
             },
             r is RouteChoiceResult.Free or RouteChoiceResult.AvoidOverrideAlt or RouteChoiceResult.Shortcut
-                or RouteChoiceResult.TrapAvoid or RouteChoiceResult.SysGoto
+                or RouteChoiceResult.TrapAvoid or RouteChoiceResult.SysGoto or RouteChoiceResult.WalkNoTeleport
                 ? null
                 : choice.GatedWalk);
 
@@ -917,6 +947,17 @@ public static class RouteChoicePrompt
             services.Log.Info(LogCat,
                 $"route pick -> {destination}: sys goto '{picked.Location.Name}' to {picked.Landing}, then {picked.Path.Count - 1} step(s)");
             CommitWalk(services, destination, gated: false, sysGotoVia: picked.Location);
+            return true;
+        }
+
+        if (result == RouteChoiceResult.WalkNoTeleport && choice.NoTeleport is { } onFoot)
+        {
+            // On foot all the way, or up to the obstacle every such walk crosses, which
+            // the player gets past themselves.
+            services.Log.Info(LogCat, onFoot.Block is { } stop
+                ? $"route pick -> {destination}: walk with no teleport to {stop.StopRoom}, stopping at {choice.NoTeleportBlockedBy}"
+                : $"route pick -> {destination}: walk with no teleport, {onFoot.StepCount} step(s)");
+            CommitWalk(services, onFoot.Block?.StopRoom ?? destination, gated: false, avoidTeleports: true);
             return true;
         }
 
@@ -1318,6 +1359,7 @@ public static class RouteChoicePrompt
         RouteChoice choice, RouteChoiceResult card, bool gatedStopsShort)
     {
         if (card == RouteChoiceResult.SysGoto) return choice.SysGoto?.Path;
+        if (card == RouteChoiceResult.WalkNoTeleport) return choice.NoTeleport?.Path;
         if (choice.Kind == RouteChoiceKind.Blocked) return null;
         return card switch
         {
@@ -1367,8 +1409,21 @@ public static class RouteChoicePrompt
     // reachable prefix as the previewed path, and the obstacle named via the shared
     // describer (which room, which way, the key / picklocks-strength it needs) so
     // the picker states exactly what's in the way.
-    private static RouteChoice BuildBlockedChoice(
-        AppServices services, RoomKey source, RoomKey destination, BlockedRoutePlan plan)
+    private static RouteChoice WithNoTeleportCard(AppServices services, RouteChoice choice, NoTeleportWalk onFoot) =>
+        choice with
+        {
+            NoTeleport = onFoot,
+            NoTeleportBlockedBy = onFoot.Block is { } block ? DescribeBlock(services, block) : null,
+        };
+
+    private static string NoTeleportNote(RouteChoice choice) => choice.NoTeleport switch
+    {
+        null => string.Empty,
+        { Block: { } block } onFoot => $"; no-teleport card: {onFoot.StepCount} step(s) to {block.StopRoom}, blocked by {choice.NoTeleportBlockedBy}",
+        { } onFoot => $"; no-teleport card: walk {onFoot.StepCount}",
+    };
+
+    private static string DescribeBlock(AppServices services, BlockedRoutePlan plan)
     {
         string reason = BlockedExitDescriber.Describe(
             plan.StopRoom, plan.BlockDir, plan.BlockExit,
@@ -1380,6 +1435,13 @@ public static class RouteChoicePrompt
         if ((services.Movement.DescribeExitBlock(in blockExit) & (ExitBlockReason.Toll | ExitBlockReason.Fare)) != 0
             && services.Movement.DescribePurseFor(in blockExit) is { } purse)
             reason += $": {purse}";
+        return reason;
+    }
+
+    private static RouteChoice BuildBlockedChoice(
+        AppServices services, RoomKey source, RoomKey destination, BlockedRoutePlan plan)
+    {
+        string reason = DescribeBlock(services, plan);
         return new RouteChoice(
             FreeStepCount: 0,
             GatedStepCount: plan.Preview.Count > 0 ? plan.Preview.Count - 1 : 0,
