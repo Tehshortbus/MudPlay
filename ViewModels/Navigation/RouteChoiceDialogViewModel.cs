@@ -34,6 +34,10 @@ public enum RouteChoiceResult
     WalkNoTeleport,   // on a token or teleport fork whose routes all teleport: walk with
                       // no teleport, all the way or up to the obstacle that stops every
                       // such walk (RouteChoice.NoTeleport).
+    MakeKey,          // beside a walk that stops at a key door, or a route through one,
+                      // whose key drops from monsters or is made from what they drop: walk
+                      // there, farm what the pack is short of, make the key if it is made,
+                      // and walk on (RouteChoice.KeyCraft).
 }
 
 // Route picker, shown when RouteChoicePlanner found a fork worth a user decision.
@@ -271,6 +275,13 @@ public sealed partial class RouteChoiceDialogViewModel
     public string NoTeleportDetail { get; private set; } = "";
     public bool IsNoTeleportSelected => SelectedRoute == RouteChoiceResult.WalkNoTeleport;
 
+    // The run that gets the key the walk stops for (RouteChoice.KeyCraft).
+    private KeyCraftCard? _keyCraft;
+    public bool ShowKeyCraftCard => _keyCraft is not null;
+    public string KeyCraftSummary { get; private set; } = "";
+    public string KeyCraftDetail { get; private set; } = "";
+    public bool IsKeyCraftSelected => SelectedRoute == RouteChoiceResult.MakeKey;
+
     // The Free card is a real, selectable route only when a gate-free route exists.
     // On a sole route it used to render as a disabled "why you can't walk it" note;
     // that's now dropped (the heading + option cards carry it), so hide it entirely
@@ -310,6 +321,7 @@ public sealed partial class RouteChoiceDialogViewModel
     [NotifyPropertyChangedFor(nameof(IsTrapAvoidSelected))]
     [NotifyPropertyChangedFor(nameof(IsSysGotoSelected))]
     [NotifyPropertyChangedFor(nameof(IsNoTeleportSelected))]
+    [NotifyPropertyChangedFor(nameof(IsKeyCraftSelected))]
     [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     [NotifyCanExecuteChangedFor(nameof(GoCombatOffCommand))]
     [NotifyCanExecuteChangedFor(nameof(GoSprintCommand))]
@@ -435,6 +447,38 @@ public sealed partial class RouteChoiceDialogViewModel
             NoTeleportSummary = $"Walk to the obstacle and stop — {StepsEta(toObstacle.StepCount, noTeleportEta)}, no teleport";
             NoTeleportDetail = $"Every way there without a teleport is blocked by {obstacle}. "
                 + "The walk stops in front of it: get past it yourself, then walk on.";
+        }
+
+        // Before the blocked early return: a blocked walk can bring it too.
+        _keyCraft = choice.KeyCraft;
+        KeyCraftSummary = string.Empty;
+        KeyCraftDetail = string.Empty;
+        if (_keyCraft is { } craft)
+        {
+            string Named(int item) => itemName(item) ?? $"item #{item}";
+            string key = Named(craft.Recipe.Key);
+            string shortOf = string.Join(", ", craft.Short.Select(kv => kv.Value > 1 ? $"{kv.Value} {Named(kv.Key)}" : Named(kv.Key)));
+            string walk = $"{StepsEta(craft.StepCount, default)} to {craft.RoomLabel}{(craft.OnFoot ? ", no teleport" : string.Empty)}";
+            if (craft.Recipe.IsDropped)
+            {
+                string droppers = string.Join(", ", craft.Droppers.Select(d => $"{d.Name} ({d.Percent}%)"));
+                KeyCraftSummary = $"Farm the {key} and go through — {walk}, then farm it";
+                KeyCraftDetail = $"The {key} only drops, from {droppers}. Walks to the door, farms it on a loop through "
+                    + "the nearest lairs of those monsters, picking it up when it drops; Auto-combat has to be on. "
+                    + "Then walks on through the door with it. Stop ends it.";
+            }
+            else
+            {
+                string order = string.Join(", ", craft.Recipe.Steps.Select(st => Named(st.Item)));
+                KeyCraftSummary = $"Make the {key} and go through — {walk}"
+                    + (craft.Short.Count == 0 ? string.Empty : $", then farm {shortOf}");
+                KeyCraftDetail = (craft.Short.Count == 0
+                        ? $"Everything the {key} takes is in your pack. "
+                        : $"Farms {shortOf} on a loop through the nearest lairs of the monsters that drop them, picking up each drop; Auto-combat has to be on. ")
+                    + $"Then puts them in at {craft.RoomLabel} in order ({order})"
+                    + (craft.Recipe.RoomMustBeClear ? ", with the room clear of monsters" : string.Empty)
+                    + $", and walks on with the {key}. Each one put in is used up. Stop ends it.";
+            }
         }
 
         // The extra avoid-crossing card (offered beside a hazard/gate route that
@@ -920,6 +964,14 @@ public sealed partial class RouteChoiceDialogViewModel
         if (!ShowTrapAvoidCard) return;
         SelectedRoute = RouteChoiceResult.TrapAvoid;
         PreviewRequested?.Invoke(RouteChoiceResult.TrapAvoid);
+    }
+
+    [RelayCommand]
+    private void SelectKeyCraft()
+    {
+        if (!ShowKeyCraftCard) return;
+        SelectedRoute = RouteChoiceResult.MakeKey;
+        PreviewRequested?.Invoke(RouteChoiceResult.MakeKey);
     }
 
     [RelayCommand]

@@ -17,7 +17,9 @@ public sealed partial class AppServices
     private QuestRunner BuildQuestRunner()
     {
         QuestRunner run = new(QuestRunPortsBound(() =>
-            QuestTaskRun is { Running: true } ? "the daily or weekly task run" : QuestRunMovementBusy()));
+            QuestTaskRun is { Running: true } ? "the daily or weekly task run"
+            : KeyCraft is { Running: true } ? KeyCraftRun
+            : QuestRunMovementBusy()));
         Inventory.FullInventoryParsed += run.OnFullInventoryParsed;
         // The game's refusal of an attack the run asked for: evil warnings on, or a
         // reason no setting changes.
@@ -50,7 +52,9 @@ public sealed partial class AppServices
     {
         Game.Quests.Tasks.QuestTaskRunner run = new(QuestRunPortsBound(QuestRunMovementBusy), QuestTasks,
             () => PlayerStats.Level,
-            () => QuestRun.Status.State is QuestRunState.Starting or QuestRunState.Running ? "a quest run" : null);
+            () => QuestRun.Status.State is QuestRunState.Starting or QuestRunState.Running ? "a quest run"
+                : KeyCraft is { Running: true } ? KeyCraftRun
+                : null);
         LoopRunner.Event += e =>
         {
             if (e.Kind is LoopEventKind.Stopped or LoopEventKind.Failed && !e.WillResume && !_questFarmStarting)
@@ -61,6 +65,81 @@ public sealed partial class AppServices
         GameData.ActiveSetChanged += _ => run.OnIdentityChanged();
         return run;
     }
+
+    private const string KeyCraftRun = "the key run";
+
+    // The key run farms, walks and fights through the quest run's ports too, and holds
+    // the character as they do: none of the three starts while another is under way.
+    // The toolbar's Stop ends it with the walk or loop it has going.
+    private Game.Quests.Crafts.KeyCraftRunner BuildKeyCraftRunner()
+    {
+        Game.Quests.Crafts.KeyCraftRunner run = new(QuestRunPortsBound(QuestRunMovementBusy),
+            roomClear: () => RoomClassifier.Current?.Entities.Any(e => e.Kind == Game.Combat.EntityKind.Monster) != true,
+            walk: (to, onFoot) => QuestRunWalkStart.Start(Walker,
+                () => onFoot ? Walker.WalkTo(to, avoidTeleports: true) : Walker.WalkTo(to, preferTeleportFree: true)),
+            otherRun: () => QuestRun.Status.State is QuestRunState.Starting or QuestRunState.Running ? "a quest run"
+                : QuestTaskRun.Running ? "the daily or weekly task run"
+                : null,
+            notice: WriteTerminalNotice);
+        LoopRunner.Event += e =>
+        {
+            if (e.Kind is LoopEventKind.Stopped or LoopEventKind.Failed && !e.WillResume && !_questFarmStarting)
+                run.OnHuntEnded(e.Detail);
+        };
+        GroundItems.SurveyUpdated += run.OnFloorSurveyed;
+        MovementControl.Stopping += () => run.Stop(MovementControl.GameDataChangeStop ?? "stopped by the user");
+        DeathWatcher.PlayerDied += run.OnPlayerDied;
+        Profile.ProfileLoaded += _ => run.OnIdentityChanged();
+        GameData.ActiveSetChanged += _ => run.OnIdentityChanged();
+        return run;
+    }
+
+    // The card that gets the key a walk stops for at a key door, when every item the pack
+    // is short of drops from a monster: a key made in a room on the way there from items
+    // put in in order (KeyRecipeReader), or a key that only drops (the black star key, the
+    // black serpent key; user, 2026-12-07), farmed near the door. A key the walk can
+    // already fetch (DoorKeyFetchableIfPicked) has its own way and gets no card.
+    // path: the walk to the room before the door, source first. onFoot: the walk to the
+    // door took no teleport, so neither do the run's.
+    public KeyCraftCard? PlanKeyCraft(BlockedRoutePlan block, IReadOnlyList<RoomKey> path, bool onFoot)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        return block.BlockExit.KeyItemId is > 0 and var key ? PlanKeyCraft(key, block.StopRoom, path, onFoot) : null;
+    }
+
+    public KeyCraftCard? PlanKeyCraft(int key, RoomKey door, IReadOnlyList<RoomKey> path, bool onFoot)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (CountItemHeld(key) > 0) return null;
+        Game.Quests.Crafts.KeyRecipe? recipe = KeyRecipeFor(key);
+        if (recipe is null)
+        {
+            if (DoorKeyFetchableIfPicked(key)) return null;
+            recipe = Game.Quests.Crafts.KeyRecipe.Dropped(key, door);
+        }
+        int at = path.ToList().IndexOf(recipe.Room);
+        if (at < 0) return null;
+        Dictionary<int, int> shortOf = recipe.Needs
+            .Select(kv => (Item: kv.Key, Short: kv.Value - CountItemHeld(kv.Key)))
+            .Where(n => n.Short > 0).ToDictionary(n => n.Item, n => n.Short);
+        if (shortOf.Keys.Any(item => !MonsterDrops.DroppersOf(item).Any(d => d.DropPercent > 0))) return null;
+        List<KeyDropper> droppers = recipe.IsDropped
+            ? MonsterDrops.DroppersOf(key).Where(d => d.DropPercent > 0)
+                .GroupBy(d => d.MonsterId).Select(g => g.MaxBy(d => d.DropPercent)!)
+                .OrderByDescending(d => d.DropPercent).ThenBy(d => d.MonsterName, StringComparer.OrdinalIgnoreCase)
+                .Select(d => new KeyDropper(d.MonsterName, d.DropPercent)).ToList()
+            : new List<KeyDropper>();
+        string room = RoomGraph.GetRoom(recipe.Room)?.Name is { Length: > 0 } name ? $"{name} ({recipe.Room})" : recipe.Room.ToString();
+        return new KeyCraftCard(recipe, path.Take(at + 1).ToList(), shortOf, room, droppers, onFoot);
+    }
+
+    // How the game data makes a key in a room from items put in in order, or null.
+    private Game.Quests.Crafts.KeyRecipe? KeyRecipeFor(int key) =>
+        GameData.FindRowByNumber("Items", key) is { } row
+        && row.TryGetProperty("Obtained From", out GameValue from) && from.ValueKind == System.Text.Json.JsonValueKind.String
+            ? Game.Quests.Crafts.KeyRecipeReader.Find(key, from.GetString(),
+                room => RoomGraph.GetRoom(room) is { Cmd: > 0 } r ? TBInfo.GetEntry(r.Cmd)?.Action : null)
+            : null;
 
     // movementBusy: why movement belongs to something else (QuestRunPorts.MovementBusy).
     private QuestRunPorts QuestRunPortsBound(Func<string?> movementBusy) => new()

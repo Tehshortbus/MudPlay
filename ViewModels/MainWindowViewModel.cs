@@ -3780,6 +3780,7 @@ public partial class MainWindowViewModel : ObservableObject
                 AppServices.Current.QuestFlagSync.Invalidate("disconnected");
                 AppServices.Current.QuestRun.OnDisconnected();
                 AppServices.Current.QuestTaskRun.OnDisconnected();
+                AppServices.Current.KeyCraft.OnDisconnected();
                 // A light buy's window would end in the next session and walk an
                 // errand or a bank run on from wherever the reconnect lands.
                 AppServices.Current.NotifyLightBuysDisconnected();

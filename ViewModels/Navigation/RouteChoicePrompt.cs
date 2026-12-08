@@ -503,10 +503,13 @@ public static class RouteChoicePrompt
             if (RouteChoicePlanner.PlanBlocked(
                     services.Bfs, services.Movement, services.RoomGraph, src, destination)
                 is { } blocked)
-                return new(RoutePlanKind.Blocked,
-                    BuildBlockedChoice(services, src, destination, blocked),
+            {
+                RouteChoice blockedChoice = BuildBlockedChoice(services, src, destination, blocked);
+                return new(RoutePlanKind.Blocked, blockedChoice,
                     $"route pick {src} -> {destination}: blocked — no full route; can run as far as "
-                    + $"{blocked.StopRoom} ({blocked.BlockDir} is {blocked.BlockExit.Hint}); showing picker");
+                    + $"{blocked.StopRoom} ({blocked.BlockDir} is {blocked.BlockExit.Hint})"
+                    + KeyCraftNote(blockedChoice) + "; showing picker");
+            }
             // An otherwise plain walk whose route passes through a boss room marked
             // "stop before entering", with a way around it: around, up to it, or through.
             if (RouteChoicePlanner.EvaluateBossRoom(
@@ -576,6 +579,12 @@ public static class RouteChoicePrompt
               + $"saving {choice.GatedStepCount - choice.ShortcutStepCount} room(s), needs "
               + $"{Summarize(choice.ShortcutRequirements ?? Array.Empty<RouteRequirement>())})"
             : "";
+
+        if (KeyRunForGate(services, choice) is { } keyRun)
+        {
+            choice = choice with { KeyCraft = keyRun };
+            avoidAltNote += KeyCraftNote(choice);
+        }
 
         // Sole route (no gate-free alternative) whose gates are item/ticket/key, not a
         // hazard. When every gate is a single item/ticket the user flagged
@@ -894,6 +903,7 @@ public static class RouteChoicePrompt
                 // The jump isn't a graph edge: the walk on from its landing is drawn.
                 RouteChoiceResult.SysGoto => choice.SysGoto?.Path,
                 RouteChoiceResult.WalkNoTeleport => choice.NoTeleport?.Path,
+                RouteChoiceResult.MakeKey => choice.KeyCraft?.Path,
                 _ => null,
             });
             // A pre-selected route (trap-avoid defaults to the trap-free line) draws
@@ -916,10 +926,12 @@ public static class RouteChoicePrompt
                 RouteChoiceResult.TrapAvoid when choice.TrapAvoidPath is { } tp => tp,
                 RouteChoiceResult.SysGoto when choice.SysGoto is { } sg => sg.Path,
                 RouteChoiceResult.WalkNoTeleport when choice.NoTeleport is { } nt => nt.Path,
+                RouteChoiceResult.MakeKey when choice.KeyCraft is { } kc => kc.Path,
                 _ => choice.GatedPath,
             },
             r is RouteChoiceResult.Free or RouteChoiceResult.AvoidOverrideAlt or RouteChoiceResult.Shortcut
                 or RouteChoiceResult.TrapAvoid or RouteChoiceResult.SysGoto or RouteChoiceResult.WalkNoTeleport
+                or RouteChoiceResult.MakeKey
                 ? null
                 : choice.GatedWalk);
 
@@ -958,6 +970,21 @@ public static class RouteChoicePrompt
                 ? $"route pick -> {destination}: walk with no teleport to {stop.StopRoom}, stopping at {choice.NoTeleportBlockedBy}"
                 : $"route pick -> {destination}: walk with no teleport, {onFoot.StepCount} step(s)");
             CommitWalk(services, onFoot.Block?.StopRoom ?? destination, gated: false, avoidTeleports: true);
+            return true;
+        }
+
+        if (result == RouteChoiceResult.MakeKey && choice.KeyCraft is { } craft)
+        {
+            // The key run walks to the room the key is made in (or its door), farms what
+            // the pack is short of, makes it and walks on; the card's pick is its Start.
+            services.Log.Info(LogCat, $"route pick -> {destination}: "
+                + (craft.Recipe.IsDropped ? $"farm item {craft.Recipe.Key} near {craft.Recipe.Room}" : $"make item {craft.Recipe.Key} at {craft.Recipe.Room}")
+                + ", then walk on");
+            if (services.KeyCraft.Start(craft.Recipe, destination, craft.OnFoot) is { } refused)
+            {
+                services.Log.Warn(LogCat, $"route pick -> {destination}: the key run didn't start: {refused}");
+                services.WriteTerminalNotice($"[The key run didn't start: {refused}]");
+            }
             return true;
         }
 
@@ -1360,6 +1387,7 @@ public static class RouteChoicePrompt
     {
         if (card == RouteChoiceResult.SysGoto) return choice.SysGoto?.Path;
         if (card == RouteChoiceResult.WalkNoTeleport) return choice.NoTeleport?.Path;
+        if (card == RouteChoiceResult.MakeKey) return choice.KeyCraft?.Path;
         if (choice.Kind == RouteChoiceKind.Blocked) return null;
         return card switch
         {
@@ -1409,11 +1437,15 @@ public static class RouteChoicePrompt
     // reachable prefix as the previewed path, and the obstacle named via the shared
     // describer (which room, which way, the key / picklocks-strength it needs) so
     // the picker states exactly what's in the way.
+    // A walk with no teleport that stops at a key door whose key drops from monsters, or
+    // is made from what they drop in a room on the way, brings the card that gets it
+    // beside its own (user, 2026-12-07).
     private static RouteChoice WithNoTeleportCard(AppServices services, RouteChoice choice, NoTeleportWalk onFoot) =>
         choice with
         {
             NoTeleport = onFoot,
             NoTeleportBlockedBy = onFoot.Block is { } block ? DescribeBlock(services, block) : null,
+            KeyCraft = onFoot.Block is { } stop ? services.PlanKeyCraft(stop, onFoot.Path, onFoot: true) : null,
         };
 
     private static string NoTeleportNote(RouteChoice choice) => choice.NoTeleport switch
@@ -1421,7 +1453,33 @@ public static class RouteChoicePrompt
         null => string.Empty,
         { Block: { } block } onFoot => $"; no-teleport card: {onFoot.StepCount} step(s) to {block.StopRoom}, blocked by {choice.NoTeleportBlockedBy}",
         { } onFoot => $"; no-teleport card: walk {onFoot.StepCount}",
-    };
+    } + KeyCraftNote(choice);
+
+    private static string KeyCraftNote(RouteChoice choice) => choice.KeyCraft is { } craft
+        ? $"; key card: item {craft.Recipe.Key} "
+          + (craft.Recipe.IsDropped
+              ? $"dropped ({string.Join(", ", craft.Droppers.Select(d => $"{d.Name} {d.Percent}%"))}), farmed near {craft.Recipe.Room}"
+              : $"made at {craft.Recipe.Room} in {craft.Recipe.Steps.Count} step(s)")
+          + $", short of {(craft.Short.Count == 0 ? "nothing" : string.Join(", ", craft.Short.Select(kv => $"{kv.Value}x item {kv.Key}")))}"
+          + (craft.OnFoot ? ", on foot" : "")
+        : string.Empty;
+
+    // The key card beside an item-gate route whose one gate the pack can't meet is a key
+    // door: the run gets the key, then walks the route through it. Path is the route up to
+    // the room before that door.
+    private static KeyCraftCard? KeyRunForGate(AppServices services, RouteChoice choice)
+    {
+        if (choice.Kind != RouteChoiceKind.ItemGate || choice.GatedPath is not { Count: > 1 } path) return null;
+        List<RouteRequirement> unmet = choice.Requirements.Where(r => !r.Carried).ToList();
+        if (unmet is not [{ Kind: RouteRequirementKind.DoorKey, ItemIds: [int key] }]) return null;
+        for (int i = 0; i + 1 < path.Count; i++)
+        {
+            if (services.RoomGraph.GetRoom(path[i]) is not { } room) continue;
+            if (room.Exits.Values.Any(e => e.Target == path[i + 1] && e.Hint == RoomExitHint.KeyLocked && e.KeyItemId == key))
+                return services.PlanKeyCraft(key, path[i], path.Take(i + 1).ToList(), onFoot: false);
+        }
+        return null;
+    }
 
     private static string DescribeBlock(AppServices services, BlockedRoutePlan plan)
     {
@@ -1450,6 +1508,7 @@ public static class RouteChoicePrompt
             GatedPath: plan.Preview,
             Kind: RouteChoiceKind.Blocked,
             StopRoom: plan.StopRoom,
-            BlockedReason: reason);
+            BlockedReason: reason,
+            KeyCraft: services.PlanKeyCraft(plan, plan.Preview, onFoot: false));
     }
 }
