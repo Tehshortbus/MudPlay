@@ -1183,6 +1183,9 @@ public sealed partial class AppServices
     public Game.Quests.Runner.QuestRunner QuestRun { get; private set; } = null!;
     // Built just after QuestRun.
     public Game.Quests.Tasks.QuestTaskRunner QuestTaskRun { get; private set; } = null!;
+    // A key the game makes in a room from items put in in order, made from a route card's
+    // pick and walked on through its door. Built just after QuestTaskRun.
+    public Game.Quests.Crafts.KeyCraftRunner KeyCraft { get; private set; } = null!;
 
     // Login-time quest-flag completion sync (opt-in per character): reads the flags via
     // QuestFlagReader and marks newly-complete quests. Run by MainWindowViewModel before the
@@ -5117,7 +5120,7 @@ public sealed partial class AppServices
             {
                 // An item a quest run is hunting with Auto-Lair is looked for after every
                 // kill that can drop it, whatever Auto-Get is set to.
-                if (QuestRun?.Hunts(item) == true) return true;
+                if (QuestRun?.Hunts(item) == true || KeyCraft?.Hunts(item) == true) return true;
                 if (!ReadAutoModeFlag(d => d.AutoGetItems)) return false;
                 Models.GameData.ItemOverlay overlay = ResolveItemOverlay(item);
                 return (overlay.AutoCollect ?? false)
@@ -11462,6 +11465,7 @@ public sealed partial class AppServices
         Profile.ProfileLoaded += _ => QuestRun.OnIdentityChanged();
         GameData.ActiveSetChanged += _ => QuestRun.OnIdentityChanged();
         QuestTaskRun = BuildQuestTaskRunner();
+        KeyCraft = BuildKeyCraftRunner();
         GmcpLocator = new Game.Gmcp.GmcpPositionLocator(Gmcp, RoomTracker, Recovery, uiOneShot, Log);
         // Where reading the displays runs out with no engine driving, the server's
         // room, when it is the room shown; the gate asks for itself while one drives.

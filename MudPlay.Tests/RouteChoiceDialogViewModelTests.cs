@@ -616,6 +616,42 @@ public sealed class RouteChoiceDialogViewModelTests
         Assert.Equal(RouteChoiceResult.WalkNoTeleport, closed);
     }
 
+    // The door's key is made in the room before it from items put in in order: a card
+    // beside the walk to the door names the key, the room, what the pack is short of and
+    // the order, and its pick is its own result, whose route is the walk to that room
+    // (user, 2026-12-07).
+    [Fact]
+    public void AKeyTheGameMakes_IsACard_BesideTheWalkToTheDoor()
+    {
+        IReadOnlyList<RoomKey> toDoor = new[] { new RoomKey(3, 604), new RoomKey(3, 606) };
+        BlockedRoutePlan block = new(new RoomKey(3, 606), Direction.W, new RoomExit(new RoomKey(3, 607), RoomExitHint.KeyLocked, RawHint: "Key: 757", KeyItemId: 757), toDoor);
+        Game.Quests.Crafts.RoomKeyRecipe recipe = Game.Quests.Crafts.RoomKeyRecipeReader.Read(
+            RoomKeyRecipeReaderTests.DragonKey, RoomKeyRecipeReaderTests.DoorRoom, RoomKeyRecipeReaderTests.DragonScript())!;
+        Dictionary<int, string> names = new()
+        {
+            [757] = "dragon key", [736] = "white fang", [737] = "black fang", [738] = "green fang", [739] = "blue fang", [740] = "red fang",
+        };
+        RouteChoice choice = new(0, 2, System.Array.Empty<RouteRequirement>(), System.Array.Empty<RoomKey>(), GatedLine,
+            RouteChoiceKind.Teleport, "Black Wasteland (3/740)",
+            NoTeleport: new NoTeleportWalk(toDoor, block), NoTeleportBlockedBy: "the locked door west (dragon key)",
+            KeyCraft: new KeyCraftCard(recipe, toDoor, new Dictionary<int, int> { [736] = 1, [740] = 1 }, "Dark Alleyway, Dead End (3/606)"));
+        var vm = new RouteChoiceDialogViewModel(choice, "Hidden Bookroom (3/641)", id => names.GetValueOrDefault(id));
+        RouteChoiceResult? closed = null;
+        vm.CloseRequested += r => closed = r;
+
+        Assert.True(vm.ShowNoTeleportCard);
+        Assert.True(vm.ShowKeyCraftCard);
+        Assert.Equal("Make the dragon key and go through — 1 step to Dark Alleyway, Dead End (3/606), no teleport, then farm white fang, red fang",
+            vm.KeyCraftSummary);
+        Assert.Contains("in order (white fang, black fang, green fang, blue fang, red fang), with the room clear of monsters", vm.KeyCraftDetail);
+        Assert.Equal(toDoor, RouteChoicePrompt.RouteACardWalks(choice, RouteChoiceResult.MakeKey, gatedStopsShort: false));
+
+        vm.SelectKeyCraftCommand.Execute(null);
+        Assert.True(vm.IsKeyCraftSelected);
+        vm.GoCommand.Execute(null);
+        Assert.Equal(RouteChoiceResult.MakeKey, closed);
+    }
+
     // Beside a token whose overland walk teleports, the walk that takes none is a card,
     // and the overland card says which teleport it takes (report paradigm-20261207-174025).
     [Fact]

@@ -7072,7 +7072,8 @@ Among protectable hazards, a further split governs whether the navigator may off
 - **The way to the Hidden Bookroom (`3/641`, the beholder) on foot passes this door** *([OBSERVED] 2026-12-07, the Paradigm 1.9.1 room graph)*. Without the key or 81 picklocks the only other way is through the Black Wasteland: the Darkwood vortex (`3/784` `go vortex` → `3/740`) or the Abandoned House teleport (`3/785` → `3/776`).
 
 **Client use:**
-- `RouteChoicePlanner.WalkWithoutTeleport` / `EvaluateTeleportPastObstacle`: a walk whose only teleport-free way stops at this door offers "Walk to the obstacle and stop" beside the teleport (reports `paradigm-20261207-174025`, `paradigm-20261207-203357`, `paradigm-20261207-212232`). The client doesn't make the key itself.
+- `RouteChoicePlanner.WalkWithoutTeleport` / `EvaluateTeleportPastObstacle`: a walk whose only teleport-free way stops at this door offers "Walk to the obstacle and stop" beside the teleport (reports `paradigm-20261207-174025`, `paradigm-20261207-203357`, `paradigm-20261207-212232`).
+- `RoomKeyRecipeReader` reads the order from the room's script (the marker each line leads to, back from the line that gives the key), and `KeyCraftRunner` makes the key from the route card's "Make the dragon key and go through" pick. It farms the fangs short on a lap through the serpents' lairs near the door, puts them in with the room clear, and walks on. **Client policy** (user, 2026-12-07: "loop between the closest rooms within 30-50 rooms of the obstacle"): the lap is a daily task's kill loop, through lairs within 30 steps of the door on a lap of at most 50.
 
 ### Keyword command forms (`ask <noun> <keyword>` vs verbatim room CMD)
 *Status: `ask` noun rule — as for guardian doors; command-form split CONFIRMED 2026-07-23 (user); keyword model CONFIRMED 2026-09-26 (user)*

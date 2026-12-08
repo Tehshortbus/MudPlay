@@ -553,6 +553,7 @@ public static class BugReportBuilder
                 : "; only a room command's check counts (an exit's own ability window is held to on Anomaly alone)"));
         Kv(sb, "Daily and weekly tasks", svc.QuestTasks.Describe());
         Kv(sb, "Task run", svc.QuestTaskRun.Describe());
+        Kv(sb, "Key run", svc.KeyCraft.Describe());
 
         // Paradigm transport-token charges read this session (from each held token's
         // `look`) — so a "token wasn't offered / said no charges" report shows what

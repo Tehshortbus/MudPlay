@@ -192,7 +192,11 @@ public sealed record RouteChoice(
     // takes none, as a card of its own, whole or up to the obstacle it stops at.
     // NoTeleportBlockedBy names that obstacle for the card, filled in by the caller.
     NoTeleportWalk? NoTeleport = null,
-    string? NoTeleportBlockedBy = null)
+    string? NoTeleportBlockedBy = null,
+    // Beside a walk that stops at a key door whose key the game makes from items put in
+    // in order (RoomKeyRecipe): the card that walks there, farms what the pack is short
+    // of, makes the key and walks on. Null on every other card.
+    KeyCraftCard? KeyCraft = null)
 {
     // No gate-free alternative — every path to the destination crosses a hazard,
     // so the direct route is the ONLY way there (empty FreePath is the sentinel).

@@ -97,6 +97,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         if (_services.PyramidSolver.Active) _sailingTick.Start();
         _services.TokenRoute.RegroupFailed += OnTokenRegroupFailed;
         _services.TokenRoute.Changed += OnTokenRouteChanged;
+        _services.KeyCraft.StatusChanged += RaiseTopBarStatus;
         _services.MapComparison.Changed += OnMapComparisonChanged;
         OnMapComparisonChanged();
         _services.MovementCoordinator.PauseStateChanged += OnPauseChanged;
@@ -360,6 +361,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         _services.LoopHandoff.Changed -= OnLoopHandoffChanged;
         _services.TokenRoute.RegroupFailed -= OnTokenRegroupFailed;
         _services.TokenRoute.Changed -= OnTokenRouteChanged;
+        _services.KeyCraft.StatusChanged -= RaiseTopBarStatus;
         _services.MapComparison.Changed -= OnMapComparisonChanged;
         _services.MovementCoordinator.PauseStateChanged -= OnPauseChanged;
         _services.MovementCoordinator.GatesChanged -= OnGatesChanged;
@@ -4814,6 +4816,10 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
                 default:
                 {
                     if (_services.TokenRoute.StatusText is { } tokenStatus) return tokenStatus;
+                    // Between its walks and its farm a key run drives no engine: at the
+                    // door, waiting for the room to clear or putting the items in.
+                    if (_services.KeyCraft.Status is { State: Game.Quests.Crafts.KeyCraftState.Running } craft)
+                        return $"Making the {craft.Key}: {craft.Doing}";
                     if (EngineError is { Length: > 0 } err) return $"⚠ {err}";
                     // A route is armed but not running yet — say so, and why if
                     // something already holds movement (e.g. Auto-All off), so a

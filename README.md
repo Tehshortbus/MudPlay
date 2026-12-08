@@ -1,11 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.223.6**
+> **Version 3.224.0**
 >
-> - Route cards offer a walk with no teleport beside a token whose overland walk teleports
-> - A walk whose only way on foot stops at an obstacle (a key door) is a card beside the teleport, not taken unasked
-> - GAME_MECHANICS: the dragon key's five fangs, in order, at the Unholy Temple door
+> - Route cards offer to make the key a walk stops for: farm what's missing near the door, put it in, walk on
+> - The dragon key: the five fangs farmed off the serpents' lairs and put in the slot in order
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
