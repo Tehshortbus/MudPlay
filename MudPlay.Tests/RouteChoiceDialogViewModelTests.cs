@@ -625,8 +625,8 @@ public sealed class RouteChoiceDialogViewModelTests
     {
         IReadOnlyList<RoomKey> toDoor = new[] { new RoomKey(3, 604), new RoomKey(3, 606) };
         BlockedRoutePlan block = new(new RoomKey(3, 606), Direction.W, new RoomExit(new RoomKey(3, 607), RoomExitHint.KeyLocked, RawHint: "Key: 757", KeyItemId: 757), toDoor);
-        Game.Quests.Crafts.RoomKeyRecipe recipe = Game.Quests.Crafts.RoomKeyRecipeReader.Read(
-            RoomKeyRecipeReaderTests.DragonKey, RoomKeyRecipeReaderTests.DoorRoom, RoomKeyRecipeReaderTests.DragonScript())!;
+        Game.Quests.Crafts.KeyRecipe recipe = Game.Quests.Crafts.KeyRecipeReader.Read(
+            KeyRecipeReaderTests.DragonKey, KeyRecipeReaderTests.DoorRoom, KeyRecipeReaderTests.DragonScript())!;
         Dictionary<int, string> names = new()
         {
             [757] = "dragon key", [736] = "white fang", [737] = "black fang", [738] = "green fang", [739] = "blue fang", [740] = "red fang",
@@ -634,7 +634,8 @@ public sealed class RouteChoiceDialogViewModelTests
         RouteChoice choice = new(0, 2, System.Array.Empty<RouteRequirement>(), System.Array.Empty<RoomKey>(), GatedLine,
             RouteChoiceKind.Teleport, "Black Wasteland (3/740)",
             NoTeleport: new NoTeleportWalk(toDoor, block), NoTeleportBlockedBy: "the locked door west (dragon key)",
-            KeyCraft: new KeyCraftCard(recipe, toDoor, new Dictionary<int, int> { [736] = 1, [740] = 1 }, "Dark Alleyway, Dead End (3/606)"));
+            KeyCraft: new KeyCraftCard(recipe, toDoor, new Dictionary<int, int> { [736] = 1, [740] = 1 }, "Dark Alleyway, Dead End (3/606)",
+                System.Array.Empty<KeyDropper>(), OnFoot: true));
         var vm = new RouteChoiceDialogViewModel(choice, "Hidden Bookroom (3/641)", id => names.GetValueOrDefault(id));
         RouteChoiceResult? closed = null;
         vm.CloseRequested += r => closed = r;
@@ -648,6 +649,33 @@ public sealed class RouteChoiceDialogViewModelTests
 
         vm.SelectKeyCraftCommand.Execute(null);
         Assert.True(vm.IsKeyCraftSelected);
+        vm.GoCommand.Execute(null);
+        Assert.Equal(RouteChoiceResult.MakeKey, closed);
+    }
+
+    // A route through a key door whose key only drops (the black star key): a card beside
+    // the item-gate route names the key, what drops it and how often, and walks the route
+    // as the card showed it, teleport and all (user, 2026-12-07).
+    [Fact]
+    public void AKeyThatOnlyDrops_IsACard_NamingWhatDropsIt()
+    {
+        IReadOnlyList<RoomKey> toDoor = new[] { new RoomKey(1, 1220), new RoomKey(1, 1224) };
+        RouteRequirement key = new(RouteRequirementKind.DoorKey, new[] { 172 });
+        RouteChoice choice = new(0, 3, new[] { key }, System.Array.Empty<RoomKey>(), GatedLine,
+            RouteChoiceKind.ItemGate, "Black Star Vault (1/1225)",
+            KeyCraft: new KeyCraftCard(Game.Quests.Crafts.KeyRecipe.Dropped(172, new RoomKey(1, 1224)), toDoor,
+                new Dictionary<int, int> { [172] = 1 }, "Dim Corridor (1/1224)",
+                new[] { new KeyDropper("cave bear", 10), new KeyDropper("hill giant", 5) }, OnFoot: false));
+        var vm = new RouteChoiceDialogViewModel(choice, "Black Star Vault (1/1225)", id => id == 172 ? "black star key" : null);
+        RouteChoiceResult? closed = null;
+        vm.CloseRequested += r => closed = r;
+
+        Assert.True(vm.ShowKeyCraftCard);
+        Assert.Equal("Farm the black star key and go through — 1 step to Dim Corridor (1/1224), then farm it", vm.KeyCraftSummary);
+        Assert.Contains("only drops, from cave bear (10%), hill giant (5%)", vm.KeyCraftDetail);
+        Assert.Equal(toDoor, RouteChoicePrompt.RouteACardWalks(choice, RouteChoiceResult.MakeKey, gatedStopsShort: false));
+
+        vm.SelectKeyCraftCommand.Execute(null);
         vm.GoCommand.Execute(null);
         Assert.Equal(RouteChoiceResult.MakeKey, closed);
     }

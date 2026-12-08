@@ -3,7 +3,7 @@ using MudPlay.Game.Map;
 
 namespace MudPlay.Game.Quests.Crafts;
 
-// Reads a RoomKeyRecipe from a room's command script. Such a script keeps how far the
+// Reads a KeyRecipe from a room's command script. Such a script keeps how far the
 // sequence has got as a marker item in the room: each line checks for one marker
 // (`roomitem`), takes the item typed for (`takeitem`), clears that marker and gives the
 // next (`giveitem`). The line that gives the key ends the sequence. Read back from it,
@@ -14,12 +14,12 @@ namespace MudPlay.Game.Quests.Crafts;
 //   put black fang in slot:nomonsters 1093:checkitem 737 1182:roomitem 762:takeitem 737 1097:clearitem 762:message 1096:giveitem 762
 //   …
 //   put red fang in slot:nomonsters 1093:checkitem 740 1182:roomitem 761:takeitem 740 1100:clearitem 761:message 1101:message 1096:giveitem 757:giveitem 762
-public static class RoomKeyRecipeReader
+public static class KeyRecipeReader
 {
     // The recipe for key from the rooms its "Obtained From" names a command in, the first
     // whose script makes it; null when none does. script gives a room's command script
     // (its CMD textblock's Action), null for a room with none.
-    public static RoomKeyRecipe? Find(int key, string? obtainedFrom, Func<RoomKey, string?> script)
+    public static KeyRecipe? Find(int key, string? obtainedFrom, Func<RoomKey, string?> script)
     {
         ArgumentNullException.ThrowIfNull(script);
         foreach (RoomCommandSource source in RoomCommandSourceParser.ParseCell(obtainedFrom))
@@ -32,7 +32,7 @@ public static class RoomKeyRecipeReader
     }
 
     // The recipe a room's script makes key by, or null when it makes it no such way.
-    public static RoomKeyRecipe? Read(int key, RoomKey room, string action)
+    public static KeyRecipe? Read(int key, RoomKey room, string action)
     {
         ArgumentNullException.ThrowIfNull(action);
         List<Move> moves = new();
@@ -58,7 +58,7 @@ public static class RoomKeyRecipeReader
             chain.Insert(0, into[0]);
             at = into[0].From;
         }
-        return new RoomKeyRecipe(key, room, chain.Select(m => new RoomKeyRecipeStep(m.Item, m.Command)).ToList(),
+        return new KeyRecipe(key, room, chain.Select(m => new KeyRecipeStep(m.Item, m.Command)).ToList(),
             chain.Any(m => m.NoMonsters));
     }
 

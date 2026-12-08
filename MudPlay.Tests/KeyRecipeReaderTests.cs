@@ -9,7 +9,7 @@ namespace MudPlay.Tests;
 // The order a key's items go in, read from the room's command script: the dragon key's
 // five fangs at the Unholy Temple door (GAME_MECHANICS "The dragon key — five fangs in
 // order at the Unholy Temple door").
-public sealed class RoomKeyRecipeReaderTests
+public sealed class KeyRecipeReaderTests
 {
     public const int DragonKey = 757;
     public const int WhiteFang = 736, BlackFang = 737, GreenFang = 738, BlueFang = 739, RedFang = 740;
@@ -44,7 +44,7 @@ public sealed class RoomKeyRecipeReaderTests
     [Fact]
     public void TheDragonKey_IsFiveFangsInOrder_WithTheRoomClear()
     {
-        RoomKeyRecipe? recipe = RoomKeyRecipeReader.Read(DragonKey, DoorRoom, DragonScript());
+        KeyRecipe? recipe = KeyRecipeReader.Read(DragonKey, DoorRoom, DragonScript());
 
         Assert.NotNull(recipe);
         Assert.Equal(DoorRoom, recipe!.Room);
@@ -64,9 +64,9 @@ public sealed class RoomKeyRecipeReaderTests
         Dictionary<RoomKey, string> scripts = new() { [DoorRoom] = DragonScript() };
         string? Script(RoomKey room) => scripts.GetValueOrDefault(room);
 
-        Assert.Equal(5, RoomKeyRecipeReader.Find(DragonKey, obtainedFrom, Script)?.Steps.Count);
-        Assert.Null(RoomKeyRecipeReader.Find(999, obtainedFrom, Script));
-        Assert.Null(RoomKeyRecipeReader.Find(DragonKey, "Monster #5(50%)", Script));
+        Assert.Equal(5, KeyRecipeReader.Find(DragonKey, obtainedFrom, Script)?.Steps.Count);
+        Assert.Null(KeyRecipeReader.Find(999, obtainedFrom, Script));
+        Assert.Null(KeyRecipeReader.Find(DragonKey, "Monster #5(50%)", Script));
     }
 
     // A single hand-over with no marker is one step; markers that lead round in a loop end
@@ -74,14 +74,14 @@ public sealed class RoomKeyRecipeReaderTests
     [Fact]
     public void AHandOverIsOneStep_AndALoopEndsTheRead()
     {
-        RoomKeyRecipe? single = RoomKeyRecipeReader.Read(50, DoorRoom, "insert gem:takeitem 40 1:giveitem 50\n");
+        KeyRecipe? single = KeyRecipeReader.Read(50, DoorRoom, "insert gem:takeitem 40 1:giveitem 50\n");
         Assert.Equal(new[] { 40 }, single!.Steps.Select(s => s.Item));
         Assert.False(single.RoomMustBeClear);
 
         string loop = "push a:roomitem 1:takeitem 10 1:clearitem 1:giveitem 2\n"
             + "push b:roomitem 2:takeitem 11 1:clearitem 2:giveitem 1\n"
             + "push c:roomitem 1:takeitem 12 1:clearitem 1:giveitem 50:giveitem 1\n";
-        RoomKeyRecipe? looped = RoomKeyRecipeReader.Read(50, DoorRoom, loop);
+        KeyRecipe? looped = KeyRecipeReader.Read(50, DoorRoom, loop);
         Assert.Equal(new[] { 11, 12 }, looped!.Steps.Select(s => s.Item));
     }
 }

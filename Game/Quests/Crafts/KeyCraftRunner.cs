@@ -4,19 +4,23 @@ using MudPlay.Game.Quests.Runner;
 
 namespace MudPlay.Game.Quests.Crafts;
 
-// Makes a key the game makes in a room from items put in there in order (RoomKeyRecipe),
-// then walks on through the door it opens. Started from a route card (user, 2026-12-07:
-// "route to the door, then … loop between the closest rooms within 30-50 rooms of the
-// obstacle, to trigger lairs, kill mobs and get the items we need from them"):
-//   to the room   the walk to the room the key is made in;
-//   farm          what the pack is short of farmed on the loop engine, on a lap through
-//                 the lairs of its droppers nearest that room (QuestKillLoop.LairLoop, the
-//                 task hunt's lap), each drop picked up off the floor, until the pack
-//                 holds every item;
+// Gets the key a walk stops for, then walks on through the door it opens (KeyRecipe):
+// one the game makes in a room from items put in there in order (the dragon key), or one
+// that only drops from monsters, at a chance (the black star key, the black serpent key).
+// Started from a route card (user, 2026-12-07: "route to the door, then … loop between
+// the closest rooms within 30-50 rooms of the obstacle, to trigger lairs, kill mobs and
+// get the items we need from them"):
+//   to the room   the walk to the room the key is made in, or the room before its door;
+//   farm          what the pack is short of (the items, or the key itself) farmed on the
+//                 loop engine, on a lap through the lairs of its droppers nearest that room
+//                 (QuestKillLoop.LairLoopNear, the task hunt's lap), each drop picked up
+//                 off the floor, until the pack holds it; a dropper with one room to stand
+//                 in is waited for there;
 //   put in        each step's command typed in order in that room, once no monster stands
 //                 there if the recipe asks it; the pack, read afresh, shows the item gone
 //                 before the next step;
-//   walk on       the key in the pack, the walk on to the destination, on foot.
+//   walk on       the key in the pack, the walk on to the destination, the way the card
+//                 showed it (on foot, for a walk that takes no teleport).
 // Anything that stops it ends the run with the reason, said in the terminal: it holds no
 // state worth resuming that a fresh pick of the card doesn't rebuild.
 public sealed class KeyCraftRunner
@@ -35,16 +39,19 @@ public sealed class KeyCraftRunner
     public int MaxTries { get; set; } = 3;
     public int MaxWalkTries { get; set; } = 2;
 
-    private enum Stage { ToRoom, Farming, Putting, Checking }
+    private enum Stage { ToRoom, Farming, Waiting, Putting, Checking }
 
     private readonly QuestRunPorts _p;
     private readonly Func<bool> _roomClear;
-    private readonly Func<RoomKey, string?> _walkOnFoot;
+    private readonly Func<RoomKey, bool, string?> _walk;
     private readonly Func<string?> _otherRun;
     private readonly Action<string> _notice;
 
-    private RoomKeyRecipe? _recipe;
+    private KeyRecipe? _recipe;
     private RoomKey _destination;
+    private bool _onFoot;
+    // The one room a dropper stands in, waited in when no loop can be laid.
+    private RoomKey? _waitRoom;
     private string? _identity;
     private KeyCraftState _state = KeyCraftState.Idle;
     private Stage _stage;
@@ -63,15 +70,15 @@ public sealed class KeyCraftRunner
     private int _tries;
     private DateTimeOffset? _occupiedSince;
 
-    // roomClear: no monster stands in the room. walkOnFoot: a walk with no teleport, as the
-    // card showed it; null when it started, else why not. otherRun: why a quest or task run
-    // holds the character, or null. notice: a line said in the terminal.
-    public KeyCraftRunner(QuestRunPorts ports, Func<bool> roomClear, Func<RoomKey, string?> walkOnFoot,
+    // roomClear: no monster stands in the room. walk: a walk to a room, with no teleport
+    // when its flag is set; null when it started, else why not. otherRun: why a quest or
+    // task run holds the character, or null. notice: a line said in the terminal.
+    public KeyCraftRunner(QuestRunPorts ports, Func<bool> roomClear, Func<RoomKey, bool, string?> walk,
         Func<string?> otherRun, Action<string> notice)
     {
         _p = ports ?? throw new ArgumentNullException(nameof(ports));
         _roomClear = roomClear ?? throw new ArgumentNullException(nameof(roomClear));
-        _walkOnFoot = walkOnFoot ?? throw new ArgumentNullException(nameof(walkOnFoot));
+        _walk = walk ?? throw new ArgumentNullException(nameof(walk));
         _otherRun = otherRun ?? throw new ArgumentNullException(nameof(otherRun));
         _notice = notice ?? throw new ArgumentNullException(nameof(notice));
     }
@@ -82,18 +89,20 @@ public sealed class KeyCraftRunner
 
     public bool Running => _state == KeyCraftState.Running;
 
-    // Starts the run, null when it started, else why it didn't.
-    public string? Start(RoomKeyRecipe recipe, RoomKey destination)
+    // Starts the run, null when it started, else why it didn't. onFoot: its walks take no
+    // teleport, as the card's walk to the door took none.
+    public string? Start(KeyRecipe recipe, RoomKey destination, bool onFoot)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        if (Running) return $"the run making the {KeyName} is under way";
+        if (Running) return $"the run for the {KeyName} is under way";
         if (_otherRun() is { } other) return $"{other} holds the character";
-        if (recipe.Steps.Count == 0) return "the recipe has no steps";
         if (_p.CurrentRoom() is null) return "the current room isn't known";
         if (_p.MovementBusy() is not null && _p.TakeMovement() is { } stopped)
-            _p.Log?.Info(LogCategory, $"Stopped {stopped} to make the key.");
+            _p.Log?.Info(LogCategory, $"Stopped {stopped} to get the key.");
         _recipe = recipe;
         _destination = destination;
+        _onFoot = onFoot;
+        _waitRoom = null;
         _identity = _p.Identity();
         _state = KeyCraftState.Running;
         _stage = Stage.ToRoom;
@@ -105,9 +114,9 @@ public sealed class KeyCraftRunner
         _readAsked = false;
         _occupiedSince = null;
         _waitUntil = _p.Now();
-        _p.Log?.Info(LogCategory, $"Key run started: the {KeyName} at {recipe.Room} ({StepList(recipe.Steps)}), "
-            + $"then on to {destination}. Short of: {Shortfall()}.");
-        _notice($"[Making the {KeyName}: {(Missing().Count == 0 ? "everything it takes is in the pack" : $"short of {Shortfall()}")}; "
+        _p.Log?.Info(LogCategory, $"Key run started: the {KeyName} at {recipe.Room} ({StepList(recipe)}), "
+            + $"then on to {destination}{(onFoot ? " on foot" : "")}. Short of: {Shortfall()}.");
+        _notice($"[Key run for the {KeyName}: {(Missing().Count == 0 ? "everything it takes is in the pack" : $"short of {Shortfall()}")}; "
             + $"walking to {recipe.Room} first]");
         Arm(TimeSpan.Zero);
         return null;
@@ -160,8 +169,9 @@ public sealed class KeyCraftRunner
     // One line for the bug report.
     public string Describe() => _state == KeyCraftState.Idle || _recipe is not { } recipe
         ? "no key run"
-        : $"{_state} {KeyName} at {recipe.Room} → {_destination} (stage {_stage}, step {Math.Min(_step + 1, recipe.Steps.Count)} of {recipe.Steps.Count}, "
-          + $"tries {_tries}): {_doing}{(_reason is null ? "" : $"; {_reason}")}; short of: {Shortfall()}";
+        : $"{_state} {KeyName} at {recipe.Room} → {_destination}{(_onFoot ? " on foot" : "")} (stage {_stage}, "
+          + (recipe.IsDropped ? "dropped" : $"step {Math.Min(_step + 1, recipe.Steps.Count)} of {recipe.Steps.Count}, tries {_tries}")
+          + $"): {_doing}{(_reason is null ? "" : $"; {_reason}")}; short of: {Shortfall()}";
 
     // ----- The run ------------------------------------------------------------------------
 
@@ -174,7 +184,12 @@ public sealed class KeyCraftRunner
     {
         Dictionary<int, int> missing = new();
         if (_recipe is not { } recipe) return missing;
-        foreach (IGrouping<int, RoomKeyRecipeStep> item in recipe.Steps.Skip(_step).GroupBy(s => s.Item))
+        if (recipe.IsDropped)
+        {
+            if (_p.CarriedCount(recipe.Key) == 0) missing[recipe.Key] = 1;
+            return missing;
+        }
+        foreach (IGrouping<int, KeyRecipeStep> item in recipe.Steps.Skip(_step).GroupBy(s => s.Item))
         {
             int shortBy = item.Count() - _p.CarriedCount(item.Key);
             if (shortBy > 0) missing[item.Key] = shortBy;
@@ -191,7 +206,9 @@ public sealed class KeyCraftRunner
                 : ItemName(kv.Key)));
     }
 
-    private string StepList(IEnumerable<RoomKeyRecipeStep> steps) => string.Join(", then ", steps.Select(s => $"`{s.Command}`"));
+    private static string StepList(KeyRecipe recipe) => recipe.IsDropped
+        ? "it drops from monsters"
+        : string.Join(", then ", recipe.Steps.Select(s => $"`{s.Command}`"));
 
     private void Tick()
     {
@@ -217,12 +234,13 @@ public sealed class KeyCraftRunner
 
     private void Step()
     {
-        RoomKeyRecipe recipe = _recipe!;
+        KeyRecipe recipe = _recipe!;
         switch (_stage)
         {
             case Stage.ToRoom:
-                if (!At(recipe.Room, $"the room the {KeyName} is made in")) return;
+                if (!At(recipe.Room, recipe.IsDropped ? $"the room before the door the {KeyName} opens" : $"the room the {KeyName} is made in")) return;
                 if (Missing().Count > 0) Farm(recipe);
+                else if (recipe.IsDropped) Finish();
                 else
                 {
                     _stage = Stage.Putting;
@@ -230,15 +248,27 @@ public sealed class KeyCraftRunner
                 }
                 return;
             case Stage.Farming:
+            case Stage.Waiting:
                 if (Missing().Count > 0)
                 {
-                    _doing = $"farming {Shortfall()} {HuntPlace()}";
-                    Publish();
+                    if (_stage == Stage.Waiting) WaitForDropper(recipe);
+                    else
+                    {
+                        _doing = $"farming {Shortfall()} {HuntPlace()}";
+                        Publish();
+                    }
                     return;
                 }
                 EndHunt("every item is in the pack");
+                _waitRoom = null;
+                if (recipe.IsDropped)
+                {
+                    _p.Log?.Info(LogCategory, $"Key run: the {KeyName} is in the pack.");
+                    Finish();
+                    return;
+                }
                 _p.Log?.Info(LogCategory, $"Key run: everything the {KeyName} takes is in the pack; back to {recipe.Room}.");
-                _notice($"[Making the {KeyName}: everything it takes is in the pack; walking back to {recipe.Room}]");
+                _notice($"[Key run for the {KeyName}: everything it takes is in the pack; walking back to {recipe.Room}]");
                 _stage = Stage.ToRoom;
                 Step();
                 return;
@@ -251,10 +281,11 @@ public sealed class KeyCraftRunner
         }
     }
 
-    // The lap through the lairs of the droppers of what the pack is short of, nearest the
-    // room the key is made in; with fewer than two lairs a walk reaches, the nearest rooms
-    // the droppers turn up in.
-    private void Farm(RoomKeyRecipe recipe)
+    // The lap through the lairs of the droppers of what the pack is short of, laid out from
+    // the lair nearest the room the key is made in (or its door); with fewer than two lairs
+    // a walk reaches, the nearest rooms the droppers turn up in; with one such room, that
+    // room, waited in.
+    private void Farm(KeyRecipe recipe)
     {
         if (!_p.AutoCombatOn())
         {
@@ -263,14 +294,24 @@ public sealed class KeyCraftRunner
         }
         List<int> monsters = Missing().Keys.SelectMany(_p.Droppers).Distinct().ToList();
         List<RoomKey> lairs = monsters.SelectMany(_p.LairRooms).Distinct().ToList();
-        IReadOnlyList<RoomKey> circuit = QuestKillLoop.LairLoop(recipe.Room, lairs, _p.Distances) is { Count: > 0 } lap ? lap
-            : QuestKillLoop.Tour(recipe.Room, monsters.SelectMany(_p.MonsterRooms).Distinct().ToList(), QuestKillLoop.Rooms, _p.Distances);
+        List<RoomKey> rooms = monsters.SelectMany(_p.MonsterRooms).Concat(lairs).Distinct().ToList();
+        IReadOnlyList<RoomKey> circuit = QuestKillLoop.LairLoopNear(recipe.Room, lairs, _p.Distances) is { Count: > 0 } lap ? lap
+            : QuestKillLoop.Tour(recipe.Room, rooms, QuestKillLoop.Rooms, _p.Distances);
         if (circuit.Count == 0)
         {
-            End(KeyCraftState.Failed, $"no rooms a walk reaches where {Shortfall()} drop");
+            if (QuestKillLoop.Nearest(rooms, _p.Distances(recipe.Room, rooms), 1) is not [RoomKey only])
+            {
+                End(KeyCraftState.Failed, $"no rooms a walk reaches where {Shortfall()} drop");
+                return;
+            }
+            _waitRoom = only;
+            _stage = Stage.Waiting;
+            _p.Log?.Info(LogCategory, $"Key run: {Shortfall()} drop only in {only}; waiting there.");
+            _notice($"[Key run for the {KeyName}: {Shortfall()} drop only in {only}; waiting there]");
+            WaitForDropper(recipe);
             return;
         }
-        QuestRunHunt hunt = new(0, 0, null, $"making the {KeyName}") { Circuit = circuit, Monsters = monsters };
+        QuestRunHunt hunt = new(0, 0, null, $"the {KeyName}") { Circuit = circuit, Monsters = monsters };
         if (_p.StartHunt(hunt) is { } refused)
         {
             End(KeyCraftState.Failed, $"couldn't start the farm: {refused}");
@@ -282,8 +323,42 @@ public sealed class KeyCraftRunner
         _doing = $"farming {Shortfall()} {HuntPlace()}";
         _p.Log?.Info(LogCategory, string.Create(CultureInfo.InvariantCulture,
             $"Key run: farming {Shortfall()} on a loop through {circuit.Count} room(s), {onLap} of {lairs.Count} lair(s) ({string.Join(", ", circuit)})."));
-        _notice($"[Making the {KeyName}: farming {Shortfall()} {HuntPlace()}]");
+        _notice($"[Key run for the {KeyName}: farming {Shortfall()} {HuntPlace()}]");
         Publish();
+    }
+
+    // In the one room a dropper turns up in: a dropper there is fought, else waited for.
+    private void WaitForDropper(KeyRecipe recipe)
+    {
+        if (_waitRoom is not { } room || !At(room, $"the room the {Shortfall()} drops in")) return;
+        foreach (int monster in Missing().Keys.SelectMany(_p.Droppers).Distinct())
+        {
+            if (_p.MonsterHere(monster) is not { } name) continue;
+            if (!_p.Fighting()) _p.Engage(name);
+            _doing = $"fighting {name} for {Shortfall()}";
+            Publish();
+            return;
+        }
+        _doing = $"waiting in {room} for what drops {Shortfall()}";
+        Publish();
+    }
+
+    // The key in the pack: the walk on through its door.
+    private void Finish()
+    {
+        if (_p.CarriedCount(_recipe!.Key) == 0)
+        {
+            End(KeyCraftState.Failed, $"every step was put in and no {KeyName} came: the sequence may have been part-way along "
+                + "when the run started, which puts each item out of order");
+            return;
+        }
+        _notice($"[{(_recipe.IsDropped ? "Got" : "Made")} the {KeyName}; walking on to {_destination}]");
+        if (_walk(_destination, _onFoot) is { } refused)
+        {
+            End(KeyCraftState.Failed, $"the {KeyName} is in the pack, but the walk on to {_destination} didn't start: {refused}");
+            return;
+        }
+        End(KeyCraftState.Done, null);
     }
 
     private string HuntPlace() => _hunting?.Circuit is { } circuit
@@ -291,7 +366,7 @@ public sealed class KeyCraftRunner
         : string.Empty;
 
     // The next step's command, in the room, once it is clear when the recipe asks it.
-    private void Put(RoomKeyRecipe recipe)
+    private void Put(KeyRecipe recipe)
     {
         if (_p.CurrentRoom() != recipe.Room)
         {
@@ -313,7 +388,7 @@ public sealed class KeyCraftRunner
             return;
         }
         _occupiedSince = null;
-        RoomKeyRecipeStep step = recipe.Steps[_step];
+        KeyRecipeStep step = recipe.Steps[_step];
         _before = _p.CarriedCount(step.Item);
         if (_before == 0)
         {
@@ -327,9 +402,9 @@ public sealed class KeyCraftRunner
     }
 
     // The pack read afresh after a step: its item gone, the step is done.
-    private void Check(RoomKeyRecipe recipe)
+    private void Check(KeyRecipe recipe)
     {
-        RoomKeyRecipeStep step = recipe.Steps[_step];
+        KeyRecipeStep step = recipe.Steps[_step];
         if (!_readAsked)
         {
             _readAsked = true;
@@ -359,19 +434,7 @@ public sealed class KeyCraftRunner
             Step();
             return;
         }
-        if (_p.CarriedCount(recipe.Key) == 0)
-        {
-            End(KeyCraftState.Failed, $"every step was put in and no {KeyName} came: the sequence may have been part-way along "
-                + "when the run started, which puts each item out of order");
-            return;
-        }
-        _notice($"[Made the {KeyName}; walking on to {_destination}]");
-        if (_walkOnFoot(_destination) is { } refused)
-        {
-            End(KeyCraftState.Failed, $"the {KeyName} is made, but the walk on to {_destination} didn't start: {refused}");
-            return;
-        }
-        End(KeyCraftState.Done, null);
+        Finish();
     }
 
     // ----- Walking --------------------------------------------------------------------------
@@ -416,7 +479,7 @@ public sealed class KeyCraftRunner
             End(KeyCraftState.Failed, $"movement belongs to {busy}");
             return false;
         }
-        if (_walkOnFoot(target) is { } refused)
+        if (_walk(target, _onFoot) is { } refused)
         {
             End(KeyCraftState.Failed, $"couldn't walk to {where}: {refused}");
             return false;
@@ -457,12 +520,12 @@ public sealed class KeyCraftRunner
         if (state != KeyCraftState.Done) StopOwnWalk();
         _state = state;
         _reason = reason;
-        _doing = state == KeyCraftState.Done ? $"the {KeyName} made; walking on to {_destination}" : string.Empty;
+        _doing = state == KeyCraftState.Done ? $"the {KeyName} in the pack; walking on to {_destination}" : string.Empty;
         _tick++;
         string line = $"Key run {state.ToString().ToLowerInvariant()}: the {KeyName}{(reason is null ? "" : $" ({reason})")}.";
         if (state == KeyCraftState.Failed) _p.Log?.Warn(LogCategory, line);
         else _p.Log?.Info(LogCategory, line);
-        if (state != KeyCraftState.Done) _notice($"[Making the {KeyName} {(state == KeyCraftState.Failed ? "failed" : "stopped")}: {reason}]");
+        if (state != KeyCraftState.Done) _notice($"[Key run for the {KeyName} {(state == KeyCraftState.Failed ? "failed" : "stopped")}: {reason}]");
         Publish();
     }
 

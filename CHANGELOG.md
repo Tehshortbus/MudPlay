@@ -4,6 +4,7 @@
 
 - Route cards offer to make the key a walk stops for: farm what's missing near the door, put it in, walk on
 - The dragon key: the five fangs farmed off the serpents' lairs and put in the slot in order
+- Keys that only drop (black star key, black serpent key) get a card that farms one near the door
 
 ## 3.223.6
 

@@ -34,9 +34,10 @@ public enum RouteChoiceResult
     WalkNoTeleport,   // on a token or teleport fork whose routes all teleport: walk with
                       // no teleport, all the way or up to the obstacle that stops every
                       // such walk (RouteChoice.NoTeleport).
-    MakeKey,          // beside a walk that stops at a key door whose key is made in a room
-                      // from items put in in order: walk there, farm what the pack is
-                      // short of, make the key and walk on (RouteChoice.KeyCraft).
+    MakeKey,          // beside a walk that stops at a key door, or a route through one,
+                      // whose key drops from monsters or is made from what they drop: walk
+                      // there, farm what the pack is short of, make the key if it is made,
+                      // and walk on (RouteChoice.KeyCraft).
 }
 
 // Route picker, shown when RouteChoicePlanner found a fork worth a user decision.
@@ -274,7 +275,7 @@ public sealed partial class RouteChoiceDialogViewModel
     public string NoTeleportDetail { get; private set; } = "";
     public bool IsNoTeleportSelected => SelectedRoute == RouteChoiceResult.WalkNoTeleport;
 
-    // The run that makes the key the walk stops for (RouteChoice.KeyCraft).
+    // The run that gets the key the walk stops for (RouteChoice.KeyCraft).
     private KeyCraftCard? _keyCraft;
     public bool ShowKeyCraftCard => _keyCraft is not null;
     public string KeyCraftSummary { get; private set; } = "";
@@ -456,16 +457,28 @@ public sealed partial class RouteChoiceDialogViewModel
         {
             string Named(int item) => itemName(item) ?? $"item #{item}";
             string key = Named(craft.Recipe.Key);
-            string order = string.Join(", ", craft.Recipe.Steps.Select(st => Named(st.Item)));
             string shortOf = string.Join(", ", craft.Short.Select(kv => kv.Value > 1 ? $"{kv.Value} {Named(kv.Key)}" : Named(kv.Key)));
-            KeyCraftSummary = $"Make the {key} and go through — {StepsEta(craft.StepCount, default)} to {craft.RoomLabel}, no teleport"
-                + (craft.Short.Count == 0 ? string.Empty : $", then farm {shortOf}");
-            KeyCraftDetail = (craft.Short.Count == 0
-                    ? $"Everything the {key} takes is in your pack. "
-                    : $"Farms {shortOf} on a loop through the nearest lairs of the monsters that drop them, picking up each drop; Auto-combat has to be on. ")
-                + $"Then puts them in at {craft.RoomLabel} in order ({order})"
-                + (craft.Recipe.RoomMustBeClear ? ", with the room clear of monsters" : string.Empty)
-                + $", and walks on with the {key}. Each one put in is used up. Stop ends it.";
+            string walk = $"{StepsEta(craft.StepCount, default)} to {craft.RoomLabel}{(craft.OnFoot ? ", no teleport" : string.Empty)}";
+            if (craft.Recipe.IsDropped)
+            {
+                string droppers = string.Join(", ", craft.Droppers.Select(d => $"{d.Name} ({d.Percent}%)"));
+                KeyCraftSummary = $"Farm the {key} and go through — {walk}, then farm it";
+                KeyCraftDetail = $"The {key} only drops, from {droppers}. Walks to the door, farms it on a loop through "
+                    + "the nearest lairs of those monsters, picking it up when it drops; Auto-combat has to be on. "
+                    + "Then walks on through the door with it. Stop ends it.";
+            }
+            else
+            {
+                string order = string.Join(", ", craft.Recipe.Steps.Select(st => Named(st.Item)));
+                KeyCraftSummary = $"Make the {key} and go through — {walk}"
+                    + (craft.Short.Count == 0 ? string.Empty : $", then farm {shortOf}");
+                KeyCraftDetail = (craft.Short.Count == 0
+                        ? $"Everything the {key} takes is in your pack. "
+                        : $"Farms {shortOf} on a loop through the nearest lairs of the monsters that drop them, picking up each drop; Auto-combat has to be on. ")
+                    + $"Then puts them in at {craft.RoomLabel} in order ({order})"
+                    + (craft.Recipe.RoomMustBeClear ? ", with the room clear of monsters" : string.Empty)
+                    + $", and walks on with the {key}. Each one put in is used up. Stop ends it.";
+            }
         }
 
         // The extra avoid-crossing card (offered beside a hazard/gate route that
