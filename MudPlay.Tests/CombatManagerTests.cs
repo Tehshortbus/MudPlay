@@ -228,20 +228,6 @@ public sealed class CombatManagerTests
         Assert.Equal("giant rat", h.Combat.CurrentTarget);
     }
 
-    // A boss named with a comma is read as one monster and attacked by the part
-    // of its name before the comma.
-    [Fact]
-    public void AMonsterNamedWithAComma_IsAttackedByThePartBeforeIt()
-    {
-        using Harness h = new();
-        h.AddMonster(4400, "Hraldir, the First Stormking");
-
-        h.Feed("Also here: Hraldir, the First Stormking.");
-
-        Assert.Equal("a Hraldir", h.LastSent);
-        Assert.Equal("Hraldir, the First Stormking", h.Combat.CurrentTarget);
-    }
-
     // A mark learned earlier (the kill's mark line, a refusal) holds even on a display
     // that, like a GMCP roster, carries no tag.
     [Fact]

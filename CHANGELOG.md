@@ -1,5 +1,9 @@
 # Version history
 
+## 3.224.2
+
+- Monster names are no longer pieced back together across commas: Anomaly's bosses have dropped theirs (re-import Anomaly's game data)
+
 ## 3.224.1
 
 - Stock lair respawns are `Delay` minutes, as MMUD Explorer shows them: tooltip, monster table, lair timers, Auto-Lair
