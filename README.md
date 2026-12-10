@@ -1,9 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.224.1**
+> **Version 3.224.2**
 >
-> - Stock lair respawns are `Delay` minutes, as MMUD Explorer shows them: tooltip, monster table, lair timers, Auto-Lair
+> - Monster names are no longer pieced back together across commas: Anomaly's bosses have dropped theirs (re-import Anomaly's game data)
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
