@@ -120,7 +120,7 @@ public sealed class GameDataTableSectionTests : IDisposable
     // The old "Respawn (sec)" filter read RegenTime, so a lair farmer bracketing respawn
     // got the boss timer instead. The lair columns filter as the grid shows them.
     [Theory]
-    [InlineData(0, "150-330", "2m 30s – 5m 30s")]   // Stock: Delay min + 30 s
+    [InlineData(0, "120-300", "2m – 5m")]          // Stock: Delay min
     [InlineData(2, "90-270", "1m 30s – 4m 30s")]    // Paradigm: (Delay − 1) min + 30 s
     public async Task LairRespawn_ComesFromTheLairRoomsDelay_ByRealm_AndFilters(int legit, string raw, string shown)
     {

@@ -206,11 +206,12 @@ public sealed class LairTimerStore : IDisposable
         return room.Delay > 0 ? RespawnSecondsForDelay(room.Delay, _cache.ActiveRealm) : null;
     }
 
-    // A room's Delay as seconds from the kill that starts its lair clock. Stock
-    // refills once the clock minute is Delay past the last kill's minute, so the
-    // wait runs Delay to Delay + 1 minutes; the midpoint is used. Paradigm is
-    // (Delay − 1) min + 30 s. RoomTooltipBuilder's "Max Regen" line shows the
-    // same timer. GAME_MECHANICS "Lair respawn timers".
+    // A room's Delay as seconds from the kill that starts its lair clock: Delay
+    // minutes on Stock, (Delay − 1) min + 30 s on Paradigm, the times the reference
+    // game-data viewer gives (user, 2026-12-10). Stock's engine refills on a clock-minute
+    // boundary, anywhere from Delay to Delay + 1 minutes after the kill; the timer
+    // takes the earliest. RoomTooltipBuilder's "Max Regen" line shows the same timer.
+    // GAME_MECHANICS "Lair respawn timers".
     public static int RespawnSecondsForDelay(int delay, RealmType realm)
-        => realm == RealmType.ParaMud ? (delay - 1) * 60 + 30 : delay * 60 + 30;
+        => realm == RealmType.ParaMud ? (delay - 1) * 60 + 30 : delay * 60;
 }

@@ -62,7 +62,7 @@ public sealed record Room
 
     // Per-room respawn delay tick from the MDB. Encodes the lair's
     // time-to-repopulate, read by realm in LairTimerStore.RespawnSecondsForDelay
-    // (Delay = 5 → Paradigm 4 m 30 s, Stock 5–6 min). 0 means "no
+    // (Delay = 5 → Paradigm 4 m 30 s, Stock 5 min). 0 means "no
     // per-room delay set": no default respawn timer.
     public int Delay { get; init; }
 

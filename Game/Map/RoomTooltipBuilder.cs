@@ -1284,13 +1284,12 @@ public static class RoomTooltipBuilder
 
     // ----- Regen time ----------------------------------------------
 
-    // Stock refills a lair Delay to Delay + 1 minutes after the room's last kill,
-    // so it shows that range; Paradigm is (Delay-1) minutes + 30 seconds. The
+    // Delay minutes on Stock, (Delay-1) minutes + 30 seconds on Paradigm: the
     // same timer LairTimerStore.RespawnSecondsForDelay resolves.
     private static string BuildRegenTime(int delay, RealmType realm)
     {
         if (delay <= 0) return string.Empty;
-        if (realm != RealmType.ParaMud) return $"{delay}-{delay + 1}m";
+        if (realm != RealmType.ParaMud) return $"{delay}m";
         int minutes = delay - 1;
         return minutes > 0 ? $"{minutes}m 30s" : "30s";
     }

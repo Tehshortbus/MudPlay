@@ -1,11 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.224.0**
+> **Version 3.224.1**
 >
-> - Route cards offer to make the key a walk stops for: farm what's missing near the door, put it in, walk on
-> - The dragon key: the five fangs farmed off the serpents' lairs and put in the slot in order
-> - Keys that only drop (black star key, black serpent key) get a card that farms one near the door
+> - Stock lair respawns are `Delay` minutes, as MMUD Explorer shows them: tooltip, monster table, lair timers, Auto-Lair
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
