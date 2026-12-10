@@ -1,5 +1,9 @@
 # Version history
 
+## 3.224.1
+
+- Stock lair respawns are `Delay` minutes, as MMUD Explorer shows them: tooltip, monster table, lair timers, Auto-Lair
+
 ## 3.224.0
 
 - Route cards offer to make the key a walk stops for: farm what's missing near the door, put it in, walk on

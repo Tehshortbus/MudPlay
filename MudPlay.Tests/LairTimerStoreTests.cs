@@ -74,7 +74,7 @@ public sealed class LairTimerStoreTests : IDisposable
 
     [Theory]
     [InlineData(RealmType.ParaMud, 270)]   // (5-1)*60 + 30
-    [InlineData(RealmType.Stock, 330)]     // 5 to 6 min after the last kill → 5*60 + 30
+    [InlineData(RealmType.Stock, 300)]     // Delay minutes → 5*60
     public void DefaultRespawnSeconds_PerRoomDelay_ReadByRealm(RealmType realm, int expected)
     {
         // Rooms.json with Delay=5, read by realm: the tooltip's source of truth
@@ -105,7 +105,7 @@ public sealed class LairTimerStoreTests : IDisposable
 
     [Theory]
     [InlineData(RealmType.ParaMud, 30)]   // (1-1)*60 + 30
-    [InlineData(RealmType.Stock, 90)]     // 1 to 2 min → 1*60 + 30
+    [InlineData(RealmType.Stock, 60)]     // Delay minutes → 1*60
     public void DefaultRespawnSeconds_PerRoomDelayOne(RealmType realm, int expected)
     {
         // Edge of the formula: Delay=1.
@@ -163,7 +163,7 @@ public sealed class LairTimerStoreTests : IDisposable
 
         // Prime the cache then rewrite the room's Delay and switch sets — the
         // new value should be observed.
-        Assert.Equal(1830, store.DefaultRespawnSeconds(new RoomKey(5, 100)));
+        Assert.Equal(1800, store.DefaultRespawnSeconds(new RoomKey(5, 100)));
 
         string setRoot = Path.Combine(AppPaths.GameDataRoot, _setName);
         File.WriteAllText(Path.Combine(setRoot, "Rooms.json"),
@@ -174,7 +174,7 @@ public sealed class LairTimerStoreTests : IDisposable
         cache.SwitchSet(_setName);
         graph.OnActiveSetChanged(_setName);
 
-        Assert.Equal(5430, store.DefaultRespawnSeconds(new RoomKey(5, 100)));
+        Assert.Equal(5400, store.DefaultRespawnSeconds(new RoomKey(5, 100)));
     }
 
     // ----- MaxDefaultRespawnSeconds ---------------------------------
@@ -182,12 +182,12 @@ public sealed class LairTimerStoreTests : IDisposable
     [Fact]
     public void MaxDefaultRespawnSeconds_ReturnsLongestLairInSet()
     {
-        // Fixture has two lairs: 5/100 (Delay 30 = 1830s) and 7/50 (Delay 15 =
-        // 930s), plus non-lair 1/1. The whole-set max is the 1830s lair.
+        // Fixture has two lairs: 5/100 (Delay 30 = 1800s) and 7/50 (Delay 15 =
+        // 900s), plus non-lair 1/1. The whole-set max is the 1800s lair.
         var (cache, graph, tracker) = BuildFixture();
         using LairTimerStore store = new(cache, graph, tracker);
 
-        Assert.Equal(1830, store.MaxDefaultRespawnSeconds());
+        Assert.Equal(1800, store.MaxDefaultRespawnSeconds());
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public sealed class LairTimerStoreTests : IDisposable
         store.NoteKill(lastKill);
 
         Assert.Equal(lastKill, store.ClockStart(lair));
-        Assert.Equal(lastKill.AddSeconds(1830), store.NextReadyAt(lair));
+        Assert.Equal(lastKill.AddSeconds(1800), store.NextReadyAt(lair));
         Assert.Equal(lastKill.AddSeconds(60), store.NextReadyAt(lair, overrideRespawnSeconds: 60));
     }
 
@@ -339,7 +339,7 @@ public sealed class LairTimerStoreTests : IDisposable
         DateTimeOffset killLocal = killUtc.ToOffset(TimeSpan.FromHours(-4));
         store.NoteKill(killLocal);
 
-        Assert.Equal(killUtc.AddSeconds(1830), store.NextReadyAt(lair));
+        Assert.Equal(killUtc.AddSeconds(1800), store.NextReadyAt(lair));
         Assert.Equal(TimeSpan.FromSeconds(25), store.LastKilled(lair)!.Value - entered);
         Assert.Equal(LairTimerStore.LogTime(killUtc), LairTimerStore.LogTime(killLocal));
         Assert.Equal(
