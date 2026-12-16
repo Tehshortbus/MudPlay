@@ -6299,6 +6299,14 @@ public sealed partial class AppServices
              && prev != Game.Stealth.StealthState.Hidden)
                 Combat.RearmBackstabForHide();
         };
+        // A party follower sends no move of its own: the drag line stands in for one, and
+        // the re-sneak after a fight for the pre-move gear. A hold would keep the gear for
+        // later and end the sneak with it, so it is left for the next re-sneak instead.
+        Stealth.FollowDragged += Combat.NoteFollowDrag;
+        Stealth.SetGearBeforeReSneak(() =>
+        {
+            if (!SneakGuard.Holds) Combat.WearBackstabGear();
+        });
         // Backstab-failure flee (CombatSettings.RunIfBackstabFails). Combat detects
         // the failed surprise round; HealthManager owns the flee route + engine.
         Combat.SetBackstabFailureFlee(() => Health.RunFromBackstabFailure());

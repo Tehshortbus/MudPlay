@@ -2311,7 +2311,8 @@ public sealed class HealthManager : IDisposable
     // Combat.SetBackstabFailureFlee). Routes through the shared TryFlee, which
     // requires an active movement engine and honors BreakBeforeFleeing /
     // RunDirection / RunDistance — so a hand-walked failure just logs and no-ops.
-    public void RunFromBackstabFailure() => TryFlee("backstab failed");
+    // Returns whether a run started (or is held for the move in flight).
+    public bool RunFromBackstabFailure() => TryFlee("backstab failed");
 
     // Hit and Run tactics (CombatSettings.HitAndRunTactics): backstab everything, as
     // many times as it takes; stay only when a backstab kills the lone target.

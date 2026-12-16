@@ -66,6 +66,7 @@ public sealed class StealthManager : IDisposable
     private readonly PlayerState _state;
     private readonly LogService? _log;
     private readonly IDisposable _sneakingSub;
+    private readonly IDisposable _followDragSub;
     private readonly IDisposable _notSneakingSub;
     private readonly IDisposable _sneakInitiateSub;
     private readonly IDisposable _sneakFailedSub;
@@ -359,6 +360,10 @@ public sealed class StealthManager : IDisposable
     // loss. Feeds the session's sneak success rate.
     public event Action<bool>? SneakEntry;
 
+    // Fires on the party leader's drag line, ahead of the new room's display: true when
+    // the sneak came along.
+    public event Action<bool>? FollowDragged;
+
     public StealthManager(
         MessageRouter router,
         PlayerState state,
@@ -374,6 +379,7 @@ public sealed class StealthManager : IDisposable
         _log = log;
 
         _sneakingSub      = router.Subscribe(KnownPatterns.UserSneaking,      OnSneaking);
+        _followDragSub    = router.Subscribe(KnownPatterns.PartyFollowMove,   OnFollowDrag);
         _notSneakingSub   = router.Subscribe(KnownPatterns.UserNotSneaking,   OnNotSneaking);
         _sneakInitiateSub = router.Subscribe(KnownPatterns.UserSneakInitiate, OnSneakInitiate);
         _sneakFailedSub   = router.Subscribe(KnownPatterns.UserSneakFailed,   OnSneakFailed);
@@ -525,6 +531,7 @@ public sealed class StealthManager : IDisposable
         }
         _sneakConfirmedThisRoom = false;
         _awaitingArrivalConfirm = false;
+        _sneakingLineSeen = false;
         _staleSneakAcks = 0;
         _staleHideAcks = 0;
         _hideSentByHand = false;
@@ -602,6 +609,16 @@ public sealed class StealthManager : IDisposable
     {
         ArgumentNullException.ThrowIfNull(isEngineDriving);
         _isEngineDriving = isEngineDriving;
+    }
+
+    // The gear to wear for the next backstab, put on ahead of an `sn` taken where we
+    // stand. An engine's step has its own gear hook.
+    private Action? _gearBeforeReSneak;
+
+    public void SetGearBeforeReSneak(Action wear)
+    {
+        ArgumentNullException.ThrowIfNull(wear);
+        _gearBeforeReSneak = wear;
     }
 
     // How a rest and a sneak share the spot we stand on (GAME_MECHANICS "Sneaking —
@@ -969,6 +986,13 @@ public sealed class StealthManager : IDisposable
             return false;
         }
 
+        // Equipping ends a sneak, so the backstab gear goes on ahead of the `sn`. Not for
+        // a typed step: its move already counts as in flight, where a gear change is held
+        // and would go on after the landing, ending the sneak there. Nor over a rest,
+        // which a wear would stand us up from.
+        if (reason != "pre-move" && _isEngineDriving?.Invoke() == false && _restUnderWay?.Invoke() != true)
+            _gearBeforeReSneak?.Invoke();
+
         // `sn` is the live MajorMUD command; the clean
         // `Attempting to sneak...` ACK then establishes the armed sneak
         // (OnSneakInitiate) and the move's `Sneaking...` confirms it.
@@ -1125,9 +1149,27 @@ public sealed class StealthManager : IDisposable
         // is confirmed by this line all the same (report paradigm-20261101-201452:
         // unconfirmed, the room's opener read a broken sneak and bashed).
         _awaitingArrivalConfirm = false;
+        _sneakingLineSeen = true;
         if (GmcpOwnsStatus?.Invoke() == true) return;
         EstablishSneaking();
         SneakEntry?.Invoke(true);
+    }
+
+    // "Sneaking..." has printed since the last room change or drag.
+    private bool _sneakingLineSeen;
+
+    // The party leader's move is taking us along. The game prints "Sneaking..." ahead
+    // of the drag line when the sneak comes too (GAME_MECHANICS "Following the leader:
+    // follow / drag movement"), so a drag without it broke the sneak, silently. We sent
+    // no move to wait on a confirmation for, so the line itself is judged here, before
+    // the room it leads to is read.
+    private void OnFollowDrag(MatchResult _)
+    {
+        bool sneaking = _sneakingLineSeen;
+        _sneakingLineSeen = false;
+        if (!sneaking && _stateValue is StealthState.Sneaking or StealthState.AttemptingSneak)
+            _awaitingArrivalConfirm = true;
+        FollowDragged?.Invoke(sneaking);
     }
 
     // Shared positive-signal handler: marks sneak established (clean initiate ACK
@@ -1155,6 +1197,7 @@ public sealed class StealthManager : IDisposable
 
     private void OnNotSneaking(MatchResult _)
     {
+        _sneakingLineSeen = false;
         if (_stateValue == StealthState.Idle && !_state.IsSneaking) return;
         _sneakBrokeOnEntryAt = _now();
         Transition(StealthState.Idle);
@@ -1355,6 +1398,7 @@ public sealed class StealthManager : IDisposable
         if (_disposed) return;
         _disposed = true;
         _sneakingSub.Dispose();
+        _followDragSub.Dispose();
         _notSneakingSub.Dispose();
         _sneakInitiateSub.Dispose();
         _sneakFailedSub.Dispose();

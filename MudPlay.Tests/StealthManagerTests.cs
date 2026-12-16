@@ -453,6 +453,46 @@ public sealed class StealthManagerTests
         Assert.Empty(h.Sent);
     }
 
+    // The backstab gear goes on ahead of a re-sneak in place. Not with a typed step's
+    // `sn` (its move counts as in flight, so the gear would be held and end the sneak
+    // after the landing), nor while an engine drives, which has its own gear hook.
+    [Fact]
+    public void ManualPlay_ReSneakInPlace_PutsTheGearOnFirst_ATypedStepDoesNot()
+    {
+        using AutoHarness h = ManualPlay();
+        List<int> sentBeforeGear = new();
+        h.Stealth.SetGearBeforeReSneak(() => sentBeforeGear.Add(h.Sent.Count));
+
+        h.Stealth.NoteTypedMove();
+        Assert.Equal("sn", h.LastSent());
+        Assert.Empty(sentBeforeGear);
+
+        h.Stealth.NoteCombatEndedStealthReset();
+        h.Stealth.NoteRoomChanged();
+        Assert.Equal([1], sentBeforeGear);
+        Assert.Equal(2, h.Sent.Count);
+    }
+
+    [Fact]
+    public void ReSneak_LeavesTheGear_WhileAnEngineDrivesOrARestIsUnderWay()
+    {
+        int worn = 0;
+        using AutoHarness driven = ManualPlay(engineDriving: true);
+        driven.Stealth.SetGearBeforeReSneak(() => worn++);
+        driven.Stealth.NoteRoomChanged();
+        Assert.Equal("sn", driven.LastSent());
+
+        // A ShadowRest character sneaks over its rest; a wear would stand it up.
+        using AutoHarness resting = ManualPlay();
+        resting.Stealth.SetGearBeforeReSneak(() => worn++);
+        resting.Stealth.SetIdleRestChecks(restUnderWay: () => true, restKeepsSneak: () => true);
+        resting.Stealth.NoteCombatEndedStealthReset();
+        resting.Timers.RunDue(StealthManager.InPlaceReSneakDelay);
+        Assert.Equal("sn", resting.LastSent());
+
+        Assert.Equal(0, worn);
+    }
+
     // `sn` then `sea`: the game takes the sneak and then ends it, but the answer to
     // the `sn` arrives after we noted the `sea`. It must not read as sneaking.
     [Fact]
