@@ -3754,8 +3754,8 @@ How to keep it current:
 
 ### RoomDisplayParserTests.cs
 - Covers: Game/Map/RoomDisplayParser
-- Checks: room name and exits recovered (compact or verbose; echo, par and prompt boundaries; colour anchor; bank lobby blank line; raw capture); door and gate modifiers.
-- Why: report paradigm-20260829-154032; bank-lobby capture of 2026-08-20.
+- Checks: room name and exits recovered (compact or verbose; echo, par and prompt boundaries; colour anchor; a description line shaped like a move keeps the title; bank lobby blank line; raw capture); door and gate modifiers.
+- Why: reports paradigm-20260829-154032 and paradigm-20261218-034804; bank-lobby capture of 2026-08-20.
 
 ### RoomEntityClassifierTests.cs
 - Covers: Game/Combat/RoomEntityClassifier

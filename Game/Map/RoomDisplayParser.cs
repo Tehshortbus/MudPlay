@@ -138,7 +138,15 @@ public sealed partial class RoomDisplayParser : IDisposable
         // as "Astro invokes the way of the monkey!" use the same styling and
         // can precede the real room title in an arrival burst. The title is the
         // nearest bright-cyan line before "Obvious exits:", so last wins.
-        if (IsBlockBoundary(line.Text))
+        //
+        // Once a title is held, a line shaped like a movement transition is the
+        // display's own description, since nothing lands between the title and
+        // the exits line: the Lost City treetops open with "You climb through
+        // the treetops of an ancient tree." Ending the block there dropped the
+        // title and named the room after the next description line.
+        bool descriptionAfterTitle = _brightCyanRoomName is not null
+            && MovementTransitionPattern().IsMatch(line.Text);
+        if (IsBlockBoundary(line.Text) && !descriptionAfterTitle)
             _brightCyanRoomName = null;
         else if (IsLineDominantlyBrightCyan(line))
             _brightCyanRoomName = line.Text.Trim();

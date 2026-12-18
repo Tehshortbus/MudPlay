@@ -1,5 +1,10 @@
 # Version history
 
+## 3.224.2
+
+- Walks through the Lost City treetops no longer rock east and west: a room description starting `You climb…` keeps the room's name
+- bug reports addressed: paradigm-20261218-034804
+
 ## 3.224.1
 
 - Stock lair respawns are `Delay` minutes, as MMUD Explorer shows them: tooltip, monster table, lair timers, Auto-Lair
