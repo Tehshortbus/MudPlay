@@ -969,6 +969,30 @@ public sealed class StatParserTests
         Assert.False(p.LastCaptureReadLives);
     }
 
+    // Report paradigm-20261218-140645: with the server's vitals in hand the parser
+    // leaves Hits and Mana to them, but the screen still showed both. Counting it as
+    // no read left the Default-gear baseline unrecorded, and it sent `stat` every
+    // minute for the whole session.
+    [Fact]
+    public void StatScreen_UnderServerVitals_CountsAsReadingTheMaxima_KeepsTheServerValues()
+    {
+        var (p, s) = Setup();
+        p.GmcpOwnsVitals = () => true;
+        using System.Text.Json.JsonDocument vitals = System.Text.Json.JsonDocument.Parse(
+            "{\"hp\":54,\"maxhp\":54,\"mana\":66,\"maxmana\":66,\"manaType\":\"mana\",\"level\":10,\"exp\":2293,\"expNeeded\":3000}");
+        p.ApplyGmcpVitals(vitals.RootElement);
+
+        _feed.Line("Name: Anomalous                        Lives/CP:     9/90");
+        _feed.Line("Hits:    50/60    Armour Class:  10/0  Thievery:        0");
+        _feed.Line("Mana:    40/70    Spellcasting: 81     Traps:           0");
+        _feed.Line("[HP=54/MA=66]:");
+
+        Assert.True(p.LastCaptureReadHits);
+        Assert.True(p.LastCaptureReadPool);
+        Assert.Equal(54, s.MaxHits);
+        Assert.Equal(66, s.MaxMana);
+    }
+
     // The lives a reconnect is judged on must be this connection's: a capture
     // says whether its screen gave them, since the count itself is also carried
     // over from the profile.

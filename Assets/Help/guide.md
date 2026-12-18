@@ -6415,6 +6415,7 @@ The percentage is read against your **Default gear set's** max HP / mana — so 
 - **Other screens don't count:** a `stat` in other gear, or an `exp` screen, never changes it.
 - **When it's re-read:** only when you level up or change your Default set in a way that alters your max HP or mana. Then MudPlay sends a `stat` itself the next time your Default set is on and nothing else is going on, and keeps using the old figures until it lands.
 - **Before the first one:** until a `stat` has been seen in Default gear, the max is worked out from your current max and your gear's bonuses.
+- **With server data:** with **Char.Vitals** on Active (see *Live server data (GMCP)*), a `stat` in Default gear still counts, and the figures recorded are the server's, which are always current.
 - **When it's dropped:** if the recorded figures were read at a different level and you now own none of the Default set's items (a profile whose gear sets belong to another character, a reroll), they can't be re-read, so they're discarded and the live max is used.
 - **Copied profiles:** a copy starts with nothing recorded. See *Profile Management* → **Copy**.
 - **With the Default set disabled:** MudPlay never puts it on, so your thresholds go by your **live** max instead, and nothing is re-read for it. The recorded figures come back into use if you enable the set again.

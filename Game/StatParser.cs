@@ -569,9 +569,15 @@ public sealed partial class StatParser : IDisposable
         // The marks on record go before the new CP lands: a screen's CP is never read
         // beside the last screen's marks, which vouch for the last screen's stats.
         TryPair(text, LivesCpRx(),     "Lives/CP",     (a, b) => { BeginScreenMarks(); Stats.Lives = a; Stats.Cp = b; _livesReadThisArm = true; });
-        TryPair(text, HitsRx(),        "Hits",         (a, b) => { Stats.Hits = a; Stats.MaxHits = b; _hitsReadThisArm = true; });
-        TryPair(text, KaiRx(),         "Kai",          (a, b) => { Stats.Kai  = a; Stats.MaxKai  = b; _poolReadThisArm = true; });
-        TryPair(text, ManaRx(),        "Mana",         (a, b) => { Stats.Mana = a; Stats.MaxMana = b; _poolReadThisArm = true; });
+        // The read flags say this screen showed the line, whoever owns the value. With
+        // the server's vitals in hand its maxima are live, as fresh as the screen's,
+        // and a reader waiting for a `stat` that shows Hits would otherwise never see
+        // one land: the Default-gear baseline re-sent `stat` every minute.
+        if (HitsRx().IsMatch(text)) _hitsReadThisArm = true;
+        if (KaiRx().IsMatch(text) || ManaRx().IsMatch(text)) _poolReadThisArm = true;
+        TryPair(text, HitsRx(),        "Hits",         (a, b) => { Stats.Hits = a; Stats.MaxHits = b; });
+        TryPair(text, KaiRx(),         "Kai",          (a, b) => { Stats.Kai  = a; Stats.MaxKai  = b; });
+        TryPair(text, ManaRx(),        "Mana",         (a, b) => { Stats.Mana = a; Stats.MaxMana = b; });
         TryPair(text, ArmourClassRx(), "Armour Class", (a, b) => { Stats.ArmourClass = a; Stats.MaxArmourClass = b; });
 
         // Plain N fields. The `\*?` in every numeric regex tolerates the asterisk
