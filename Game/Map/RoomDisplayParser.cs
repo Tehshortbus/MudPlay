@@ -132,23 +132,18 @@ public sealed partial class RoomDisplayParser : IDisposable
             return;
         }
 
-        // Keep the retained title scoped to the same output block as the
-        // rolling buffer. A boundary belongs to the old block. Within the new
-        // block retain the MOST RECENT bright-cyan line: player abilities such
-        // as "Astro invokes the way of the monkey!" use the same styling and
-        // can precede the real room title in an arrival burst. The title is the
+        // Retain the MOST RECENT bright-cyan line: player abilities such as
+        // "Astro invokes the way of the monkey!" use the same styling and can
+        // precede the real room title in an arrival burst. The title is the
         // nearest bright-cyan line before "Obvious exits:", so last wins.
         //
-        // Once a title is held, a line shaped like a movement transition is the
-        // display's own description, since nothing lands between the title and
-        // the exits line: the Lost City treetops open with "You climb through
-        // the treetops of an ancient tree." Ending the block there dropped the
-        // title and named the room after the next description line.
-        bool descriptionAfterTitle = _brightCyanRoomName is not null
-            && MovementTransitionPattern().IsMatch(line.Text);
-        if (IsBlockBoundary(line.Text) && !descriptionAfterTitle)
-            _brightCyanRoomName = null;
-        else if (IsLineDominantlyBrightCyan(line))
+        // Everything between the title and the `Also here:` / exits line is the
+        // room's description, whatever it says, so no boundary drops a held
+        // title; only a prompt or the exits line ends it. The Lost City
+        // treetops open with "You climb through the treetops of an ancient
+        // tree.", which reads as a move: ending the block there named the room
+        // after the next description line.
+        if (!IsBlockBoundary(line.Text) && IsLineDominantlyBrightCyan(line))
             _brightCyanRoomName = line.Text.Trim();
 
         if (_buffer.Count >= BufferCapacity) _buffer.RemoveAt(0);
