@@ -1,8 +1,9 @@
 # Version history
 
-## 3.225.2
+## 3.225.3
 
 - Monster Intel lists monsters that only cast spells (amazon shaman), with Hits You % blank
+- Chat and transaction logs no longer lose their last lines on Windows while another program reads the file
 
 ## 3.225.1
 

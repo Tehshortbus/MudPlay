@@ -16,7 +16,8 @@ namespace MudPlay.Services;
 // writes race. Rare operations that must be immediately visible (Close, Truncate,
 // SetMaxLines) wait for the write via Flush. I/O failures (a locked file, a
 // permission flap) are swallowed — a log that can't be written must never take
-// down the feature it's recording. Any other write failure is logged and still
+// down the feature it's recording — and a locked file's rewrite is tried again
+// after _retryDelay. Any other write failure is logged and still
 // frees the writer. Flush runs on the UI thread (profile swap, Clear chatlog, the
 // line-count picker), so it hands the write to the same background writer and
 // waits at most _flushWait: a stuck disk or a dead writer must never freeze the
@@ -27,9 +28,13 @@ public sealed class RollingLogFile
     // that a stuck disk costs a pause rather than a hang.
     private static readonly TimeSpan DefaultFlushWait = TimeSpan.FromSeconds(3);
 
+    // How soon a rewrite another program's hold on the file refused is tried again.
+    private static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(1);
+
     private readonly LogService _log;
     private readonly Action<string, string[]> _write;
     private readonly TimeSpan _flushWait;
+    private readonly TimeSpan _retryDelay;
     private readonly object _gate = new();       // guards _lines / _path / _unwrittenPath / the flush flags
     private readonly List<string> _lines = new();
     private string? _path;
@@ -70,6 +75,7 @@ public sealed class RollingLogFile
         _log = log;
         _write = write;
         _flushWait = flushWait;
+        _retryDelay = DefaultRetryDelay;
     }
 
     public bool IsOpen
@@ -236,6 +242,7 @@ public sealed class RollingLogFile
     private void BackgroundFlush()
     {
         bool released = false;
+        string? retry = null;
         try
         {
             while (true)
@@ -249,10 +256,16 @@ public sealed class RollingLogFile
                     snapshot = _lines.ToArray();
                     _flushAgain = false;
                 }
-                WriteToDisk(path, snapshot);
+                bool refused = !WriteToDisk(path, snapshot);
                 lock (_gate)
                 {
-                    if (!_flushAgain) { ReleaseFlushLocked(); released = true; return; }
+                    if (!_flushAgain)
+                    {
+                        ReleaseFlushLocked();
+                        released = true;
+                        if (refused) retry = path;
+                        break;
+                    }
                 }
             }
         }
@@ -260,6 +273,23 @@ public sealed class RollingLogFile
         {
             if (!released) lock (_gate) { ReleaseFlushLocked(); }
         }
+        if (retry is not null) _ = RetryAsync(retry);
+    }
+
+    // On Windows a program reading the file (an editor, a virus scanner) can refuse
+    // the rewrite. The next line would carry the missed tail, but the last lines of a
+    // quiet chat may have no next line for a long time, so the rewrite is tried again
+    // shortly, for as long as the file stays open and keeps refusing.
+    private async Task RetryAsync(string path)
+    {
+        await Task.Delay(_retryDelay).ConfigureAwait(false);
+        bool schedule;
+        lock (_gate)
+        {
+            if (!string.Equals(_path, path, StringComparison.Ordinal)) return;
+            schedule = RequestFlushLocked();
+        }
+        if (schedule) BackgroundFlush();
     }
 
     private void ReleaseFlushLocked()
@@ -270,27 +300,29 @@ public sealed class RollingLogFile
     }
 
     // Every write replaces the whole file, so the next one carries whatever a failed
-    // one missed.
-    private void WriteToDisk(string path, string[] lines)
+    // one missed. False when the file was busy (an IOException), the one failure
+    // worth trying again by itself.
+    private bool WriteToDisk(string path, string[] lines)
     {
         try
         {
             _write(path, lines);
         }
-        catch (IOException) { return; }
-        catch (UnauthorizedAccessException) { return; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return true; }
         catch (Exception ex)
         {
-            if (_writeFailing) return;
+            if (_writeFailing) return true;
             _writeFailing = true;
             _log.Error("SessionLog",
                 $"Writing {Path.GetFileName(path)} failed ({ex.GetType().Name}: {ex.Message}); " +
                 "recent lines may be unwritten, and further failures are not logged until a write succeeds");
-            return;
+            return true;
         }
-        if (!_writeFailing) return;
+        if (!_writeFailing) return true;
         _writeFailing = false;
         _log.Info("SessionLog", $"Writing {Path.GetFileName(path)} works again");
+        return true;
     }
 
     private bool TrimLocked()
