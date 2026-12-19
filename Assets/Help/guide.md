@@ -6033,7 +6033,7 @@ The backstab options that depend on it (*Don't BS if multi-attack room spell is 
 - **The backstab swings without "surprise".** It missed its surprise and you're now in an ordinary fight. MudPlay waits for that round to finish, and doesn't run if the same round killed the target and nothing else is in the room.
 - **Your sneak broke on the way in.** Either `You make a sound as you enter the room!`, or the room showed up without the game's `Sneaking...` line (a silent break). You entered seen, so a backstab is bound to fail, and MudPlay runs rather than opening with a plain attack.
 
-It runs the way *Run distance* and *Go backwards if running* set for any flee, only sends `break` when you're actually engaged, and needs a running loop or walk. With it off (and *Hit and Run tactics* off), a room where your backstab couldn't or didn't work is simply fought.
+It runs the way *Run distance* and *Go backwards if running* set for any flee, only sends `break` when you're actually engaged, and needs a running loop or walk. With none running, or while you follow a party leader (a follower never runs), the room is fought instead. With it off (and *Hit and Run tactics* off), a room where your backstab couldn't or didn't work is simply fought.
 
 **Greyed out while Hit and Run tactics is on.** *Hit and Run tactics* does everything this option does and more, so this box has no effect then and can't be changed.
 
