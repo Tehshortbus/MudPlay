@@ -37,7 +37,8 @@ public sealed class MdbMessageOverlayTests : IDisposable
          {"Number":6,"Name":"resist cold","Abil-0":0},
          {"Number":5000,"Name":"frost chains","Abil-0":74,"AbilVal-0":0,"Abil-1":71,"AbilVal-1":100},
          {"Number":5001,"Name":"evil random","Abil-0":1},
-         {"Number":5002,"Name":"bless","Abil-0":0}]
+         {"Number":5002,"Name":"bless","Abil-0":0},
+         {"Number":288,"Name":"dragonfire","Abil-0":17}]
         """;
 
     private static string Row(string name, string kind, string msg, string endMsg, int spell, string effects = None) =>
@@ -103,6 +104,22 @@ public sealed class MdbMessageOverlayTests : IDisposable
         MessageRecord record = Linked(Load(Row("bless", "Cast", "You call down a blessing on {target}, bless!", None, 14)), 14);
 
         Assert.Equal("You call down a blessing on {target}, {spellname}!", record.CasterMessage);
+    }
+
+    // Anomaly's export writes dragonfire's name where the game names the monster. The
+    // realm's line is still the one used, and still reads the line the game prints,
+    // so our own cast's damage isn't left to nobody.
+    [Fact]
+    public void ALineNamingItsSpellWhereTheTargetGoes_IsKept_AndStillMatchesTheGamesLine()
+    {
+        MessageRecord record = Linked(Load(
+            Row("dragonfire", "Cast", "A withering blast of dragonfire sears dragonfire for {dmg} damage!", None, 288, "Damage")), 288);
+
+        Assert.Equal("A withering blast of {spellname} sears {spellname} for {damage} damage!", record.CasterMessage);
+        Game.Spells.CasterMessageMatcher matcher = Assert.IsType<Game.Spells.CasterMessageMatcher>(
+            Game.Spells.CasterMessageMatcher.TryCreate(record.CasterMessage));
+        Assert.True(matcher.TryMatchDamage("A withering blast of dragonfire sears fierce harpy for 280 damage!", out int damage));
+        Assert.Equal(280, damage);
     }
 
     // The user's edit is kept against the built-in record's Id, which the realm's

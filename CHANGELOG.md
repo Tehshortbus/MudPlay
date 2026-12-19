@@ -1,5 +1,9 @@
 # Version history
 
+## 3.225.1
+
+- A realm's spell line that has the spell's name where the target goes still recognises your own cast (Anomaly dragonfire counted as unknown damage)
+
 ## 3.225.0
 
 - Game Data → Import MegaMUD install…: BBSes, characters, item and monster settings, GOTOs, avoided rooms and loops from a MegaMUD folder in one go
