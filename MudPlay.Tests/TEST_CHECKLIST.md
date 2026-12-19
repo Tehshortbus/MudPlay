@@ -1451,7 +1451,7 @@ How to keep it current:
 
 ### FollowerBackstabTests.cs
 - Covers: Game/Combat/CombatManager (NoteFollowDrag, WearBackstabGear) with Game/Stealth/StealthManager (FollowDragged, the gear ahead of a re-sneak), CombatStateTracker, MonsterDeathWatcher and RoomEntityClassifier, wired as AppServices wires them
-- Checks: a follower dragged in with `Sneaking...` ahead of the follow line opens with `bs` in every room, not just the first; dragged in without it, or with the sneak broken loudly after it and no run able to start, it opens with `a`. After a fight the Backstab set goes on, then `sn`, in that order. A monster that walks in on an in-place sneak, after a drag into an empty room, or after an unsneaked drag that showed no room gets `a`; after a `hid` in the room it gets `bs`.
+- Checks: a follower dragged in with `Sneaking...` ahead of the follow line opens with `bs` in every room, not just the first; dragged in without it, or with the sneak broken loudly after it and no run able to start, it opens with `a`. After a fight the Backstab set goes on, then `sn`, in that order. A monster that walks in on an in-place sneak, or after an unsneaked drag that showed no room, gets `a`; after a sneaking drag into an empty room, or a `hid` in the room, it gets `bs`.
 - Time: one `ManualClock`; the re-sneak runs off `ManualTimers`. The game's text is fed as bytes through a `ServerFeed`; the tracker's confirmed room is `StealthManager.NoteRoomChanged`, called after each display.
 - Why: report `paradigm-20261216-000037` (a thief following a ranger never backstabbed and fought with the attack weapon in hand).
 

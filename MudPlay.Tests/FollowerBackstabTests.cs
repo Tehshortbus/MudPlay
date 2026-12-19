@@ -77,14 +77,14 @@ public sealed class FollowerBackstabTests
         public CombatManager Combat { get; }
         public StealthManager Stealth { get; }
         public List<string> Wire { get; } = new();
-        public string? Weapon { get; private set; } = "blacksteel epee";
+        public string? Weapon { get; private set; } = "lifestealer";
 
         public CombatSettings Settings { get; } = new()
         {
             NormalAttackCommand = "a",
             DoBackstab = true,
-            NormalWeapon = "blacksteel epee",
-            BackstabWeapon = "lifestealer",
+            NormalWeapon = "lifestealer",
+            BackstabWeapon = "blacksteel epee",
         };
 
         private void Send(byte[] bytes)
@@ -174,9 +174,9 @@ public sealed class FollowerBackstabTests
     {
         using Rig rig = AfterAFight();
 
-        Assert.Equal(["eq lifestealer", "wear shadow cloak", "sn"], rig.Wire.TakeLast(3));
+        Assert.Equal(["eq blacksteel epee", "wear shadow cloak", "sn"], rig.Wire.TakeLast(3));
         rig.Drag("Xerxes, fierce duergar warrior");
-        Assert.Equal("lifestealer", rig.Weapon);
+        Assert.Equal("blacksteel epee", rig.Weapon);
     }
 
     // No `Sneaking...` ahead of the drag line: the sneak broke without a word.
@@ -216,29 +216,29 @@ public sealed class FollowerBackstabTests
         rig.Line("Also here: Xerxes, nasty duergar warrior.");
 
         Assert.Equal("a nasty duergar warrior", rig.Wire[^1]);
-        Assert.Equal("blacksteel epee", rig.Weapon);
+        Assert.Equal("lifestealer", rig.Weapon);
     }
 
+    // Followed in sneaking to an empty room, the sneak still opens on a monster that
+    // walks in (GAME_MECHANICS "Backstab").
     [Fact]
-    public void MonsterWalkingIn_AfterADragIntoAnEmptyRoom_GetsANormalAttack()
+    public void MonsterWalkingIn_AfterAFollowIntoAnEmptyRoom_IsBackstabbed()
     {
         using Rig rig = AfterAFight();
 
         rig.Drag("Xerxes");
         rig.Line("Also here: Xerxes, nasty duergar warrior.");
 
-        Assert.Equal("a nasty duergar warrior", rig.Wire[^1]);
-        Assert.NotNull(rig.Combat.BackstabOpenerSpentWhy);
+        Assert.Equal("bs nasty duergar warrior", rig.Wire[^1]);
     }
 
-    // 23:35:03 in the report: a `hid` in the room does open one, a re-display of the
-    // still empty room in between or not.
+    // 23:35:03 in the report: after an in-place sneak, a `hid` in the room does open
+    // one, a re-display of the still empty room in between or not.
     [Fact]
     public void MonsterWalkingIn_AfterAHideInPlace_IsBackstabbed()
     {
         using Rig rig = AfterAFight();
 
-        rig.Drag("Xerxes");
         rig.Line("Attempting to hide...");
         rig.Line("Also here: Xerxes.");
         rig.Line("Also here: Xerxes, large duergar warrior.");

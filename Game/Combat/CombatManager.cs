@@ -2108,11 +2108,6 @@ public sealed partial class CombatManager : IDisposable
             // drop the redirect memory so we don't re-attack it into the new room.
             _guardBlockedTarget = null;
         }
-        // The sneak that came along on a drag opens on what stood here as we came in. A
-        // follower then waits wherever the leader stops, and a monster that walks in on
-        // it there isn't a room it sneaked into (GAME_MECHANICS "Backstab").
-        if (draggedIn && !_backstabOpenerConsumed && !obs.Entities.Any(e => e.Kind == EntityKind.Monster))
-            SpendBackstabOpener("no monster was here when the leader brought us in, and a walk-in can't be backstabbed from a sneak");
 
         // See-hidden force-clear override for stealth runners — honoured with
         // auto-attack ON or OFF. A stealth character sprinting a walk-to route
