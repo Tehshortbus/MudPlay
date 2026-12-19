@@ -56,28 +56,28 @@ public sealed class MpBatchImportTests : IDisposable
     private string H(int room) => MegaMudHash.ComputeHashExits(_graph.GetRoom(new RoomKey(1, room))!);
 
     // The square walked from Start; startHash/endHash stand for the header's.
-    private string Mp(string name, string? startHash = null, string? endHash = null, string label = "")
+    private string Mp(string name, string? startHash = null, string? endHash = null, string label = "", string group = "Square Group")
     {
         string[] steps = { $"{H(1)}:0000:n", $"{H(2)}:0000:e", $"{H(4)}:0000:s", $"{H(3)}:0000:w" };
         string path = Path.Combine(_root, "in", name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path,
-            $"[{label}][Tester]\n[SQRE:Square Group:Start]\n{startHash ?? H(1)}:{endHash ?? startHash ?? H(1)}:4:-1:0:::\n" + string.Join("\n", steps));
+            $"[{label}][Tester]\n[SQRE:{group}:Start]\n{startHash ?? H(1)}:{endHash ?? startHash ?? H(1)}:4:-1:0:::\n" + string.Join("\n", steps));
         return path;
     }
 
-    private IReadOnlyList<MpBatchItem> Scan(params string[] files) =>
-        _batch.Scan(files, _ => null, _batch.KnownRoutes());
+    private Task<IReadOnlyList<MpBatchItem>> Scan(params string[] files) =>
+        _batch.ScanAsync(files, _ => null, _batch.KnownRoutes(), () => Task.CompletedTask);
 
     [Fact]
-    public void Scan_SavesNothing_SortsALoopAPathAndAnUnreadableFile()
+    public async Task Scan_SavesNothing_SortsALoopAPathAndAnUnreadableFile()
     {
         string loop = Mp("SQRELOOP.mp");
         string path = Mp("SQREPATH.mp", endHash: H(4));
         string junk = Path.Combine(_root, "in", "JUNK.mp");
         File.WriteAllText(junk, "not a path file");
 
-        IReadOnlyList<MpBatchItem> items = Scan(loop, path, junk);
+        IReadOnlyList<MpBatchItem> items = await Scan(loop, path, junk);
 
         Assert.Equal(new[] { MpBatchState.Ready, MpBatchState.NotALoop, MpBatchState.Unreadable }, items.Select(i => i.State));
         Assert.Equal(("SQRELOOP", "Square Group"), (items[0].Name, items[0].Folder));
@@ -85,23 +85,39 @@ public sealed class MpBatchImportTests : IDisposable
     }
 
     [Fact]
-    public void Save_PutsTheLoopInItsGroupFolder_AndTheSameRouteIsThenAlreadyThere()
+    public async Task Save_PutsTheLoopInItsGroupFolder_AndTheSameRouteIsThenAlreadyThere()
     {
-        MpBatchItem item = Scan(Mp("SQRELOOP.mp", label: "Square loop-1 1"))[0];
+        MpBatchItem item = (await Scan(Mp("SQRELOOP.mp", label: "Square loop-1 1")))[0];
 
         Assert.True(_batch.Save(item, item.Name, replace: false));
 
         Loop saved = Assert.Single(_loops.Loops);
         Assert.Equal(("Square loop", "Square Group", 4), (saved.Name, saved.Folder, saved.Waypoints.Count));
-        MpBatchItem again = Scan(Mp("OTHER.mp"))[0];
+        MpBatchItem again = (await Scan(Mp("OTHER.mp")))[0];
         Assert.Equal(MpBatchState.AlreadyHave, again.State);
         Assert.Contains("Square loop", again.Reason);
     }
 
+    // Replace saves over the loop of that name rather than deleting it first, so the
+    // name is never without a loop; a group that can't be a folder here puts the
+    // loop at the top instead of refusing it.
     [Fact]
-    public void AStartNotOnTheMap_WaitsForTheUser_ThenTranslatesFromTheRoomGiven()
+    public async Task Replace_SavesOverTheLoop_AndAnUnusableGroupGoesToTheTop()
     {
-        MpBatchItem item = Scan(Mp("LOST.mp", startHash: "ZZZZZZZZ"))[0];
+        Assert.True(_loops.Save(new Loop("SQRELOOP", [new LoopWaypoint(new RoomKey(1, 1)), new LoopWaypoint(new RoomKey(1, 2))])));
+        MpBatchItem item = (await Scan(Mp("SQRELOOP.mp", group: AppPaths.RefusedName)))[0];
+        Assert.Equal(MpBatchState.Ready, item.State);
+
+        Assert.True(_batch.Save(item, item.Name, replace: true));
+
+        Loop saved = Assert.Single(_loops.Loops);
+        Assert.Equal(("SQRELOOP", "", 4), (saved.Name, saved.Folder, saved.Waypoints.Count));
+    }
+
+    [Fact]
+    public async Task AStartNotOnTheMap_WaitsForTheUser_ThenTranslatesFromTheRoomGiven()
+    {
+        MpBatchItem item = (await Scan(Mp("LOST.mp", startHash: "ZZZZZZZZ")))[0];
         Assert.Equal(MpBatchState.NeedsStart, item.State);
 
         _batch.PlaceStart(item, new RoomKey(1, 1), _batch.KnownRoutes());

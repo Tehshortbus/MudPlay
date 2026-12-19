@@ -16,27 +16,38 @@
                        Foreground="{StaticResource ChromeFgBrush}"/>
             <Border Grid.Row="1" Background="{StaticResource ChromeBgSunkenBrush}"
                     BorderBrush="{StaticResource ChromeBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="8">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding Rows}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RoomPlacementRow">
-                                <Grid ColumnDefinitions="*,110,160,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" Margin="0,0,14,8">
-                                    <TextBlock Grid.Column="0" Text="{Binding What}" TextTrimming="CharacterEllipsis"
-                                               ToolTip.Tip="{Binding What}" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" PlaceholderText="map/room" FontFamily="{StaticResource FontMono}"
-                                             Text="{Binding RoomText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             IsEnabled="{Binding !Skip}"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding RoomNameText}" VerticalAlignment="Center"
-                                               Foreground="{StaticResource ChromeFgSecBrush}" FontSize="{StaticResource FontSizeSm}"
-                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RoomNameText}"/>
-                                    <CheckBox Grid.Column="3" Content="Skip" IsChecked="{Binding Skip, Mode=TwoWay}"/>
-                                    <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Text="{Binding Detail}" TextWrapping="Wrap"
-                                               Foreground="{StaticResource ChromeFgSecBrush}" FontSize="{StaticResource FontSizeSm}"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                <!-- Virtualized: an install can leave hundreds of rows. -->
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RoomPlacementRow">
+                            <Grid ColumnDefinitions="*,110,160,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" Margin="0,0,14,8">
+                                <TextBlock Grid.Column="0" Text="{Binding What}" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding What}" VerticalAlignment="Center"/>
+                                <TextBox Grid.Column="1" PlaceholderText="map/room" FontFamily="{StaticResource FontMono}"
+                                         Text="{Binding RoomText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding !Skip}"/>
+                                <TextBlock Grid.Column="2" Text="{Binding RoomNameText}" VerticalAlignment="Center"
+                                           Foreground="{StaticResource ChromeFgSecBrush}" FontSize="{StaticResource FontSizeSm}"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RoomNameText}"/>
+                                <CheckBox Grid.Column="3" Content="Skip" IsChecked="{Binding Skip, Mode=TwoWay}"/>
+                                <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Text="{Binding Detail}" TextWrapping="Wrap"
+                                           Foreground="{StaticResource ChromeFgSecBrush}" FontSize="{StaticResource FontSizeSm}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Border>
             <TextBlock Grid.Row="2" Text="{Binding Error}" Foreground="{StaticResource AccentRedBrush}"
                        TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

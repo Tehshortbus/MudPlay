@@ -829,25 +829,50 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
             ImportStatus = "Importer not available — file a bug.";
             return;
         }
-        IReadOnlyList<string> files = MpBatchImport.Files(paths);
-        if (files.Count == 0)
+        // One batch at a time: a second would save into the same loops, asking over
+        // the first's prompts.
+        if (_batchImporting)
         {
-            ImportStatus = "No .mp files there.";
+            ImportStatus = "A batch import is already running: finish it first.";
             return;
         }
-        Dictionary<string, MegaMudRoomsFile?> roomsMd = new(StringComparer.OrdinalIgnoreCase);
-        MegaMudRoomsFile? RoomsMdFor(string mp)
+        _batchImporting = true;
+        try
         {
-            string dir = Path.GetDirectoryName(mp) ?? string.Empty;
-            if (!roomsMd.TryGetValue(dir, out MegaMudRoomsFile? found))
-                roomsMd[dir] = found = MegaMudRoomsFile.FindBeside(mp);
-            return found;
+            string? set = _loops.SetName;
+            ImportStatus = "Looking for .mp files…";
+            IReadOnlyList<string> files = await Task.Run(() => MpBatchImport.Files(paths));
+            if (files.Count == 0)
+            {
+                ImportStatus = "No .mp files there.";
+                return;
+            }
+            ImportStatus = $"Reading {files.Count} .mp file(s)…";
+            Dictionary<string, MegaMudRoomsFile?> roomsMd = new(StringComparer.OrdinalIgnoreCase);
+            MegaMudRoomsFile? RoomsMdFor(string mp)
+            {
+                string dir = Path.GetDirectoryName(mp) ?? string.Empty;
+                if (!roomsMd.TryGetValue(dir, out MegaMudRoomsFile? found))
+                    roomsMd[dir] = found = MegaMudRoomsFile.FindBeside(mp);
+                return found;
+            }
+            MpBatchImportFlow flow = new(_dialogs, new MpBatchImport(_mpImporter, _loops, _movementFilter, _log),
+                _mpImporter, _graph, _loops, _movementFilter, _log, ImportConflictDialogViewModel.Asking(_dialogs));
+            MpBatchReport report = await flow.RunAsync(files, RoomsMdFor, set);
+            ImportStatus = report.Summary + ".";
         }
-        MpBatchImportFlow flow = new(_dialogs, new MpBatchImport(_mpImporter, _loops, _movementFilter, _log),
-            _mpImporter, _graph, _loops, _movementFilter, _log, ImportConflictDialogViewModel.Asking(_dialogs));
-        MpBatchReport report = await flow.RunAsync(files, RoomsMdFor);
-        ImportStatus = report.Summary + ".";
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            _log?.Error("MpImporter", $"batch import failed: {ex}");
+            ImportStatus = $"The import stopped: {ex.Message} Loops saved before it are kept.";
+        }
+        finally
+        {
+            _batchImporting = false;
+        }
     }
+
+    private bool _batchImporting;
 
     [RelayCommand]
     private async Task DeleteLoopAsync(ManagerLoopRow? row)

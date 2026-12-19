@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using MudPlay.Game.Map;
 using MudPlay.Game.Map.MpFile;
 using MudPlay.Services;
@@ -11,22 +12,31 @@ namespace MudPlay.ViewModels.Navigation;
 //      (Skip / Replace / Skip all / Replace all);
 //   3. the rest are counted and listed for the user to pick which to resolve, then
 //      each picked one opens in the review window, one after another.
+// Every step waits on the user, and the active game data can change meanwhile. The
+// loops were translated on the map of the set the batch began on, so a switch stops
+// the batch rather than saving them into another set.
 public sealed class MpBatchImportFlow(
     DialogService dialogs, MpBatchImport batch, MpFileImporter importer, RoomGraphManager graph,
     LoopManager loops, MovementFilter? filter, LogService? log, ImportConflicts conflicts)
 {
-    public async Task<MpBatchReport> RunAsync(IReadOnlyList<string> files, Func<string, MegaMudRoomsFile?> roomsMdFor)
+    // set is the game data the files are for: the batch stops if another is active.
+    public async Task<MpBatchReport> RunAsync(IReadOnlyList<string> files, Func<string, MegaMudRoomsFile?> roomsMdFor, string? set)
     {
-        IReadOnlyList<KnownRoute> known = batch.KnownRoutes();
-        // An install holds thousands of files; reading and translating them stays off
-        // the UI thread. The map and loops are only read.
-        IReadOnlyList<MpBatchItem> items = await Task.Run(() => batch.Scan(files, roomsMdFor, known));
-        MpBatchReport report = new()
+        MpBatchReport report = new() { Files = files.Count };
+        bool Switched()
         {
-            Files = items.Count,
-            Paths = items.Count(i => i.State == MpBatchState.NotALoop),
-            Unreadable = items.Count(i => i.State == MpBatchState.Unreadable),
-        };
+            if (set is not null && loops.SetName == set && graph.ActiveSet == set) return false;
+            report.StoppedBecause = "the active game data changed";
+            return true;
+        }
+        if (Switched()) return Finish(report);
+
+        IReadOnlyList<KnownRoute> known = batch.KnownRoutes();
+        IReadOnlyList<MpBatchItem> items = await batch.ScanAsync(files, roomsMdFor, known,
+            async () => await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background));
+        report.Paths = items.Count(i => i.State == MpBatchState.NotALoop);
+        report.Unreadable = items.Count(i => i.State == MpBatchState.Unreadable);
+        if (Switched()) return Finish(report);
 
         Dictionary<MpBatchItem, RoomKey> givenStarts = new();
         List<MpBatchItem> unplaced = items.Where(i => i.State == MpBatchState.NeedsStart).ToList();
@@ -39,6 +49,7 @@ public sealed class MpBatchImportFlow(
                 RoomName);
             IReadOnlyList<RoomKey?> rooms = await dialogs.OpenWindowAsync<RoomPlacementDialogViewModel, IReadOnlyList<RoomKey?>>(place)
                                             ?? unplaced.Select(_ => (RoomKey?)null).ToList();
+            if (Switched()) return Finish(report);
             for (int i = 0; i < unplaced.Count; i++)
             {
                 if (rooms[i] is not { } start) continue;
@@ -49,10 +60,12 @@ public sealed class MpBatchImportFlow(
         report.StartsSkipped = items.Count(i => i.State == MpBatchState.NeedsStart);
         report.AlreadyHave = items.Count(i => i.State == MpBatchState.AlreadyHave);
 
+        // Another client may have saved loops since: read the folder once, so a name
+        // it took is asked about.
+        loops.TakeInOutsideChanges();
         HashSet<string> savedNow = new(StringComparer.OrdinalIgnoreCase);
         foreach (MpBatchItem item in items.Where(i => i.State == MpBatchState.Ready))
         {
-            loops.TakeInOutsideChanges();
             string name = item.Name;
             bool replace = false;
             // Two files of the batch with one name: the later is numbered, not asked about.
@@ -61,6 +74,7 @@ public sealed class MpBatchImportFlow(
             {
                 replace = await conflicts.ReplaceAsync("loop", "Loop name taken",
                     $"MudPlay already has a loop named '{name}', with another route. Replace it with the one from {Path.GetFileName(item.Path)}?");
+                if (Switched()) return Finish(report);
                 if (!replace)
                 {
                     report.NameSkipped++;
@@ -72,6 +86,7 @@ public sealed class MpBatchImportFlow(
                 savedNow.Add(name);
                 report.Saved++;
             }
+            else report.Failed++;
         }
 
         List<MpBatchItem> needReview = items.Where(i => i.State == MpBatchState.NeedsReview).ToList();
@@ -86,6 +101,7 @@ public sealed class MpBatchImportFlow(
             IReadOnlyList<int> chosen = await dialogs.OpenWindowAsync<PickListDialogViewModel, IReadOnlyList<int>>(pick) ?? [];
             foreach (int index in chosen)
             {
+                if (Switched()) return Finish(report);
                 MpBatchItem item = needReview[index];
                 AppServices? app = AppServices.CurrentOrNull;
                 MpImportReviewViewModel review = new(item.Path, item.File!, item.RoomsMd, importer, graph, loops, filter, log,
@@ -94,9 +110,15 @@ public sealed class MpBatchImportFlow(
                 Loop? accepted = await dialogs.OpenWindowAsync<MpImportReviewViewModel, Loop?>(review);
                 if (accepted is null) continue;
                 report.Reviewed++;
-                if (item.Folder.Length > 0) loops.Move(accepted.Name, item.Folder);
+                if (item.Folder.Length > 0 && loops.WhyNotFolder(item.Folder) is null) loops.Move(accepted.Name, item.Folder);
             }
         }
+        return Finish(report);
+    }
+
+    private MpBatchReport Finish(MpBatchReport report)
+    {
+        if (report.StoppedBecause is { } why) log?.Warn("MpImporter", $"batch import stopped: {why}");
         log?.Info("MpImporter", $"batch import: {report.Summary}");
         return report;
     }

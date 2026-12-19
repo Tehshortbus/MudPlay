@@ -33,9 +33,9 @@
         <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
             <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                 <TextBlock Grid.Column="0" Text="MegaMUD folder" VerticalAlignment="Center"/>
-                <TextBox Grid.Column="1" Text="{Binding InstallPath, Mode=TwoWay}"/>
-                <Button Grid.Column="2" Content="Browse…" Command="{Binding BrowseCommand}"/>
-                <Button Grid.Column="3" Content="Read" Command="{Binding RescanCommand}"
+                <TextBox Grid.Column="1" Text="{Binding InstallPath, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}"/>
+                <Button Grid.Column="2" Content="Browse…" Command="{Binding BrowseCommand}" IsEnabled="{Binding !IsBusy}"/>
+                <Button Grid.Column="3" Content="Read" Command="{Binding RescanCommand}" IsEnabled="{Binding !IsBusy}"
                         ToolTip.Tip="Read the folder again."/>
             </Grid>
             <StackPanel Grid.Row="1" Spacing="2">

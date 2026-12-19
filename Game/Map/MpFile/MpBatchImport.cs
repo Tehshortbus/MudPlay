@@ -34,8 +34,18 @@ public sealed class MpBatchImport
         _log = log;
     }
 
+    // A folder the user picks can be a whole drive: one it may not open (a drive's
+    // System Volume Information) is passed over rather than ending the search.
+    private static readonly EnumerationOptions AllMpFiles = new()
+    {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        MatchCasing = MatchCasing.CaseInsensitive,
+        AttributesToSkip = FileAttributes.System,
+    };
+
     // Every .mp file under each path: a file as given, a folder searched with its
-    // subfolders. In order, each file once.
+    // subfolders. In order, each file once. It walks the disk, so off the UI thread.
     public static IReadOnlyList<string> Files(IEnumerable<string> paths)
     {
         List<string> files = new();
@@ -43,7 +53,7 @@ public sealed class MpBatchImport
         foreach (string p in paths)
         {
             IEnumerable<string> found = Directory.Exists(p)
-                ? Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories)
+                ? Directory.EnumerateFiles(p, "*.mp", AllMpFiles)
                     .Where(f => string.Equals(Path.GetExtension(f), ".mp", StringComparison.OrdinalIgnoreCase))
                     .Order(StringComparer.OrdinalIgnoreCase)
                 : File.Exists(p) ? [p] : [];
@@ -70,13 +80,23 @@ public sealed class MpBatchImport
     }
 
     // Read and sort the files. roomsMdFor gives the Rooms.md to place a file's rooms
-    // with (the one beside it, or the install's).
-    public IReadOnlyList<MpBatchItem> Scan(IReadOnlyList<string> files, Func<string, MegaMudRoomsFile?> roomsMdFor,
-        IReadOnlyList<KnownRoute> known)
+    // with (the one beside it, or the install's). The map, the loops and the avoided
+    // rooms are the UI thread's alone (GMCP and a set switch change them there), so
+    // the scan runs on it and hands it back through breathe every few dozen
+    // milliseconds, to keep the client responsive through an install's hundreds.
+    public async Task<IReadOnlyList<MpBatchItem>> ScanAsync(IReadOnlyList<string> files,
+        Func<string, MegaMudRoomsFile?> roomsMdFor, IReadOnlyList<KnownRoute> known, Func<Task> breathe)
     {
+        ArgumentNullException.ThrowIfNull(breathe);
         List<MpBatchItem> items = new();
+        System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew();
         foreach (string path in files)
         {
+            if (since.ElapsedMilliseconds >= 40)
+            {
+                await breathe();
+                since.Restart();
+            }
             MpLoopFile file;
             MegaMudRoomsFile? roomsMd;
             try
@@ -99,6 +119,7 @@ public sealed class MpBatchImport
             {
                 item.State = MpBatchState.NotALoop;
                 item.Reason = "a path, not a loop: it ends in another room than it starts";
+                item.Release();
                 continue;
             }
             IReadOnlyList<MpTranslation> candidates = _importer.TranslateCandidates(file, roomsMd);
@@ -137,6 +158,7 @@ public sealed class MpBatchImport
         {
             item.State = MpBatchState.AlreadyHave;
             item.Reason = $"MudPlay already has it: '{same.Name}'";
+            item.Release();
             return;
         }
 
@@ -150,22 +172,34 @@ public sealed class MpBatchImport
         item.Reason = wrong.Count == 0 ? t.Summary : string.Join("; ", wrong);
     }
 
-    // Save a ready loop under name, replacing the loop of that name when replace is
-    // set. MegaMUD's stash points go to the loaded character, as the review window
-    // adds them. False when it wasn't saved.
+    // Save a ready loop under name. A loop already of that name is saved over, so a
+    // refused or failed write leaves it as it was, and its favourite and run settings
+    // stay with the name. A MegaMUD group that can't be a folder here puts the loop at
+    // the top instead. MegaMUD's stash points go to the loaded character, as the
+    // review window adds them. False when it wasn't saved.
     public bool Save(MpBatchItem item, string name, bool replace)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (item.File is null || item.Waypoints is not { Count: >= 2 } waypoints) return false;
-        if (replace) _loops.Delete(name);
-        Loop loop = new(name, waypoints) { Notes = MpFileImporter.Notes(item.File), Folder = item.Folder };
-        if (!_loops.Save(loop)) return false;
+        string folder = item.Folder;
+        if (_loops.WhyNotFolder(folder) is { } whyNot)
+        {
+            _log?.Warn("MpImporter", $"{Path.GetFileName(item.Path)}: group '{folder}' can't be a loop folder ({whyNot}); saved at the top");
+            folder = string.Empty;
+        }
+        Loop loop = new(name, waypoints) { Notes = MpFileImporter.Notes(item.File), Folder = folder };
+        if (!_loops.Save(loop))
+        {
+            _log?.Warn("MpImporter", $"{Path.GetFileName(item.Path)}: '{name}' wasn't saved");
+            return false;
+        }
         if (_filter is not null && item.Translation is { } t)
             foreach (MpTranslatedRow row in t.Rows)
                 if (row.Room is { } k && item.File.Steps[row.Index].Flags.HasFlag(MpStepFlags.Stash) && !_filter.IsStash(k))
                     _filter.MarkStash(k);
         _log?.Info("MpImporter", $"imported {Path.GetFileName(item.Path)} as '{name}' ({waypoints.Count} rooms)"
             + (replace ? ", replacing the loop of that name" : ""));
+        item.Release();
         return true;
     }
 

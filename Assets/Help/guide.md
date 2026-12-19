@@ -495,10 +495,10 @@ Pick **several files** in **Import .mp**, or press **Import folder** beside it t
 1. **Paths are refused.** A `.mp` that ends in another room than it starts is a goto path, not a loop, and is only counted.
 2. **Loops MudPlay already has are left.** A loop whose rooms are nearly all those of a loop on this game data, or of one MudPlay ships for the realm (deleted or not), isn't imported again.
 3. **A loop whose start room isn't on the map** is listed for you to type its start room as map/room, or **Skip**.
-4. **Clean loops are saved.** One that translated every step, matches the recording at every room, closes back on its start and walks end to end is saved as it is, in a folder named after its MegaMUD group. A name MudPlay already uses is asked about (Skip / Replace / Skip all / Replace all). MegaMUD's stash points go to the loaded character's stash rooms, as **Accept** adds them.
+4. **Clean loops are saved.** One that translated every step, matches the recording at every room, closes back on its start and walks end to end is saved as it is, in a folder named after its MegaMUD group (at the top of the list when that group can't be a folder name). A name MudPlay already uses is asked about (Skip / Replace / Skip all / Replace all); **Replace** saves over the old loop, so it stays as it was if the save fails. MegaMUD's stash points go to the loaded character's stash rooms, as **Accept** adds them.
 5. **The rest** are counted and listed, each with what's wrong. Tick the ones to resolve now: each opens in the import review, one after another. The ones left unticked aren't imported.
 
-The Navigation window's status line, and the program log, say how many were imported, already there, refused and left out.
+The Navigation window's status line, and the program log, say how many were imported, already there, refused and left out. One batch runs at a time. Switching game data while it asks you something stops it: the loops were matched against the old map, so it saves no more of them, and says so in the status line. A folder you can't open is passed over.
 
 ### Entire Loop Settings
 
@@ -3301,7 +3301,7 @@ The import only ever makes a new character. Look its settings over before you pl
 
 ## Importing a whole MegaMUD install
 
-**Game Data → Import MegaMUD install…** brings a whole MegaMUD folder across in one go: its BBSes, characters, item and monster settings, GOTOs, avoided rooms and loops. First pick the folder MegaMUD is installed in: the picker starts at `C:\` (under Linux or macOS, the Wine prefix's `drive_c`). A folder that isn't a MegaMUD install (no `Default` or `Chars` folder in it) is said so in the window; **Browse…** picks another. The window reads the folder and shows what it holds before anything is written. Untick what you want left out, then press **Import**. Settings, GOTOs and loops go to the **active game data**, named at the top, so switch to the right set first.
+**Game Data → Import MegaMUD install…** brings a whole MegaMUD folder across in one go: its BBSes, characters, item and monster settings, GOTOs, avoided rooms and loops. First pick the folder MegaMUD is installed in: the picker starts at `C:\` (under Linux or macOS, the Wine prefix's `drive_c`). A folder that isn't a MegaMUD install (no `Default` or `Chars` folder in it) is said so in the window; **Browse…** picks another. The window reads the folder and shows what it holds before anything is written. Untick what you want left out, then press **Import**. Settings, GOTOs and loops go to the **active game data**, named at the top, so switch to the right set first. Switching game data while the import asks you something stops the parts still to come, and the result says which were left out. If a file can't be read or written partway, the import stops with the reason, and what it brought across before that is kept.
 
 MegaMUD keeps its settings in levels: **Default** (the installed defaults), a folder per **BBS**, **Chars\All** (for every character) and a folder per **character**. A character's setting comes from its own level, then All, then its BBS, then Default. The import keeps that outcome:
 

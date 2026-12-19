@@ -57,10 +57,14 @@ public sealed class MegaMudInstall
             .Append(AllCharactersDir)
             .Concat(CharacterNames().Select(CharacterDir));
         return folders.Where(Directory.Exists)
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.mp").Concat(Directory.EnumerateFiles(d, "*.MP")))
+            .SelectMany(d => Directory.EnumerateFiles(d, "*.mp", MpFiles))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    // Any case, as a copy off Windows keeps whatever case the file was saved in
+    // (LOOP.MP, Loop.Mp).
+    private static readonly EnumerationOptions MpFiles = new() { MatchCasing = MatchCasing.CaseInsensitive, IgnoreInaccessible = true };
 
     // The file named fileName in dir, in whatever case it was saved (the Stock install
     // has Rooms.md, the Paradigm one ROOMS.md), or null.

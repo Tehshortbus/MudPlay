@@ -120,6 +120,7 @@ public sealed class MegaMudInstallImporter(
             characters.Add(c);
         }
 
+        IReadOnlyList<string> pathFiles = install.PathFiles();
         HashSet<(string, string)> incoming = characters.Where(c => c.MudPlayBbs is not null)
             .Select(c => (c.MudPlayBbs!.ToLowerInvariant(), c.Name)).ToHashSet();
         List<ProfileRef> others = profile.ListAll()
@@ -128,9 +129,9 @@ public sealed class MegaMudInstallImporter(
             .ToList();
 
         log?.Info(LogCategory, $"scanned '{install.Root}': {boards.Count} BBS(es) ({boards.Count(b => b.Adds)} to add), "
-            + $"{characters.Count} character(s), {install.PathFiles().Count} .mp file(s)"
+            + $"{characters.Count} character(s), {pathFiles.Count} .mp file(s)"
             + (problems.Count > 0 ? $"; {problems.Count} problem(s): " + string.Join("; ", problems) : ""));
-        return new ScanResult(install, boards, characters, others, install.PathFiles(), problems);
+        return new ScanResult(install, boards, characters, others, pathFiles, problems);
     }
 
     private static bool SameName(string? a, string? b) => string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -153,10 +154,20 @@ public sealed class MegaMudInstallImporter(
         List<string> report = new();
         HashSet<string> added = choices.Boards ? AddBoards(scan, report) : new(StringComparer.OrdinalIgnoreCase);
         List<(Character From, ProfileRef As)> imported = await ImportCharactersAsync(choices.Characters, added, conflicts, report);
-        if (choices.Settings) await ImportSettingsAsync(scan, imported, conflicts, report);
-        if (choices.Gotos) await ImportGotosAsync(scan, imported, choices.GotoCharacters, place, report);
+        if (choices.Settings && !Switched(report, "item and monster settings")) await ImportSettingsAsync(scan, imported, conflicts, report);
+        if (choices.Gotos && !Switched(report, "GOTOs and avoided rooms")) await ImportGotosAsync(scan, imported, choices.GotoCharacters, place, report);
         foreach (string line in report) log?.Info(LogCategory, line);
         return report;
+    }
+
+    // The scan placed GOTOs on the map of the game data active then, and every step
+    // waits on the user's answers: a step that finds another set active is left out
+    // rather than placing on the wrong map.
+    private bool Switched(List<string> report, string what)
+    {
+        if (graph.ActiveSet == activeSet) return false;
+        report.Add($"{char.ToUpperInvariant(what[0])}{what[1..]}: not imported — the active game data changed from '{activeSet}' during the import");
+        return true;
     }
 
     private HashSet<string> AddBoards(ScanResult scan, List<string> report)
@@ -433,6 +444,7 @@ public sealed class MegaMudInstallImporter(
                 + (placed[e].Hint is { } h
                     ? $"Its name says {h.Map}/{h.Room}, but that room's name doesn't match."
                     : "No room on the map matches its name and exits."))).ToList());
+            if (Switched(report, "GOTOs and avoided rooms")) return;
             for (int i = 0; i < rows.Count; i++) byHand[rows[i]] = rooms[i];
         }
 

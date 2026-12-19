@@ -2858,7 +2858,7 @@ How to keep it current:
 
 ### MpBatchImportTests.cs
 - Covers: Game/Map/MpFile/MpBatchImport
-- Checks: a batch scan saves nothing and sorts a clean loop (named from the file, foldered by its group), a path (refused) and an unreadable file; a saved loop lands in its group folder and the same route is then reported as already in MudPlay; a loop whose start room isn't on the map waits, then translates from the room the user gives; folders are searched with their subfolders, each .mp file once, any case.
+- Checks: a batch scan saves nothing and sorts a clean loop (named from the file, foldered by its group), a path (refused) and an unreadable file; a saved loop lands in its group folder and the same route is then reported as already in MudPlay; Replace saves over the loop of that name (never deleting it first) and a group that can't be a folder puts the loop at the top; a loop whose start room isn't on the map waits, then translates from the room the user gives; folders are searched with their subfolders, each .mp file once, any case.
 - Why: Navigation's several-file / folder import and the install import only bring loops (user, 2026-12-19), leave the ones MudPlay has, and let the user place a start it can't find (user, 2026-12-19).
 
 ### MpFileImporterTests.cs

@@ -1,7 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Text;
-using CommunityToolkit.Mvvm.ComponentModel;
+using System.Text.Json;
 using Avalonia.Platform.Storage;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game.Map;
 using MudPlay.Game.Map.MpFile;
@@ -73,13 +74,31 @@ public sealed partial class MegaMudInstallImportViewModel : ObservableObject, ID
     [RelayCommand]
     private async Task BrowseAsync()
     {
-        if (await PickInstallFolderAsync() is not { } path) return;
+        if (IsBusy || await PickInstallFolderAsync() is not { } path || IsBusy) return;
         InstallPath = path;
         Rescan();
     }
 
+    // An import in progress works from the scan it started with: reading the folder
+    // again under it would leave the ticks it reads out of step with its lists.
     [RelayCommand]
     private void Rescan()
+    {
+        if (IsBusy) return;
+        try
+        {
+            ReadInstall();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            _scan = null;
+            HasScan = false;
+            ScanText = $"The folder couldn't be read: {ex.Message}";
+            _services.Log.Error("MegaMudImport", $"reading '{InstallPath}' failed: {ex}");
+        }
+    }
+
+    private void ReadInstall()
     {
         _scan = null;
         Boards.Clear();
@@ -159,6 +178,13 @@ public sealed partial class MegaMudInstallImportViewModel : ObservableObject, ID
             }
             _services.Log.Info("MegaMudImport", "import finished: " + ResultText.Replace(Environment.NewLine, " | "));
         }
+        // What was written before the failure stays: each part saves as it goes.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            _services.Log.Error("MegaMudImport", $"import failed: {ex}");
+            ResultText += (ResultText.Length > 0 ? Environment.NewLine : "")
+                + $"The import stopped: {ex.Message} What it brought across before that is kept; see the program log.";
+        }
         finally
         {
             IsBusy = false;
@@ -191,7 +217,7 @@ public sealed partial class MegaMudInstallImportViewModel : ObservableObject, ID
         }
         MpBatchImportFlow flow = new(s.Dialogs, new MpBatchImport(s.MpImporter, s.Loops, s.Movement, s.Log),
             s.MpImporter, s.RoomGraph, s.Loops, s.Movement, s.Log, conflicts);
-        return flow.RunAsync(scan.PathFiles, RoomsMdFor);
+        return flow.RunAsync(scan.PathFiles, RoomsMdFor, _scanSet);
     }
 
     [RelayCommand]
