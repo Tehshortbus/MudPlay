@@ -5554,7 +5554,10 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var svc = AppServices.Current;
         if (_megaMudInstallImport is { } open && svc.Dialogs.RaiseOrCloseIfOpen(open)) return;
-        MegaMudInstallImportViewModel vm = new(svc);
+        if (await MegaMudInstallImportViewModel.PickInstallFolderAsync() is not { } installPath) return;
+        // A second press while the picker was up may have opened one already.
+        if (_megaMudInstallImport is { } opened && svc.Dialogs.RaiseOrCloseIfOpen(opened)) return;
+        MegaMudInstallImportViewModel vm = new(svc, installPath);
         _megaMudInstallImport = vm;
         try
         {

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game.Map;
 using MudPlay.Game.Map.MpFile;
@@ -23,11 +24,11 @@ public sealed partial class MegaMudInstallImportViewModel : ObservableObject, ID
 
     public event Action<bool>? CloseRequested;
 
-    public MegaMudInstallImportViewModel(AppServices services)
+    public MegaMudInstallImportViewModel(AppServices services, string installPath)
     {
         _services = services;
-        _installPath = DefaultInstallPath() ?? string.Empty;
-        if (_installPath.Length > 0) Rescan();
+        _installPath = installPath;
+        Rescan();
     }
 
     [ObservableProperty] private string _installPath;
@@ -47,31 +48,33 @@ public sealed partial class MegaMudInstallImportViewModel : ObservableObject, ID
     [ObservableProperty] private string _loopsText = string.Empty;
     [ObservableProperty] private string _gameDataText = string.Empty;
 
-    // Where MegaMUD installs by default: C:\Megamud on Windows, the same under Wine.
-    private static string? DefaultInstallPath()
+    // The user picks the install folder: MegaMUD can live anywhere, so the picker
+    // opens at the drive it's usually on (C:\, or the Wine prefix's drive_c) and
+    // leaves the folder to them. Null when the picker is cancelled.
+    public static async Task<string?> PickInstallFolderAsync()
     {
-        string[] candidates =
-        [
-            @"C:\Megamud",
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".wine", "drive_c", "Megamud"),
-        ];
-        return candidates.FirstOrDefault(Directory.Exists);
+        if (Avalonia.Application.Current?.ApplicationLifetime
+            is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
+            return null;
+        string drive = OperatingSystem.IsWindows()
+            ? @"C:\"
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".wine", "drive_c");
+        FolderPickerOpenOptions options = new()
+        {
+            Title = "Pick the MegaMUD install folder",
+            AllowMultiple = false,
+        };
+        if (Directory.Exists(drive) && await main.StorageProvider.TryGetFolderFromPathAsync(drive) is { } start)
+            options.SuggestedStartLocation = start;
+        IReadOnlyList<IStorageFolder> picked = await main.StorageProvider.OpenFolderPickerAsync(options);
+        return picked.Count == 0 ? null : picked[0].Path.LocalPath;
     }
 
     [RelayCommand]
     private async Task BrowseAsync()
     {
-        if (Avalonia.Application.Current?.ApplicationLifetime
-            is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
-            return;
-        IReadOnlyList<Avalonia.Platform.Storage.IStorageFolder> picked =
-            await main.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
-            {
-                Title = "Pick the MegaMUD folder",
-                AllowMultiple = false,
-            });
-        if (picked.Count == 0) return;
-        InstallPath = picked[0].Path.LocalPath;
+        if (await PickInstallFolderAsync() is not { } path) return;
+        InstallPath = path;
         Rescan();
     }
 

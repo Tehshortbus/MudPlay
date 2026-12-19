@@ -3301,7 +3301,7 @@ The import only ever makes a new character. Look its settings over before you pl
 
 ## Importing a whole MegaMUD install
 
-**Game Data → Import MegaMUD install…** brings a whole MegaMUD folder across in one go: its BBSes, characters, item and monster settings, GOTOs, avoided rooms and loops. It opens on `C:\Megamud` when that's there (or the same folder under Wine); **Browse…** picks another. The window reads the folder and shows what it holds before anything is written. Untick what you want left out, then press **Import**. Settings, GOTOs and loops go to the **active game data**, named at the top, so switch to the right set first.
+**Game Data → Import MegaMUD install…** brings a whole MegaMUD folder across in one go: its BBSes, characters, item and monster settings, GOTOs, avoided rooms and loops. First pick the folder MegaMUD is installed in: the picker starts at `C:\` (under Linux or macOS, the Wine prefix's `drive_c`). A folder that isn't a MegaMUD install (no `Default` or `Chars` folder in it) is said so in the window; **Browse…** picks another. The window reads the folder and shows what it holds before anything is written. Untick what you want left out, then press **Import**. Settings, GOTOs and loops go to the **active game data**, named at the top, so switch to the right set first.
 
 MegaMUD keeps its settings in levels: **Default** (the installed defaults), a folder per **BBS**, **Chars\All** (for every character) and a folder per **character**. A character's setting comes from its own level, then All, then its BBS, then Default. The import keeps that outcome:
 
