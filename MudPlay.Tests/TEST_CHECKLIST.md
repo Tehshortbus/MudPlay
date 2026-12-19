@@ -2737,14 +2737,14 @@ How to keep it current:
 - Why: TGT HP readout.
 
 ### MonsterIntelIncomingHitTests.cs
-- Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry
+- Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry, Game/Calculators/IncomingHitEstimator (spell landing), Game/Calculators/PlayerSpellDefense
 - Checks: Hits You % uses the class floor and dodge, matches the matchup panel, moves with applied debuffs.
 - Why: report paradigm-20261014-121847.
 
 ### MonsterIntelViewModelTests.cs
-- Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry
-- Checks: list populated on open, rounds cap persisted and reported, attack basis picker, spells count, defense sim seeds from loadout, hits bands, hide monsters with no attack (a spell-only one stays) / 0 exp.
-- Why: empty-list bug; report paradigm-20260928-105509; spell-only monsters (amazon shaman) were hidden.
+- Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry, Game/Calculators/IncomingHitEstimator (spell landing), Game/Calculators/PlayerSpellDefense
+- Checks: list populated on open, rounds cap persisted and reported, attack basis picker, spells count, defense sim seeds from loadout, hits bands, hide monsters with no attack (a spell-only one stays) / 0 exp; a spell attack's Hits You % is its cast chance (AttMin) less the outright-resist chance on Stock (out of 99) and Paradigm, each cast weighed by how often it is thrown, with per-cast Attacks rows, and zero under a worn negating item.
+- Why: empty-list bug; report paradigm-20260928-105509; spell-only monsters (amazon shaman) were hidden, then showed no Hits You %.
 
 ### MonsterLifeIndexTests.cs
 - Covers: Game/Combat/MonsterLifeIndex

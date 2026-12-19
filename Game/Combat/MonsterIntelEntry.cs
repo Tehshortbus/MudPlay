@@ -53,10 +53,10 @@ public sealed class MonsterIntelEntry : INotifyPropertyChanged
     // pure projection of Source, since it depends on live player state rather
     // than just this monster's own data. Set (for every entry at once) by
     // MonsterIntelViewModel.RebuildCharacterCapabilities whenever gear
-    // changes. -1 = no character context, or the monster has no catalogued
-    // physical attack to compute against. Unrounded (a floor-level chance with
-    // dodge is a fraction of a percent); IncomingHitPercent is the whole percent
-    // the filter bands compare.
+    // changes. Every attack counts, swings and casts alike. -1 = no character
+    // context, or the monster has no attack to compute against. Unrounded (a
+    // floor-level chance with dodge is a fraction of a percent);
+    // IncomingHitPercent is the whole percent the filter bands compare.
     private double _incomingHitChance = -1;
     public double IncomingHitChance
     {

@@ -91,18 +91,63 @@ public static class IncomingHitEstimator
                 totals.PlusLightningResist, totals.PlusWaterResist, totals.PlusPoisonResist));
     }
 
-    // A monster's blended chance to land a hit on the player across ALL its physical
-    // attacks, rounded to the whole percent the route Details bands compare — Monster
-    // Intel's Hits-You-% column with no debuffs applied and its what-if fields at their
-    // live values. Null when the monster has
-    // no catalogued physical attack (an NPC/caster record).
+    // A monster's blended chance that its next attack lands on the player, across all
+    // its attacks, rounded to the whole percent the route Details bands compare —
+    // Monster Intel's Hits-You-% column with no debuffs applied and its what-if fields
+    // at their live values. Null when the monster has no attack.
     public static int? WeightedHitPercent(
-        MonsterCatalogEntry monster, in PlayerDefenseProfile def, RealmType realm)
-        => WeightedHitChance(monster, def, realm) is { } chance ? RoundPercent(chance) : null;
+        MonsterCatalogEntry monster, in PlayerDefenseProfile def, in PlayerSpellDefense spells, RealmType realm)
+        => WeightedLandChance(monster, def, spells, realm) is { } chance ? RoundPercent(chance) : null;
 
-    // The blend unrounded. accuracyDelta is a folded accuracy debuff (0 for none).
-    // Every Hits-You-% figure Monster Intel shows goes through here or AttackHitChance,
-    // so the list, the Incoming threat lines and the Attacks rows can't disagree.
+    // Every attack slot that can fire, physical, rob and spell alike, each landing
+    // chance blended by how often the monster picks it. A physical slot lands past the
+    // player's armour and dodge; a spell slot as SpellLandChance says. accuracyDelta
+    // (a folded accuracy debuff) touches only the physical ones. Between-rounds spells
+    // aren't picks from the attack slots, so they stay out.
+    public static double? WeightedLandChance(
+        MonsterCatalogEntry monster, in PlayerDefenseProfile def, in PlayerSpellDefense spells,
+        RealmType realm, int accuracyDelta = 0)
+    {
+        ArgumentNullException.ThrowIfNull(monster);
+        double totalWeight = 0, weighted = 0, sum = 0;
+        int count = 0;
+        foreach (MonsterAttackSlot a in monster.Attacks)
+        {
+            if (a.Percent <= 0 || a.Type is not (1 or 2 or 3)) continue;
+            double land = a.Type == 2
+                ? SpellLandChance(a, spells, realm)
+                : AttackHitChance(a, monster.Align, def, realm, accuracyDelta);
+            double w = Math.Max(0, MonsterCatalogEntry.UseWeight(a));
+            weighted += w * land;
+            totalWeight += w;
+            sum += land;
+            count++;
+        }
+        if (count == 0) return null;
+        return totalWeight > 0 ? weighted / totalWeight : sum / count;
+    }
+
+    // One of the monster's spell attacks landing on the player, in percent: the cast
+    // succeeds on its slot's success chance (AttMin), then the player resists it
+    // outright on their magic resist when the spell is open to that roll. A spell the
+    // player's worn gear negates never lands. (GAME_MECHANICS "Monster spell attacks —
+    // cast chance and landing on you".)
+    public static double SpellLandChance(MonsterAttackSlot spell, in PlayerSpellDefense defense, RealmType realm)
+    {
+        ArgumentNullException.ThrowIfNull(spell);
+        if (defense.NegatedSpells.Contains(spell.Accuracy)) return 0;
+        double cast = Math.Clamp(spell.MinDamage, 0, 100);
+        bool resistible = spell.SpellMagicRes is { } mr
+            && (mr.TypeOfResists == 2 || (mr.TypeOfResists == 1 && defense.AntiMagic));
+        double resist = resistible ? SpellDamageCalculator.PlayerFullResistChance(defense.MagicRes, realm) : 0;
+        return cast * (100 - resist) / 100;
+    }
+
+    // The physical blend unrounded: the Incoming threat panel's Melee line, which
+    // prices the monster's swings. accuracyDelta is a folded accuracy debuff (0 for
+    // none). Every Hits-You-% figure Monster Intel shows goes through here,
+    // WeightedLandChance, AttackHitChance or SpellLandChance, so the list, the
+    // Incoming threat lines and the Attacks rows can't disagree.
     public static double? WeightedHitChance(
         MonsterCatalogEntry monster, in PlayerDefenseProfile def, RealmType realm, int accuracyDelta = 0)
     {

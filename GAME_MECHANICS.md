@@ -2630,6 +2630,21 @@ How one weapon hit (normal, bash or smash) is built, by realm.
 - `SpellCalculator.SingleCastMin/MaxDamage` computes this (the player getters keep the multiplier).
 - `MonsterCatalog` resolves each spell-attack / mid-spell slot's damage range at build time (`MonsterAttackSlot.SpellDmg*`, `MonsterMidSpellSlot.Dmg*`), shown in Monster Intel's Attacks panel.
 
+### Monster spell attacks — cast chance and landing on you
+*Status: Stock [OBSERVED] 2026-12-19 (`wccmmud.dll` 1.11p `_monster_cast` `0x427cc3`, and the 1.11p `wccknms2.dat`, read at the user's request); Paradigm [OBSERVED] 2026-12-19 (MMUD-Explorer `clsMonsterAttackSim.RunSim` / `IsSpellResisted`, which has no GreaterMUD branch for it) · Realm: both*
+
+- **A spell slot's `AttMin-N` is its cast-success chance, in percent.** `_monster_cast` rolls 0–99 (`0x427cd2`) and the cast succeeds when the roll is under the word at `monster+0x13e+slot×2` (`0x427d76`; the test at `0x427e54` / `0x427e62`, the same on both sides of the branch on spell `+0xc4`). In the 1.11p DAT that word array is `AttMin`: the amazon shaman #654 holds `100,100,100,100` there, `AttMax` (its cast level, 45) at `+0x148` and `AttEnergy` (1000) at `+0x190`. So the chance is exactly `AttMin`%, and 100 or more always casts. A hit spell (slot −1) is forced to 100 (`0x427d83`). Nothing of the player's enters this roll. MMUD-Explorer rolls 1–100 at or under the same figure.
+- **A cast can still come to nothing on the player.** Each of these prints `You resisted %s's cast of %s.` (`0x427f2d`) and ends the cast:
+  - the player's SpellImmu (ability 139) above the spell's level at spell `+0xbe` (`0x427e1c`–`0x427e2e`). No race, class or item in either imported set gives a player ability 139 *([OBSERVED] 2026-12-19, data-v1.11p and data-Paradigm-1.9.1)*;
+  - a worn item whose `NegateSpell-N` lists the spell (`0x427e80`, the worn-item check in *Spells, buffs & conditions → Magic Resist (M.R.) and `TypeOfResists`*);
+  - the full-resist roll, made only when the cast succeeded (`0x427eb5`), in that same topic.
+- **So a spell attack lands on you `min(AttMin, 100)% × (1 − full-resist chance)` of the times it is thrown, and never while your worn gear negates it.**
+- `[NEEDS CONFIRMATION]` A spell whose `Targets` (spell `+0xcc`) is not 0, 2, 6 or 8 goes to `_monster_cast_area` (`0x427dc9`) before these rolls, and that routine wasn't read. Does a monster's area spell slot roll its `AttMin` and the full resist the same way? The client assumes it does, as MMUD-Explorer's sim does.
+
+**Client use:**
+- `IncomingHitEstimator.SpellLandChance` gives one spell slot's chance, with `PlayerSpellDefense` (magic resist, AntiMagic, worn negates). `WeightedLandChance` is Monster Intel's Hits You %: every attack slot, swings and casts, blended by its use weight (user, 2026-12-19). Between-rounds spells are left out. Route Details' danger colours read the same figure. Monster Intel's Attacks rows give each cast's own chance, and say when worn gear negates it.
+- `LoopSimulator` rolls a spell slot's `AttMin` but not the player's full resist.
+
 ### Monster on-hit procs (`AttHitSpell-N`) are physical attacks, not casts
 *Status: CONFIRMED 2026-09-12 (user)*
 
@@ -3518,6 +3533,8 @@ How one damage spell cast against a monster is worked out.
     the full-resist chance for the character's current Magic Res, via
     `SpellDamageCalculator.PlayerMagicResistDamagePercent` / `PlayerFullResistCap`; a monster spell
     open to neither reads "ignores MR". AntiMagic is read from the class record only.
+  - The full-resist chance also comes off Monster Intel's Hits You % for a monster's spell attacks
+    (*Combat → Monster spell attacks — cast chance and landing on you*).
   - The Game Data spell view's interactive damage calculator (`SpellDamageCalculator`) implements the
     reduction in each realm's order — see *Spell damage — Stock vs Paradigm*. Below MR 50 the hit is
     amplified by `(50 − MR)%`. The probabilistic full-resist chance is shown separately, never folded

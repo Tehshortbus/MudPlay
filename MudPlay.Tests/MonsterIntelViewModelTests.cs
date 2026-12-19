@@ -412,10 +412,11 @@ public sealed class MonsterIntelViewModelTests : IDisposable
         Assert.DoesNotContain(vm.RowsView.Cast<MonsterIntelEntry>(), e => e.Name == "test trainer");
     }
 
-    // A monster whose every attack is a spell (the amazon shaman) has no Hits You %
-    // to work out, but it is a fight: it stays listed with that column blank.
+    // A monster whose every attack is a spell (the amazon shaman) is a fight: it stays
+    // listed, its Hits You % the chance its cast succeeds (the slot's AttMin, 5 here;
+    // the fixture's spell isn't in the Spells table, so nothing resists it).
     [Fact]
-    public void SpellOnlyMonster_StaysListed_WhenCharacterLoaded()
+    public void SpellOnlyMonster_StaysListed_WithItsCastChanceAsHitsYou()
     {
         var cache = new GameDataCache(_root);
         cache.SwitchSet("test-set");
@@ -428,7 +429,114 @@ public sealed class MonsterIntelViewModelTests : IDisposable
             observations: null, playerState: null);
 
         MonsterIntelEntry wraith = Assert.Single(vm.RowsView.Cast<MonsterIntelEntry>().Where(e => e.Name == "test wraith"));
-        Assert.Equal(string.Empty, wraith.IncomingHitPercentText);
+        Assert.Equal("5.0%", wraith.IncomingHitPercentText);
+    }
+
+    // A caster's set: a shaman whose one spell can be resisted outright, a monster
+    // with two unresistable casts thrown 25% and 75% of the time, and a ward that
+    // negates the shaman's spell while worn. realm "2" marks the set Paradigm.
+    private GameDataCache CasterSet(string name, string? realm = null)
+    {
+        string setDir = Path.Combine(_root, name);
+        Directory.CreateDirectory(setDir);
+        File.WriteAllText(Path.Combine(setDir, "Monsters.json"), """
+        [
+          {
+            "Number": 10, "Name": "test shaman", "Type": 1, "Align": 3, "HP": 500, "EXP": 750,
+            "AttType-0": 2, "AttName-0": "casts at you", "Att%-0": 100, "AttTrue%-0": 100,
+            "AttAcc-0": 601, "AttMin-0": 60, "AttMax-0": 10, "AttEnergy-0": 100, "AttHitSpell-0": 0
+          },
+          {
+            "Number": 11, "Name": "test twin caster", "Type": 1, "Align": 3, "HP": 500, "EXP": 750,
+            "AttType-0": 2, "AttName-0": "sure cast", "Att%-0": 25, "AttTrue%-0": 25,
+            "AttAcc-0": 602, "AttMin-0": 100, "AttMax-0": 10, "AttEnergy-0": 100, "AttHitSpell-0": 0,
+            "AttType-1": 2, "AttName-1": "weak cast", "Att%-1": 100, "AttTrue%-1": 75,
+            "AttAcc-1": 602, "AttMin-1": 20, "AttMax-1": 10, "AttEnergy-1": 100, "AttHitSpell-1": 0
+          }
+        ]
+        """);
+        File.WriteAllText(Path.Combine(setDir, "Spells.json"), """
+        [
+          { "Number": 601, "Name": "test hex", "TypeOfResists": 2 },
+          { "Number": 602, "Name": "test bolt", "TypeOfResists": 0 }
+        ]
+        """);
+        File.WriteAllText(Path.Combine(setDir, "Items.json"), """
+        [ { "Number": 70, "Name": "test hex ward", "Worn": 8, "NegateSpell-0": 601 } ]
+        """);
+        if (realm is not null)
+            File.WriteAllText(Path.Combine(setDir, "Info.json"), $$"""[ { "Legit": {{realm}} } ]""");
+        var cache = new GameDataCache(_root);
+        cache.SwitchSet(name);
+        return cache;
+    }
+
+    private static MonsterIntelViewModel CasterWindow(GameDataCache cache, PlayerStats stats, InventoryManager inventory) =>
+        new(cache, new MonsterCatalog(cache), NewResolver(), stats, inventory,
+            new SpellbookState(new KnownSpellCatalog(cache)), new ItemMagicIndex(cache),
+            observations: null, playerState: null);
+
+    private static MonsterIntelEntry Row(MonsterIntelViewModel vm, string name) =>
+        Assert.Single(vm.RowsView.Cast<MonsterIntelEntry>().Where(e => e.Name == name));
+
+    // A spell lands when its cast succeeds and the character doesn't resist it
+    // outright: 60% to cast, and Magic Res 100 resists half the time, out of 99 on
+    // Stock (50 in 99) and out of 100 on Paradigm. With no magic resist it lands on
+    // every successful cast.
+    [Theory]
+    [InlineData(null, 0, 60.0)]
+    [InlineData(null, 100, 29.697)]
+    [InlineData("2", 100, 30.0)]
+    public void SpellHitsYou_IsItsCastChance_LessTheChanceYouResistItOutright(string? realm, int magicRes, double expected)
+    {
+        GameDataCache cache = CasterSet("caster-" + (realm ?? "stock") + "-" + magicRes, realm);
+        var stats = new PlayerStats { Name = "Tester", Level = 10, ArmourClass = 10, Agility = 50, Charm = 50, MagicRes = magicRes };
+        using var inventory = new InventoryManager(log: null, itemWeightResolver: null, slotResolver: null);
+        using MonsterIntelViewModel vm = CasterWindow(cache, stats, inventory);
+
+        Assert.Equal(expected, Row(vm, "test shaman").IncomingHitChance, precision: 3);
+        // Neither of these is open to the resist roll, so magic resist changes nothing.
+        Assert.Equal(40.0, Row(vm, "test twin caster").IncomingHitChance, precision: 3);
+    }
+
+    // Each cast counts by how often the monster throws it: a sure cast a quarter of
+    // the time and a 20% one the rest comes to 40%, and its Attacks rows give each
+    // cast's own chance.
+    [Fact]
+    public void HitsYou_WeighsEachCastByHowOftenTheMonsterThrowsIt()
+    {
+        GameDataCache cache = CasterSet("caster-weights");
+        var stats = new PlayerStats { Name = "Tester", Level = 10, ArmourClass = 10, Agility = 50, Charm = 50 };
+        using var inventory = new InventoryManager(log: null, itemWeightResolver: null, slotResolver: null);
+        using MonsterIntelViewModel vm = CasterWindow(cache, stats, inventory);
+
+        MonsterIntelEntry twin = Row(vm, "test twin caster");
+        Assert.Equal("40%", twin.IncomingHitPercentText);
+        vm.SelectedEntry = twin;
+        Assert.Contains(vm.AttackRows, r => r.Detail.EndsWith("→ 100% to land on you", StringComparison.Ordinal));
+        Assert.Contains(vm.AttackRows, r => r.Detail.EndsWith("→ 20% to land on you", StringComparison.Ordinal));
+    }
+
+    // Wearing an item that negates the spell takes it off the character: the shaman
+    // can't land it, and its Attacks row says the gear negates it.
+    [Fact]
+    public void AWornItemThatNegatesTheSpell_MakesItsHitsYouZero()
+    {
+        GameDataCache cache = CasterSet("caster-negate");
+        var stats = new PlayerStats { Name = "Tester", Level = 10, ArmourClass = 10, Agility = 50, Charm = 50, MagicRes = 100 };
+        using var inventory = new InventoryManager(log: null, itemWeightResolver: null, slotResolver: null);
+        ServerFeed feed = new();
+        inventory.AttachLineExtractor(feed.Lines);
+        feed.Line("You are carrying 0 copper farthings.");
+        feed.Line("Wealth:    0 copper farthings");
+        feed.Line("Encumbrance:    0/100  -  Light  [0%]");
+        feed.Line("You are now wearing test hex ward.");
+        using MonsterIntelViewModel vm = CasterWindow(cache, stats, inventory);
+
+        MonsterIntelEntry shaman = Row(vm, "test shaman");
+        Assert.Equal(0.0, shaman.IncomingHitChance);
+        vm.SelectedEntry = shaman;
+        Assert.Contains(vm.AttackRows, r => r.Resists == "negated by your worn gear");
     }
 
     // A set of the goblin and a trainer with no attack at all, which the list never

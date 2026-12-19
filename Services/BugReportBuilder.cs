@@ -3155,6 +3155,12 @@ public static class BugReportBuilder
         int floor = Game.Calculators.CombatCalculator.CalculateHitChance(
             100, 1, 0, defenderArmourType: d.ArmourType, realmType: realm).HitMinCap;
         Kv(sb, "Class ArmourType", $"{d.ArmourType} → to-hit floor {floor}% ({realm})");
+        // A monster's spell slots count toward Hits You % too, landing past these.
+        if (svc.LiveSpellDefense() is { } s)
+            Kv(sb, "Vs monster spells",
+                $"Magic Res {s.MagicRes} → {Game.Spells.SpellDamageCalculator.PlayerFullResistChance(s.MagicRes, realm).ToString("0.#", inv)}% resisted outright, "
+                + $"AntiMagic {(s.AntiMagic ? "yes" : "no")}, worn gear negates "
+                + (s.NegatedSpells.Count == 0 ? "nothing" : string.Join(", ", s.NegatedSpells.Order().Select(n => $"#{n}"))));
         return sb.ToString();
     }
 

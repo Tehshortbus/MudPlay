@@ -1,9 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.225.3**
+> **Version 3.225.4**
 >
-> - Monster Intel lists monsters that only cast spells (amazon shaman), with Hits You % blank
+> - Monster Intel lists monsters that only cast spells (amazon shaman)
+> - Hits You % counts a monster's spell attacks: cast chance less your chance to resist, none if your gear negates it
 > - Chat and transaction logs no longer lose their last lines on Windows while another program reads the file
 <!-- current-version:end -->
 
