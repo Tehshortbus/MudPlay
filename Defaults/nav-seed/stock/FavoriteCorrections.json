@@ -14,5 +14,7 @@
   { "Label": "Entrance Silver House Room", "FromMap": 15, "FromRoom": 908, "ToMap": 15, "ToRoom": 909 },
   { "Label": "Saracen Commander", "FromMap": 12, "FromRoom": 2143, "ToMap": 12, "ToRoom": 2144 },
   { "Label": "Golden Palace,Rakshasha Rajah", "FromMap": 12, "FromRoom": 2247, "ToMap": 12, "ToRoom": 134 },
-  { "Label": "Saracens Hideout, No Drawbridge", "FromMap": 12, "FromRoom": 2088, "ToMap": 12, "ToRoom": 2122 }
+  { "Label": "Saracens Hideout, No Drawbridge", "FromMap": 12, "FromRoom": 2088, "ToMap": 12, "ToRoom": 2122 },
+  { "Label": null, "FromMap": 1, "FromRoom": 297, "ToMap": 1, "ToRoom": 297, "ToLabel": "Unlabeled" },
+  { "Label": null, "FromMap": 1, "FromRoom": 2327, "ToMap": 1, "ToRoom": 2327, "ToLabel": "Unlabeled" }
 ]

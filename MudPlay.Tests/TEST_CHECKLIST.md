@@ -1212,7 +1212,7 @@ How to keep it current:
 
 ### EmbeddedSeedsTests.cs
 - Covers: Services/AppPaths.ExtractEmbeddedSeeds/ExtractEmbeddedNavSeed, shipped seed content
-- Checks: every seed file is materialised; the Witchunter quest lock; guardian = Friend; location triples complete; landmass names; nav-seed unzip; each shipped starter-GOTO correction is also made in the bundled starters.
+- Checks: every seed file is materialised; the Witchunter quest lock; guardian = Friend; location triples complete; landmass names; nav-seed unzip; each shipped starter-GOTO correction is also made in the bundled starters, and a rename in place is for a starter the bundle no longer ships.
 - Why: report paradigm-20261001-235024; a csproj regression would drop the embedded seeds; a correction the bundle disagrees with would leave new installs wrong (user 2026-10-24).
 
 ### EmoteInputCompleterTests.cs
@@ -1421,7 +1421,7 @@ How to keep it current:
 
 ### FavoritesStoreTests.cs
 - Covers: Services/FavoritesStore, Services/FavoriteCorrection
-- Checks: per-character copy of the old shared list; new characters get the bundled starters; Restore defaults; late game data; star toggle with a 10 cap; persistence on the profile; starter-GOTO corrections on load (star and folder kept, the user's own label left alone, the stale one dropped when the right room is already saved with its star carried over, two starters shipped with their rooms swapped both moved, neither dropped, applied once, made when game data arrives after the load, Restore defaults afterwards adds no old or doubled room).
+- Checks: per-character copy of the old shared list; new characters get the bundled starters; Restore defaults; late game data; star toggle with a 10 cap; persistence on the profile; starter-GOTO corrections on load (star and folder kept, the user's own label left alone, the stale one dropped when the right room is already saved with its star carried over, two starters shipped with their rooms swapped both moved, neither dropped, an unlabelled one renamed "Unlabeled" where it stands with its star kept, applied once, made when game data arrives after the load, Restore defaults afterwards adds no old or doubled room).
 - Why: report paradigm-20261006-220135; user 2026-10-12; user 2026-10-24 (Narrow Ledge and three more starters at the wrong map); user 2026-12-19 (GOTOs checked against MegaMUD's Rooms.md and the bosses' placements, a swapped pair among them).
 
 ### FlavorPrefixStoreTests.cs
@@ -2913,8 +2913,8 @@ How to keep it current:
 
 ### NavSeedBootstrapperTests.cs
 - Covers: Services/NavSeedBootstrapper
-- Checks: Seed ledger that adds new items and respects deletions; legacy-marker migration; revised loops with backup; Restore defaults; starter-GOTO corrections move the set's copy and its ledger key once, leave the user's own label alone, keep a deleted one deleted and drop the stale one when the right room is there; a legacy-marker set is still corrected on migration.
-- Why: Never resurrecting loops or favourites the user deleted; user 2026-10-24 (a corrected starter must not be added beside the stale one).
+- Checks: Seed ledger that adds new items and respects deletions; legacy-marker migration; revised loops with backup; Restore defaults; starter-GOTO corrections move the set's copy and its ledger key once, leave the user's own label alone, keep a deleted one deleted and drop the stale one when the right room is there; an unlabelled starter no longer shipped is renamed "Unlabeled" where it stands, a GOTO the user named at a corrected room left alone; a legacy-marker set is still corrected on migration.
+- Why: Never resurrecting loops or favourites the user deleted; user 2026-10-24 (a corrected starter must not be added beside the stale one); user 2026-12-19 (an unlabelled starter that can't be taken out is flagged for the user).
 
 ### NavTreeBuilderTests.cs
 - Covers: ViewModels/Navigation/NavTreeBuilder

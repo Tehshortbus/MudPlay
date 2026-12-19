@@ -265,6 +265,34 @@ public sealed class NavSeedBootstrapperTests : IDisposable
         Assert.Equal((16, 640, "the real ledge"), (only.Map, only.Room, only.Label));
     }
 
+    // A starter that shipped with no label and is no longer shipped stays in the
+    // set's list (it can't be taken out), renamed where it stands so the user sees
+    // it; a GOTO the user named at the same room is theirs and left alone.
+    [Fact]
+    public void UnlabelledStarter_NoLongerShipped_IsRenamedWhereItStands()
+    {
+        Directory.CreateDirectory(Bundle);
+        JsonStore.Save(Path.Combine(Bundle, "Favorites.json"), new
+        {
+            Favorites = new List<FavoriteRoom> { new(1, 297, null), new(1, 100, "Home", "Town") },
+        });
+        Apply();
+        List<FavoriteRoom> set = SetFavourites();
+        set.Add(new FavoriteRoom(1, 2327, "my spot"));
+        WriteSetFavourites(set);
+
+        BundleFavorites((1, 100, "Home", "Town"));
+        File.WriteAllText(Path.Combine(Bundle, FavoriteCorrection.FileName), JsonSerializer.Serialize(new[]
+        {
+            new FavoriteCorrection(null, 1, 297, 1, 297, "Unlabeled"),
+            new FavoriteCorrection(null, 1, 2327, 1, 2327, "Unlabeled"),
+        }));
+        Apply();
+
+        Assert.Equal(new (string, string?)[] { ("1/297", "Unlabeled"), ("1/100", "Home"), ("1/2327", "my spot") },
+            SetFavourites().Select(f => ($"{f.Map}/{f.Room}", f.Label)));
+    }
+
     // A pre-ledger set adds nothing on migration, but its stale starter is still
     // corrected in the same pass.
     [Fact]

@@ -7,7 +7,7 @@
 - A loop or GOTO whose room can't be found can be placed by map/room or skipped
 - Import .mdb reads a copy of the file and swaps the set in only when every table is written; missing tables, columns, duplicate keys and broken exits are reported
 - 19 shipped GOTOs pointed at the wrong room (bosses, gang-house entrance, Crystal Lake dock and more): corrected, existing lists too
-- Two Stock GOTOs with no name are no longer shipped
+- Two Stock GOTOs with no name are no longer shipped; existing lists show them as Unlabeled to rename or delete
 
 ## 3.224.5
 

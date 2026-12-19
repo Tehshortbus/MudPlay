@@ -407,7 +407,7 @@ public sealed class FavoritesStore
 
             FavoriteCorrection.Outcome outcome = c.ApplyTo(list,
                 f => new FavoriteCorrection.Entry(f.Map, f.Room, f.Label, f.Starred),
-                (f, map, room) => { f.Map = map; f.Room = room; },
+                (f, map, room, label) => { f.Map = map; f.Room = room; f.Label = label; },
                 f => f.Starred = true, pending);
             if (outcome != FavoriteCorrection.Outcome.None)
                 _log?.Info("Favorites", outcome == FavoriteCorrection.Outcome.Dropped

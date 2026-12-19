@@ -247,14 +247,14 @@ public static class NavSeedBootstrapper
             string fromKey = $"{c.FromMap}/{c.FromRoom}|{c.Label}|";
             for (int i = 0; i < ledger.Favorites.Count; i++)
                 if (ledger.Favorites[i].StartsWith(fromKey, StringComparison.Ordinal))
-                    ledger.Favorites[i] = $"{c.ToMap}/{c.ToRoom}|{c.Label}|" + ledger.Favorites[i][fromKey.Length..];
+                    ledger.Favorites[i] = $"{c.ToMap}/{c.ToRoom}|{c.NewLabel}|" + ledger.Favorites[i][fromKey.Length..];
             ledger.Favorites = ledger.Favorites.Distinct(StringComparer.Ordinal).ToList();
 
             if (favs is null) continue;
             FavoriteCorrection.Outcome outcome = c.ApplyTo(favs,
                 f => new FavoriteCorrection.Entry(NodeInt(f?["Map"]), NodeInt(f?["Room"]), f?["Label"]?.ToString(),
                                                   bool.TryParse(f?["Starred"]?.ToString(), out bool starred) && starred),
-                (f, map, room) => { f!["Map"] = map; f["Room"] = room; },
+                (f, map, room, label) => { f!["Map"] = map; f["Room"] = room; f["Label"] = label; },
                 f => f!["Starred"] = true, pending);
             if (outcome == FavoriteCorrection.Outcome.None) continue;
             fileChanged = true;

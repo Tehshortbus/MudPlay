@@ -15,20 +15,25 @@ namespace MudPlay.Services;
 // each character as it loads; each records the Id so a correction runs once.
 //
 // A favourite is corrected only when both its room and its label are the shipped
-// ones: a room the user bookmarked under a label of their own is theirs.
-internal sealed record FavoriteCorrection(string Label, int FromMap, int FromRoom, int ToMap, int ToRoom)
+// ones: a room the user bookmarked under a label of their own is theirs. ToLabel
+// renames it as well. A starter no longer shipped can't be taken out of an
+// existing list (the user may have come to rely on it), so one that shipped with
+// no label is renamed in place for the user to deal with.
+internal sealed record FavoriteCorrection(string? Label, int FromMap, int FromRoom, int ToMap, int ToRoom, string? ToLabel = null)
 {
     public enum Outcome { None, Moved, Dropped }
 
     // One favourite as ApplyTo needs to see it, whatever form the list keeps it in.
     public readonly record struct Entry(int Map, int Room, string? Label, bool Starred);
 
-    public string Id => $"{FromMap}/{FromRoom}|{Label}>{ToMap}/{ToRoom}";
+    public string? NewLabel => ToLabel ?? Label;
+
+    public string Id => $"{FromMap}/{FromRoom}|{Label}>{ToMap}/{ToRoom}" + (ToLabel is null ? "" : $"|{ToLabel}");
 
     public bool IsShipped(int map, int room, string? label) =>
         map == FromMap && room == FromRoom && string.Equals(label, Label, StringComparison.Ordinal);
 
-    public string Describe => $"'{Label}' {FromMap}/{FromRoom} → {ToMap}/{ToRoom}";
+    public string Describe => $"'{Label}' {FromMap}/{FromRoom} → " + (ToLabel is null ? "" : $"'{ToLabel}' ") + $"{ToMap}/{ToRoom}";
 
     public const string FileName = "FavoriteCorrections.json";
 
@@ -37,20 +42,21 @@ internal sealed record FavoriteCorrection(string Label, int FromMap, int FromRoo
     public static IReadOnlyList<FavoriteCorrection> Load(string bundleDir) =>
         JsonStore.Load<List<FavoriteCorrection>>(Path.Combine(bundleDir, FileName)) ?? [];
 
-    // Move the shipped favourite in list to the corrected room. When the list already
-    // has a favourite there, that one is kept and the shipped one dropped, so the
-    // place isn't listed twice; a star on the dropped one carries over. Generic over
-    // the item so the set's file can stay JSON nodes, keeping fields this version
-    // doesn't know, while a character's list is FavoriteRooms. A favourite at the
-    // corrected room that another pending correction moves away doesn't count: two
-    // shipped GOTOs with their rooms swapped would otherwise each drop the other.
-    public Outcome ApplyTo<T>(IList<T> list, Func<T, Entry> read, Action<T, int, int> move, Action<T> star,
+    // Move the shipped favourite in list to the corrected room (and label). When the
+    // list already has another favourite there, that one is kept and the shipped one
+    // dropped, so the place isn't listed twice; a star on the dropped one carries
+    // over. Generic over the item so the set's file can stay JSON nodes, keeping
+    // fields this version doesn't know, while a character's list is FavoriteRooms. A
+    // favourite at the corrected room that another pending correction moves away
+    // doesn't count: two shipped GOTOs with their rooms swapped would otherwise each
+    // drop the other.
+    public Outcome ApplyTo<T>(IList<T> list, Func<T, Entry> read, Action<T, int, int, string?> move, Action<T> star,
         IReadOnlyCollection<FavoriteCorrection> pending)
         where T : class?
     {
         List<T> stale = list.Where(f => read(f) is var e && IsShipped(e.Map, e.Room, e.Label)).ToList();
         if (stale.Count == 0) return Outcome.None;
-        T? target = list.FirstOrDefault(f => read(f) is var e && e.Map == ToMap && e.Room == ToRoom
+        T? target = list.FirstOrDefault(f => !stale.Contains(f) && read(f) is var e && e.Map == ToMap && e.Room == ToRoom
             && !pending.Any(o => !ReferenceEquals(o, this) && o.IsShipped(e.Map, e.Room, e.Label)));
         Outcome outcome = target is null ? Outcome.Moved : Outcome.Dropped;
         bool starred = stale.Any(f => read(f).Starred);
@@ -58,7 +64,7 @@ internal sealed record FavoriteCorrection(string Label, int FromMap, int FromRoo
         {
             if (target is null)
             {
-                move(f, ToMap, ToRoom);
+                move(f, ToMap, ToRoom, NewLabel);
                 target = f;
             }
             else list.Remove(f);
