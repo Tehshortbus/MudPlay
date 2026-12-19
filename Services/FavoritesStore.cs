@@ -399,16 +399,16 @@ public sealed class FavoritesStore
         }
 
         bool changed = false;
-        foreach (FavoriteCorrection c in corrections)
+        List<FavoriteCorrection> pending = corrections.Where(c => profile.FavoriteCorrections?.Contains(c.Id) != true).ToList();
+        foreach (FavoriteCorrection c in pending)
         {
-            if (profile.FavoriteCorrections?.Contains(c.Id) == true) continue;
             (profile.FavoriteCorrections ??= new()).Add(c.Id);
             changed = true;
 
             FavoriteCorrection.Outcome outcome = c.ApplyTo(list,
                 f => new FavoriteCorrection.Entry(f.Map, f.Room, f.Label, f.Starred),
                 (f, map, room) => { f.Map = map; f.Room = room; },
-                f => f.Starred = true);
+                f => f.Starred = true, pending);
             if (outcome != FavoriteCorrection.Outcome.None)
                 _log?.Info("Favorites", outcome == FavoriteCorrection.Outcome.Dropped
                     ? $"'{profile.Name}': dropped starter GOTO {c.Describe}, already a favourite at the corrected room"

@@ -255,7 +255,7 @@ public static class NavSeedBootstrapper
                 f => new FavoriteCorrection.Entry(NodeInt(f?["Map"]), NodeInt(f?["Room"]), f?["Label"]?.ToString(),
                                                   bool.TryParse(f?["Starred"]?.ToString(), out bool starred) && starred),
                 (f, map, room) => { f!["Map"] = map; f["Room"] = room; },
-                f => f!["Starred"] = true);
+                f => f!["Starred"] = true, pending);
             if (outcome == FavoriteCorrection.Outcome.None) continue;
             fileChanged = true;
             log?.Log(LogSeverity.Info, "NavSeed", outcome == FavoriteCorrection.Outcome.Dropped

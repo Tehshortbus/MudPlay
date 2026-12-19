@@ -6,6 +6,8 @@
 - Navigation imports several .mp files or a whole folder: paths refused, loops MudPlay has left, clean ones saved, the rest reviewed one by one
 - A loop or GOTO whose room can't be found can be placed by map/room or skipped
 - Import .mdb reads a copy of the file and swaps the set in only when every table is written; missing tables, columns, duplicate keys and broken exits are reported
+- 19 shipped GOTOs pointed at the wrong room (bosses, gang-house entrance, Crystal Lake dock and more): corrected, existing lists too
+- Two Stock GOTOs with no name are no longer shipped
 
 ## 3.224.5
 

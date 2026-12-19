@@ -1421,8 +1421,8 @@ How to keep it current:
 
 ### FavoritesStoreTests.cs
 - Covers: Services/FavoritesStore, Services/FavoriteCorrection
-- Checks: per-character copy of the old shared list; new characters get the bundled starters; Restore defaults; late game data; star toggle with a 10 cap; persistence on the profile; starter-GOTO corrections on load (star and folder kept, the user's own label left alone, the stale one dropped when the right room is already saved with its star carried over, applied once, made when game data arrives after the load, Restore defaults afterwards adds no old or doubled room).
-- Why: report paradigm-20261006-220135; user 2026-10-12; user 2026-10-24 (Narrow Ledge and three more starters at the wrong map).
+- Checks: per-character copy of the old shared list; new characters get the bundled starters; Restore defaults; late game data; star toggle with a 10 cap; persistence on the profile; starter-GOTO corrections on load (star and folder kept, the user's own label left alone, the stale one dropped when the right room is already saved with its star carried over, two starters shipped with their rooms swapped both moved, neither dropped, applied once, made when game data arrives after the load, Restore defaults afterwards adds no old or doubled room).
+- Why: report paradigm-20261006-220135; user 2026-10-12; user 2026-10-24 (Narrow Ledge and three more starters at the wrong map); user 2026-12-19 (GOTOs checked against MegaMUD's Rooms.md and the bosses' placements, a swapped pair among them).
 
 ### FlavorPrefixStoreTests.cs
 - Covers: Services/FlavorPrefixStore

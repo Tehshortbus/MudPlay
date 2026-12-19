@@ -41,13 +41,17 @@ internal sealed record FavoriteCorrection(string Label, int FromMap, int FromRoo
     // has a favourite there, that one is kept and the shipped one dropped, so the
     // place isn't listed twice; a star on the dropped one carries over. Generic over
     // the item so the set's file can stay JSON nodes, keeping fields this version
-    // doesn't know, while a character's list is FavoriteRooms.
-    public Outcome ApplyTo<T>(IList<T> list, Func<T, Entry> read, Action<T, int, int> move, Action<T> star)
+    // doesn't know, while a character's list is FavoriteRooms. A favourite at the
+    // corrected room that another pending correction moves away doesn't count: two
+    // shipped GOTOs with their rooms swapped would otherwise each drop the other.
+    public Outcome ApplyTo<T>(IList<T> list, Func<T, Entry> read, Action<T, int, int> move, Action<T> star,
+        IReadOnlyCollection<FavoriteCorrection> pending)
         where T : class?
     {
         List<T> stale = list.Where(f => read(f) is var e && IsShipped(e.Map, e.Room, e.Label)).ToList();
         if (stale.Count == 0) return Outcome.None;
-        T? target = list.FirstOrDefault(f => read(f) is var e && e.Map == ToMap && e.Room == ToRoom);
+        T? target = list.FirstOrDefault(f => read(f) is var e && e.Map == ToMap && e.Room == ToRoom
+            && !pending.Any(o => !ReferenceEquals(o, this) && o.IsShipped(e.Map, e.Room, e.Label)));
         Outcome outcome = target is null ? Outcome.Moved : Outcome.Dropped;
         bool starred = stale.Any(f => read(f).Starred);
         foreach (T f in stale)

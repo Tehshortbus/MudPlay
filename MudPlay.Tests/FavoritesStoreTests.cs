@@ -264,6 +264,24 @@ public sealed class FavoritesStoreTests : IDisposable
         Assert.True(only.Starred);                               // the dropped one's star carried over
     }
 
+    // Two starters shipped with their rooms swapped (Darken Beast Lord in the forest,
+    // its "Outside" GOTO in the den) each move to the other's room: the one already
+    // in its target room is moving away, so neither is dropped as a duplicate.
+    [Fact]
+    public void TwoStartersShippedSwapped_BothMove_NeitherIsDropped()
+    {
+        WriteStarters((17, 2812, "Darken Beast Lord", null), (17, 831, "Outside Darken Beast Lord", null));
+        WriteCorrections(("Darken Beast Lord", 17, 831, 17, 2812), ("Outside Darken Beast Lord", 17, 2812, 17, 831));
+        WriteCharacterWith("Hunter",
+            new FavoriteRoom(17, 831, "Darken Beast Lord") { Starred = true },
+            new FavoriteRoom(17, 2812, "Outside Darken Beast Lord"));
+
+        (_, FavoritesStore store) = LoadCharacter("Hunter");
+
+        Assert.Equal(new (string, string?, bool)[] { ("17/2812", "Darken Beast Lord", true), ("17/831", "Outside Darken Beast Lord", false) },
+            store.All.Select(f => ($"{f.Map}/{f.Room}", f.Label, f.Starred)));
+    }
+
     // A character loaded before any game data has its list but no realm to read
     // corrections for; they are made once a set arrives.
     [Fact]

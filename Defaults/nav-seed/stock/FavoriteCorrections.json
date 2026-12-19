@@ -1,5 +1,18 @@
 [
   { "Label": "Narrow Ledge", "FromMap": 15, "FromRoom": 640, "ToMap": 16, "ToRoom": 640 },
   { "Label": "Diamond Mine (Devil Fiend area)", "FromMap": 6, "FromRoom": 1791, "ToMap": 15, "ToRoom": 1791 },
-  { "Label": "Ethereal Prison (Timelord) (41-54)", "FromMap": 1, "FromRoom": 1041, "ToMap": 8, "ToRoom": 1041 }
+  { "Label": "Ethereal Prison (Timelord) (41-54)", "FromMap": 1, "FromRoom": 1041, "ToMap": 8, "ToRoom": 1041 },
+  { "Label": "Elders' Council Chambers, Wait/Rm", "FromMap": 1, "FromRoom": 380, "ToMap": 16, "ToRoom": 380 },
+  { "Label": "Ship Captains Quarters", "FromMap": 16, "FromRoom": 1617, "ToMap": 16, "ToRoom": 1517 },
+  { "Label": "Swamp Ridge Path Crossroads", "FromMap": 6, "FromRoom": 133, "ToMap": 6, "ToRoom": 178 },
+  { "Label": "Glacial Cavern, Staircase Bottom", "FromMap": 15, "FromRoom": 720, "ToMap": 15, "ToRoom": 740 },
+  { "Label": "Darken Beast Lord", "FromMap": 17, "FromRoom": 831, "ToMap": 17, "ToRoom": 2812 },
+  { "Label": "Outside Darken Beast Lord", "FromMap": 17, "FromRoom": 2812, "ToMap": 17, "ToRoom": 831 },
+  { "Label": "Outside Master Assassin", "FromMap": 8, "FromRoom": 1262, "ToMap": 7, "ToRoom": 1262 },
+  { "Label": "Champion Gudruk", "FromMap": 6, "FromRoom": 1338, "ToMap": 6, "ToRoom": 1348 },
+  { "Label": "Putakwa", "FromMap": 16, "FromRoom": 2633, "ToMap": 16, "ToRoom": 2663 },
+  { "Label": "Entrance Silver House Room", "FromMap": 15, "FromRoom": 908, "ToMap": 15, "ToRoom": 909 },
+  { "Label": "Saracen Commander", "FromMap": 12, "FromRoom": 2143, "ToMap": 12, "ToRoom": 2144 },
+  { "Label": "Golden Palace,Rakshasha Rajah", "FromMap": 12, "FromRoom": 2247, "ToMap": 12, "ToRoom": 134 },
+  { "Label": "Saracens Hideout, No Drawbridge", "FromMap": 12, "FromRoom": 2088, "ToMap": 12, "ToRoom": 2122 }
 ]
