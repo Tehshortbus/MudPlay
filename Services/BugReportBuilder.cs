@@ -388,6 +388,18 @@ public static class BugReportBuilder
 
     // The active set as a report names it: whether its build is still put off (the
     // startup draft's), or why there is none. Read off the UI thread by a hang report.
+    // Which file the active set came from and when, and how many warnings that import
+    // raised, so a report on stale or damaged data shows it was imported clean.
+    private static string LastMdbImport(string? set)
+    {
+        if (set is null) return "(no set)";
+        if (MdbImporter.ReadManifest(AppPaths.MdbImportManifestFile(set)) is not { } m)
+            return "not recorded (imported before 3.225.0)";
+        return $"{m.Source} ({m.SourceBytes:N0} bytes, saved {m.SourceModifiedUtc:yyyy-MM-dd HH:mm} UTC), "
+             + $"imported {m.ImportedUtc:yyyy-MM-dd HH:mm} UTC, {m.Files.Count} tables, {m.Warnings.Count} warning(s)"
+             + (m.Warnings.Count > 0 ? ": " + string.Join(" | ", m.Warnings) : "");
+    }
+
     public static string ActiveSetLabel(AppServices svc) => svc.GameData.ActiveSet is { } set
         ? svc.GameData.BuildDeferred ? $"{set} (not built yet: the unnamed draft hasn't needed it)" : set
         : svc.RefusedGameDataSetNotice is { } refused ? $"(none) - {refused}" : "(none)";
@@ -406,6 +418,7 @@ public static class BugReportBuilder
             : "none (no BBS, or the realm's name can't be a folder)");
         Kv(sb, "Game data: long text damaged by an old import",
             svc.ActiveSetDamagedCells == 0 ? "no" : $"{svc.ActiveSetDamagedCells} cell(s) - import the MDB again");
+        Kv(sb, "Game data: last MDB import", LastMdbImport(svc.GameData.ActiveSet));
         Kv(sb, "Game data: items with room-command sources", svc.ItemSources.RoomCommandItemCount.ToString());
         Kv(sb, "Game data: monster relationship defaults", svc.MonsterOverlaySeed.RelationshipSummary);
         Kv(sb, "Game data: class titles", svc.Players.ClassTitles.Describe());

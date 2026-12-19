@@ -301,7 +301,17 @@ public static class AppPaths
         FlavorPrefixesFile(setName), LegacySetTriggersFile(setName), LegacySetBossesFile(setName),
         QuestsFile(setName), LearnedArrivalRoomsFile(setName), QuestsAdoptedRealmsFile(setName),
         LegacySetBossTimersFile(setName), GameDataSetFavoritesFile(setName), NavSeedLedgerFile(setName),
+        MdbImportManifestFile(setName),
     ];
+
+    // What the set's last MDB import wrote: its source and its table files, so the
+    // next import can take away a table the new export no longer has.
+    public static string MdbImportManifestFile(string setName) =>
+        Path.Combine(GameDataSetDir(setName), "mdb-import.json");
+
+    // Where an MDB import builds a set's tables before they replace the set's own.
+    // Gone again once the import ends, whichever way.
+    public static string MdbImportStagingDir => Path.Combine(DataRoot, "Import staging");
 
     // Per-set Messages catalogue file, scoped INSIDE the game-data set's folder
     // so the catalogue travels with the set. Replaces the older

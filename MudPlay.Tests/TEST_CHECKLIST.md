@@ -2525,10 +2525,16 @@ How to keep it current:
 - Checks: strongest race cap + best wearable/held +STR gear, default fallback, set switch.
 - Why: door bash ceiling replaces hardcoded 200.
 
+### MdbImportChecksTests.cs
+- Covers: Services/MdbImportChecks
+- Checks: the required tables an import lacks are named; a required table missing a key column (`MapNumber` for `Map Number`) is caught, an extra table isn't checked; duplicate map/room and Number keys are found; exits to a room the table lacks are listed, hidden exits included and `0` ignored.
+- Why: the client reads every table and column by name and passes over a row missing one, so a renamed column or dropped table imported as an empty map or item list under "Import complete". Anomaly's v1.13.1 export has two exits to a missing room (`1/1323`).
+
 ### MdbImporterTests.cs
-- Covers: Services/MdbImporter, ViewModels/MainWindowViewModel.BuildMdbCompleteStatus
-- Checks: missing file, filename sanitising, empty-folder removal (populated kept), JSON round-trip check, completion status text; a table named like one of the client's own per-set files (`Messages`, `Quests`, `Favorites`, any case) is written under the `Mdb` prefix, a game table under its own name; the `Messages` table lands on the file the message catalogue reads (`MdbMessageOverlay.TableName`).
-- Why: crash report with a corrupt table; `Crash-20261101-094634` / `-094635` / `-100406` / `-100632` (an Anomaly MDB's `Messages` table imported over `messages.json` on Windows); the NMR 1.8.4 `Messages` table has to reach the catalogue without landing on the user's edits.
+- Covers: Services/MdbImporter (SnapshotAsync, CommitStaged, ReadManifest), ViewModels/MainWindowViewModel.BuildMdbCompleteStatus
+- Named seam: `MdbImporter.SnapshotAsync` and `CommitStaged` are internal static so the copy and the swap are checked on files without an `.mdb` fixture.
+- Checks: missing file, filename sanitising, JSON round-trip check, completion status text (a warning count turns it red with a Program Log pointer); the import reads a copy of the database; committing replaces the set's tables, takes away a table the previous import recorded that the new export lacks, keeps one this import could not read and the client's own files, and takes nothing from a set with no earlier manifest; a table named like one of the client's own per-set files (`Messages`, `Quests`, `Favorites`, any case) is written under the `Mdb` prefix, a game table under its own name; the `Messages` table lands on the file the message catalogue reads (`MdbMessageOverlay.TableName`).
+- Why: crash report with a corrupt table; `Crash-20261101-094634` / `-094635` / `-100406` / `-100632` (an Anomaly MDB's `Messages` table imported over `messages.json` on Windows); the NMR 1.8.4 `Messages` table has to reach the catalogue without landing on the user's edits. A re-import that leaves a stale table behind keeps feeding the old data (a Lairs.json the new export dropped).
 
 ### MdbMessageOverlayTests.cs
 - Covers: Game/GameData/MdbMessageOverlay, Services/MessageStore.Load, Game/GameData/SpellAilmentIndex.ConditionFlags

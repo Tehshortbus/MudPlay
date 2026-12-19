@@ -6056,6 +6056,8 @@ public partial class MainWindowViewModel : ObservableObject
         if (result.Success)
         {
             AppServices.Current.Log.Info("MDB", result.Message);
+            foreach (string warning in result.Warnings ?? [])
+                AppServices.Current.Log.Warn("MDB", warning);
             WriteTerminalStatus(BuildMdbCompleteStatus(result), TerminalStatusKindFor(result));
             // Seed base navigation loops + GOTO favourites for the realm before we
             // switch to the set, so the ensuing set-switch loads the seeded files.
@@ -6096,19 +6098,25 @@ public partial class MainWindowViewModel : ObservableObject
             : "room commands: no";
 
         // The "see Program Log" hint fires whenever the user has reason to dig
-        // in — skipped tables OR a suspiciously small MDB (fewer game tables
-        // than any MajorMUD export ships).
+        // in — skipped tables, a suspiciously small MDB (fewer game tables
+        // than any MajorMUD export ships), or warnings from the import's checks.
         string tooFew = r.TablesFound < 9 ? " - UNEXPECTED TABLE COUNT" : string.Empty;
-        bool needsLogPointer = r.TablesSkipped > 0 || r.TablesFound < 9;
-        string logHint = needsLogPointer ? " - see Program Log" : string.Empty;
+        string warnings = r.WarningCount switch
+        {
+            0 => string.Empty,
+            1 => " - 1 warning",
+            int n => $" - {n} warnings",
+        };
+        string logHint = NeedsMdbLogLook(r) ? " - see Program Log" : string.Empty;
 
-        return $"[MDB IMPORT COMPLETE: {r.FolderName} - {tablesPart}, {entries} - {lairs}, {roomCommands}{tooFew}{logHint}]";
+        return $"[MDB IMPORT COMPLETE: {r.FolderName} - {tablesPart}, {entries} - {lairs}, {roomCommands}{tooFew}{warnings}{logHint}]";
     }
 
+    private static bool NeedsMdbLogLook(MdbImportResult r) =>
+        r.TablesSkipped > 0 || r.TablesFound < 9 || r.WarningCount > 0;
+
     private static TerminalStatusKind TerminalStatusKindFor(MdbImportResult r)
-        => (r.TablesSkipped > 0 || r.TablesFound < 9)
-           ? TerminalStatusKind.Error
-           : TerminalStatusKind.Notice;
+        => NeedsMdbLogLook(r) ? TerminalStatusKind.Error : TerminalStatusKind.Notice;
 
     // Game Data → Import loops (MegaMUD .mp)… — runs the exact same
     // .mp loop import as the Navigation Manage window's "Import .mp"

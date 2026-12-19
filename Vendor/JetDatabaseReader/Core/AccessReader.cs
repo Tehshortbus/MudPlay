@@ -119,6 +119,11 @@ namespace JetDatabaseReader
         private readonly int _codePage;
         private readonly object _cacheLock = new object();
         private readonly object _catalogLock = new object();
+
+        // Fields the last ReadTable call could not decode. Each came back empty rather
+        // than failing its row, so without this count a damaged cell is invisible.
+        private int _unreadableFields;
+        public int LastReadUnreadableFields => _unreadableFields;
         private volatile List<CatalogEntry> _catalogCache;
         private volatile LruCache<long, byte[]> _pageCache;
         private bool _disposed;
@@ -1199,6 +1204,7 @@ namespace JetDatabaseReader
             if (td == null || td.Columns.Count == 0) return null;
 
             var dt = new DataTable(tableName);
+            _unreadableFields = 0;
 
             // Create columns with proper CLR types
             foreach (var col in td.Columns)
@@ -1522,6 +1528,7 @@ namespace JetDatabaseReader
             }
             catch (Exception)
             {
+                _unreadableFields++;
                 return string.Empty;
             }
         }
@@ -1554,6 +1561,7 @@ namespace JetDatabaseReader
             }
             catch (Exception)
             {
+                _unreadableFields++;
                 return string.Empty;
             }
         }
@@ -1761,7 +1769,9 @@ namespace JetDatabaseReader
 
         private string ReadLongValue(byte[] row, int start, int len, bool isOle)
         {
-            if (len < 12) return isOle ? "(OLE)" : "(memo)";
+            // A memo that can't be read comes back empty and is counted: placeholder
+            // text in its place would be imported as the field's real value.
+            if (len < 12) return isOle ? "(OLE)" : UnreadableMemo();
 
             byte bitmask = row[start + 3];
             int  memoLen  = row[start] | (row[start + 1] << 8) | (row[start + 2] << 16);
@@ -1793,7 +1803,7 @@ namespace JetDatabaseReader
                                  : _ansiEncoding.GetString(lvalData);
                 }
 
-                return isOle ? "(OLE)" : "(memo on LVAL page)";
+                return isOle ? "(OLE)" : UnreadableMemo();
             }
 
             // Multi-page LVAL (0x00) — follow the chain
@@ -1808,7 +1818,13 @@ namespace JetDatabaseReader
                              : _ansiEncoding.GetString(chain.Data);
             }
 
-            return isOle ? $"(OLE chain error: {chain.Error})" : $"(memo chain error: {chain.Error})";
+            return isOle ? $"(OLE chain error: {chain.Error})" : UnreadableMemo();
+        }
+
+        private string UnreadableMemo()
+        {
+            _unreadableFields++;
+            return string.Empty;
         }
 
         // ── Jet4 text decoding ────────────────────────────────────────────
