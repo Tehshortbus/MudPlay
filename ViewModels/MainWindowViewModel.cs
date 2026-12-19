@@ -5546,6 +5546,26 @@ public partial class MainWindowViewModel : ObservableObject
     // re-press raises it, or saves and closes it when it's in front.
     private ViewModels.AvoidRoomsEditorDialogViewModel? _avoidRoomsEditor;
 
+    private MegaMudInstallImportViewModel? _megaMudInstallImport;
+
+    // Game Data → Import MegaMUD install…
+    [RelayCommand]
+    private async Task ImportMegaMudInstallAsync()
+    {
+        var svc = AppServices.Current;
+        if (_megaMudInstallImport is { } open && svc.Dialogs.RaiseOrCloseIfOpen(open)) return;
+        MegaMudInstallImportViewModel vm = new(svc);
+        _megaMudInstallImport = vm;
+        try
+        {
+            await svc.Dialogs.OpenWindowAsync<MegaMudInstallImportViewModel, bool>(vm);
+        }
+        finally
+        {
+            if (ReferenceEquals(_megaMudInstallImport, vm)) _megaMudInstallImport = null;
+        }
+    }
+
     [RelayCommand]
     private async Task OpenAvoidRoomsEditorAsync()
     {

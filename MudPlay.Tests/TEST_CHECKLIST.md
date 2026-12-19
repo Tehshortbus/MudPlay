@@ -1887,6 +1887,11 @@ How to keep it current:
 - Checks: no idle compaction in the first half hour, then one after five stable minutes; a fight, walk or errand restarts the five minutes; more game lines than a quiet room brings hold it to the next quiet sample, a handful don't; at most once per interval; a pause over the bound doubles the interval up to its ceiling and a fast one puts it back; on minimize it runs at once unless something is fighting or moving, not twice within two minutes, and after a slow pause not before the longer interval.
 - Why: a compacting collection stops the client for tens of milliseconds, so it must never land during a fight, a walk or a burst of game output, and must back off on a client whose heap compacts slowly (RAM pass, 2026-10-25).
 
+### ImportConflictsTests.cs
+- Covers: Services/ImportConflicts
+- Checks: each clash is asked about until Skip all or Replace all, which then answers the rest of that kind (a loop, a setting, a character) without asking; another kind is still asked; replaced and skipped counts.
+- Why: an import asks Skip / Replace / Skip all / Replace all on every clash with what MudPlay has (user, 2026-12-19); an "all" answer that went on asking, or answered another kind, would bury the user in prompts or replace what they meant to keep.
+
 ### InGameCaptureTests.cs
 - Covers: Game/InGameCapture, CaptureWindow, TranscriptSnapshot.Tail
 - Checks: the report transcript only includes rows written while in the game (no login screen); the board-menu state; the engine-send hold at the menu.
@@ -2541,6 +2546,11 @@ How to keep it current:
 - Checks: a set's `MdbMessages.json` (written into a scratch set beside its Spells table, loaded through GameDataCache and MessageStore over the shipped Stock seed) replaces a spell record's lines where it words them differently, keeping the bystander's line and the record's Id; a line that reads the same (spell name written out, closing `!`) keeps the built-in form; a differing cast line pins the spell as `{spellname}`; the user's saved edit to a record still applies over the table's line; a spell no record is linked to gets one, flagged by its ability codes (a hold, not a confusion); a spell named like a built-in record starts from it; a second cast line gets a record after the first, which keeps the line it reads as; rows of no spell and near-empty lines are left out; a table of another shape is passed over and said so.
 - Why: the realm's own lines from an NMR 1.8.4 export win over the built-in catalogue per field (user, 2026-11-14), without losing the user's edits or setting flags the spell's codes don't prove.
 
+### MegaMudBbsIniTests.cs
+- Covers: Services/MegaMudBbsIni
+- Checks: a BBS.INI becomes a MudPlay BBS with its address, its logon prompts and replies as logon steps (MegaMUD's `^M` Enter dropped, `--Unused--` prompts left out), and its realm's exit command and runic word (`runic coin` → `runic`); the settings with no MudPlay home are listed as left behind.
+- Why: the install import carries over every BBS setting that has a MudPlay equivalent and drops the rest (user, 2026-12-19); a reply sent with `^M` on it would type the characters into the logon.
+
 ### MegaMudHashTests.cs
 - Covers: Game/Map/MpFile/MegaMudHash
 - Checks: name hash, exit codes (door ×2, hidden excluded), door-like hints, hash/exits split.
@@ -2551,10 +2561,25 @@ How to keep it current:
 - Checks: only changed values handed back, rest-command caution follows edits, BBS settings ticked only for an empty board.
 - Why: import review.
 
+### MegaMudInstallImporterTests.cs
+- Covers: Services/MegaMudInstallImporter (Scan, ImportAsync), MegaMudInstall, FavoritesStore.AddImported, MovementFilter.AddAvoided, ProfileService.UpdateSaved, SettingsResolver.ReadGameDataFor / WriteGameDataFor
+- Checks: on a made-up install folder, two MegaMUD BBSes at one address become one MudPlay BBS and the character goes onto it; the import adds the BBS with its logon steps and the character, whose saved profile gets the shipped starters as its first list, then the GOTOs its levels give it (its own level renaming one, a hidden one and a shipped one left out, one not on the map placed by hand) and the avoided room; a setting MudPlay holds otherwise is asked about and kept on Skip while the rest is written.
+- Why: issue #1304, the one-button MegaMUD import: no BBS added twice (user, 2026-12-19), GOTOs only where MudPlay doesn't ship them (user, 2026-12-19), unplaceable ones placed or skipped by the user (user, 2026-12-19), clashes asked.
+
+### MegaMudMdFileTests.cs
+- Covers: Services/MegaMudMdFile
+- Checks: Items.md records read back each Item Details option bit (both bits of Auto-find and Cannot be taken), the keep / get counts and Loyal; the first record of a number wins and a marker whose u16 disagrees with its digits is passed by; Monsters.md records read back relationship, priority (Find first's bit masked off) and Don't backstab past a spell-name string; the MDB2 header check.
+- Why: MegaMUD's .md files are its own paged format, read for the install import's item and monster settings; a bit read off by one would turn on auto-sell or the wrong relationship for every record.
+
 ### MegaMudProfileImporterTests.cs
 - Covers: Services/MegaMudProfileImporter, MegaMudIni, MegaMudImportPlan
 - Checks: ini parsing, active profile becomes live settings, combat profiles, buff slots, other tabs (MegaMUD's bless mana floor on each buff and as the Buff Watchdog's shared floor), left-behind lines, encrypted login, the obfuscated `[BBS] Password` decoded back to plaintext through the real import path (real captures round-tripped through the stored login; a longer password truncated at the 30-char field, and unreadable blobs leaving the password unset), redial/cleanup onto the BBS, review edits, party rank, rest-command advice; HpFullCmd / MaFullCmd land in the cast-when-full slots (a target after the code split into the target box, "Cast while resting" at its default, no when-full buff made), listed as carried over and re-read from a review edit. Sections are read back through SettingsSection, as the engines and the Settings tabs read them, and the import stores their enums as numbers.
 - Why: MegaMUD character import; MegaMUD's when-full commands behave as the cast-when-full slots do (user, 2026-10-24).
+
+### MegaMudSettingsImportTests.cs
+- Covers: Services/MegaMudSettingsImport
+- Checks: Default goes to "for all characters" only where it differs from MudPlay's installed defaults; All wins over Default, and a record All changed stays out of the BBS tier; a character's record writes what differs from its BBS's, an option turned off included; a record the game data names otherwise is marked; Unknown and Avoid come across as Neutral, Unknown marked for its terminal line; an override's stored values read in the import's form.
+- Why: MegaMUD resolves character, All, BBS, Default and MudPlay character, BBS, global, so the levels are mapped to keep each character's outcome (user, 2026-12-19: Avoid → Neutral, Unknown → Neutral with a terminal line).
 
 ### MeleeMatchupProfilesTests.cs
 - Covers: Game/Calculators/CharacterCalculator (melee profiles)
@@ -2830,6 +2855,11 @@ How to keep it current:
 - Covers: Game/Calculators/MovementSpeedCalculator
 - Checks: 1100 ms base; encumbrance, slowness and quickness terms; cap state and quickness to cap.
 - Why: The Calculators tab and the Paradigm cost model.
+
+### MpBatchImportTests.cs
+- Covers: Game/Map/MpFile/MpBatchImport
+- Checks: a batch scan saves nothing and sorts a clean loop (named from the file, foldered by its group), a path (refused) and an unreadable file; a saved loop lands in its group folder and the same route is then reported as already in MudPlay; a loop whose start room isn't on the map waits, then translates from the room the user gives; folders are searched with their subfolders, each .mp file once, any case.
+- Why: Navigation's several-file / folder import and the install import only bring loops (user, 2026-12-19), leave the ones MudPlay has, and let the user place a start it can't find (user, 2026-12-19).
 
 ### MpFileImporterTests.cs
 - Covers: Game/Map/MpFile/MpFileImporter, LoopExpander.ResolveLegRoomKeys

@@ -759,8 +759,8 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
 
         IReadOnlyList<IStorageFile> picked = await main.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title         = "Pick a MegaMUD .mp loop file",
-            AllowMultiple = false,
+            Title         = "Pick MegaMUD .mp loop files",
+            AllowMultiple = true,
             FileTypeFilter = new[]
             {
                 new FilePickerFileType("MegaMUD path / loop") { Patterns = new[] { "*.mp", "*.MP" } },
@@ -768,6 +768,11 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
             },
         });
         if (picked.Count == 0) return;
+        if (picked.Count > 1)
+        {
+            await ImportMpBatchAsync(picked.Select(f => f.Path.LocalPath).ToList());
+            return;
+        }
         string path = picked[0].Path.LocalPath;
 
         MpLoopFile file;
@@ -791,6 +796,57 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
         ImportStatus = accepted is null
             ? $"Import of {Path.GetFileName(path)} cancelled."
             : $"Imported '{accepted.Name}' ({accepted.Waypoints.Count} rooms).";
+    }
+
+    // Pick a folder and import every .mp loop file in it and its subfolders.
+    [RelayCommand]
+    private async Task ImportMpFolderAsync()
+    {
+        GuideActions.Report(GuideActions.MpImportStarted);
+        if (Application.Current?.ApplicationLifetime
+            is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
+                { MainWindow: { } main })
+        {
+            ImportStatus = "Couldn't access the main window for the folder picker.";
+            return;
+        }
+        IReadOnlyList<IStorageFolder> picked = await main.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Pick folders of MegaMUD .mp loop files",
+            AllowMultiple = true,
+        });
+        if (picked.Count == 0) return;
+        await ImportMpBatchAsync(picked.Select(f => f.Path.LocalPath).ToList());
+    }
+
+    // Several files or folders: sorted by the batch import, then placed, saved and
+    // reviewed with the user (MpBatchImportFlow). Each file's rooms are named from the
+    // Rooms.md beside it.
+    private async Task ImportMpBatchAsync(IReadOnlyList<string> paths)
+    {
+        if (_mpImporter is null)
+        {
+            ImportStatus = "Importer not available — file a bug.";
+            return;
+        }
+        IReadOnlyList<string> files = MpBatchImport.Files(paths);
+        if (files.Count == 0)
+        {
+            ImportStatus = "No .mp files there.";
+            return;
+        }
+        Dictionary<string, MegaMudRoomsFile?> roomsMd = new(StringComparer.OrdinalIgnoreCase);
+        MegaMudRoomsFile? RoomsMdFor(string mp)
+        {
+            string dir = Path.GetDirectoryName(mp) ?? string.Empty;
+            if (!roomsMd.TryGetValue(dir, out MegaMudRoomsFile? found))
+                roomsMd[dir] = found = MegaMudRoomsFile.FindBeside(mp);
+            return found;
+        }
+        MpBatchImportFlow flow = new(_dialogs, new MpBatchImport(_mpImporter, _loops, _movementFilter, _log),
+            _mpImporter, _graph, _loops, _movementFilter, _log, ImportConflictDialogViewModel.Asking(_dialogs));
+        MpBatchReport report = await flow.RunAsync(files, RoomsMdFor);
+        ImportStatus = report.Summary + ".";
     }
 
     [RelayCommand]

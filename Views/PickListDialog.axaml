@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MudPlay.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="640" d:DesignHeight="480"
+        x:Class="MudPlay.Views.PickListDialog"
+        x:DataType="vm:PickListDialogViewModel"
+        Title="{Binding Title}"
+        Width="640" Height="480" MinWidth="440" MinHeight="300"
+        WindowStartupLocation="CenterOwner">
+
+    <Border Padding="14" Background="{StaticResource ChromeBgBrush}">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+            <TextBlock Grid.Row="0" Text="{Binding Intro}" TextWrapping="Wrap"
+                       Foreground="{StaticResource ChromeFgBrush}"/>
+            <Border Grid.Row="1" Background="{StaticResource ChromeBgSunkenBrush}"
+                    BorderBrush="{StaticResource ChromeBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="8">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PickListRow">
+                                <StackPanel Margin="0,0,14,6">
+                                    <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}"/>
+                                    <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextWrapping="Wrap"
+                                               Margin="28,0,0,0"
+                                               Foreground="{StaticResource ChromeFgSecBrush}" FontSize="{StaticResource FontSizeSm}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                <Button Grid.Column="0" Content="Tick all" Command="{Binding TickAllCommand}" CommandParameter="{x:True}"/>
+                <Button Grid.Column="1" Content="Untick all" Command="{Binding TickAllCommand}" CommandParameter="{x:False}"/>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="80" IsCancel="True"/>
+                    <Button Content="{Binding OkLabel}" Command="{Binding OkCommand}" MinWidth="80" IsDefault="True"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

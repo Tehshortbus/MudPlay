@@ -17676,7 +17676,7 @@ public sealed partial class AppServices
     }
 
     // The game-data set a profile loads onto: its realm's set, else the default one.
-    private string? GameDataSetOf(Models.Profile.ProfileRef target)
+    public string? GameDataSetOf(Models.Profile.ProfileRef target)
     {
         string? set = Bbs.Get(target.Bbs)?.RealmFor(Profile.RealmOf(target))?.ActiveGameDataSet
             ?? Settings.Current.DefaultGameDataSet;

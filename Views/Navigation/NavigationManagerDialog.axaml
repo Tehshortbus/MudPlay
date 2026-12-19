@@ -99,7 +99,7 @@
                     <Border Grid.Row="0"
                             Background="{StaticResource ChromeBgElevBrush}"
                             Padding="6,3">
-                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6">
                             <TextBlock Grid.Column="0"
                                        Text="Loops &amp; Auto-Lairs"
                                        FontSize="11" FontWeight="SemiBold"
@@ -142,16 +142,22 @@
                                     Padding="8,2"
                                     Command="{Binding NewLairCommand}"
                                     ToolTip.Tip="Create a new Auto-Lair setup from scratch."/>
-                            <!-- Import .mp: file picker → the import review
+                            <!-- Import .mp: one file opens the import review
                                  window (the decoded file beside our
-                                 translation), where the loop is fixed up and
-                                 accepted or rejected. -->
+                                 translation); several files, or a folder, go
+                                 through the batch import. -->
                             <Button Grid.Column="5"
                                     Content="Import .mp"
                                     FontSize="10"
                                     Padding="8,2"
                                     Command="{Binding ImportMpCommand}"
-                                    ToolTip.Tip="Import a MegaMUD .mp loop file. Path-style .mp files (one-way A→B) are rejected."/>
+                                    ToolTip.Tip="Import MegaMUD .mp loop files. One file opens in the import review. Several are sorted first: loops MudPlay already has are left, clean ones saved, the rest listed to resolve one by one. Paths (one-way A→B) are refused."/>
+                            <Button Grid.Column="6"
+                                    Content="Import folder"
+                                    FontSize="10"
+                                    Padding="8,2"
+                                    Command="{Binding ImportMpFolderCommand}"
+                                    ToolTip.Tip="Import every MegaMUD .mp loop file in a folder and its subfolders, sorted as for several files. Paths (one-way A→B) are refused."/>
                         </Grid>
                     </Border>
                     <!-- The list takes the space under the filter and scrolls by itself,

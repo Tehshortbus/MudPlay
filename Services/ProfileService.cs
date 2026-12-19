@@ -722,14 +722,25 @@ public sealed class ProfileService
             Save();
             return;
         }
-        if (!PairUsable("Assigning a profile to a realm", reference.Bbs, reference.Name)) return;
-        string path = AppPaths.CharacterProfileFile(reference.Bbs, reference.Name);
-        if (JsonStore.Load<CharacterProfile>(path) is not { } profile) return;
-        profile.Realm = realm;
-        JsonStore.Save(path, profile);
+        UpdateSaved(reference, profile => profile.Realm = realm, "Assigning a profile to a realm");
     }
 
-    private bool IsCurrent(ProfileRef reference) =>
+    // Change a saved character that isn't the loaded one, in its file. False when
+    // it is the loaded one (its state lives in the stores that loaded it, which a
+    // caller goes through instead), or when its file can't be read.
+    public bool UpdateSaved(ProfileRef reference, Action<CharacterProfile> change, string what = "Updating a saved profile")
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(change);
+        if (IsCurrent(reference) || !PairUsable(what, reference.Bbs, reference.Name)) return false;
+        string path = AppPaths.CharacterProfileFile(reference.Bbs, reference.Name);
+        if (JsonStore.Load<CharacterProfile>(path) is not { } profile) return false;
+        change(profile);
+        JsonStore.Save(path, profile);
+        return true;
+    }
+
+    public bool IsCurrent(ProfileRef reference) =>
         CurrentProfileName is not null
         && string.Equals(reference.Bbs, CurrentBbsName, StringComparison.OrdinalIgnoreCase)
         && string.Equals(reference.Name, CurrentProfileName, StringComparison.Ordinal);

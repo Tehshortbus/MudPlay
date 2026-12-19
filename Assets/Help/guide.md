@@ -488,6 +488,18 @@ While a loop is **running**, the CURRENT NAV rail shows its rooms as **green** r
 - **Display on map** draws both versions of the loop on the Navigation map (it opens the map if it's closed and centres on the start room), so you can see where they part. **Orange (wide)** is MegaMUD's recording — its moves followed literally from the start room on our map, with no correction; a **red ✕** marks a room where a recorded step has no way on in our data, and the line carries on from there. **Cyan (thin)** is the loop as you've converted it, walked the way MudPlay would run it. Where they agree the cyan runs inside the orange; where they differ you see two separate lines. The picture updates as you change rooms and Verify, and it clears when the review window closes.
 - **Accept** verifies again, saves the loop (blank steps are left out, and the loop routes between the rooms either side of them) and adds the rooms ticked **Stash**. **Reject** closes without saving. The loop's notes record what couldn't carry over (gold, item, fail/finish paths).
 
+### Importing several loops at once
+
+Pick **several files** in **Import .mp**, or press **Import folder** beside it to take every `.mp` file in a folder and its subfolders. Each file's rooms are named from the Rooms.md beside it. The files are sorted before anything is saved:
+
+1. **Paths are refused.** A `.mp` that ends in another room than it starts is a goto path, not a loop, and is only counted.
+2. **Loops MudPlay already has are left.** A loop whose rooms are nearly all those of a loop on this game data, or of one MudPlay ships for the realm (deleted or not), isn't imported again.
+3. **A loop whose start room isn't on the map** is listed for you to type its start room as map/room, or **Skip**.
+4. **Clean loops are saved.** One that translated every step, matches the recording at every room, closes back on its start and walks end to end is saved as it is, in a folder named after its MegaMUD group. A name MudPlay already uses is asked about (Skip / Replace / Skip all / Replace all). MegaMUD's stash points go to the loaded character's stash rooms, as **Accept** adds them.
+5. **The rest** are counted and listed, each with what's wrong. Tick the ones to resolve now: each opens in the import review, one after another. The ones left unticked aren't imported.
+
+The Navigation window's status line, and the program log, say how many were imported, already there, refused and left out.
+
 ### Entire Loop Settings
 
 Some settings apply to the **whole loop**, not one room. Reach them from **⚙ Entire Loop Settings** — it appears at the top of the CURRENT NAV area **while you're building a loop** and again at the top of the rail **while a loop is running**, the walk to its first room included (click it for a flyout; all three offer the same settings), and it's mirrored by a checkbox next to **Set as favorite** in the Edit Loop window.
@@ -3279,13 +3291,27 @@ What doesn't, and why:
 - **PvP, alert sounds, scheduled events, auto-roam, favourite rooms**: laid out differently or not read yet; set them up in MudPlay.
 - **Realm entry / exit commands**: these belong to the realm, not the character (Profile Management → Realm settings).
 - **Stats and level**: read from the game with `stat` when the character logs in.
-- **Loops**: import those separately (Navigation Management → Import .mp).
+- **Loops**: import those separately (Navigation Management → Import .mp), or the whole install at once (see *Importing a whole MegaMUD install*).
 
 **Redial and cleanup settings.** How many times to redial, the pause between tries, what to redial on (failed connect, carrier lost, no response, after cleanup) and the cleanup period belong to the **BBS** in MudPlay, shared by every character on it. They are listed in the review under **BBS (tick box)** and are only written when you tick **Also set the BBS's redial and cleanup settings from the file**. The box starts ticked only when the BBS has no characters yet, so importing a second character doesn't quietly change the board's settings for the first. The numbers are held to what BBS settings accepts (1 to 9999 redials, 1 to 300 seconds, 0 to 600 minutes).
 
 **The login.** MegaMUD keeps the BBS user ID and password in the file as plain text. The review has a tick box to store them as the new character's login for that BBS, encrypted like any MudPlay login. Unticked, they aren't kept.
 
 The import only ever makes a new character. Look its settings over before you play it.
+
+## Importing a whole MegaMUD install
+
+**Game Data → Import MegaMUD install…** brings a whole MegaMUD folder across in one go: its BBSes, characters, item and monster settings, GOTOs, avoided rooms and loops. It opens on `C:\Megamud` when that's there (or the same folder under Wine); **Browse…** picks another. The window reads the folder and shows what it holds before anything is written. Untick what you want left out, then press **Import**. Settings, GOTOs and loops go to the **active game data**, named at the top, so switch to the right set first.
+
+MegaMUD keeps its settings in levels: **Default** (the installed defaults), a folder per **BBS**, **Chars\All** (for every character) and a folder per **character**. A character's setting comes from its own level, then All, then its BBS, then Default. The import keeps that outcome:
+
+- **BBSes.** A BBS MudPlay already has (the same name, else the same address and port) isn't added again, and nothing on it is changed. Several MegaMUD BBSes at one address (one per game on the host) become **one** MudPlay BBS: set up its realms afterwards in Settings → BBS. A new BBS takes the address, the logon prompts and replies as its logon steps, the exit command and the runic coin's name; the rest of BBS.INI has no MudPlay setting and is listed in the program log. It also takes the redial and cleanup settings of the first character imported onto it.
+- **Characters** start ticked. Each goes onto the BBS its MegaMUD file names, read as **Import MegaMUD profile…** reads it, with its login. A character MudPlay already has on that BBS is asked about: **Skip** leaves MudPlay's, **Overwrite** replaces it whole. The character loaded in this client can't be overwritten.
+- **Item and monster settings** (Items.md, Monsters.md). Default and All go to **for all characters**, a BBS's to **only for this BBS** (on its realm that plays the active game data), a character's to **only for this character**. Only what differs from the level below is written, so nothing MudPlay already installs is copied into an override. A record the active game data names otherwise (another version's numbering) is left out. A monster set **Unknown** or **Avoid** in MegaMUD comes across as **Neutral**; each Unknown one also gets a line in the terminal. *Find first*, *Not hostile*, *Check if alive* and *Stop to kill if able* have no MudPlay setting and are left out.
+- **GOTOs and avoided rooms** (Rooms.md). Each imported character gets the GOTOs its levels give it, in folders named after MegaMUD's groups, except the ones **hidden from MegaMUD's GOTO list** and the ones **MudPlay already ships**. Rooms MegaMUD avoids become the character's avoided rooms. Tick MudPlay characters under the GOTO box to give them the Default, All and BBS levels too (only characters playing the active game data are listed). A GOTO is placed by the map/room at the end of its name, or by its room's name and exits; one that can't be found is listed to type its map/room or **Skip**.
+- **Loops** are read from every `.mp` file in the install. Paths are refused: only loops are imported. They go through the same steps as importing several files from Navigation (see *Importing several loops at once*).
+
+**Clashes.** Whenever something already in MudPlay differs (a character, a setting, a loop's name), you're asked **Skip** or **Replace** for that one, or **Skip all** / **Replace all** for every clash of that kind still to come. Closing the prompt skips it. When it's done, the window lists what was imported, kept and skipped; the program log has the detail.
 
 # Player Workshop
 
@@ -4230,7 +4256,8 @@ The menu has:
   - **Each table is verified on write** — re-read after writing and retried once if it didn't come back as valid JSON, so a truncated or interrupted write is caught during the import. A table that still can't be read (or one already corrupt from an older import) is reported as **unavailable** on the terminal in red rather than crashing, and the engines that rely on it stay missing data until you re-import.
   - **A set imported by a much older MudPlay can have damaged long text**: monster spawn lists, item sources and room command scripts with two characters missing here and there (`oup: 1/547` for `Group: 1/547`). MudPlay checks each set as it becomes active and, if it finds the damage, says so on the terminal and in the program log. Nothing in the set can be mended in place: **import the same .mdb again** (a file with the same name as the set, since the set is named after it) and its tables are rewritten whole. Your own overrides, loops and favourites for the set are kept.
 - **The set list** — every imported set appears at the top of the menu with a checkmark on the active one; click another to switch. The Browser's status bar shows *Set: <name>*.
-- **Import loops (MegaMUD .mp)…** — bring a MegaMUD `.mp` loop into the active set, so a circuit you already built in MegaMUD comes across without re-walking it. Pick a file and the **import review** opens with two panes side by side (see *Importing a MegaMUD loop* under Navigation & Looping).
+- **Import loops (MegaMUD .mp)…** — bring a MegaMUD `.mp` loop into the active set, so a circuit you already built in MegaMUD comes across without re-walking it. Pick a file and the **import review** opens with two panes side by side (see *Importing a MegaMUD loop* under Navigation & Looping). Pick several and they're sorted first (see *Importing several loops at once*).
+- **Import MegaMUD install…** — bring a whole MegaMUD folder across: BBSes, characters, item and monster settings, GOTOs, avoided rooms and loops (see *Importing a whole MegaMUD install*).
 - **Manage Game Data…** — copy or move what you made for one set into another, or delete a set. Pick the **From** and **To** sets, tick what should go, then **Copy** or **Move** (a move takes it out of the source). Each tick box shows how much the source set holds, and is greyed when it holds none:
   - **Loops and lair setups** — loops, Auto-Lair setups and their nav folders. These are added to the destination's; a loop of the same name is replaced.
   - **Message edits** (spell, condition and monster messages, flavor prefixes) — replaces the destination's.

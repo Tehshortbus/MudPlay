@@ -418,9 +418,11 @@ public sealed class SettingsResolver
         => tier == SettingsTier.Character ? _profile.CurrentBbsName : null;
 
     private Dictionary<string, JsonElement> LoadOverrideFile(
-        SettingsTier tier, string scope, string table, string set)
+        SettingsTier tier, string scope, string table, string set) =>
+        LoadOverrideFile(AppPaths.OverrideFile(tier, scope, table, set, CharacterBbs(tier)));
+
+    private Dictionary<string, JsonElement> LoadOverrideFile(string path)
     {
-        string path = AppPaths.OverrideFile(tier, scope, table, set, CharacterBbs(tier));
         // Read for a write: make sure it is the file as it stands.
         DropIfChangedOutside(path);
         // A copy to change: a dictionary in the cache is never changed once there
@@ -429,11 +431,33 @@ public sealed class SettingsResolver
         return GetCachedOverrideFile(path) is { } cached ? new(cached) : new();
     }
 
+    // The overrides a tier holds for table, for a board or character that needn't be
+    // the loaded one: scope is the realm folder for Bbs and the character's name for
+    // Character, characterBbs its board. The MegaMUD import reads and writes every
+    // board and character it brings in through these.
+    public IReadOnlyDictionary<string, JsonElement> ReadGameDataFor(
+        SettingsTier tier, string? scope, string? characterBbs, string table, string set) =>
+        LoadOverrideFile(AppPaths.OverrideFile(tier, scope, table, set, characterBbs));
+
+    public void WriteGameDataFor(
+        SettingsTier tier, string? scope, string? characterBbs, string table, string set,
+        IReadOnlyDictionary<string, JsonElement> records)
+    {
+        string path = AppPaths.OverrideFile(tier, scope, table, set, characterBbs);
+        Dictionary<string, JsonElement> all = LoadOverrideFile(path);
+        foreach ((string id, JsonElement record) in records) all[id] = record;
+        SaveOverrideFile(path, all);
+        Log?.Info("Settings", $"game-data write: {records.Count} {table} record(s) → {tier} tier ({scope ?? "global"})");
+        foreach (string id in records.Keys) GameDataChanged?.Invoke(new GameDataChange(table, id, tier));
+    }
+
     private void SaveOverrideFile(
         SettingsTier tier, string scope, string table, string set,
-        Dictionary<string, JsonElement> records)
+        Dictionary<string, JsonElement> records) =>
+        SaveOverrideFile(AppPaths.OverrideFile(tier, scope, table, set, CharacterBbs(tier)), records);
+
+    private void SaveOverrideFile(string path, Dictionary<string, JsonElement> records)
     {
-        string path = AppPaths.OverrideFile(tier, scope, table, set, CharacterBbs(tier));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         JsonStore.Save(path, records);
         // Stash the freshly-written contents so subsequent reads don't

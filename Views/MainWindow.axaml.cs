@@ -730,6 +730,11 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
         GameDataMenu.Items.Add(importMp);
         GameDataMenu.Items.Add(new MenuItem
         {
+            Header  = "Import MegaMUD install…",
+            Command = vm.ImportMegaMudInstallCommand,
+        });
+        GameDataMenu.Items.Add(new MenuItem
+        {
             Header  = "Manage Game Data…",
             Command = vm.OpenGameDataManagerCommand,
         });

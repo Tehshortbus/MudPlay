@@ -57,8 +57,9 @@ public sealed partial class MpImportReviewViewModel : ObservableObject, IDialogV
         string path, MpLoopFile file, MegaMudRoomsFile? roomsMd,
         MpFileImporter importer, RoomGraphManager graph, LoopManager loops,
         MovementFilter? filter, LogService? log = null,
-        MapComparisonOverlay? mapComparison = null, Action<RoomKey>? showOnMap = null)
+        MapComparisonOverlay? mapComparison = null, Action<RoomKey>? showOnMap = null, RoomKey? start = null)
     {
+        if (start is { } s) _fixedRooms[0] = s;
         _mapComparison = mapComparison;
         _showOnMap = showOnMap;
         _path = path;
@@ -89,10 +90,8 @@ public sealed partial class MpImportReviewViewModel : ObservableObject, IDialogV
 
         for (int i = 0; i < file.Steps.Count; i++) _layout.Add(i);
 
-        LoopName = MpFileImporter.StripMapRoomSuffix(file.Label) is { Length: > 0 } clean
-            ? clean
-            : Path.GetFileNameWithoutExtension(path);
-        Notes = BuildNotes(file);
+        LoopName = MpFileImporter.LoopName(file, path);
+        Notes = MpFileImporter.Notes(file);
 
         Retranslate(resetAnchor: true);
         _log?.Info("MpImporter", $"reviewing {FileName}: {TranslationSummary}");
@@ -453,12 +452,19 @@ public sealed partial class MpImportReviewViewModel : ObservableObject, IDialogV
             NeedsRoomsMd = _file.IsLoop && _importer.StartHint(_file, _roomsMd) is null;
 
             _candidates = _file.IsLoop ? _importer.TranslateCandidates(_file, _roomsMd) : Array.Empty<MpTranslation>();
+            // A start room the user gave the loop before the review (a batch import
+            // that couldn't place it) is a choice even when the hash doesn't find it,
+            // and the one the review opens on.
+            bool given = _fixedRooms.TryGetValue(0, out RoomKey givenStart);
+            if (given && _file.IsLoop && !_candidates.Any(c => c.Anchor.Equals(givenStart)))
+                _candidates = _candidates.Prepend(_importer.Translate(_file, givenStart, _fixedRooms, _roomsMd)).ToList();
             MpAnchorChoice? keep = resetAnchor ? null : SelectedAnchor;
             AnchorChoices.Clear();
             foreach (MpTranslation t in _candidates)
                 AnchorChoices.Add(new MpAnchorChoice(t.Anchor, $"{Describe(t.Anchor)} — {t.Summary}"));
             HasAnchorChoice = AnchorChoices.Count > 1;
             SelectedAnchor = AnchorChoices.FirstOrDefault(a => keep is not null && a.Anchor.Equals(keep.Anchor))
+                             ?? AnchorChoices.FirstOrDefault(a => given && a.Anchor.Equals(givenStart))
                              ?? AnchorChoices.FirstOrDefault();
 
             MpTranslation? chosen = SelectedAnchor is { } sel
@@ -609,22 +615,6 @@ public sealed partial class MpImportReviewViewModel : ObservableObject, IDialogV
         if (roomsMd is null) return null;
         List<MegaMudRoomEntry> hits = roomsMd.ByHash(hash).ToList();
         return hits.Count == 1 ? $"{hits[0].Code} {hits[0].Name}" : null;
-    }
-
-    // What the loop can't carry, written into its notes so it isn't lost.
-    private static string BuildNotes(MpLoopFile file)
-    {
-        List<string> lines = new()
-        {
-            string.IsNullOrWhiteSpace(file.Author)
-                ? $"Imported from MegaMUD .mp ({file.Start.Group}/{file.Start.Code})."
-                : $"Imported from MegaMUD .mp by {file.Author} ({file.Start.Group}/{file.Start.Code}).",
-        };
-        if (file.Gold > 0) lines.Add($"MegaMUD: needs {file.Gold} gold.");
-        if (file.RequiredItem.Length > 0) lines.Add($"MegaMUD: needs item '{file.RequiredItem}'.");
-        if (file.FailPath.Length > 0) lines.Add($"MegaMUD: runs {file.FailPath} if the path fails.");
-        if (file.SuccessPath.Length > 0) lines.Add($"MegaMUD: runs {file.SuccessPath} when finished.");
-        return string.Join("\n", lines);
     }
 
     private static string Or(string s) => string.IsNullOrWhiteSpace(s) ? "(none)" : s;

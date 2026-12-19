@@ -1,10 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.224.5**
+> **Version 3.225.0**
 >
-> - Walks through the Lost City treetops no longer rock east and west: a room description starting `You climb…` keeps the room's name
-> - No more `stat` every minute with the server's vitals (GMCP Char.Vitals) Active: the stat screen counts for the rest basis again
+> - Game Data → Import MegaMUD install…: BBSes, characters, item and monster settings, GOTOs, avoided rooms and loops from a MegaMUD folder in one go
+> - Navigation imports several .mp files or a whole folder: paths refused, loops MudPlay has left, clean ones saved, the rest reviewed one by one
+> - A loop or GOTO whose room can't be found can be placed by map/room or skipped
+> - Import .mdb reads a copy of the file and swaps the set in only when every table is written; missing tables, columns, duplicate keys and broken exits are reported
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
