@@ -1185,11 +1185,11 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
 
         if (HideZeroExpMonsters && e.Exp <= 0) return false;
 
-        // Once a character is loaded, a monster with no computable Hits You %
-        // (no catalogued physical attack — an NPC/caster-only record, e.g. a
-        // trainer or quest-giver) isn't a meaningful "can this thing hurt me"
-        // entry, so it's dropped unconditionally, not just under a checkbox.
-        if (_hasCharacterContext && e.IncomingHitPercent < 0) return false;
+        // Once a character is loaded, a monster with no attack of any kind (a
+        // trainer, a quest-giver, a shopkeeper with no swing) isn't a "can this
+        // thing hurt me" entry, so it's dropped. One that only casts stays, with
+        // no Hits You % to show: the amazon shaman's every attack is a spell.
+        if (_hasCharacterContext && !e.CanAttack) return false;
 
         // The rounds-to-kill cap FILTERS rather than captioning: a monster the
         // selected attack needs more than the cap to drop is removed (it used to

@@ -70,6 +70,10 @@ public sealed class MonsterIntelEntry : INotifyPropertyChanged
             Raise(nameof(IncomingHitPercentText));
         }
     }
+    // It has some attack that can fire: a swing, a cast, or a between-rounds spell.
+    public bool CanAttack =>
+        Source.Attacks.Any(static a => a.Percent > 0) || Source.MidSpells.Any(static m => m.Percent > 0);
+
     public int IncomingHitPercent =>
         IncomingHitChance >= 0 ? Calculators.IncomingHitEstimator.RoundPercent(IncomingHitChance) : -1;
     public string IncomingHitPercentText =>

@@ -402,22 +402,53 @@ public sealed class MonsterIntelViewModelTests : IDisposable
         }
     }
 
-    // The headline "hide unfightable mobs" rule: with a character loaded, a
-    // monster with no computable Hits You % (IncomingHitPercent -1 — an NPC /
-    // caster-only record with no physical attack, e.g. a trainer or quest-giver)
-    // is dropped from the list entirely, even with no Hits-You-% box checked
-    // (which otherwise shows everything).
+    // With a character loaded, a monster with no attack of any kind (a trainer, a
+    // quest-giver) is dropped from the list even with no Hits-You-% band checked.
     [Fact]
-    public void UnfightableMonster_DroppedFromList_WhenCharacterLoaded()
+    public void MonsterWithNoAttack_DroppedFromList_WhenCharacterLoaded()
     {
-        using MonsterIntelViewModel vm = BuildViewModelWithSyntheticEntry(-1);
-        Assert.DoesNotContain(vm.RowsView.Cast<MonsterIntelEntry>(), e => e.Name == "test goblin");
+        using MonsterIntelViewModel vm = BuildViewModelWithSyntheticEntry(50);
+        Assert.Contains(vm.RowsView.Cast<MonsterIntelEntry>(), e => e.Name == "test goblin");
+        Assert.DoesNotContain(vm.RowsView.Cast<MonsterIntelEntry>(), e => e.Name == "test trainer");
     }
 
-    private MonsterIntelViewModel BuildViewModelWithSyntheticEntry(int incomingHitPercent)
+    // A monster whose every attack is a spell (the amazon shaman) has no Hits You %
+    // to work out, but it is a fight: it stays listed with that column blank.
+    [Fact]
+    public void SpellOnlyMonster_StaysListed_WhenCharacterLoaded()
     {
         var cache = new GameDataCache(_root);
         cache.SwitchSet("test-set");
+        var stats = new PlayerStats { Name = "Tester", Level = 10, ArmourClass = 10, Agility = 50, Charm = 50 };
+        using var inventory = new InventoryManager(log: null, itemWeightResolver: null, slotResolver: null);
+        var spellbook = new SpellbookState(new KnownSpellCatalog(cache));
+
+        using var vm = new MonsterIntelViewModel(
+            cache, new MonsterCatalog(cache), NewResolver(), stats, inventory, spellbook, new ItemMagicIndex(cache),
+            observations: null, playerState: null);
+
+        MonsterIntelEntry wraith = Assert.Single(vm.RowsView.Cast<MonsterIntelEntry>().Where(e => e.Name == "test wraith"));
+        Assert.Equal(string.Empty, wraith.IncomingHitPercentText);
+    }
+
+    // A set of the goblin and a trainer with no attack at all, which the list never
+    // shows once a character is loaded, so the goblin is the only row.
+    private MonsterIntelViewModel BuildViewModelWithSyntheticEntry(int incomingHitPercent)
+    {
+        string setDir = Path.Combine(_root, "goblin-set");
+        Directory.CreateDirectory(setDir);
+        File.WriteAllText(Path.Combine(setDir, "Monsters.json"), """
+        [
+          {
+            "Number": 1, "Name": "test goblin", "Type": 1, "Align": 2, "HP": 10, "EXP": 50,
+            "AttType-0": 1, "AttName-0": "hits you", "Att%-0": 100, "AttTrue%-0": 100,
+            "AttAcc-0": 50, "AttMin-0": 1, "AttMax-0": 5, "AttEnergy-0": 100, "AttHitSpell-0": 0
+          },
+          { "Number": 4, "Name": "test trainer", "Type": 1, "Align": 0, "HP": 9999, "EXP": 0 }
+        ]
+        """);
+        var cache = new GameDataCache(_root);
+        cache.SwitchSet("goblin-set");
         var catalog = new MonsterCatalog(cache);
         var stats = new PlayerStats { Name = "Tester", Level = 10, ArmourClass = 10, Agility = 50, Charm = 50 };
         var inventory = new InventoryManager(log: null, itemWeightResolver: null, slotResolver: null);

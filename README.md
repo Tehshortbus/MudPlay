@@ -1,9 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.225.1**
+> **Version 3.225.2**
 >
-> - A realm's spell line that has the spell's name where the target goes still recognises your own cast (Anomaly dragonfire counted as unknown damage)
+> - Monster Intel lists monsters that only cast spells (amazon shaman), with Hits You % blank
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

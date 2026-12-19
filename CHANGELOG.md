@@ -1,5 +1,9 @@
 # Version history
 
+## 3.225.2
+
+- Monster Intel lists monsters that only cast spells (amazon shaman), with Hits You % blank
+
 ## 3.225.1
 
 - A realm's spell line that has the spell's name where the target goes still recognises your own cast (Anomaly dragonfire counted as unknown damage)

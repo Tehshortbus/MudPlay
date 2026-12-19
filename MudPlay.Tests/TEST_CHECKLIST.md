@@ -2743,8 +2743,8 @@ How to keep it current:
 
 ### MonsterIntelViewModelTests.cs
 - Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry
-- Checks: list populated on open, rounds cap persisted and reported, attack basis picker, spells count, defense sim seeds from loadout, hits bands, hide unfightable / 0 exp.
-- Why: empty-list bug; report paradigm-20260928-105509.
+- Checks: list populated on open, rounds cap persisted and reported, attack basis picker, spells count, defense sim seeds from loadout, hits bands, hide monsters with no attack (a spell-only one stays) / 0 exp.
+- Why: empty-list bug; report paradigm-20260928-105509; spell-only monsters (amazon shaman) were hidden.
 
 ### MonsterLifeIndexTests.cs
 - Covers: Game/Combat/MonsterLifeIndex
