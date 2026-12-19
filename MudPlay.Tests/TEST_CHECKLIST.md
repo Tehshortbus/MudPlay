@@ -4425,7 +4425,7 @@ How to keep it current:
 
 ### StealthManagerTests.cs
 - Covers: Game/Stealth/StealthManager
-- Checks: sneak/hide state machine from server lines; silent loss on a room change; sneak entries; auto-sneak/auto-hide sends and gates (combat, party, NPC, carried penalty, rest); movement holds (settle, cooldown, cast); followers; manual-play re-sneak in place, and the backstab gear ahead of it (not for a typed step, a driving engine or a rest under way); hide dwell
+- Checks: sneak/hide state machine from server lines; silent loss on a room change; sneak entries; auto-sneak/auto-hide sends and gates (combat, party, NPC, carried penalty, rest); movement holds (settle, cooldown, cast); followers; manual-play re-sneak in place, and the backstab gear ahead of it (not for a typed step, a driving engine, a rest under way or gear held to keep a sneak); hide dwell
 - Why: reports paradigm-20261216-000037, stock-20260730-163044, paradigm-20260926-233357, -20260927-003304/-011624/-013820/-014032/-014325, -20260928-165844, -20260929-185544, -20260930-184343, -20261002-004148, -20261004-180252, -20261007-213809
 
 ### StockQuestResponseWatcherTests.cs

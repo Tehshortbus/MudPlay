@@ -461,7 +461,7 @@ public sealed class StealthManagerTests
     {
         using AutoHarness h = ManualPlay();
         List<int> sentBeforeGear = new();
-        h.Stealth.SetGearBeforeReSneak(() => sentBeforeGear.Add(h.Sent.Count));
+        h.Stealth.SetGearBeforeReSneak(() => sentBeforeGear.Add(h.Sent.Count), () => false);
 
         h.Stealth.NoteTypedMove();
         Assert.Equal("sn", h.LastSent());
@@ -474,21 +474,28 @@ public sealed class StealthManagerTests
     }
 
     [Fact]
-    public void ReSneak_LeavesTheGear_WhileAnEngineDrivesOrARestIsUnderWay()
+    public void ReSneak_LeavesTheGear_WhileAnEngineDrivesARestIsUnderWayOrGearIsHeld()
     {
         int worn = 0;
         using AutoHarness driven = ManualPlay(engineDriving: true);
-        driven.Stealth.SetGearBeforeReSneak(() => worn++);
+        driven.Stealth.SetGearBeforeReSneak(() => worn++, () => false);
         driven.Stealth.NoteRoomChanged();
         Assert.Equal("sn", driven.LastSent());
 
         // A ShadowRest character sneaks over its rest; a wear would stand it up.
         using AutoHarness resting = ManualPlay();
-        resting.Stealth.SetGearBeforeReSneak(() => worn++);
+        resting.Stealth.SetGearBeforeReSneak(() => worn++, () => false);
         resting.Stealth.SetIdleRestChecks(restUnderWay: () => true, restKeepsSneak: () => true);
         resting.Stealth.NoteCombatEndedStealthReset();
         resting.Timers.RunDue(StealthManager.InPlaceReSneakDelay);
         Assert.Equal("sn", resting.LastSent());
+
+        // Gear held to keep a sneak would go on after the `sn` and end it.
+        using AutoHarness held = ManualPlay();
+        held.Stealth.SetGearBeforeReSneak(() => worn++, () => true);
+        held.Stealth.NoteCombatEndedStealthReset();
+        held.Stealth.NoteRoomChanged();
+        Assert.Equal("sn", held.LastSent());
 
         Assert.Equal(0, worn);
     }

@@ -65,7 +65,7 @@ public sealed class FollowerBackstabTests
             Stealth.SetAutoToggles(() => true, () => false);
             Stealth.SetSneakBlockCheck(() => _tracker.HasRoomNpc);
             Stealth.SetEngineDrivingCheck(() => false);
-            Stealth.SetGearBeforeReSneak(Combat.WearBackstabGear);
+            Stealth.SetGearBeforeReSneak(Combat.WearBackstabGear, () => false);
             Stealth.FollowDragged += Combat.NoteFollowDrag;
             Stealth.StateChanged += (prev, next) =>
             {
