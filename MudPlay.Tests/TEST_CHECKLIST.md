@@ -1449,6 +1449,12 @@ How to keep it current:
 - Checks: root first then sorted; preselection; Save returns the path ("" for root); Cancel null.
 - Why: the move-to-folder dialog contract.
 
+### FollowerBackstabTests.cs
+- Covers: Game/Combat/CombatManager (NoteFollowDrag, WearBackstabGear) with Game/Stealth/StealthManager (FollowDragged, the gear ahead of a re-sneak), CombatStateTracker, MonsterDeathWatcher and RoomEntityClassifier, wired as AppServices wires them
+- Checks: a follower dragged in with `Sneaking...` ahead of the follow line opens with `bs` in every room, not just the first; dragged in without it, or with the sneak broken loudly after it and no run able to start, it opens with `a`. After a fight the Backstab set goes on, then `sn`, in that order. A monster that walks in on an in-place sneak, or after an unsneaked drag that showed no room, gets `a`; after a sneaking drag into an empty room, or a `hid` in the room, it gets `bs`.
+- Time: one `ManualClock`; the re-sneak runs off `ManualTimers`. The game's text is fed as bytes through a `ServerFeed`; the tracker's confirmed room is `StealthManager.NoteRoomChanged`, called after each display.
+- Why: report `paradigm-20261216-000037` (a thief following a ranger never backstabbed and fought with the attack weapon in hand).
+
 ### FollowModeTrackerTests.cs
 - Covers: Game/FollowModeTracker
 - Checks: follow mode from the `pro` row and `set follow` replies; Blind noticed once per turn-on; reset.
@@ -4419,8 +4425,8 @@ How to keep it current:
 
 ### StealthManagerTests.cs
 - Covers: Game/Stealth/StealthManager
-- Checks: sneak/hide state machine from server lines; silent loss on a room change; sneak entries; auto-sneak/auto-hide sends and gates (combat, party, NPC, carried penalty, rest); movement holds (settle, cooldown, cast); followers; manual-play re-sneak in place; hide dwell
-- Why: reports stock-20260730-163044, paradigm-20260926-233357, -20260927-003304/-011624/-013820/-014032/-014325, -20260928-165844, -20260929-185544, -20260930-184343, -20261002-004148, -20261004-180252, -20261007-213809
+- Checks: sneak/hide state machine from server lines; silent loss on a room change; sneak entries; auto-sneak/auto-hide sends and gates (combat, party, NPC, carried penalty, rest); movement holds (settle, cooldown, cast); followers; manual-play re-sneak in place, and the backstab gear ahead of it (not for a typed step, a driving engine, a rest under way or gear held to keep a sneak); hide dwell
+- Why: reports paradigm-20261216-000037, stock-20260730-163044, paradigm-20260926-233357, -20260927-003304/-011624/-013820/-014032/-014325, -20260928-165844, -20260929-185544, -20260930-184343, -20261002-004148, -20261004-180252, -20261007-213809
 
 ### StockQuestResponseWatcherTests.cs
 - Covers: Game/Quests/StockQuestResponseWatcher, QuestResponseTable (Load, StepsFor), and the shipped Defaults/QuestResponses.stock.seed.json

@@ -1,5 +1,13 @@
 # Version history
 
+## 3.224.3
+
+- A party follower the leader brings in sneaking opens with a backstab in every room, not just the first
+- The Backstab set goes back on before the re-sneak after a fight, when following or walking by hand
+- The combat log and bug report say why a backstab opener was spent
+- *Run if BS fails* fights when no run can start (following a leader, walking by hand) instead of standing still
+- bug reports addressed: paradigm-20261216-000037
+
 ## 3.224.2
 
 - Monster names are no longer pieced back together across commas: Anomaly's bosses have dropped theirs (re-import Anomaly's game data)
