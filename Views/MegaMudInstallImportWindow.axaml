@@ -1,0 +1,123 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MudPlay.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="760"
+        x:Class="MudPlay.Views.MegaMudInstallImportWindow"
+        x:DataType="vm:MegaMudInstallImportViewModel"
+        Title="Import MegaMUD install"
+        Width="760" Height="760" MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.Head">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.Dim">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="Border.Box">
+            <Setter Property="Background" Value="{StaticResource ChromeBgSunkenBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="8"/>
+        </Style>
+    </Window.Styles>
+
+    <Border Background="{StaticResource ChromeBgBrush}" Padding="14">
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="MegaMUD folder" VerticalAlignment="Center"/>
+                <TextBox Grid.Column="1" Text="{Binding InstallPath, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}"/>
+                <Button Grid.Column="2" Content="Browse…" Command="{Binding BrowseCommand}" IsEnabled="{Binding !IsBusy}"/>
+                <Button Grid.Column="3" Content="Read" Command="{Binding RescanCommand}" IsEnabled="{Binding !IsBusy}"
+                        ToolTip.Tip="Read the folder again."/>
+            </Grid>
+            <StackPanel Grid.Row="1" Spacing="2">
+                <TextBlock Classes="Dim" Text="{Binding ScanText}"/>
+                <TextBlock Classes="Dim" Text="{Binding GameDataText}" IsVisible="{Binding HasScan}"/>
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasScan}">
+                <StackPanel Spacing="12" Margin="0,0,14,0">
+                    <StackPanel Spacing="4">
+                        <CheckBox Content="Add the BBSes MudPlay doesn't have"
+                                  IsChecked="{Binding ImportBoards, Mode=TwoWay}"
+                                  ToolTip.Tip="A BBS already in MudPlay (same name, else same address and port) isn't added again. Several MegaMUD BBSes at one address become one MudPlay BBS: set up its realms in Settings → BBS afterwards."/>
+                        <Border Classes="Box">
+                            <ItemsControl ItemsSource="{Binding Boards}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="Head" Text="Characters to import"/>
+                        <TextBlock Classes="Dim" Text="A character MudPlay already has on that BBS is asked about: skip it or overwrite it."/>
+                        <Border Classes="Box">
+                            <ItemsControl ItemsSource="{Binding Characters}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PickListRow">
+                                        <StackPanel Margin="0,0,0,4">
+                                            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}"/>
+                                            <TextBlock Classes="Dim" Text="{Binding Detail}" Margin="28,0,0,0"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <CheckBox Content="Item and monster settings"
+                                  IsChecked="{Binding ImportSettings, Mode=TwoWay}"
+                                  ToolTip.Tip="MegaMUD's Default and All levels go to 'for all characters', a BBS's to 'only for this BBS', a character's to 'only for this character'. Only what differs from the level below is written. A setting MudPlay already holds differently is asked about."/>
+                        <TextBlock Classes="Dim" Margin="28,0,0,0"
+                                   Text="Monsters set Unknown or Avoid in MegaMUD become Neutral; an Unknown one is named in the terminal. Find first, Not hostile, Check if alive and Stop to kill if able have no MudPlay setting and are left out."/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <CheckBox Content="GOTOs and avoided rooms (from Rooms.md)"
+                                  IsChecked="{Binding ImportGotos, Mode=TwoWay}"
+                                  ToolTip.Tip="Each imported character gets the GOTOs its MegaMUD levels give it, less the ones hidden from MegaMUD's GOTO list and the ones MudPlay already ships, and the rooms MegaMUD avoids. GOTOs that can't be found on the map are listed to place by hand or skip."/>
+                        <TextBlock Classes="Dim" Margin="28,0,0,0" Text="Also give them to these MudPlay characters (they get the Default, All and their BBS's levels):"/>
+                        <Border Classes="Box" Margin="28,0,0,0">
+                            <ItemsControl ItemsSource="{Binding OtherCharacters}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PickListRow">
+                                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <CheckBox Content="Loops" IsChecked="{Binding ImportLoops, Mode=TwoWay}"/>
+                        <TextBlock Classes="Dim" Margin="28,0,0,0" Text="{Binding LoopsText}"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="3" Classes="Box" IsVisible="{Binding ResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <SelectableTextBlock Text="{Binding ResultText}" TextWrapping="Wrap"/>
+            </Border>
+
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <TextBlock Classes="Dim" Text="Importing…" IsVisible="{Binding IsBusy}" VerticalAlignment="Center"/>
+                <Button Content="Close" Command="{Binding CloseCommand}" MinWidth="80" IsCancel="True"/>
+                <Button Content="Import" Command="{Binding ImportCommand}" MinWidth="80" IsDefault="True"
+                        IsEnabled="{Binding HasScan}"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

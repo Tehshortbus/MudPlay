@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MudPlay.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="200"
+        x:Class="MudPlay.Views.ImportConflictDialog"
+        x:DataType="vm:ImportConflictDialogViewModel"
+        Title="{Binding Title}"
+        Width="520" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Border Padding="22" Background="{StaticResource ChromeBgBrush}">
+        <StackPanel Spacing="14">
+            <TextBlock Text="{Binding Body}"
+                       Foreground="{StaticResource ChromeFgBrush}"
+                       FontSize="{StaticResource FontSizeMd}"
+                       TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding RemainingText}" IsVisible="{Binding HasRemaining}"
+                       Foreground="{StaticResource ChromeFgSecBrush}"
+                       FontSize="{StaticResource FontSizeSm}"/>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Content="Skip all" Command="{Binding SkipAllCommand}" MinWidth="80"/>
+                <Button Content="{Binding ReplaceAllLabel}" Command="{Binding ReplaceAllCommand}" MinWidth="80"/>
+                <Button Content="Skip" Command="{Binding SkipCommand}" MinWidth="80" IsCancel="True"/>
+                <Button Content="{Binding ReplaceLabel}" Command="{Binding ReplaceCommand}" MinWidth="80" IsDefault="True"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

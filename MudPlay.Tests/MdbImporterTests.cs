@@ -64,18 +64,96 @@ public sealed class MdbImporterTests
         => Assert.Equal(MudPlay.Game.GameData.MdbMessageOverlay.TableName + ".json",
                         MdbImporter.ImportFileName("some-set", "Messages"));
 
-    // A zero-table import removes the freshly-created (empty) set folder so a broken
-    // MDB never leaves an empty set to switch to.
+    // A re-import replaces the set's tables with the staged ones, takes away a table
+    // the previous import wrote that this export doesn't have (a stale Lairs.json would
+    // keep feeding lairs the new data no longer lists), keeps a table it couldn't read,
+    // and never touches the client's own files.
     [Fact]
-    public void RemoveDirectoryIfEmpty_DeletesAnEmptyFolder()
+    public void CommitStaged_ReplacesTables_DropsOnesTheNewExportLacks_KeepsUnreadAndClientFiles()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "mudplay-empty-" + Path.GetRandomFileName());
-        Directory.CreateDirectory(dir);
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-commit-" + Path.GetRandomFileName());
+        string staging = Path.Combine(root, "staging");
+        string set = Path.Combine(root, "set");
+        string manifest = Path.Combine(set, "mdb-import.json");
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(set);
+        try
+        {
+            foreach (string f in new[] { "Rooms.json", "Lairs.json", "Shops.json", "messages.json" })
+                File.WriteAllText(Path.Combine(set, f), "old");
+            MdbImporter.CommitStaged(staging, set, manifest, new Dictionary<string, int>(),
+                new HashSet<string>(), Manifest(("Rooms.json", 1), ("Lairs.json", 1), ("Shops.json", 1)));
 
-        MdbImporter.RemoveDirectoryIfEmpty(dir);
+            File.WriteAllText(Path.Combine(staging, "Rooms.json"), "new");
+            List<string> removed = MdbImporter.CommitStaged(staging, set, manifest,
+                new Dictionary<string, int> { ["Rooms.json"] = 2 }, new HashSet<string> { "Shops.json" },
+                Manifest(("Rooms.json", 2)));
 
-        Assert.False(Directory.Exists(dir));
+            Assert.Equal("new", File.ReadAllText(Path.Combine(set, "Rooms.json")));
+            Assert.Equal(["Lairs.json"], removed);
+            Assert.False(File.Exists(Path.Combine(set, "Lairs.json")));
+            Assert.Equal("old", File.ReadAllText(Path.Combine(set, "Shops.json")));
+            Assert.Equal("old", File.ReadAllText(Path.Combine(set, "messages.json")));
+            Assert.Equal(2, MdbImporter.ReadManifest(manifest)!.Files["Rooms.json"]);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
+
+    // A set imported before imports were recorded has no list of its table files, so
+    // nothing in it is taken away.
+    [Fact]
+    public void CommitStaged_WithoutAnEarlierManifest_RemovesNothing()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-commit-" + Path.GetRandomFileName());
+        string staging = Path.Combine(root, "staging");
+        string set = Path.Combine(root, "set");
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(set);
+        try
+        {
+            File.WriteAllText(Path.Combine(set, "Lairs.json"), "old");
+            File.WriteAllText(Path.Combine(staging, "Rooms.json"), "new");
+
+            List<string> removed = MdbImporter.CommitStaged(staging, set, Path.Combine(set, "mdb-import.json"),
+                new Dictionary<string, int> { ["Rooms.json"] = 1 }, new HashSet<string>(), Manifest(("Rooms.json", 1)));
+
+            Assert.Empty(removed);
+            Assert.True(File.Exists(Path.Combine(set, "Lairs.json")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // The import reads a copy of the database, not the file a program may be saving.
+    [Fact]
+    public async Task Snapshot_CopiesTheDatabaseIntoStaging()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mudplay-snap-" + Path.GetRandomFileName());
+        Directory.CreateDirectory(root);
+        try
+        {
+            string source = Path.Combine(root, "realm.mdb");
+            File.WriteAllBytes(source, [1, 2, 3, 4]);
+            string staging = Directory.CreateDirectory(Path.Combine(root, "staging")).FullName;
+
+            string copy = await MdbImporter.SnapshotAsync(source, staging, CancellationToken.None);
+
+            Assert.StartsWith(staging, copy);
+            Assert.Equal([1, 2, 3, 4], File.ReadAllBytes(copy));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static MdbImportManifest Manifest(params (string File, int Rows)[] files) =>
+        new("realm.mdb", 4, DateTime.UtcNow, DateTime.UtcNow, files.ToDictionary(f => f.File, f => f.Rows), []);
 
     // The post-write round-trip check that gates the per-table import retry: a
     // truncated / malformed file is rejected so the importer retries (and, if it
@@ -132,25 +210,14 @@ public sealed class MdbImporterTests
             MudPlay.ViewModels.MainWindowViewModel.BuildMdbCompleteStatus(r));
     }
 
-    // The safety guard: a failed re-import over an EXISTING populated set must never
-    // delete that set's files.
+    // An import that went ahead despite its checks says how many warnings it raised,
+    // turns red and points at the Program Log, where each is written.
     [Fact]
-    public void RemoveDirectoryIfEmpty_KeepsAPopulatedFolder()
+    public void CompleteStatus_WithWarnings_CountsThemAndPointsAtTheLog()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "mudplay-populated-" + Path.GetRandomFileName());
-        Directory.CreateDirectory(dir);
-        string keep = Path.Combine(dir, "Rooms.json");
-        File.WriteAllText(keep, "[]");
-        try
-        {
-            MdbImporter.RemoveDirectoryIfEmpty(dir);
+        MdbImportResult r = new(true, "", "set", 13, 13, 0, 50, true, 0, ["a", "b"]);
 
-            Assert.True(Directory.Exists(dir), "an existing populated set must survive a failed re-import");
-            Assert.True(File.Exists(keep));
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
+        Assert.EndsWith("- 2 warnings - see Program Log]",
+            MudPlay.ViewModels.MainWindowViewModel.BuildMdbCompleteStatus(r));
     }
 }

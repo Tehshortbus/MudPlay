@@ -357,6 +357,21 @@ public partial class App : Application
                 MudPlay.ViewModels.HeldEventsPromptViewModel,
                 MudPlay.Views.HeldEventsPromptWindow>();
 
+            // The imports' shared prompts: a clash with what MudPlay has, rooms to
+            // place by hand, and a ticked list to pick from.
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.ImportConflictDialogViewModel,
+                MudPlay.Views.ImportConflictDialog>();
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.RoomPlacementDialogViewModel,
+                MudPlay.Views.RoomPlacementDialog>();
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.PickListDialogViewModel,
+                MudPlay.Views.PickListDialog>();
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.MegaMudInstallImportViewModel,
+                MudPlay.Views.MegaMudInstallImportWindow>();
+
             // Register the LogPane double-click handler for the spell-
             // coverage auditor's summary entries. Opening reuses any
             // already-open window (single-instance) so repeated

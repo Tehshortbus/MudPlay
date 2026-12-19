@@ -1,18 +1,6 @@
 {
   "Favorites": [
     {
-      "Map": 1,
-      "Room": 297,
-      "Label": null,
-      "Folder": null
-    },
-    {
-      "Map": 1,
-      "Room": 2327,
-      "Label": null,
-      "Folder": null
-    },
-    {
       "Map": 17,
       "Room": 2854,
       "Label": "Ancient Fortress, Jail Cell",
@@ -553,7 +541,7 @@
       "Folder": "Black Fort"
     },
     {
-      "Map": 8,
+      "Map": 7,
       "Room": 1262,
       "Label": "Outside Master Assassin",
       "Folder": "Black Fort"
@@ -812,7 +800,7 @@
     },
     {
       "Map": 17,
-      "Room": 831,
+      "Room": 2812,
       "Label": "Darken Beast Lord",
       "Folder": "Blackwood Forest"
     },
@@ -950,7 +938,7 @@
     },
     {
       "Map": 17,
-      "Room": 2812,
+      "Room": 831,
       "Label": "Outside Darken Beast Lord",
       "Folder": "Blackwood Forest"
     },
@@ -1568,7 +1556,7 @@
     },
     {
       "Map": 15,
-      "Room": 908,
+      "Room": 909,
       "Label": "Entrance Silver House Room",
       "Folder": "Gang Houses"
     },
@@ -2018,7 +2006,7 @@
     },
     {
       "Map": 6,
-      "Room": 1338,
+      "Room": 1348,
       "Label": "Champion Gudruk",
       "Folder": "Khazarad"
     },
@@ -2299,7 +2287,7 @@
       "Folder": "Lost City"
     },
     {
-      "Map": 1,
+      "Map": 16,
       "Room": 380,
       "Label": "Elders' Council Chambers, Wait/Rm",
       "Folder": "Lost City"
@@ -2462,7 +2450,7 @@
     },
     {
       "Map": 6,
-      "Room": 133,
+      "Room": 178,
       "Label": "Swamp Ridge Path Crossroads",
       "Folder": "Misty Valley"
     },
@@ -2732,7 +2720,7 @@
     },
     {
       "Map": 16,
-      "Room": 2633,
+      "Room": 2663,
       "Label": "Putakwa",
       "Folder": "Ocean"
     },
@@ -2768,7 +2756,7 @@
     },
     {
       "Map": 16,
-      "Room": 1617,
+      "Room": 1517,
       "Label": "Ship Captains Quarters",
       "Folder": "Ocean"
     },
@@ -2954,7 +2942,7 @@
     },
     {
       "Map": 15,
-      "Room": 720,
+      "Room": 740,
       "Label": "Glacial Cavern, Staircase Bottom",
       "Folder": "Rocky Trail"
     },
@@ -3146,7 +3134,7 @@
     },
     {
       "Map": 12,
-      "Room": 2247,
+      "Room": 134,
       "Label": "Golden Palace,Rakshasha Rajah",
       "Folder": "Scorching Desert"
     },
@@ -3248,7 +3236,7 @@
     },
     {
       "Map": 12,
-      "Room": 2143,
+      "Room": 2144,
       "Label": "Saracen Commander",
       "Folder": "Scorching Desert"
     },
@@ -4172,7 +4160,7 @@
     },
     {
       "Map": 12,
-      "Room": 2088,
+      "Room": 2122,
       "Label": "Saracens Hideout, No Drawbridge",
       "Folder": "Scorching Desert"
     },

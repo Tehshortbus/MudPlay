@@ -35,6 +35,8 @@ public sealed class MegaMudIni
 
     public bool HasSection(string section) => _sections.ContainsKey(section);
 
+    public IReadOnlyCollection<string> Sections => _sections.Keys;
+
     public IReadOnlyCollection<string> Keys(string section) =>
         _sections.TryGetValue(section, out Dictionary<string, string>? s) ? s.Keys : Array.Empty<string>();
 

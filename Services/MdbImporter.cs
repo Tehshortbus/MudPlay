@@ -20,6 +20,12 @@ namespace MudPlay.Services;
 // no allow-list. Access metadata tables (MSys*) and orphaned temp tables
 // (names beginning with ~) are filtered out. This lets us pick up new
 // MajorMUD-flavoured tables that future realm releases add without code changes.
+//
+// An import never works on the set in place. The source is copied first, so a
+// program still writing it (Nightmare Redux, Access) can't hand over tables from two
+// states of the file. The tables are written to a staging folder, checked
+// (MdbImportChecks), and only then moved over the set's own — so a failed or
+// cancelled import leaves the set exactly as it was, never half old and half new.
 public sealed class MdbImporter
 {
     // Root directory imported sets land under.
@@ -44,10 +50,9 @@ public sealed class MdbImporter
     // import-conflict dialog feeds the user's chosen set name here).
     //
     // Returns an MdbImportResult carrying success, the on-disk folder name, a
-    // human-readable message safe to show in a dialog, and counts (tables found
-    // / imported / skipped, plus total rows imported). Counts are zero on
-    // failure paths; the message field always carries enough detail to surface
-    // in the Program Log.
+    // human-readable message safe to show in a dialog, the counts, and the
+    // warnings the checks raised. Counts are zero on failure paths; the message
+    // field always carries enough detail to surface in the Program Log.
     public async Task<MdbImportResult> ImportAsync(
         string mdbFilePath,
         string? targetSubfolder = null,
@@ -67,11 +72,11 @@ public sealed class MdbImporter
                 $"{PathGuard.WhyNotPlain(folderName, "set name")} Rename the file and import it again.");
         }
         string outputPath = Path.Combine(GameDataRoot, folderName);
-        Directory.CreateDirectory(outputPath);
+        string staging = Path.Combine(AppPaths.MdbImportStagingDir, folderName);
 
         // Reader runs synchronously off the calling thread; hop to a
         // worker so the UI stays responsive during large imports.
-        return await Task.Run(() => ImportCore(mdbFilePath, folderName, outputPath, cancellationToken),
+        return await Task.Run(() => ImportCore(mdbFilePath, folderName, outputPath, staging, cancellationToken),
                               cancellationToken);
     }
 
@@ -79,126 +84,20 @@ public sealed class MdbImporter
         string mdbFilePath,
         string folderName,
         string outputPath,
+        string staging,
         CancellationToken cancellationToken)
     {
         try
         {
-            using AccessReader reader = AccessReader.Open(mdbFilePath);
-            OnStatusChanged?.Invoke("Opened database…");
+            // A staging folder left by an import the client didn't live through is
+            // stale; start clean.
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            Directory.CreateDirectory(staging);
 
-            IReadOnlyList<string> tables = FilterUserTables(reader.ListTables());
-            OnStatusChanged?.Invoke($"Found {tables.Count} user tables");
-
-            if (tables.Count == 0)
-            {
-                // The database opened but its catalog lists no importable game tables
-                // (only Access system / application objects). Typically an .mdb that was
-                // opened and saved in the Microsoft Access GUI, leaving its object catalog
-                // damaged or uncompacted so the game tables are physically present but
-                // detached from MSysObjects. Fail hard — never leave an empty set for the
-                // caller to switch to (an empty set blanks the map / monsters / items) —
-                // and surface both the fix and the reader's catalog scan for diagnosis.
-                RemoveDirectoryIfEmpty(outputPath);
-                return MdbImportResult.Failure(
-                    $"No game tables found in: {mdbFilePath}\n\n" +
-                    "The database opened, but its table catalog lists no game tables — only " +
-                    "Microsoft Access internal objects. This usually means the .mdb was opened " +
-                    "and edited in Microsoft Access and its catalog is damaged, or it was never " +
-                    "compacted (the tables can be physically present yet unreferenced).\n\n" +
-                    "Fix: open the file in Access and run Database Tools → \"Compact and Repair " +
-                    "Database\", or re-export a fresh MDB from Nightmare Redux, then import again.\n\n" +
-                    "Reader catalog scan:\n" + reader.LastDiagnostics);
-            }
-
-            int tablesDone = 0;
-            int totalRows = 0;
-            _roomCommandItems = 0;
-            List<string> imported = new();
-            List<string> skipped = new();
-            List<string> renamed = new();
-
-            foreach (string tableName in tables)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                string fileName = ImportFileName(folderName, tableName);
-                if (ClientFileFor(folderName, tableName) is { } clientFile)
-                {
-                    OnStatusChanged?.Invoke($"Importing {tableName} as {fileName}: {clientFile} is MudPlay's own file");
-                    renamed.Add($"{tableName} → {fileName}");
-                }
-                else
-                    OnStatusChanged?.Invoke($"Importing {tableName}…");
-
-                try
-                {
-                    int rowCount = await ExportTableAsync(reader, tableName, fileName, outputPath, cancellationToken);
-                    totalRows += rowCount;
-                    imported.Add($"{tableName} ({rowCount} rows)");
-                }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex)
-                {
-                    // Retry this ONE table once. A malformed / truncated write or a
-                    // transient read hiccup usually clears on a second pass; a
-                    // genuinely corrupt source keeps failing and is recorded as
-                    // skipped, so the completion line (red, "N skipped — see Program
-                    // Log") tells the user the table is unavailable. Other tables in
-                    // the set are unaffected.
-                    OnStatusChanged?.Invoke($"Retrying {tableName} after error: {ex.Message}");
-                    try
-                    {
-                        int rowCount = await ExportTableAsync(reader, tableName, fileName, outputPath, cancellationToken);
-                        totalRows += rowCount;
-                        imported.Add($"{tableName} ({rowCount} rows)");
-                    }
-                    catch (OperationCanceledException) { throw; }
-                    catch (Exception ex2)
-                    {
-                        OnError?.Invoke($"Error importing {tableName} (failed after one retry): {ex2.Message}");
-                        skipped.Add($"{tableName} ({ex2.Message})");
-                    }
-                }
-
-                tablesDone++;
-            }
-
-            if (imported.Count == 0)
-            {
-                // Tables were listed but every one failed to read (see the per-table
-                // errors above). Same rule as the no-tables case: don't switch to a set
-                // that got nothing written into it.
-                RemoveDirectoryIfEmpty(outputPath);
-                return MdbImportResult.Failure(
-                    $"No tables could be read from: {mdbFilePath}\n\n" +
-                    $"All {tables.Count} table(s) failed to import:\n" +
-                    string.Join("\n", skipped.Select(t => "  ⚠ " + t)));
-            }
-
-            string message =
-                $"Import complete.\n\nImported {imported.Count} tables:\n" +
-                string.Join("\n", imported.Select(t => $"  ✓ {t}"));
-            if (skipped.Count > 0)
-                message += $"\n\nSkipped {skipped.Count}:\n" +
-                           string.Join("\n", skipped.Select(t => $"  ⚠ {t}"));
-            if (renamed.Count > 0)
-                message += $"\n\nImported under another file name {renamed.Count} (named like one of MudPlay's own files in the set):\n" +
-                           string.Join("\n", renamed.Select(t => $"  – {t}"));
-            bool hasLairs = imported.Any(t => t.StartsWith("Lairs (", StringComparison.OrdinalIgnoreCase));
-            message += $"\n\nTotal rows imported: {totalRows:N0}"
-                     + $"\nLairs table: {(hasLairs ? "yes" : "no")}"
-                     + $"\nItems with a room-command source: {_roomCommandItems:N0}"
-                     + $"\nOutput: {outputPath}";
-
-            return new MdbImportResult(
-                Success: true,
-                Message: message,
-                FolderName: folderName,
-                TablesFound: tables.Count,
-                TablesImported: imported.Count,
-                TablesSkipped: skipped.Count,
-                RowsImported: totalRows,
-                HasLairsTable: hasLairs,
-                RoomCommandItems: _roomCommandItems);
+            OnStatusChanged?.Invoke("Copying the database…");
+            string source = await SnapshotAsync(mdbFilePath, staging, cancellationToken);
+            using AccessReader reader = AccessReader.Open(source);
+            return await ImportTablesAsync(reader, mdbFilePath, folderName, outputPath, staging, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -223,6 +122,253 @@ public sealed class MdbImporter
         catch (Exception ex)
         {
             return MdbImportResult.Failure($"Could not read database: {mdbFilePath}\n\n{ex.Message}");
+        }
+        finally
+        {
+            DeleteStaging(staging);
+        }
+    }
+
+    private async Task<MdbImportResult> ImportTablesAsync(
+        AccessReader reader,
+        string mdbFilePath,
+        string folderName,
+        string outputPath,
+        string staging,
+        CancellationToken cancellationToken)
+    {
+        OnStatusChanged?.Invoke("Opened database…");
+
+        IReadOnlyList<string> tables = FilterUserTables(reader.ListTables());
+        OnStatusChanged?.Invoke($"Found {tables.Count} user tables");
+
+        if (tables.Count == 0)
+        {
+            // The database opened but its catalog lists no importable game tables
+            // (only Access system / application objects). Typically an .mdb that was
+            // opened and saved in the Microsoft Access GUI, leaving its object catalog
+            // damaged or uncompacted so the game tables are physically present but
+            // detached from MSysObjects. Fail hard — never leave an empty set for the
+            // caller to switch to (an empty set blanks the map / monsters / items) —
+            // and surface both the fix and the reader's catalog scan for diagnosis.
+            return MdbImportResult.Failure(
+                $"No game tables found in: {mdbFilePath}\n\n" +
+                "The database opened, but its table catalog lists no game tables — only " +
+                "Microsoft Access internal objects. This usually means the .mdb was opened " +
+                "and edited in Microsoft Access and its catalog is damaged, or it was never " +
+                "compacted (the tables can be physically present yet unreferenced).\n\n" +
+                "Fix: open the file in Access and run Database Tools → \"Compact and Repair " +
+                "Database\", or re-export a fresh MDB from Nightmare Redux, then import again.\n\n" +
+                "Reader catalog scan:\n" + reader.LastDiagnostics);
+        }
+
+        // The row count each table's own definition carries, to check what was read
+        // against: the reader passes over a row it can't place without saying so.
+        Dictionary<string, long> declaredRows = reader.GetTableStats()
+            .GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().RowCount, StringComparer.OrdinalIgnoreCase);
+
+        int totalRows = 0;
+        _roomCommandItems = 0;
+        List<string> imported = new();
+        List<string> importedTables = new();
+        List<string> skipped = new();
+        List<string> renamed = new();
+        List<string> warnings = new();
+        List<string> notes = new();
+        List<string> errors = new();
+        Dictionary<string, int> written = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> unreadFiles = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string tableName in tables)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string fileName = ImportFileName(folderName, tableName);
+            if (ClientFileFor(folderName, tableName) is { } clientFile)
+            {
+                OnStatusChanged?.Invoke($"Importing {tableName} as {fileName}: {clientFile} is MudPlay's own file");
+                renamed.Add($"{tableName} → {fileName}");
+            }
+            else
+                OnStatusChanged?.Invoke($"Importing {tableName}…");
+
+            TableExport? export = null;
+            try
+            {
+                export = await ExportTableAsync(reader, tableName, fileName, staging, cancellationToken);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                // Retry this ONE table once. A malformed / truncated write or a
+                // transient read hiccup usually clears on a second pass; a
+                // genuinely corrupt source keeps failing and is recorded as
+                // skipped. A skipped table the client needs fails the import below.
+                OnStatusChanged?.Invoke($"Retrying {tableName} after error: {ex.Message}");
+                try
+                {
+                    export = await ExportTableAsync(reader, tableName, fileName, staging, cancellationToken);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex2)
+                {
+                    OnError?.Invoke($"Error importing {tableName} (failed after one retry): {ex2.Message}");
+                    skipped.Add($"{tableName} ({ex2.Message})");
+                    unreadFiles.Add(fileName);
+                }
+            }
+            if (export is null) continue;
+
+            totalRows += export.Rows;
+            imported.Add($"{tableName} ({export.Rows} rows)");
+            importedTables.Add(tableName);
+            written[fileName] = export.Rows;
+            errors.AddRange(export.Errors);
+            warnings.AddRange(export.Warnings);
+            notes.AddRange(export.Notes);
+            if (declaredRows.TryGetValue(tableName, out long declared) && declared != export.Rows)
+                warnings.Add($"{tableName}: the database says {declared:N0} rows, {export.Rows:N0} were read. " +
+                             "Run Compact and Repair on it in Access, or export it again, and re-import.");
+        }
+
+        if (imported.Count == 0)
+        {
+            // Tables were listed but every one failed to read (see the per-table
+            // errors above). Same rule as the no-tables case: don't switch to a set
+            // that got nothing written into it.
+            return MdbImportResult.Failure(
+                $"No tables could be read from: {mdbFilePath}\n\n" +
+                $"All {tables.Count} table(s) failed to import:\n" +
+                string.Join("\n", skipped.Select(t => "  ⚠ " + t)));
+        }
+
+        foreach (string missing in MdbImportChecks.MissingTables(importedTables))
+            errors.Add($"{missing}: the table is missing or couldn't be read, and MudPlay can't work without it.");
+        if (errors.Count > 0)
+        {
+            return MdbImportResult.Failure(
+                $"Not imported: {mdbFilePath}\n\n" +
+                string.Join("\n", errors.Select(e => "  ✗ " + e)) +
+                (skipped.Count > 0 ? "\n\nSkipped:\n" + string.Join("\n", skipped.Select(t => "  ⚠ " + t)) : "") +
+                $"\n\nThe game-data set '{folderName}' was left as it was.");
+        }
+        foreach (string s in skipped) warnings.Add($"Skipped {s}");
+
+        List<string> removed = CommitStaged(staging, outputPath, AppPaths.MdbImportManifestFile(folderName),
+            written, unreadFiles,
+            new MdbImportManifest(Path.GetFileName(mdbFilePath), new FileInfo(mdbFilePath).Length,
+                File.GetLastWriteTimeUtc(mdbFilePath), DateTime.UtcNow, written, warnings));
+
+        string message =
+            $"Import complete.\n\nImported {imported.Count} tables:\n" +
+            string.Join("\n", imported.Select(t => $"  ✓ {t}"));
+        if (skipped.Count > 0)
+            message += $"\n\nSkipped {skipped.Count}:\n" +
+                       string.Join("\n", skipped.Select(t => $"  ⚠ {t}"));
+        if (renamed.Count > 0)
+            message += $"\n\nImported under another file name {renamed.Count} (named like one of MudPlay's own files in the set):\n" +
+                       string.Join("\n", renamed.Select(t => $"  – {t}"));
+        if (removed.Count > 0)
+            message += $"\n\nRemoved {removed.Count} table file(s) an earlier import wrote that this database doesn't have:\n" +
+                       string.Join("\n", removed.Select(t => $"  – {t}"));
+        bool hasLairs = imported.Any(t => t.StartsWith("Lairs (", StringComparison.OrdinalIgnoreCase));
+        message += $"\n\nTotal rows imported: {totalRows:N0}"
+                 + $"\nLairs table: {(hasLairs ? "yes" : "no")}"
+                 + $"\nItems with a room-command source: {_roomCommandItems:N0}"
+                 + $"\nWarnings: {warnings.Count}"
+                 + $"\nOutput: {outputPath}"
+                 + (notes.Count > 0 ? "\n\nAbout the data:\n" + string.Join("\n", notes.Select(n => "  – " + n)) : "");
+
+        return new MdbImportResult(
+            Success: true,
+            Message: message,
+            FolderName: folderName,
+            TablesFound: tables.Count,
+            TablesImported: imported.Count,
+            TablesSkipped: skipped.Count,
+            RowsImported: totalRows,
+            HasLairsTable: hasLairs,
+            RoomCommandItems: _roomCommandItems,
+            Warnings: warnings);
+    }
+
+    // ----- Source snapshot ---------------------------------------------------
+
+    // Copy the database into the staging folder and read from the copy. The reader
+    // shares the file for writing, so read in place a database another program is
+    // saving could give tables from before and after the save. A copy whose source
+    // changed while it was made is taken again, once.
+    internal static async Task<string> SnapshotAsync(string path, string staging, CancellationToken cancellationToken)
+    {
+        string copy = Path.Combine(staging, "source" + Path.GetExtension(path));
+        for (int attempt = 1; ; attempt++)
+        {
+            (long length, DateTime written) = (new FileInfo(path).Length, File.GetLastWriteTimeUtc(path));
+            await using (FileStream src = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            await using (FileStream dst = new(copy, FileMode.Create, FileAccess.Write, FileShare.None))
+                await src.CopyToAsync(dst, cancellationToken);
+
+            FileInfo after = new(path);
+            if (after.Length == length && after.LastWriteTimeUtc == written) return copy;
+            if (attempt == 2)
+                throw new InvalidDataException(
+                    "The database changed while it was being copied: another program is saving it. " +
+                    "Close that program (Nightmare Redux, Access) and import again.");
+        }
+    }
+
+    // ----- Commit ------------------------------------------------------------
+
+    // Move the staged tables over the set's own, take away the table files the
+    // previous import wrote that this one didn't, and record what was written.
+    // Returns the files taken away. A table this import couldn't read keeps its old
+    // copy, and a set imported before there was a manifest has no record of its
+    // table files, so nothing is taken away from it.
+    internal static List<string> CommitStaged(string staging, string setDir, string manifestPath,
+        IReadOnlyDictionary<string, int> written, IReadOnlySet<string> unreadFiles, MdbImportManifest manifest)
+    {
+        Directory.CreateDirectory(setDir);
+        foreach (string file in written.Keys)
+            File.Move(Path.Combine(staging, file), Path.Combine(setDir, file), overwrite: true);
+
+        List<string> removed = new();
+        if (ReadManifest(manifestPath) is { } previous)
+        {
+            foreach (string old in previous.Files.Keys)
+            {
+                if (written.ContainsKey(old) || unreadFiles.Contains(old)
+                    || PathGuard.Child(setDir, old) is not { } stale || !File.Exists(stale)) continue;
+                File.Delete(stale);
+                removed.Add(old);
+            }
+        }
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, JsonOpts));
+        return removed;
+    }
+
+    internal static MdbImportManifest? ReadManifest(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? JsonSerializer.Deserialize<MdbImportManifest>(File.ReadAllText(path)) : null;
+        }
+        catch (JsonException) { return null; }   // a damaged manifest only costs the stale-table sweep
+        catch (IOException)   { return null; }
+    }
+
+    private void DeleteStaging(string staging)
+    {
+        try
+        {
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            if (Directory.Exists(AppPaths.MdbImportStagingDir)
+                && !Directory.EnumerateFileSystemEntries(AppPaths.MdbImportStagingDir).Any())
+                Directory.Delete(AppPaths.MdbImportStagingDir);
+        }
+        catch (IOException ex)
+        {
+            // The next import clears it; nothing reads the staging folder in between.
+            OnStatusChanged?.Invoke($"Couldn't remove the staging folder {staging}: {ex.Message}");
         }
     }
 
@@ -250,7 +396,12 @@ public sealed class MdbImporter
     // are found by being there (RoomCommandSourceParser).
     private int _roomCommandItems;
 
-    private async Task<int> ExportTableAsync(
+    // Warnings say the import may have lost or garbled data; notes describe the data
+    // itself (stock and Paradigm exports both have exits to rooms they lack), so they
+    // go to the log without turning the import red.
+    private sealed record TableExport(int Rows, IReadOnlyList<string> Warnings, IReadOnlyList<string> Notes, IReadOnlyList<string> Errors);
+
+    private async Task<TableExport> ExportTableAsync(
         AccessReader reader,
         string tableName,
         string fileName,
@@ -268,9 +419,6 @@ public sealed class MdbImporter
             columns[i] = dt.Columns[i].ColumnName;
 
         List<Dictionary<string, object?>> rows = new(capacity: totalRows);
-        int rowsDone = 0;
-        int lastReportedPercent = 0;
-
         foreach (DataRow dr in dt.Rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -282,17 +430,22 @@ public sealed class MdbImporter
                 row[columns[i]] = cell is DBNull ? null : NormalizeValue(cell);
             }
             rows.Add(row);
-            rowsDone++;
-
-            if (totalRows > 0)
-            {
-                int percent = rowsDone * 100 / totalRows;
-                if (percent >= lastReportedPercent + 5)
-                {
-                    lastReportedPercent = percent;
-                }
-            }
         }
+
+        List<string> errors = new();
+        List<string> warnings = new();
+        List<string> notes = new();
+        IReadOnlyList<string> missingColumns = MdbImportChecks.MissingColumns(tableName, columns);
+        if (missingColumns.Count > 0)
+            errors.Add($"{tableName}: no {string.Join(", ", missingColumns)} column, which MudPlay reads it by.");
+        if (reader.LastReadUnreadableFields > 0)
+            warnings.Add($"{tableName}: {reader.LastReadUnreadableFields:N0} field(s) couldn't be decoded and were left empty.");
+        if (MdbImportChecks.DuplicateKeys(tableName, rows) is { Count: > 0 } dupes)
+            warnings.Add($"{tableName}: {dupes.Count:N0} key(s) on more than one row, only one of each is used: {Sample(dupes)}");
+        if (tableName.Equals("Rooms", StringComparison.OrdinalIgnoreCase)
+            && missingColumns.Count == 0
+            && MdbImportChecks.ExitsToMissingRooms(rows) is { Count: > 0 } dangling)
+            notes.Add($"Rooms: {dangling.Count:N0} exit(s) lead to a room the table doesn't have: {Sample(dangling)}");
 
         if (tableName.Equals("Items", StringComparison.OrdinalIgnoreCase))
             _roomCommandItems = rows.Count(r =>
@@ -314,8 +467,11 @@ public sealed class MdbImporter
                 "written JSON did not parse back — the file may be truncated (disk full / interrupted write)");
 
         OnStatusChanged?.Invoke($"  Wrote {rows.Count} rows -> {fileName}");
-        return rows.Count;
+        return new TableExport(rows.Count, warnings, notes, errors);
     }
+
+    private static string Sample(IReadOnlyList<string> items) =>
+        string.Join(", ", items.Take(5)) + (items.Count > 5 ? $", and {items.Count - 5:N0} more" : "");
 
     // Round-trip check for a just-written table file: true when it re-parses as
     // JSON.
@@ -376,21 +532,6 @@ public sealed class MdbImporter
 
     internal const string RenamedPrefix = "Mdb";
 
-    // Delete a freshly-created output folder when the import wrote nothing into it,
-    // so a failed import never leaves an empty game-data set behind (switching to an
-    // empty set poisons every engine — blank room graph, no items / monsters / spells).
-    // Only removes an EMPTY directory: a failed re-import over an existing populated set
-    // leaves that set's files untouched.
-    internal static void RemoveDirectoryIfEmpty(string dir)
-    {
-        try
-        {
-            if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any())
-                Directory.Delete(dir);
-        }
-        catch { /* best-effort cleanup; a leftover empty dir is harmless */ }
-    }
-
     private static bool IsFileLockIOException(IOException ex)
     {
         string lower = ex.Message.ToLowerInvariant();
@@ -400,16 +541,24 @@ public sealed class MdbImporter
     }
 }
 
+// What a set's last MDB import wrote (AppPaths.MdbImportManifestFile): the source
+// file as it was, when, each table file with its row count, and the warnings raised.
+public sealed record MdbImportManifest(
+    string Source,
+    long SourceBytes,
+    DateTime SourceModifiedUtc,
+    DateTime ImportedUtc,
+    IReadOnlyDictionary<string, int> Files,
+    IReadOnlyList<string> Warnings);
+
 // Outcome of one MdbImporter.ImportAsync invocation. The caller uses the counts
 // to compose status text and to recognise the MajorMUD MDB shape: 9 user tables,
 // or 10 with a Lairs table; extra tables beyond that are imported but unused, not
 // an error. An export may also carry room-command item sources, with or without
 // the Lairs table, so the two are reported separately.
-//   Success        — true when the database opened AND at least one table was
-//                    imported. An import that yields zero tables is a FAILURE:
-//                    the caller must not switch to an empty set, so ImportAsync
-//                    returns Failure (with the reader's catalog scan) rather than
-//                    a "successful" empty import.
+//   Success        — true when the database opened, every table the client needs
+//                    was read with the columns it's read by, and the set was
+//                    replaced. On failure the set is left as it was.
 //   Message        — multi-line summary safe for the Program Log.
 //   FolderName     — on-disk subfolder under AppPaths.GameDataRoot the JSON
 //                    landed in; empty on failure.
@@ -420,6 +569,10 @@ public sealed class MdbImporter
 //   RowsImported   — sum of rows across every imported table.
 //   HasLairsTable  — the export carries the Lairs table.
 //   RoomCommandItems — items whose sources include a room command.
+//   Warnings       — what the checks found that the import went ahead despite:
+//                    rows the reader passed over, undecodable fields, duplicate
+//                    keys, skipped extra tables. What the data itself holds
+//                    (exits to rooms it lacks) is noted in Message instead.
 public readonly record struct MdbImportResult(
     bool   Success,
     string Message,
@@ -429,8 +582,11 @@ public readonly record struct MdbImportResult(
     int    TablesSkipped,
     int    RowsImported,
     bool   HasLairsTable,
-    int    RoomCommandItems)
+    int    RoomCommandItems,
+    IReadOnlyList<string>? Warnings = null)
 {
+    public int WarningCount => Warnings?.Count ?? 0;
+
     // Build a failure result. All counts zero, folder name empty.
     public static MdbImportResult Failure(string message)
         => new(false, message, string.Empty, 0, 0, 0, 0, false, 0);

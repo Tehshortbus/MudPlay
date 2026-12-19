@@ -318,14 +318,66 @@ public sealed class FavoritesStore
     {
         bool shared = profile.PredatesOwnLists && _profile.CurrentProfileName is not null;
         if (_profileSet() is not { Length: > 0 } set) return;
-
-        FavoritesFile? file = ReadList(shared ? AppPaths.GameDataSetFavoritesFile(set) : _starterFile(set));
-        profile.Favorites = file?.Favorites ?? new List<FavoriteRoom>();
-        profile.FavoriteFolders = file?.FavoriteFolders ?? new List<string>();
+        int count = GiveFirstList(profile, shared, set);
         _log?.Info("Favorites", shared
-            ? $"took a copy of the {profile.Favorites.Count} favourite(s) shared on game data '{set}'"
-            : $"started with the {profile.Favorites.Count} bundled favourite(s) for game data '{set}'");
+            ? $"took a copy of the {count} favourite(s) shared on game data '{set}'"
+            : $"started with the {count} bundled favourite(s) for game data '{set}'");
     }
+
+    private int GiveFirstList(CharacterProfile profile, bool shared, string set)
+    {
+        FavoritesFile? file = ReadList(shared ? AppPaths.GameDataSetFavoritesFile(set) : _starterFile(set));
+        List<FavoriteRoom> list = file?.Favorites ?? new List<FavoriteRoom>();
+        profile.Favorites = list;
+        profile.FavoriteFolders = file?.FavoriteFolders ?? new List<string>();
+        return list.Count;
+    }
+
+    // Add GOTOs from an import to a character, loaded or not, skipping a room it
+    // already has: the loaded one through this store, saved once; any other in its
+    // file. A saved character that never loaded takes its first list before them, as
+    // its first load would have, so the import doesn't stand in for the starters.
+    // set is the game data the rooms are on. Returns how many were added.
+    public int AddImported(ProfileRef who, string set, IReadOnlyList<FavoriteRoom> rooms)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        if (rooms.Count == 0) return 0;
+        if (!_profile.IsCurrent(who))
+        {
+            int added = 0;
+            _profile.UpdateSaved(who, p =>
+            {
+                if (p.Favorites is null) GiveFirstList(p, p.PredatesOwnLists, set);
+                List<FavoriteRoom> list = p.Favorites ??= new List<FavoriteRoom>();
+                HashSet<RoomKey> have = list.Select(f => new RoomKey(f.Map, f.Room)).ToHashSet();
+                foreach (FavoriteRoom f in rooms)
+                    if (have.Add(new RoomKey(f.Map, f.Room)))
+                    {
+                        list.Add(f);
+                        added++;
+                    }
+            }, "Adding imported GOTOs");
+            return added;
+        }
+        int fresh = 0;
+        foreach (FavoriteRoom f in rooms)
+        {
+            RoomKey key = new(f.Map, f.Room);
+            if (_favorites.ContainsKey(key)) continue;
+            _favorites[key] = f;
+            if (NavFolders.Normalize(f.Folder) is { Length: > 0 } folder) _emptyFolders.Remove(folder);
+            fresh++;
+        }
+        if (fresh == 0) return 0;
+        Persist();
+        _log?.Info("Favorites", $"added {fresh} imported favourite(s)");
+        Changed?.Invoke();
+        return fresh;
+    }
+
+    // The rooms the bundled starters for set put a GOTO on.
+    public IReadOnlySet<RoomKey> StarterRooms(string set) =>
+        (ReadList(_starterFile(set))?.Favorites ?? []).Select(f => new RoomKey(f.Map, f.Room)).ToHashSet();
 
     // Correct the starter GOTOs this character holds that shipped at the wrong
     // room (FavoriteCorrection), each once: the profile records what it has had.
@@ -347,16 +399,16 @@ public sealed class FavoritesStore
         }
 
         bool changed = false;
-        foreach (FavoriteCorrection c in corrections)
+        List<FavoriteCorrection> pending = corrections.Where(c => profile.FavoriteCorrections?.Contains(c.Id) != true).ToList();
+        foreach (FavoriteCorrection c in pending)
         {
-            if (profile.FavoriteCorrections?.Contains(c.Id) == true) continue;
             (profile.FavoriteCorrections ??= new()).Add(c.Id);
             changed = true;
 
             FavoriteCorrection.Outcome outcome = c.ApplyTo(list,
                 f => new FavoriteCorrection.Entry(f.Map, f.Room, f.Label, f.Starred),
-                (f, map, room) => { f.Map = map; f.Room = room; },
-                f => f.Starred = true);
+                (f, map, room, label) => { f.Map = map; f.Room = room; f.Label = label; },
+                f => f.Starred = true, pending);
             if (outcome != FavoriteCorrection.Outcome.None)
                 _log?.Info("Favorites", outcome == FavoriteCorrection.Outcome.Dropped
                     ? $"'{profile.Name}': dropped starter GOTO {c.Describe}, already a favourite at the corrected room"

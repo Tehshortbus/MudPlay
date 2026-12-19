@@ -377,6 +377,27 @@ public sealed partial class MpFileImporter
         return result;
     }
 
+    // The name an imported loop starts with: its label without the "-map room" hint,
+    // or the file's name when it has no label (most of an install's files don't).
+    public static string LoopName(MpLoopFile file, string path) =>
+        StripMapRoomSuffix(file.Label) is { Length: > 0 } clean ? clean : Path.GetFileNameWithoutExtension(path);
+
+    // What the loop can't carry, written into its notes so it isn't lost.
+    public static string Notes(MpLoopFile file)
+    {
+        List<string> lines = new()
+        {
+            string.IsNullOrWhiteSpace(file.Author)
+                ? $"Imported from MegaMUD .mp ({file.Start.Group}/{file.Start.Code})."
+                : $"Imported from MegaMUD .mp by {file.Author} ({file.Start.Group}/{file.Start.Code}).",
+        };
+        if (file.Gold > 0) lines.Add($"MegaMUD: needs {file.Gold} gold.");
+        if (file.RequiredItem.Length > 0) lines.Add($"MegaMUD: needs item '{file.RequiredItem}'.");
+        if (file.FailPath.Length > 0) lines.Add($"MegaMUD: runs {file.FailPath} if the path fails.");
+        if (file.SuccessPath.Length > 0) lines.Add($"MegaMUD: runs {file.SuccessPath} when finished.");
+        return string.Join("\n", lines);
+    }
+
     // Drop a trailing "-map room" hint ("Frozen Caverns (wolves)-10 35").
     internal static string StripMapRoomSuffix(string? raw)
     {

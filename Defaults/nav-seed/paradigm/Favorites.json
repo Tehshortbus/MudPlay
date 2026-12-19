@@ -547,7 +547,7 @@
       "Folder": "Black Fort"
     },
     {
-      "Map": 8,
+      "Map": 7,
       "Room": 1262,
       "Label": "Outside Master Assassin",
       "Folder": "Black Fort"
@@ -806,7 +806,7 @@
     },
     {
       "Map": 17,
-      "Room": 831,
+      "Room": 2812,
       "Label": "Darken Beast Lord",
       "Folder": "Blackwood Forest"
     },
@@ -944,7 +944,7 @@
     },
     {
       "Map": 17,
-      "Room": 2812,
+      "Room": 831,
       "Label": "Outside Darken Beast Lord",
       "Folder": "Blackwood Forest"
     },
@@ -1568,7 +1568,7 @@
     },
     {
       "Map": 15,
-      "Room": 908,
+      "Room": 909,
       "Label": "Entrance Silver House Room",
       "Folder": "Gang Houses"
     },
@@ -2018,7 +2018,7 @@
     },
     {
       "Map": 6,
-      "Room": 1338,
+      "Room": 1348,
       "Label": "Champion Gudruk",
       "Folder": "Khazarad"
     },
@@ -2299,7 +2299,7 @@
       "Folder": "Lost City"
     },
     {
-      "Map": 1,
+      "Map": 16,
       "Room": 380,
       "Label": "Elders' Council Chambers, Wait/Rm",
       "Folder": "Lost City"
@@ -2462,7 +2462,7 @@
     },
     {
       "Map": 6,
-      "Room": 133,
+      "Room": 178,
       "Label": "Swamp Ridge Path Crossroads",
       "Folder": "Misty Valley"
     },
@@ -2732,7 +2732,7 @@
     },
     {
       "Map": 16,
-      "Room": 2633,
+      "Room": 2663,
       "Label": "Putakwa",
       "Folder": "Ocean"
     },
@@ -2768,7 +2768,7 @@
     },
     {
       "Map": 16,
-      "Room": 1617,
+      "Room": 1517,
       "Label": "Ship Captains Quarters",
       "Folder": "Ocean"
     },
@@ -2954,7 +2954,7 @@
     },
     {
       "Map": 15,
-      "Room": 720,
+      "Room": 740,
       "Label": "Glacial Cavern, Staircase Bottom",
       "Folder": "Rocky Trail"
     },
@@ -3146,7 +3146,7 @@
     },
     {
       "Map": 12,
-      "Room": 2247,
+      "Room": 134,
       "Label": "Golden Palace,Rakshasha Rajah",
       "Folder": "Scorching Desert"
     },
@@ -3248,7 +3248,7 @@
     },
     {
       "Map": 12,
-      "Room": 2143,
+      "Room": 2144,
       "Label": "Saracen Commander",
       "Folder": "Scorching Desert"
     },
@@ -4172,7 +4172,7 @@
     },
     {
       "Map": 12,
-      "Room": 2088,
+      "Room": 2122,
       "Label": "Saracens Hideout, No Drawbridge",
       "Folder": "Scorching Desert"
     },
@@ -4406,7 +4406,7 @@
     },
     {
       "Map": 17,
-      "Room": 2968,
+      "Room": 2901,
       "Label": "Floating Island (Heaven)",
       "Folder": "Ancient Fortress"
     },
@@ -4550,7 +4550,7 @@
     },
     {
       "Map": 17,
-      "Room": 569,
+      "Room": 167,
       "Label": "Crystal Lake, Southern Dock",
       "Folder": "Arlysia"
     },
@@ -6530,7 +6530,7 @@
     },
     {
       "Map": 14,
-      "Room": 326,
+      "Room": 328,
       "Label": "Elthezar",
       "Folder": "Port Blackwater"
     },
@@ -6854,7 +6854,7 @@
     },
     {
       "Map": 12,
-      "Room": 2242,
+      "Room": 2442,
       "Label": "Crumbling Temple, Sphinx Statue",
       "Folder": "Scorching Desert"
     },
@@ -7652,7 +7652,7 @@
     },
     {
       "Map": 16,
-      "Room": 10636,
+      "Room": 10635,
       "Label": "Dark Revenant",
       "Folder": "Shattered Expanse"
     },
@@ -7838,7 +7838,7 @@
     },
     {
       "Map": 13,
-      "Room": 3358,
+      "Room": 3558,
       "Label": "Crumbling Mausoleum, West  Stair",
       "Folder": "Swamp of Tharollok"
     },

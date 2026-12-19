@@ -1340,6 +1340,38 @@ public sealed class MovementFilter : IRoomFilter
         AvoidedChanged?.Invoke();
     }
 
+    // Add rooms to a character's avoided set, loaded or not: the loaded one through
+    // this filter, saved once; any other in its file. Returns how many were new.
+    public int AddAvoided(ProfileRef who, IReadOnlyCollection<RoomKey> rooms)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        if (rooms.Count == 0) return 0;
+        if (!_profile.IsCurrent(who))
+        {
+            int added = 0;
+            _profile.UpdateSaved(who, p =>
+            {
+                p.AvoidedRooms ??= new List<RoomRef>();
+                foreach (RoomKey k in rooms)
+                    if (!p.AvoidedRooms.Any(r => r.Map == k.Map && r.Room == k.Room))
+                    {
+                        p.AvoidedRooms.Add(new RoomRef(k.Map, k.Room));
+                        added++;
+                    }
+            }, "Adding avoided rooms");
+            return added;
+        }
+        if (_profile.Current is not { } current) return 0;
+        List<RoomKey> fresh = rooms.Where(_avoided.Add).ToList();
+        if (fresh.Count == 0) return 0;
+        current.AvoidedRooms ??= new List<RoomRef>();
+        current.AvoidedRooms.AddRange(fresh.Select(k => new RoomRef(k.Map, k.Room)));
+        _profile.Save();
+        _log?.Info("MovementFilter", $"avoided {fresh.Count} room(s)");
+        AvoidedChanged?.Invoke();
+        return fresh.Count;
+    }
+
     // Remove the room from the avoided set. Persists immediately.
     public void UnmarkAvoided(RoomKey key)
     {

@@ -1212,7 +1212,7 @@ How to keep it current:
 
 ### EmbeddedSeedsTests.cs
 - Covers: Services/AppPaths.ExtractEmbeddedSeeds/ExtractEmbeddedNavSeed, shipped seed content
-- Checks: every seed file is materialised; the Witchunter quest lock; guardian = Friend; location triples complete; landmass names; nav-seed unzip; each shipped starter-GOTO correction is also made in the bundled starters.
+- Checks: every seed file is materialised; the Witchunter quest lock; guardian = Friend; location triples complete; landmass names; nav-seed unzip; each shipped starter-GOTO correction is also made in the bundled starters, and a rename in place is for a starter the bundle no longer ships.
 - Why: report paradigm-20261001-235024; a csproj regression would drop the embedded seeds; a correction the bundle disagrees with would leave new installs wrong (user 2026-10-24).
 
 ### EmoteInputCompleterTests.cs
@@ -1421,8 +1421,8 @@ How to keep it current:
 
 ### FavoritesStoreTests.cs
 - Covers: Services/FavoritesStore, Services/FavoriteCorrection
-- Checks: per-character copy of the old shared list; new characters get the bundled starters; Restore defaults; late game data; star toggle with a 10 cap; persistence on the profile; starter-GOTO corrections on load (star and folder kept, the user's own label left alone, the stale one dropped when the right room is already saved with its star carried over, applied once, made when game data arrives after the load, Restore defaults afterwards adds no old or doubled room).
-- Why: report paradigm-20261006-220135; user 2026-10-12; user 2026-10-24 (Narrow Ledge and three more starters at the wrong map).
+- Checks: per-character copy of the old shared list; new characters get the bundled starters; Restore defaults; late game data; star toggle with a 10 cap; persistence on the profile; starter-GOTO corrections on load (star and folder kept, the user's own label left alone, the stale one dropped when the right room is already saved with its star carried over, two starters shipped with their rooms swapped both moved, neither dropped, an unlabelled one renamed "Unlabeled" where it stands with its star kept, applied once, made when game data arrives after the load, Restore defaults afterwards adds no old or doubled room).
+- Why: report paradigm-20261006-220135; user 2026-10-12; user 2026-10-24 (Narrow Ledge and three more starters at the wrong map); user 2026-12-19 (GOTOs checked against MegaMUD's Rooms.md and the bosses' placements, a swapped pair among them).
 
 ### FlavorPrefixStoreTests.cs
 - Covers: Services/FlavorPrefixStore
@@ -1886,6 +1886,11 @@ How to keep it current:
 - Covers: Services/IdleCompactionPolicy (the decision MemoryMaintenance's idle and minimized compactions follow)
 - Checks: no idle compaction in the first half hour, then one after five stable minutes; a fight, walk or errand restarts the five minutes; more game lines than a quiet room brings hold it to the next quiet sample, a handful don't; at most once per interval; a pause over the bound doubles the interval up to its ceiling and a fast one puts it back; on minimize it runs at once unless something is fighting or moving, not twice within two minutes, and after a slow pause not before the longer interval.
 - Why: a compacting collection stops the client for tens of milliseconds, so it must never land during a fight, a walk or a burst of game output, and must back off on a client whose heap compacts slowly (RAM pass, 2026-10-25).
+
+### ImportConflictsTests.cs
+- Covers: Services/ImportConflicts
+- Checks: each clash is asked about until Skip all or Replace all, which then answers the rest of that kind (a loop, a setting, a character) without asking; another kind is still asked; replaced and skipped counts.
+- Why: an import asks Skip / Replace / Skip all / Replace all on every clash with what MudPlay has (user, 2026-12-19); an "all" answer that went on asking, or answered another kind, would bury the user in prompts or replace what they meant to keep.
 
 ### InGameCaptureTests.cs
 - Covers: Game/InGameCapture, CaptureWindow, TranscriptSnapshot.Tail
@@ -2525,15 +2530,26 @@ How to keep it current:
 - Checks: strongest race cap + best wearable/held +STR gear, default fallback, set switch.
 - Why: door bash ceiling replaces hardcoded 200.
 
+### MdbImportChecksTests.cs
+- Covers: Services/MdbImportChecks
+- Checks: the required tables an import lacks are named; a required table missing a key column (`MapNumber` for `Map Number`) is caught, an extra table isn't checked; duplicate map/room and Number keys are found; exits to a room the table lacks are listed, hidden exits included and `0` ignored.
+- Why: the client reads every table and column by name and passes over a row missing one, so a renamed column or dropped table imported as an empty map or item list under "Import complete". Anomaly's v1.13.1 export has two exits to a missing room (`1/1323`).
+
 ### MdbImporterTests.cs
-- Covers: Services/MdbImporter, ViewModels/MainWindowViewModel.BuildMdbCompleteStatus
-- Checks: missing file, filename sanitising, empty-folder removal (populated kept), JSON round-trip check, completion status text; a table named like one of the client's own per-set files (`Messages`, `Quests`, `Favorites`, any case) is written under the `Mdb` prefix, a game table under its own name; the `Messages` table lands on the file the message catalogue reads (`MdbMessageOverlay.TableName`).
-- Why: crash report with a corrupt table; `Crash-20261101-094634` / `-094635` / `-100406` / `-100632` (an Anomaly MDB's `Messages` table imported over `messages.json` on Windows); the NMR 1.8.4 `Messages` table has to reach the catalogue without landing on the user's edits.
+- Covers: Services/MdbImporter (SnapshotAsync, CommitStaged, ReadManifest), ViewModels/MainWindowViewModel.BuildMdbCompleteStatus
+- Named seam: `MdbImporter.SnapshotAsync` and `CommitStaged` are internal static so the copy and the swap are checked on files without an `.mdb` fixture.
+- Checks: missing file, filename sanitising, JSON round-trip check, completion status text (a warning count turns it red with a Program Log pointer); the import reads a copy of the database; committing replaces the set's tables, takes away a table the previous import recorded that the new export lacks, keeps one this import could not read and the client's own files, and takes nothing from a set with no earlier manifest; a table named like one of the client's own per-set files (`Messages`, `Quests`, `Favorites`, any case) is written under the `Mdb` prefix, a game table under its own name; the `Messages` table lands on the file the message catalogue reads (`MdbMessageOverlay.TableName`).
+- Why: crash report with a corrupt table; `Crash-20261101-094634` / `-094635` / `-100406` / `-100632` (an Anomaly MDB's `Messages` table imported over `messages.json` on Windows); the NMR 1.8.4 `Messages` table has to reach the catalogue without landing on the user's edits. A re-import that leaves a stale table behind keeps feeding the old data (a Lairs.json the new export dropped).
 
 ### MdbMessageOverlayTests.cs
 - Covers: Game/GameData/MdbMessageOverlay, Services/MessageStore.Load, Game/GameData/SpellAilmentIndex.ConditionFlags
 - Checks: a set's `MdbMessages.json` (written into a scratch set beside its Spells table, loaded through GameDataCache and MessageStore over the shipped Stock seed) replaces a spell record's lines where it words them differently, keeping the bystander's line and the record's Id; a line that reads the same (spell name written out, closing `!`) keeps the built-in form; a differing cast line pins the spell as `{spellname}`; the user's saved edit to a record still applies over the table's line; a spell no record is linked to gets one, flagged by its ability codes (a hold, not a confusion); a spell named like a built-in record starts from it; a second cast line gets a record after the first, which keeps the line it reads as; rows of no spell and near-empty lines are left out; a table of another shape is passed over and said so.
 - Why: the realm's own lines from an NMR 1.8.4 export win over the built-in catalogue per field (user, 2026-11-14), without losing the user's edits or setting flags the spell's codes don't prove.
+
+### MegaMudBbsIniTests.cs
+- Covers: Services/MegaMudBbsIni
+- Checks: a BBS.INI becomes a MudPlay BBS with its address, its logon prompts and replies as logon steps (MegaMUD's `^M` Enter dropped, `--Unused--` prompts left out), and its realm's exit command and runic word (`runic coin` → `runic`); the settings with no MudPlay home are listed as left behind.
+- Why: the install import carries over every BBS setting that has a MudPlay equivalent and drops the rest (user, 2026-12-19); a reply sent with `^M` on it would type the characters into the logon.
 
 ### MegaMudHashTests.cs
 - Covers: Game/Map/MpFile/MegaMudHash
@@ -2545,10 +2561,25 @@ How to keep it current:
 - Checks: only changed values handed back, rest-command caution follows edits, BBS settings ticked only for an empty board.
 - Why: import review.
 
+### MegaMudInstallImporterTests.cs
+- Covers: Services/MegaMudInstallImporter (Scan, ImportAsync), MegaMudInstall, FavoritesStore.AddImported, MovementFilter.AddAvoided, ProfileService.UpdateSaved, SettingsResolver.ReadGameDataFor / WriteGameDataFor
+- Checks: on a made-up install folder, two MegaMUD BBSes at one address become one MudPlay BBS and the character goes onto it; the import adds the BBS with its logon steps and the character, whose saved profile gets the shipped starters as its first list, then the GOTOs its levels give it (its own level renaming one, a hidden one and a shipped one left out, one not on the map placed by hand) and the avoided room; a setting MudPlay holds otherwise is asked about and kept on Skip while the rest is written.
+- Why: issue #1304, the one-button MegaMUD import: no BBS added twice (user, 2026-12-19), GOTOs only where MudPlay doesn't ship them (user, 2026-12-19), unplaceable ones placed or skipped by the user (user, 2026-12-19), clashes asked.
+
+### MegaMudMdFileTests.cs
+- Covers: Services/MegaMudMdFile
+- Checks: Items.md records read back each Item Details option bit (both bits of Auto-find and Cannot be taken), the keep / get counts and Loyal; the first record of a number wins and a marker whose u16 disagrees with its digits is passed by; Monsters.md records read back relationship, priority (Find first's bit masked off) and Don't backstab past a spell-name string; the MDB2 header check.
+- Why: MegaMUD's .md files are its own paged format, read for the install import's item and monster settings; a bit read off by one would turn on auto-sell or the wrong relationship for every record.
+
 ### MegaMudProfileImporterTests.cs
 - Covers: Services/MegaMudProfileImporter, MegaMudIni, MegaMudImportPlan
 - Checks: ini parsing, active profile becomes live settings, combat profiles, buff slots, other tabs (MegaMUD's bless mana floor on each buff and as the Buff Watchdog's shared floor), left-behind lines, encrypted login, the obfuscated `[BBS] Password` decoded back to plaintext through the real import path (real captures round-tripped through the stored login; a longer password truncated at the 30-char field, and unreadable blobs leaving the password unset), redial/cleanup onto the BBS, review edits, party rank, rest-command advice; HpFullCmd / MaFullCmd land in the cast-when-full slots (a target after the code split into the target box, "Cast while resting" at its default, no when-full buff made), listed as carried over and re-read from a review edit. Sections are read back through SettingsSection, as the engines and the Settings tabs read them, and the import stores their enums as numbers.
 - Why: MegaMUD character import; MegaMUD's when-full commands behave as the cast-when-full slots do (user, 2026-10-24).
+
+### MegaMudSettingsImportTests.cs
+- Covers: Services/MegaMudSettingsImport
+- Checks: Default goes to "for all characters" only where it differs from MudPlay's installed defaults; All wins over Default, and a record All changed stays out of the BBS tier; a character's record writes what differs from its BBS's, an option turned off included; a record the game data names otherwise is marked; Unknown and Avoid come across as Neutral, Unknown marked for its terminal line; an override's stored values read in the import's form.
+- Why: MegaMUD resolves character, All, BBS, Default and MudPlay character, BBS, global, so the levels are mapped to keep each character's outcome (user, 2026-12-19: Avoid → Neutral, Unknown → Neutral with a terminal line).
 
 ### MeleeMatchupProfilesTests.cs
 - Covers: Game/Calculators/CharacterCalculator (melee profiles)
@@ -2825,6 +2856,11 @@ How to keep it current:
 - Checks: 1100 ms base; encumbrance, slowness and quickness terms; cap state and quickness to cap.
 - Why: The Calculators tab and the Paradigm cost model.
 
+### MpBatchImportTests.cs
+- Covers: Game/Map/MpFile/MpBatchImport
+- Checks: a batch scan saves nothing and sorts a clean loop (named from the file, foldered by its group), a path (refused) and an unreadable file; a saved loop lands in its group folder and the same route is then reported as already in MudPlay; Replace saves over the loop of that name (never deleting it first) and a group that can't be a folder puts the loop at the top; a loop whose start room isn't on the map waits, then translates from the room the user gives; folders are searched with their subfolders, each .mp file once, any case.
+- Why: Navigation's several-file / folder import and the install import only bring loops (user, 2026-12-19), leave the ones MudPlay has, and let the user place a start it can't find (user, 2026-12-19).
+
 ### MpFileImporterTests.cs
 - Covers: Game/Map/MpFile/MpFileImporter, LoopExpander.ResolveLegRoomKeys
 - Checks: Step-aligned translation with blank rows and hash resync; dead reckoning; rooms set by hand; default waypoints; anchor candidates, hints and Rooms.md.
@@ -2877,8 +2913,8 @@ How to keep it current:
 
 ### NavSeedBootstrapperTests.cs
 - Covers: Services/NavSeedBootstrapper
-- Checks: Seed ledger that adds new items and respects deletions; legacy-marker migration; revised loops with backup; Restore defaults; starter-GOTO corrections move the set's copy and its ledger key once, leave the user's own label alone, keep a deleted one deleted and drop the stale one when the right room is there; a legacy-marker set is still corrected on migration.
-- Why: Never resurrecting loops or favourites the user deleted; user 2026-10-24 (a corrected starter must not be added beside the stale one).
+- Checks: Seed ledger that adds new items and respects deletions; legacy-marker migration; revised loops with backup; Restore defaults; starter-GOTO corrections move the set's copy and its ledger key once, leave the user's own label alone, keep a deleted one deleted and drop the stale one when the right room is there; an unlabelled starter no longer shipped is renamed "Unlabeled" where it stands, a GOTO the user named at a corrected room left alone; a legacy-marker set is still corrected on migration.
+- Why: Never resurrecting loops or favourites the user deleted; user 2026-10-24 (a corrected starter must not be added beside the stale one); user 2026-12-19 (an unlabelled starter that can't be taken out is flagged for the user).
 
 ### NavTreeBuilderTests.cs
 - Covers: ViewModels/Navigation/NavTreeBuilder

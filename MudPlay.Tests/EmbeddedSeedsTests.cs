@@ -167,7 +167,12 @@ public sealed class EmbeddedSeedsTests : IDisposable
             foreach (FavoriteCorrection c in corrections)
             {
                 Assert.DoesNotContain(starters, f => c.IsShipped(f.Map, f.Room, f.Label));
-                Assert.Single(starters, f => f.Map == c.ToMap && f.Room == c.ToRoom && f.Label == c.Label);
+                // Renamed where it stands: a starter no longer shipped, flagged in the
+                // lists that already hold it.
+                if (c.ToLabel is not null && (c.FromMap, c.FromRoom) == (c.ToMap, c.ToRoom))
+                    Assert.DoesNotContain(starters, f => f.Map == c.ToMap && f.Room == c.ToRoom);
+                else
+                    Assert.Single(starters, f => f.Map == c.ToMap && f.Room == c.ToRoom && f.Label == c.NewLabel);
             }
         }
     }

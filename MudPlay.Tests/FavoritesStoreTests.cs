@@ -264,6 +264,40 @@ public sealed class FavoritesStoreTests : IDisposable
         Assert.True(only.Starred);                               // the dropped one's star carried over
     }
 
+    // Two starters shipped with their rooms swapped (Darken Beast Lord in the forest,
+    // its "Outside" GOTO in the den) each move to the other's room: the one already
+    // in its target room is moving away, so neither is dropped as a duplicate.
+    [Fact]
+    public void TwoStartersShippedSwapped_BothMove_NeitherIsDropped()
+    {
+        WriteStarters((17, 2812, "Darken Beast Lord", null), (17, 831, "Outside Darken Beast Lord", null));
+        WriteCorrections(("Darken Beast Lord", 17, 831, 17, 2812), ("Outside Darken Beast Lord", 17, 2812, 17, 831));
+        WriteCharacterWith("Hunter",
+            new FavoriteRoom(17, 831, "Darken Beast Lord") { Starred = true },
+            new FavoriteRoom(17, 2812, "Outside Darken Beast Lord"));
+
+        (_, FavoritesStore store) = LoadCharacter("Hunter");
+
+        Assert.Equal(new (string, string?, bool)[] { ("17/2812", "Darken Beast Lord", true), ("17/831", "Outside Darken Beast Lord", false) },
+            store.All.Select(f => ($"{f.Map}/{f.Room}", f.Label, f.Starred)));
+    }
+
+    // A starter that shipped with no label stays in the character's list, renamed
+    // where it stands with its star kept, so the user sees it and deals with it.
+    [Fact]
+    public void UnlabelledStarter_IsRenamedWhereItStands_StarKept()
+    {
+        WriteStarters((1, 100, "Home", "Town"));
+        JsonStore.Save(Path.Combine(AppPaths.GameDataRoot, _setName, FavoriteCorrection.FileName),
+            new[] { new FavoriteCorrection(null, 1, 297, 1, 297, "Unlabeled") });
+        WriteCharacterWith("Tidy", new FavoriteRoom(1, 297, null) { Starred = true });
+
+        (_, FavoritesStore store) = LoadCharacter("Tidy");
+
+        FavoriteRoom only = Assert.Single(store.All);
+        Assert.Equal((1, 297, "Unlabeled", true), (only.Map, only.Room, only.Label, only.Starred));
+    }
+
     // A character loaded before any game data has its list but no realm to read
     // corrections for; they are made once a set arrives.
     [Fact]

@@ -759,8 +759,8 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
 
         IReadOnlyList<IStorageFile> picked = await main.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title         = "Pick a MegaMUD .mp loop file",
-            AllowMultiple = false,
+            Title         = "Pick MegaMUD .mp loop files",
+            AllowMultiple = true,
             FileTypeFilter = new[]
             {
                 new FilePickerFileType("MegaMUD path / loop") { Patterns = new[] { "*.mp", "*.MP" } },
@@ -768,6 +768,11 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
             },
         });
         if (picked.Count == 0) return;
+        if (picked.Count > 1)
+        {
+            await ImportMpBatchAsync(picked.Select(f => f.Path.LocalPath).ToList());
+            return;
+        }
         string path = picked[0].Path.LocalPath;
 
         MpLoopFile file;
@@ -792,6 +797,82 @@ public sealed partial class NavigationManagerDialogViewModel : ObservableObject,
             ? $"Import of {Path.GetFileName(path)} cancelled."
             : $"Imported '{accepted.Name}' ({accepted.Waypoints.Count} rooms).";
     }
+
+    // Pick a folder and import every .mp loop file in it and its subfolders.
+    [RelayCommand]
+    private async Task ImportMpFolderAsync()
+    {
+        GuideActions.Report(GuideActions.MpImportStarted);
+        if (Application.Current?.ApplicationLifetime
+            is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
+                { MainWindow: { } main })
+        {
+            ImportStatus = "Couldn't access the main window for the folder picker.";
+            return;
+        }
+        IReadOnlyList<IStorageFolder> picked = await main.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Pick folders of MegaMUD .mp loop files",
+            AllowMultiple = true,
+        });
+        if (picked.Count == 0) return;
+        await ImportMpBatchAsync(picked.Select(f => f.Path.LocalPath).ToList());
+    }
+
+    // Several files or folders: sorted by the batch import, then placed, saved and
+    // reviewed with the user (MpBatchImportFlow). Each file's rooms are named from the
+    // Rooms.md beside it.
+    private async Task ImportMpBatchAsync(IReadOnlyList<string> paths)
+    {
+        if (_mpImporter is null)
+        {
+            ImportStatus = "Importer not available — file a bug.";
+            return;
+        }
+        // One batch at a time: a second would save into the same loops, asking over
+        // the first's prompts.
+        if (_batchImporting)
+        {
+            ImportStatus = "A batch import is already running: finish it first.";
+            return;
+        }
+        _batchImporting = true;
+        try
+        {
+            string? set = _loops.SetName;
+            ImportStatus = "Looking for .mp files…";
+            IReadOnlyList<string> files = await Task.Run(() => MpBatchImport.Files(paths));
+            if (files.Count == 0)
+            {
+                ImportStatus = "No .mp files there.";
+                return;
+            }
+            ImportStatus = $"Reading {files.Count} .mp file(s)…";
+            Dictionary<string, MegaMudRoomsFile?> roomsMd = new(StringComparer.OrdinalIgnoreCase);
+            MegaMudRoomsFile? RoomsMdFor(string mp)
+            {
+                string dir = Path.GetDirectoryName(mp) ?? string.Empty;
+                if (!roomsMd.TryGetValue(dir, out MegaMudRoomsFile? found))
+                    roomsMd[dir] = found = MegaMudRoomsFile.FindBeside(mp);
+                return found;
+            }
+            MpBatchImportFlow flow = new(_dialogs, new MpBatchImport(_mpImporter, _loops, _movementFilter, _log),
+                _mpImporter, _graph, _loops, _movementFilter, _log, ImportConflictDialogViewModel.Asking(_dialogs));
+            MpBatchReport report = await flow.RunAsync(files, RoomsMdFor, set);
+            ImportStatus = report.Summary + ".";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            _log?.Error("MpImporter", $"batch import failed: {ex}");
+            ImportStatus = $"The import stopped: {ex.Message} Loops saved before it are kept.";
+        }
+        finally
+        {
+            _batchImporting = false;
+        }
+    }
+
+    private bool _batchImporting;
 
     [RelayCommand]
     private async Task DeleteLoopAsync(ManagerLoopRow? row)
