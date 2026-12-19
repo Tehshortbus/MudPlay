@@ -1,7 +1,7 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.224.2**
+> **Version 3.224.3**
 >
 > - A party follower the leader brings in sneaking opens with a backstab in every room, not just the first
 > - The Backstab set goes back on before the re-sneak after a fight, when following or walking by hand
