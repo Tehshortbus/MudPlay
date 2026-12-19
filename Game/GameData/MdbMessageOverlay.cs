@@ -212,13 +212,16 @@ public static partial class MdbMessageOverlay
     // argument the export couldn't fill ({?}) a generic name, and the spell's own
     // name, which the export writes out, {spellname}, so a line that names its spell
     // still pins it (a cure is confirmed by the spell and the target it names).
+    // Every time the name appears, not just the first: some exports write it in
+    // place of the argument the game fills too, Anomaly's dragonfire reading "…sears
+    // dragonfire for {dmg} damage!" where the game names the monster, so
+    // a name left as plain text there would keep the line from ever matching.
     internal static string CatalogueForm(string line, string? spell)
     {
         string form = line.Replace("{dmg}", "{damage}", StringComparison.Ordinal)
                           .Replace("{?}", "{s}", StringComparison.Ordinal);
         if (string.IsNullOrEmpty(spell)) return form;
-        Match m = Regex.Match(form, $@"(?<![A-Za-z]){Regex.Escape(spell)}(?![A-Za-z])", RegexOptions.CultureInvariant);
-        return m.Success ? form[..m.Index] + "{spellname}" + form[(m.Index + m.Length)..] : form;
+        return Regex.Replace(form, $@"(?<![A-Za-z]){Regex.Escape(spell)}(?![A-Za-z])", "{spellname}", RegexOptions.CultureInvariant);
     }
 
     // True when a slot's text and a table line read the same once the spell's name is
