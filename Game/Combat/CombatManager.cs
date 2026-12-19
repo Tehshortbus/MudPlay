@@ -427,7 +427,8 @@ public sealed partial class CombatManager : IDisposable
     // HealthManager.RunFromBackstabFailure. null until wired; even when wired it
     // fires only on a detected failure AND when CombatSettings.RunIfBackstabFails
     // is on, so a failed backstab otherwise just logs and the fight continues.
-    private Action? _backstabFailureFlee;
+    // Returns whether a run began (or is held for a move to land).
+    private Func<bool>? _backstabFailureFlee;
 
     // Hit and Run tactics (CombatSettings.HitAndRunTactics), bound to HealthManager:
     // _hitAndRunBackstabLanded reports each landed backstab (true = something is still
@@ -761,6 +762,7 @@ public sealed partial class CombatManager : IDisposable
     // Diagnostics: whether this room's backstab surprise round is spent, and whether an
     // attack is waiting on the engine send gate to lift (see OnWireReleased).
     public bool BackstabOpenerSpent => _backstabOpenerConsumed;
+    public string? BackstabOpenerSpentWhy => _backstabOpenerConsumed ? _openerSpentWhy : null;
     public bool AttackHeldBySendGate => _attackHeldByGate;
 
     // Timestamp of the last interrupt-resume (see TryResumeEngage) — paces
@@ -1037,8 +1039,22 @@ public sealed partial class CombatManager : IDisposable
     // classifier's RoomChange observation as backups. The classifier only emits
     // RoomChange for an EMPTY new room — a populated one keeps and re-emits the roster
     // it already parsed — so a hand-typed move into an occupied room relied on the move
-    // send alone. Gates BackstabPending.
+    // send alone. A party follower sends no move: the drag line decides for it
+    // (NoteFollowDrag). Gates BackstabPending.
     private bool _backstabOpenerConsumed;
+
+    // What last spent the opener, for the log and the bug report.
+    private string _openerSpentWhy = OpenerUsed;
+    private const string OpenerUsed = "an action of ours has already gone out here";
+
+    private void SpendBackstabOpener(string why)
+    {
+        _backstabOpenerConsumed = true;
+        _openerSpentWhy = why;
+    }
+
+    // The party leader's move dragged us into a room that hasn't been read yet.
+    private bool _draggedRoomUnread;
 
     // Engine send-gate probe and whether an attack was decided while it held (see
     // SetWireHoldProbe / OnWireReleased).
@@ -1524,8 +1540,9 @@ public sealed partial class CombatManager : IDisposable
     // HealthManager.RunFromBackstabFailure. Invoked only when the surprise round
     // is detected as failed (no `surprise` on the first swing) AND
     // CombatSettings.RunIfBackstabFails is on. TryFlee itself no-ops without an
-    // active movement engine, so a hand-walked failure just logs.
-    public void SetBackstabFailureFlee(Action flee)
+    // active movement engine and for a party follower, and answers false: that
+    // failure is fought instead.
+    public void SetBackstabFailureFlee(Func<bool> flee)
     {
         ArgumentNullException.ThrowIfNull(flee);
         _backstabFailureFlee = flee;
@@ -2021,10 +2038,12 @@ public sealed partial class CombatManager : IDisposable
         // Only a room read anew says we've landed: the old roster is dispatched again
         // by several paths while the move is still in flight.
         bool landed = freshRead || obs.Source == RoomObservationSource.RoomChange;
+        bool draggedIn = landed && _draggedRoomUnread;
         if (landed)
         {
             DropMoveHold();
             _openerSpentBeforeMove = false;
+            _draggedRoomUnread = false;
         }
 
         // The roster says whether the monster a break holds the attack on has died
@@ -2077,9 +2096,10 @@ public sealed partial class CombatManager : IDisposable
         // classifier emits RoomChange only then). A move into an occupied room is
         // re-armed by NoteMoveSent, before the new room's Also-here dispatch reads
         // BackstabPending. Flag-only; the stealth gate still decides whether bs fires.
+        // A drag was judged on its own line (NoteFollowDrag), so the wipe leaves that be.
         if (obs.Source == RoomObservationSource.RoomChange)
         {
-            _backstabOpenerConsumed = false;
+            if (!draggedIn) _backstabOpenerConsumed = false;
             // The old room's surprise round is moot once we've moved on — drop any
             // unresolved watch so a missed resolution line can't strand the re-fire
             // suppression across rooms.
@@ -2559,7 +2579,7 @@ public sealed partial class CombatManager : IDisposable
         if (settings.DoBackstab && !_backstabOpenerConsumed && _currentTarget is null
             && _takeSneakBrokeOnEntry?.Invoke() == true)
         {
-            _backstabOpenerConsumed = true;
+            SpendBackstabOpener("the sneak broke on the way in");
             if (settings.HitAndRunTactics)
             {
                 if (_hitAndRunInsteadOfFight?.Invoke("sneak broke entering the room — the backstab would fail") == true)
@@ -2571,8 +2591,8 @@ public sealed partial class CombatManager : IDisposable
             else if (settings.RunIfBackstabFails)
             {
                 _log?.Info(LogCategory, "sneak broke entering the room — backstab would fail; running");
-                _backstabFailureFlee?.Invoke();
-                return;
+                if (_backstabFailureFlee?.Invoke() == true) return;
+                _log?.Info(LogCategory, "no run could start — fighting");
             }
             else
                 _log?.Info(LogCategory, "sneak broke entering the room — Run if BS fails and Hit and Run are off; fighting");
@@ -2586,6 +2606,8 @@ public sealed partial class CombatManager : IDisposable
             && _isStealthed?.Invoke() == true && SeeHiddenOccupant(obs) is { } seer)
             _log?.Combat(LogCategory,
                 $"no backstab in this room — {seer} sees hidden, so the sneak is spotted; opening with a normal attack");
+        if (settings.DoBackstab && _backstabOpenerConsumed && _currentTarget is null && _isStealthed?.Invoke() == true)
+            _log?.Combat(LogCategory, $"no backstab though we're stealthed — the surprise round is spent: {_openerSpentWhy}");
         EngageableCandidate? choice = null;
         EngageableCandidate? actionableFallback = null;
         foreach (EngageableCandidate cand in ordered)
@@ -2933,6 +2955,22 @@ public sealed partial class CombatManager : IDisposable
         if (!_readSettings().DoBackstab) return;
         if (_backstabOpenerConsumed) _openerSpentBeforeMove = true;
         _backstabOpenerConsumed = false;
+        _draggedRoomUnread = false;
+    }
+
+    // The party leader's move dragged us a room, with no move of ours sent: the same
+    // fresh approach when the sneak came along. The leader always stands on the new
+    // room's "Also here:", so no RoomChange re-opens the round either, and a follower
+    // that had fought once never backstabbed again (report paradigm-20261216-000037).
+    // Without the sneak the opener is spent, not just ungated: an `sn` taken in the
+    // room afterwards reads as stealthed, and a `bs` doesn't land from one.
+    public void NoteFollowDrag(bool sneaking)
+    {
+        if (!_readSettings().DoBackstab) return;
+        _openerSpentBeforeMove = false;
+        _draggedRoomUnread = true;
+        if (sneaking) _backstabOpenerConsumed = false;
+        else SpendBackstabOpener("the leader brought us here without a sneak");
     }
 
     // Set while a move that re-opened the surprise round hasn't landed yet: the
@@ -2951,8 +2989,18 @@ public sealed partial class CombatManager : IDisposable
         // with the equipped weapon (no dedicated BackstabWeapon configured).
         if (_backstabOpenerConsumed) _openerSpentBeforeMove = true;
         _backstabOpenerConsumed = false;
+        WearBackstabGear();
+    }
 
-        if (string.IsNullOrWhiteSpace(settings.BackstabWeapon)) return;
+    // Put the backstab weapon and the Backstab set's armour on. On its own it goes ahead
+    // of an `sn` taken where we stand: a dragged follower has no pre-move hook, so the
+    // attack weapon its last fight wielded stayed in hand for good (report
+    // paradigm-20261216-000037). Never re-opens the surprise round, since that `sn`
+    // doesn't (NoteFollowDrag).
+    public void WearBackstabGear()
+    {
+        CombatSettings settings = _readSettings();
+        if (!HasBackstabWeapon(settings)) return;
         _swapWeapon?.Invoke(settings.BackstabWeapon, settings.BackstabOffHand, false);
         _prepBackstabArmor?.Invoke();
         _usingAlternateWeapon = false;
@@ -3768,7 +3816,7 @@ public sealed partial class CombatManager : IDisposable
             _currentTarget = target;
             _awaitingBackstabResolution = true;
             _pendingBackstabSpecies = ResolveSpeciesByName(target);
-            _backstabOpenerConsumed = true;
+            SpendBackstabOpener(OpenerUsed);
             return;
         }
 
@@ -6393,7 +6441,7 @@ public sealed partial class CombatManager : IDisposable
         _roomChannelSpell = null;   // switched off the room spell onto the weapon
         string verb = string.IsNullOrWhiteSpace(command) ? "a" : command.Trim();
         WarnOnDeadAttackWord(verb);
-        string line = $"{verb} {CommandTarget.Of(target)}";
+        string line = $"{verb} {target}";
         if (priority is { } prio)
             _log?.Combat(LogCategory, $"attack target={target} cmd={verb} prio={prio}");
         else
@@ -6415,7 +6463,7 @@ public sealed partial class CombatManager : IDisposable
         _roomChannelSpell = null;   // switched off the room spell onto the weapon
         string verb = string.IsNullOrWhiteSpace(command) ? "a" : command.Trim();
         WarnOnDeadAttackWord(verb);
-        string line = $"{verb} {CommandTarget.Of(target)}";
+        string line = $"{verb} {target}";
         _log?.Combat(LogCategory,
             $"re-fire target={target} cmd={verb} timing={refireReason}");
         _lastAttackCommand = line;

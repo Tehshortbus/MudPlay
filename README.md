@@ -1,7 +1,7 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.224.3**
+> **Version 3.224.5**
 >
 > - Walks through the Lost City treetops no longer rock east and west: a room description starting `You climb…` keeps the room's name
 > - No more `stat` every minute with the server's vitals (GMCP Char.Vitals) Active: the stat screen counts for the rest basis again

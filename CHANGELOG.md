@@ -1,10 +1,22 @@
 # Version history
 
-## 3.224.3
+## 3.224.5
 
 - Walks through the Lost City treetops no longer rock east and west: a room description starting `You climb…` keeps the room's name
 - No more `stat` every minute with the server's vitals (GMCP Char.Vitals) Active: the stat screen counts for the rest basis again
 - bug reports addressed: paradigm-20261218-034804, paradigm-20261218-140645, paradigm-20261218-183314
+
+## 3.224.3
+
+- A party follower the leader brings in sneaking opens with a backstab in every room, not just the first
+- The Backstab set goes back on before the re-sneak after a fight, when following or walking by hand
+- The combat log and bug report say why a backstab opener was spent
+- *Run if BS fails* fights when no run can start (following a leader, walking by hand) instead of standing still
+- bug reports addressed: paradigm-20261216-000037
+
+## 3.224.2
+
+- Monster names are no longer pieced back together across commas: Anomaly's bosses have dropped theirs (re-import Anomaly's game data)
 
 ## 3.224.1
 

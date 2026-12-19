@@ -1223,7 +1223,7 @@ public static class BugReportBuilder
         // A spent opener explains a normal swing where a backstab was expected; a held
         // attack explains a monster left unattacked while a send hold (the train-stats
         // screen, a password prompt) was up.
-        Kv(sb, "Backstab opener spent", svc.Combat.BackstabOpenerSpent.ToString());
+        Kv(sb, "Backstab opener spent", svc.Combat.BackstabOpenerSpentWhy is { } why ? $"True ({why})" : "False");
         Kv(sb, "Attack held by send gate", svc.Combat.AttackHeldBySendGate.ToString());
         Kv(sb, "Engage held for our move in flight", svc.Combat.MoveHoldSummary);
         Kv(sb, "Awaiting backstab resolution", combat.AwaitingBackstabResolution

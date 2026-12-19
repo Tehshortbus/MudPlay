@@ -636,8 +636,8 @@ How to keep it current:
 
 ### CastCoordinatorTests.cs
 - Covers: Game/Spells/CastCoordinator
-- Checks: wire emission; cooldown; failure latches; the cooldown and a fizzle's latch running out on a `ManualClock` with no combat tick; independent attack vs between-round slots; already-cast attribution; the boss-mark refusal and the `A dark force prevents your healing magic here!` line reported as the cast's failure without latching a block, and not taken when the echo before it is an attack or the cast went out long before; a target named with a comma is cast at by the part before it.
-- Why: reports paradigm-20260923-103506, -20260916-113009, -20260831-091839; the Paradigm client-developer handoff (2026-12-06); Anomaly bosses named with a comma (user, 2026-12-07).
+- Checks: wire emission; cooldown; failure latches; the cooldown and a fizzle's latch running out on a `ManualClock` with no combat tick; independent attack vs between-round slots; already-cast attribution; the boss-mark refusal and the `A dark force prevents your healing magic here!` line reported as the cast's failure without latching a block, and not taken when the echo before it is an attack or the cast went out long before.
+- Why: reports paradigm-20260923-103506, -20260916-113009, -20260831-091839; the Paradigm client-developer handoff (2026-12-06).
 
 ### CastWalkTeleportTests.cs
 - Covers: Game/Map/RoomGraphManager, RoomTracker, AutoWalkManager, LoopRunner, MovementFilter (cast-on-walk exits)
@@ -812,7 +812,7 @@ How to keep it current:
 
 ### CombatManagerTests.cs
 - Covers: Game/Combat/CombatManager (and MartialArtsCommand, EngineSendGate).
-- Checks: - Target pick (Target Order and priority, relationship filter, Min/Max window), the attack wire command, room-clear and re-pick, kill detection (exp line, unattributed death, AoE re-parse; with the server's room list as the roster a kill asks for no re-display, export `gmcp-20261029-152626`). - Attack-last / attack-after re-fire, follow-leader and follow-member targeting, guard redirect, weapon and alternate no-effect chain (a proc's `Your spell has no effect` under a swing, the weapon's own or a class buff's, keeps the target, report `paradigm-20261102-183246`), magic-hit gating. - Backstab and Hit-and-Run, interrupt resume after Combat Off, engage-verify CR (none once the link has dropped), dark-room CR suppression. - The room re-display for a monster no line brought in (a weapon blow on us or a party member, and none for one on a stranger; Manaspring's summon line, an appear line several monsters share), fed as bytes through a `ServerFeed`. With the harness's `wireRoomEntry`, a `RoomEntryWatcher` built after the combat manager, as in production: an appear line only one monster prints (the golden mist's) puts it on the roster ahead of the combat handler, so it is attacked with no room asked for. An arrival the game data can't name, classed a monster by its colour, keeps that through the room's re-display inside the arrival's settle wait and is attacked (reports `stock-20261107-164322`, `stock-20261108-101445`). - Boss marks: a monster tagged (Petrified), or one the boss-mark probe names, is not attacked while another in the room is; the boss-mark refusal drops the target and the marked one isn't re-picked (the Paradigm client-developer handoff (2026-12-06)). - A boss named with a comma is read as one monster and attacked by the part of its name before the comma (Anomaly, user 2026-12-07).
+- Checks: - Target pick (Target Order and priority, relationship filter, Min/Max window), the attack wire command, room-clear and re-pick, kill detection (exp line, unattributed death, AoE re-parse; with the server's room list as the roster a kill asks for no re-display, export `gmcp-20261029-152626`). - Attack-last / attack-after re-fire, follow-leader and follow-member targeting, guard redirect, weapon and alternate no-effect chain (a proc's `Your spell has no effect` under a swing, the weapon's own or a class buff's, keeps the target, report `paradigm-20261102-183246`), magic-hit gating. - Backstab and Hit-and-Run, interrupt resume after Combat Off, engage-verify CR (none once the link has dropped), dark-room CR suppression. - The room re-display for a monster no line brought in (a weapon blow on us or a party member, and none for one on a stranger; Manaspring's summon line, an appear line several monsters share), fed as bytes through a `ServerFeed`. With the harness's `wireRoomEntry`, a `RoomEntryWatcher` built after the combat manager, as in production: an appear line only one monster prints (the golden mist's) puts it on the roster ahead of the combat handler, so it is attacked with no room asked for. An arrival the game data can't name, classed a monster by its colour, keeps that through the room's re-display inside the arrival's settle wait and is attacked (reports `stock-20261107-164322`, `stock-20261108-101445`). - Boss marks: a monster tagged (Petrified), or one the boss-mark probe names, is not attacked while another in the room is; the boss-mark refusal drops the target and the marked one isn't re-picked (the Paradigm client-developer handoff (2026-12-06)).
 - Time: one `ManualClock` read by the combat manager, classifier and death watcher; each fed line lands 1 ms after the last, and a test moves it by a round or a window where the engine's guards need it; a round boundary is the real OnCombatTick. No private member is reached by reflection.
 - Spells: the harness resolves the character's spells by cast code as the spell book does (`SpellsByCode`, empty unless a test adds one), so a spell typed as the attack command (`harm`) is recognised as a spell.
 - Why: many reports (e.g. paradigm-20260814-230258, -20260922-130230, -20261007-185740, stock-20261004-150645, paradigm-20261021-085438, paradigm-20261022-174021, paradigm-20261025-011825); stops a stalled or doubled attack.
@@ -1448,6 +1448,12 @@ How to keep it current:
 - Covers: ViewModels/Navigation/FolderPickerDialogViewModel
 - Checks: root first then sorted; preselection; Save returns the path ("" for root); Cancel null.
 - Why: the move-to-folder dialog contract.
+
+### FollowerBackstabTests.cs
+- Covers: Game/Combat/CombatManager (NoteFollowDrag, WearBackstabGear) with Game/Stealth/StealthManager (FollowDragged, the gear ahead of a re-sneak), CombatStateTracker, MonsterDeathWatcher and RoomEntityClassifier, wired as AppServices wires them
+- Checks: a follower dragged in with `Sneaking...` ahead of the follow line opens with `bs` in every room, not just the first; dragged in without it, or with the sneak broken loudly after it and no run able to start, it opens with `a`. After a fight the Backstab set goes on, then `sn`, in that order. A monster that walks in on an in-place sneak, or after an unsneaked drag that showed no room, gets `a`; after a sneaking drag into an empty room, or a `hid` in the room, it gets `bs`.
+- Time: one `ManualClock`; the re-sneak runs off `ManualTimers`. The game's text is fed as bytes through a `ServerFeed`; the tracker's confirmed room is `StealthManager.NoteRoomChanged`, called after each display.
+- Why: report `paradigm-20261216-000037` (a thief following a ranger never backstabbed and fought with the attack weapon in hand).
 
 ### FollowModeTrackerTests.cs
 - Covers: Game/FollowModeTracker
@@ -3759,8 +3765,8 @@ How to keep it current:
 
 ### RoomEntityClassifierTests.cs
 - Covers: Game/Combat/RoomEntityClassifier
-- Checks: Also-here parse (monster, flavor prefix, player, unknown); Monsters-table fallbacks; list forms; dead and departed removal; room-change wipe versus fresh keep; room-aware Pass 0; dark-room advance; peek suppression. The `(Petrified)` tag after `(Charmed)`, alone, and split by the wrap, with the name still resolved. The server roster's monster numbers are checked against the game data (a number counts under its own name, else the monster is placed by name). A monster named with a comma lists as one entry, with its tag, while two monsters listed side by side are never joined.
-- Why: reports stock-20260708-000606, paradigm-20260915-130624; the Paradigm client-developer handoff (2026-12-06); Anomaly bosses named with a comma (user, 2026-12-07).
+- Checks: Also-here parse (monster, flavor prefix, player, unknown); Monsters-table fallbacks; list forms; dead and departed removal; room-change wipe versus fresh keep; room-aware Pass 0; dark-room advance; peek suppression. The `(Petrified)` tag after `(Charmed)`, alone, and split by the wrap, with the name still resolved. The server roster's monster numbers are checked against the game data (a number counts under its own name, else the monster is placed by name).
+- Why: reports stock-20260708-000606, paradigm-20260915-130624; the Paradigm client-developer handoff (2026-12-06).
 
 ### RoomEntryWatcherTests.cs
 - Covers: Game/Combat/RoomEntryWatcher
@@ -4419,8 +4425,8 @@ How to keep it current:
 
 ### StealthManagerTests.cs
 - Covers: Game/Stealth/StealthManager
-- Checks: sneak/hide state machine from server lines; silent loss on a room change; sneak entries; auto-sneak/auto-hide sends and gates (combat, party, NPC, carried penalty, rest); movement holds (settle, cooldown, cast); followers; manual-play re-sneak in place; hide dwell
-- Why: reports stock-20260730-163044, paradigm-20260926-233357, -20260927-003304/-011624/-013820/-014032/-014325, -20260928-165844, -20260929-185544, -20260930-184343, -20261002-004148, -20261004-180252, -20261007-213809
+- Checks: sneak/hide state machine from server lines; silent loss on a room change; sneak entries; auto-sneak/auto-hide sends and gates (combat, party, NPC, carried penalty, rest); movement holds (settle, cooldown, cast); followers; manual-play re-sneak in place, and the backstab gear ahead of it (not for a typed step, a driving engine, a rest under way or gear held to keep a sneak); hide dwell
+- Why: reports paradigm-20261216-000037, stock-20260730-163044, paradigm-20260926-233357, -20260927-003304/-011624/-013820/-014032/-014325, -20260928-165844, -20260929-185544, -20260930-184343, -20261002-004148, -20261004-180252, -20261007-213809
 
 ### StockQuestResponseWatcherTests.cs
 - Covers: Game/Quests/StockQuestResponseWatcher, QuestResponseTable (Load, StepsFor), and the shipped Defaults/QuestResponses.stock.seed.json

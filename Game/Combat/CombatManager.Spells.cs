@@ -676,7 +676,7 @@ public sealed partial class CombatManager
         // (interrupt resume, target re-pick) must not re-issue `bs` into a fight
         // that has already begun. PrepBackstabForMove re-opens it on the next
         // sneak-approach.
-        _backstabOpenerConsumed = true;
+        SpendBackstabOpener(OpenerUsed);
     }
 
     // Per-round heartbeat — wired to TickEngine.CombatTickElapsed in AppServices
