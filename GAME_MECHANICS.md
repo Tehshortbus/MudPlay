@@ -2784,15 +2784,12 @@ How one weapon hit (normal, bash or smash) is built, by realm.
 - `MonsterHpTracker` credits damage at a shared name, and a look's band, to the first instance; a death removes the first, an arrival joins at the end.
 
 ### Monster names with a comma
-*Status: OBSERVED 2026-12-07 (Anomaly game data, Monsters table) · Realm: Anomaly*
+*Status: CONFIRMED 2026-12-10 (user) · Realm: Anomaly*
 
-- **Some Anomaly bosses carry a comma in their name** *([OBSERVED] the Anomaly v1.5.1 Monsters table)*: `Seralyth, Queen of Shards`, `Ozrakai, the Ember Weaver`, `Kyrrhavos, Eye of the Storm`, `Aurvanthax, the Fallen Sky`, `Grathmaw, Mother of Hounds`, `Khazrun, Khan of the Dao`, `Caldrax, the Magma Tyrant`, `Ignareth, the Fire Lord`, `Bel-Lai, the Phoenix`, `Skyrend, the Roc Queen`, `Hraldir, the First Stormking`, `Fulmen, the Living Storm` (#3185–3188, 3214, 3215, 3218–3220, 4343, 4400, 4402). The Stock, Paradigm and Euphoria data have none. The user believes the editor other realms use doesn't allow a comma in a monster name.
-- **The `Also here:` list separates its entries with commas too**, so such a name reads as two entries unless it is recognised whole.
-- **Client policy:** an attack or a cast names the monster by the part of its name before the comma (`a Hraldir`), never with a comma in the target (user, 2026-12-07). It relies on the game taking the start of a monster's name as its target, which *Shared monster names — attacks and looks take the first* still tags `[NEEDS CONFIRMATION]`.
-
-**Client use:**
-- `RoomEntityClassifier.SplitOccupantList` puts back together list pieces that join into a known monster name; a piece with a `(…)` tag ends an entry.
-- `CommandTarget.Of` gives the target word for `CombatManager.SendAttack` and `CastCoordinator.TryCast`.
+- **Anomaly's sysop is taking the commas out of these twelve boss names** *([CONFIRMED] user, 2026-12-10)*, so no monster name carries a comma and the `Also here:` list's commas always separate entries. The client no longer handles a comma inside a name (removed in 3.224.2).
+- **The names as the Anomaly v1.5.1 Monsters table had them** *([OBSERVED] 2026-12-07)*: `Seralyth, Queen of Shards`, `Ozrakai, the Ember Weaver`, `Kyrrhavos, Eye of the Storm`, `Aurvanthax, the Fallen Sky`, `Grathmaw, Mother of Hounds`, `Khazrun, Khan of the Dao`, `Caldrax, the Magma Tyrant`, `Ignareth, the Fire Lord`, `Bel-Lai, the Phoenix`, `Skyrend, the Roc Queen`, `Hraldir, the First Stormking`, `Fulmen, the Living Storm` (#3185–3188, 3214, 3215, 3218–3220, 4343, 4400, 4402). The Stock, Paradigm and Euphoria data have none. The user believes the editor other realms use doesn't allow a comma in a monster name.
+  - With a comma, the `Also here:` list read such a name as two entries. (Until 2026-12-10 the client put the pieces back together in `RoomEntityClassifier.SplitOccupantList` and, by a Client policy of 2026-12-07 (user), attacked and cast at the part before the comma (`a Hraldir`) through `CommandTarget.Of`; superseded 2026-12-10 when the sysop dropped the commas.)
+  - Game data imported before the change still carries the commas; re-import Anomaly's data to pick up the new names.
 
 ### Monster target selection — who it swings at once fighting
 *Status: Stock CONFIRMED (stock DLL source, user-provided); Paradigm CONFIRMED (user writeup, Paradigm only; matches the Paradigm developer's write-up shared by the user 2026-09-27); realm split CONFIRMED 2026-09-26 (user) · Realm: differs — see bullets*

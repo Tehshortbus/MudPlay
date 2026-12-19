@@ -16,7 +16,7 @@ namespace MudPlay.Game.Combat;
 //
 // Algorithm:
 // 1. Split the comma-separated occupant capture, normalising the Oxford " and "
-//    form into a comma and keeping a monster name that has a comma of its own whole.
+//    form into a comma.
 // 2. For each entry: try a bare-name match against every MonsterMessageRecord.Name.
 //    A flavor adjective ("large giant rat") is stripped generically later (Pass 3.5)
 //    using the shared per-set FlavorPrefixStore vocabulary, then the base name is
@@ -650,34 +650,16 @@ public sealed class RoomEntityClassifier : IDisposable
         return false;
     }
 
-    // The list is comma-separated with an Oxford " and " before the last entry. A
-    // monster whose own name has a comma ("Hraldir, the First Stormking") splits in
-    // two, so pieces that join into a known monster name are put back together
-    // (GAME_MECHANICS "Monster names with a comma").
-    private IEnumerable<string> SplitOccupantList(string list)
+    // The list is comma-separated with an Oxford " and " before the last entry.
+    private static IEnumerable<string> SplitOccupantList(string list)
     {
         string normalised = AndNormaliser.Replace(list, ", ");
-        List<string> parts = normalised.Split(',')
-            .Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
-        for (int i = 0; i < parts.Count; i++)
+        foreach (string part in normalised.Split(','))
         {
-            int last = i;
-            for (int j = Math.Min(i + MostCommasInAName, parts.Count - 1); j > i; j--)
-            {
-                // A tag like `(Petrified)` closes an entry, so a piece carrying one ends a name.
-                if (parts.Skip(i).Take(j - i).Any(p => p.Contains('(')))
-                    continue;
-                if (ResolveBaseName(StripTrailingNoise(string.Join(", ", parts.Skip(i).Take(j - i + 1)))) is null)
-                    continue;
-                last = j;
-                break;
-            }
-            yield return string.Join(", ", parts.Skip(i).Take(last - i + 1));
-            i = last;
+            string trimmed = part.Trim();
+            if (trimmed.Length > 0) yield return trimmed;
         }
     }
-
-    private const int MostCommasInAName = 2;
 
     // "Raijin (sneaking)" → "Raijin"; "nasty giant rat." → "nasty giant rat".
     // Strips the trailing parentheticals AND any non-letter trailing characters.
