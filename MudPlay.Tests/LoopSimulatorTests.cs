@@ -461,6 +461,92 @@ public sealed class LoopSimulatorTests
         Assert.Equal(7, run.DamageTaken);
     }
 
+    // A tough monster that only casts: spell 601 from its attack slot on every pick
+    // (cast chance 100) and spell 602 between rounds every round, each for a fixed
+    // 50. The character barely scratches it, so the whole run is one long fight.
+    private static (SimWorld World, SimRoom[] Lap) CasterFight(MonsterSpellMagicRes magicRes)
+    {
+        var cast = new MonsterAttackSlot("casts", Type: 2, Percent: 100, TruePercent: 100, MinDamage: 100, MaxDamage: 10,
+            Accuracy: 601, Energy: 1000, HitSpell: 0, SpellDmgMin: 50, SpellDmgMax: 50, SpellMagicRes: magicRes);
+        MonsterCatalogEntry caster = Mob(6, hp: 1_000_000, exp: 10, align: 1, cast) with
+        {
+            MidSpells = new[] { new MonsterMidSpellSlot(602, 100, 10, 50, 50, magicRes) },
+        };
+        return (World(caster), new[] { Lair(1, 1, 3600, 6), Empty(2) });
+    }
+
+    private static LoopSimRun CasterRun(MonsterSpellMagicRes magicRes, PlayerSpellDefense? spellDefense)
+    {
+        (SimWorld world, SimRoom[] lap) = CasterFight(magicRes);
+        SimCharacter ch = Character(maxHp: 1_000_000, damage: 1) with { SpellDefense = spellDefense };
+        return LoopSimulator.Run(ch, lap, world, secondsPerStep: 1, hours: 0.05, seed: 1);
+    }
+
+    private static PlayerSpellDefense SpellDefense(int magicRes, params int[] negated) =>
+        new(magicRes, AntiMagic: false, new HashSet<int>(negated));
+
+    // Gear that negates a monster's spells takes them off the character: neither the
+    // attack-slot cast nor the between-rounds one does any damage.
+    [Fact]
+    public void SpellsTheCharacterWearsANegateFor_NeverHurtThem()
+    {
+        var unresistable = new MonsterSpellMagicRes(CutsDamage: false, TypeOfResists: 0, SpellDamageElement.None);
+
+        LoopSimRun bare = CasterRun(unresistable, SpellDefense(0));
+        LoopSimRun warded = CasterRun(unresistable, SpellDefense(0, 601, 602));
+
+        Assert.True(bare.DamageTaken > 0, $"took {bare.DamageTaken}");
+        Assert.Equal(0, warded.DamageTaken);
+    }
+
+    // A spell open to the outright resist lands far less often on a character with
+    // high magic resist: MR 190 resists 95 casts in 100 on Paradigm.
+    [Fact]
+    public void HighMagicResist_ResistsMostCastsOfAResistibleSpell()
+    {
+        var resistible = new MonsterSpellMagicRes(CutsDamage: false, TypeOfResists: 2, SpellDamageElement.None);
+
+        LoopSimRun open = CasterRun(resistible, SpellDefense(0));
+        LoopSimRun resisting = CasterRun(resistible, SpellDefense(190));
+
+        Assert.True(resisting.DamageTaken * 5 < open.DamageTaken, $"took {resisting.DamageTaken} of {open.DamageTaken}");
+    }
+
+    // A Damage(-MR) spell that can't be resisted outright still lands on every cast,
+    // each for the partial magic-resist cut of its damage.
+    [Fact]
+    public void MagicResist_CutsTheDamageOfADamageMrSpell()
+    {
+        var cut = new MonsterSpellMagicRes(CutsDamage: true, TypeOfResists: 0, SpellDamageElement.None);
+        long perCast = SpellDamageCalculator.AfterTargetResists(50, true, 100, false, 0, RealmType.ParaMud);
+
+        LoopSimRun open = CasterRun(cut, SpellDefense(0));
+        LoopSimRun resisting = CasterRun(cut, SpellDefense(100));
+
+        Assert.True(perCast < 50);
+        Assert.Equal(open.DamageTaken / 50 * perCast, resisting.DamageTaken);
+    }
+
+    // A hit spell is a cast too: worn gear that negates it stops it landing with the
+    // blow that carries it.
+    [Fact]
+    public void AHitSpellTheCharacterNegates_DoesNothingWhenItsAttackLands()
+    {
+        var slot = new MonsterAttackSlot("chomps", Type: 1, Percent: 100, TruePercent: 100, MinDamage: 0, MaxDamage: 0,
+            Accuracy: 9999, Energy: 1000, HitSpell: 884);
+        var mobs = new Dictionary<int, MonsterCatalogEntry> { [5] = Mob(5, hp: 1500, exp: 10, align: 1, slot) };
+        var hit = new SimProc(7, 7, 30, 0, 0, 0, Holds: false, Burns: false,
+            new MonsterSpellMagicRes(CutsDamage: false, TypeOfResists: 0, SpellDamageElement.None));
+        var world = new SimWorld(n => mobs.GetValueOrDefault(n), HitSpell: n => n == 884 ? hit : null);
+        SimCharacter warded = Character(maxHp: 5000) with { SpellDefense = SpellDefense(0, 884) };
+
+        LoopSimRun run = LoopSimulator.Run(warded, new[] { Lair(1, 1, 3600, 5), Empty(2) },
+            world, secondsPerStep: 1, hours: 0.1, seed: 1);
+
+        Assert.Equal(1, run.Kills);
+        Assert.Equal(0, run.DamageTaken);
+    }
+
     [Fact]
     public void BurnIsNotRefreshedByAnEqualRoll()
     {

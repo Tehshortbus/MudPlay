@@ -2639,11 +2639,15 @@ How one weapon hit (normal, bash or smash) is built, by realm.
   - a worn item whose `NegateSpell-N` lists the spell (`0x427e80`, the worn-item check in *Spells, buffs & conditions → Magic Resist (M.R.) and `TypeOfResists`*);
   - the full-resist roll, made only when the cast succeeded (`0x427eb5`), in that same topic.
 - **So a spell attack lands on you `min(AttMin, 100)% × (1 − full-resist chance)` of the times it is thrown, and never while your worn gear negates it.**
+- **Every other monster cast at a single player goes through `_monster_cast` with slot −1**, so it can't fail its cast roll but meets the same negate and full resist *([OBSERVED] 2026-12-19, 1.11p DLL)*:
+  - **a between-rounds spell:** after its attacks each round (`_attack_monster_user` `0x42f606`), the monster rolls 0–99 once against the cumulative `MidSpell%-N` thresholds at `monster+0x1ca` and casts the first slot whose threshold is above the roll, or nothing past the last (`0x429c70`). So it casts **at most one between-rounds spell a round**. The spell (`+0x1c0`) and its level (`+0x1cf`) go to `0x429bca`, which sends `Targets` 0 and 8 to `_monster_cast` (`0x429c48`), area targets to `_monster_cast_area`, and self targets elsewhere;
+  - **an on-hit spell** (`AttHitSpell-N`, `0x42ee69`), in *Monster on-hit procs (`AttHitSpell-N`) are physical attacks, not casts*;
+  - a confused monster's cast and a monster's create and death spells also reach `0x429bca`.
 - `[NEEDS CONFIRMATION]` A spell whose `Targets` (spell `+0xcc`) is not 0, 2, 6 or 8 goes to `_monster_cast_area` (`0x427dc9`) before these rolls, and that routine wasn't read. Does a monster's area spell slot roll its `AttMin` and the full resist the same way? The client assumes it does, as MMUD-Explorer's sim does.
 
 **Client use:**
 - `IncomingHitEstimator.SpellLandChance` gives one spell slot's chance, with `PlayerSpellDefense` (magic resist, AntiMagic, worn negates). `WeightedLandChance` is Monster Intel's Hits You %: every attack slot, swings and casts, blended by its use weight (user, 2026-12-19). Between-rounds spells are left out. Route Details' danger colours read the same figure. Monster Intel's Attacks rows give each cast's own chance, and say when worn gear negates it.
-- `LoopSimulator` rolls a spell slot's `AttMin` but not the player's full resist.
+- `LoopSimulator` plays every monster cast at the character this way (`IncomingHitEstimator.CastLandChance`): the slot's `AttMin`, one between-rounds spell a round, the hit spell, each past the worn negates and full resist, its damage cut by `PlayerSpellDefense.DamageTaken` (the partial MR and elemental cuts). A burn's ticks aren't cut.
 
 ### Monster on-hit procs (`AttHitSpell-N`) are physical attacks, not casts
 *Status: CONFIRMED 2026-09-12 (user)*
@@ -2659,8 +2663,8 @@ How one weapon hit (normal, bash or smash) is built, by realm.
 **Client use:**
 - Witnessed-ailment chip durations (`AppServices.ResolveAilmentDurationSeconds` → `MonsterCatalogEntry.CastLevelFor`) count only real spell slots (`AttType-N == 2`) and between-rounds spells, and skip `AttHitSpell` entirely.
 - `RoomSpellAttributor` may still use the proc's spell record to attribute an unrecognized line.
-- `LoopSimulator` fires a landed physical attack's hit spell (`SimProc`), at base values: a burn takes an effect slot (its rolled value each 3 s tick); anything else hits once on landing. A duration also puts its AC / Dodge / Accuracy change and hold on you for that long, under the slot rules in *Spells, buffs & conditions → Poison and damage over time — ticks, stacking and cures*.
-- **A hit spell is cast with no level at all** *([OBSERVED] 2026-09-30, `_attack_monster_user` @0x42ee3f → `_monster_cast` with slot −1; Paradigm assumed the same, **Client policy**, user 2026-09-30)*. Slot −1 skips every per-level term (@0x42819a for damage, @0x428259 for duration), so the spell rolls its base Min–Max and lasts its base `Dur`. The cast also can't fail (chance forced to 100) and costs no energy. `SimProc.From` reads it that way (an earlier client choice read it at its ReqLevel; superseded 2026-09-30).
+- `LoopSimulator` fires a landed physical attack's hit spell (`SimProc`) unless a worn negate or the full resist stops it, at base values: a burn takes an effect slot (its rolled value each 3 s tick); anything else hits once on landing. A duration also puts its AC / Dodge / Accuracy change and hold on you for that long, under the slot rules in *Spells, buffs & conditions → Poison and damage over time — ticks, stacking and cures*.
+- **A hit spell is cast with no level at all** *([OBSERVED] 2026-09-30, `_attack_monster_user` @0x42ee3f → `_monster_cast` with slot −1; Paradigm assumed the same, **Client policy**, user 2026-09-30)*. Slot −1 skips every per-level term (@0x42819a for damage, @0x428259 for duration), so the spell rolls its base Min–Max and lasts its base `Dur`. The cast also can't fail (chance forced to 100) and costs no energy. It still meets the worn negate and the full-resist roll like any cast (*Monster spell attacks — cast chance and landing on you*; [OBSERVED] 2026-12-19, DLL). `SimProc.From` reads it that way (an earlier client choice read it at its ReqLevel; superseded 2026-09-30).
 
 ### Guarded monsters redirect attacks
 *Status: CONFIRMED 2026-07-14 (user + wire capture; report `paradigm-20260714-115526`)*

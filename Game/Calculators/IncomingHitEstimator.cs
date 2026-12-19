@@ -135,9 +135,18 @@ public static class IncomingHitEstimator
     public static double SpellLandChance(MonsterAttackSlot spell, in PlayerSpellDefense defense, RealmType realm)
     {
         ArgumentNullException.ThrowIfNull(spell);
-        if (defense.NegatedSpells.Contains(spell.Accuracy)) return 0;
-        double cast = Math.Clamp(spell.MinDamage, 0, 100);
-        bool resistible = spell.SpellMagicRes is { } mr
+        return CastLandChance(spell.Accuracy, spell.SpellMagicRes, spell.MinDamage, defense, realm);
+    }
+
+    // Any monster cast at the player, in percent: an attack slot's cast rolls its
+    // AttMin, while a between-rounds or on-hit spell can't fail (castChance 100), and
+    // every one of them then meets the same worn negates and outright resist.
+    public static double CastLandChance(
+        int spellNumber, MonsterSpellMagicRes? spell, int castChance, in PlayerSpellDefense defense, RealmType realm)
+    {
+        if (defense.NegatedSpells.Contains(spellNumber)) return 0;
+        double cast = Math.Clamp(castChance, 0, 100);
+        bool resistible = spell is { } mr
             && (mr.TypeOfResists == 2 || (mr.TypeOfResists == 1 && defense.AntiMagic));
         double resist = resistible ? SpellDamageCalculator.PlayerFullResistChance(defense.MagicRes, realm) : 0;
         return cast * (100 - resist) / 100;

@@ -15,7 +15,8 @@ namespace MudPlay.Game.Simulation;
 // the simulator reads and nothing it doesn't (encumbrance, for one, only through
 // what it does to the swings):
 //   stats or gear     level, pools, the melee and defence profiles, regen, alignment,
-//                     the Default-gear basis and the backstab opener
+//                     the Default-gear basis, the backstab opener, and magic resist
+//                     with the spells worn gear negates
 //   spells            every spell known, with its figures at that level
 //   settings          the Combat, Health and Spells sections, the buff list, and
 //                     the hang-up switch
@@ -72,6 +73,9 @@ public sealed record RankingCharacter(IReadOnlyDictionary<string, string> Groups
                 },
                 r.Cadence, r.RestReplacesStanding, r.RestRun,
                 c.AlignmentValue, c.DefaultMaxHp, c.DefaultMaxMana, c.Backstab, c.BackstabHitMagic,
+                SpellDefense = c.SpellDefense is { } s
+                    ? new { s.MagicRes, s.AntiMagic, Negates = s.NegatedSpells.Order().ToArray() }
+                    : null,
             }),
             [Spells] = HashOf(c.Spells.OrderBy(s => s.Key, StringComparer.OrdinalIgnoreCase).Select(s => s.Value).ToList()),
             [Settings] = HashOf(new { c.Combat, c.Health, c.SpellSlots, c.Buffs, c.HangupsDisabled }),

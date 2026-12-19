@@ -2445,8 +2445,8 @@ How to keep it current:
 
 ### LoopSimulatorTests.cs
 - Covers: Game/Simulation/LoopSimulator, SimCharacterBuilder, LoopSimSummary
-- Checks: lair respawn clocks (Stock room clock vs Paradigm slots), deaths end runs, rest/run/hang-up triggers, spells/buffs/debuffs/rerolls, procs and burns, death summons and caps, sneak backstab, alignment sparing, dodge at the floor. A cast-code several classes share (`blaz`) is gated by the character's own learned spell, so a Druid's blaze is cast at a living monster.
-- Why: reports paradigm-20260930-114254, -20261004-024314, -20261014-121847, paradigm-20261024-195420.
+- Checks: lair respawn clocks (Stock room clock vs Paradigm slots), deaths end runs, rest/run/hang-up triggers, spells/buffs/debuffs/rerolls, procs and burns, death summons and caps, sneak backstab, alignment sparing, dodge at the floor. A cast-code several classes share (`blaz`) is gated by the character's own learned spell, so a Druid's blaze is cast at a living monster. A monster's casts at the character, from its attack slot, between rounds and on a hit, never land through worn gear that negates them, are mostly resisted at high magic resist when resistible, and a Damage(-MR) spell's damage takes the partial magic-resist cut.
+- Why: reports paradigm-20260930-114254, -20261004-024314, -20261014-121847, paradigm-20261024-195420; the simulator took every monster cast whole, ignoring magic resist and worn negates.
 
 ### LoopUnpaidCrossingTests.cs
 - Covers: Game/Map/LoopRunner (tolls), Services/MovementFilter, MovementRefusalDetector, OwedPurseRead
