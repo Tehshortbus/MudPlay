@@ -620,6 +620,33 @@ public sealed class RoomDisplayParserTests : IDisposable
     }
 
     [Fact]
+    public void ColorAnchor_DescriptionShapedLikeAMove_KeepsTheTitle()
+    {
+        // Regression (paradigm-20261218-034804): the Lost City treetops'
+        // description opens "You climb through the treetops…", which reads as a
+        // movement transition. Taking it as a block boundary dropped the title,
+        // so every step through the treetops named the room after the second
+        // description line, went Suspect, and the walker re-planned from each
+        // landing until it rocked east and west between two rooms.
+        (RoomTracker tracker, RoomDisplayParser parser) = NewParser();
+        RoomObservation? observed = null;
+        parser.RoomParsed += o => observed = o;
+
+        _feed.Raw(string.Concat(new[]
+        {
+            ColoredLine("Town Gates", BrightCyanSgr1Then36),
+            ColoredLine("    You climb through the treetops of an ancient tree. The tree towers above", DefaultAttr),
+            ColoredLine("the Lost City, making you dizzy when you look down. The northern section of the", DefaultAttr),
+            ColoredLine("tree looks like it might barely reach the cliffs.", DefaultAttr),
+            ColoredLine("Obvious exits: north", DefaultAttr),
+        }));
+
+        Assert.Equal("Town Gates", observed!.Value.Name);
+        Assert.Equal(RoomConfidence.Confirmed, tracker.State.Confidence);
+        Assert.Equal(new RoomKey(1, 1), tracker.State.CurrentRoom!.Key);
+    }
+
+    [Fact]
     public void ColorAnchor_CrowdedRoom_TitleSurvivesRollingBufferEviction()
     {
         // Live GH rooms can list hundreds of wrapped floor items. The title is

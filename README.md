@@ -1,12 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.224.3**
+> **Version 3.224.5**
 >
-> - A party follower the leader brings in sneaking opens with a backstab in every room, not just the first
-> - The Backstab set goes back on before the re-sneak after a fight, when following or walking by hand
-> - The combat log and bug report say why a backstab opener was spent
-> - *Run if BS fails* fights when no run can start (following a leader, walking by hand) instead of standing still
+> - Walks through the Lost City treetops no longer rock east and west: a room description starting `You climb…` keeps the room's name
+> - No more `stat` every minute with the server's vitals (GMCP Char.Vitals) Active: the stat screen counts for the rest basis again
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
