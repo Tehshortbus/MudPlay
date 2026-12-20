@@ -101,9 +101,17 @@ public sealed partial class RoomGraphManager
 
     // With a command, the exit is a command exit the way the game data writes one
     // ("1/7 (Text: borrow skiff)"), so the walker sends the command to take it.
+    // A teleport is filed as the graph files one for a teleport the data has: routable
+    // by its command, drawn as no line, and outside the cardinal exit mask.
     private static Room WithExit(Room room, Direction dir, RoomKey to, string? command = null)
     {
         Dictionary<Direction, RoomExit> exits = new(room.Exits);
+        if (dir == Direction.Teleport)
+        {
+            exits[dir] = new RoomExit(to, RoomExitHint.Teleport, RawHint: "discovered teleport",
+                TextCommands: command is null ? null : [command]);
+            return room with { Exits = RoomExitSet.From(exits) };
+        }
         exits[dir] = command is not null && RoomExit.TryParseWire(DiscoveredRecordStore.Cell(to, command), out RoomExit typed)
             ? typed
             : room.Exits.TryGetValue(dir, out RoomExit old)
@@ -148,13 +156,24 @@ public sealed partial class RoomGraphManager
     internal static IEnumerable<(RoomKey From, Direction Dir, string? Command)> EnteredBy(JsonObject row) =>
         row["EnteredBy"] is JsonValue v && v.TryGetValue(out string? text) ? ParseEnteredBy(text) : [];
 
+    // An entry names a direction as a move is typed, or "teleport".
+    private static bool TryFromEntryToken(string token, out Direction dir)
+    {
+        if (string.Equals(token, Direction.Teleport.ToToken(), StringComparison.OrdinalIgnoreCase))
+        {
+            dir = Direction.Teleport;
+            return true;
+        }
+        return DirectionExtensions.TryFromToken(token, out dir);
+    }
+
     private static IEnumerable<(RoomKey From, Direction Dir, string? Command)> ParseEnteredBy(string text)
     {
         foreach (string entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             string[] parts = entry.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length >= 2 && RoomKey.TryParseWire(parts[0], out RoomKey from)
-                && DirectionExtensions.TryFromToken(parts[1], out Direction dir))
+                && TryFromEntryToken(parts[1], out Direction dir))
                 yield return (from, dir, parts.Length > 2 ? string.Join(' ', parts[2..]) : null);
         }
     }

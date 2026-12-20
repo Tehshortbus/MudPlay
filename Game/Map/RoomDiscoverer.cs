@@ -117,7 +117,10 @@ public sealed class RoomDiscoverer
         Room? from = _tracker.State.Confidence is RoomConfidence.Confirmed or RoomConfidence.Pending
             ? _tracker.State.CurrentRoom : null;
         Direction? dir = _tracker.NextAnsweredMove?.Cardinal;
-        if (from is not null && dir is { } d) _step = (from, d);
+        // Only a display sure to answer the step draws it: with other moves in flight, or
+        // an echo for another, drawing it to wherever the tracker next finds us would join
+        // rooms that aren't joined.
+        if (from is not null && dir is { } d && _tracker.DisplayAnswersHeadMove) _step = (from, d);
         // A step by a command, not a direction: a text exit the tracker holds, or a
         // command typed in the room we were sure of. Where the room lies is the
         // user's to say.
@@ -130,8 +133,12 @@ public sealed class RoomDiscoverer
         }
         _command = null;
 
-        if (_graph.FindCandidates(display.Name, display.Exits).Count > 0
-            || _graph.FindByNameCoveringExits(display.Name, display.Exits).Count > 0
+        // A step the game answered into a room not walked yet didn't stay in the room
+        // left, however alike the two look (a row of docks): that room is no fit.
+        RoomKey? left = from is not null && dir is { } ahead && from.Exits.TryGetValue(ahead, out RoomExit into)
+            && _graph.IsUnvisited(into.Target) && _tracker.HeadMoveAnswered ? from.Key : null;
+        if (_graph.FindCandidates(display.Name, display.Exits).Any(k => k != left)
+            || _graph.FindByNameCoveringExits(display.Name, display.Exits).Any(k => k != left)
             || LeadsIntoUnnamed(from, dir))
         {
             _miss = null;
@@ -296,6 +303,36 @@ public sealed class RoomDiscoverer
         if (_tracker.State.CurrentRoom?.Key == room.Key) _tracker.SetLocated(room.Key, reason: "room updated");
     }
 
+    // The exits of a room discovered in play that lead to a room drawn already, by a
+    // direction: what Forget exits would put back to rooms not walked yet. A command
+    // exit or teleport the user drew is left as drawn.
+    public IReadOnlyList<Direction> DrawnExits(RoomKey key) =>
+        _store.FindRoom(key) is { } row && DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.NewRoom
+        && _graph.GetRoom(key) is { } room
+            ? room.Exits.Where(e => e.Key.IsCardinal() && e.Value.Hint != RoomExitHint.Text && !_graph.IsUnvisited(e.Value.Target))
+                .Select(e => e.Key).Order().ToList()
+            : [];
+
+    // Map right-click → Forget exits drawn from here (user, 2026-12-19): each exit
+    // DrawnExits names leads to a room not walked yet again, to be drawn when next
+    // walked. The mend for an exit drawn to the wrong room, where rooms look alike.
+    public int ForgetExits(RoomKey key)
+    {
+        IReadOnlyList<Direction> drawn = DrawnExits(key);
+        if (drawn.Count == 0 || _store.FindRoom(key) is not { } held || !_ensureSet()) return 0;
+        JsonObject row = (JsonObject)held.DeepClone();
+        List<JsonObject> rows = new();
+        List<(Direction Dir, RoomKey Key)> made = UnvisitedExits(key, row, drawn, rows);
+        rows.Insert(0, row);
+        if (!_store.PutRooms(rows)) return 0;
+        _store.ForgetEnteredBy(key, drawn);
+        _graph.PutDiscoveredRooms(rows);
+        _log?.Info(LogSource, $"{key} '{DiscoveredRecordStore.NameOf(row)}': exits forgotten, now leading to unvisited rooms "
+            + string.Join(", ", made.Select(m => $"{m.Key} ({m.Dir})")));
+        _notice($"[EXITS FORGOTTEN: {string.Join(", ", drawn)} of {DiscoveredRecordStore.NameOf(row)}, drawn again when walked]");
+        return drawn.Count;
+    }
+
     // Give a room the shop numbered shop (0 for none), as the game data ties a room
     // to its shop: the room's own discovered row, or the imported room saved as a
     // corrected one.
@@ -363,7 +400,9 @@ public sealed class RoomDiscoverer
     // A room reached by a typed command: the user says which way the map draws it
     // from the room the command was typed in (user, 2026-12-19). The exit is saved as
     // a command exit, the way the game data writes one, so a walk takes it by sending
-    // the command.
+    // the command. Teleport saves it as a teleport (user, 2026-12-19): the map draws no
+    // line across it, so the room it leads to starts an area of its own, as `go vortex`
+    // does from one land to another; a walk still takes it by the command.
     private async Task AskDirectionAsync(Room from, RoomKey to, string name, string command)
     {
         _log?.Info(LogSource, $"'{command}' took us from {from.Key} '{from.Name}' to {to} '{name}': asking which way to draw it");
@@ -372,7 +411,8 @@ public sealed class RoomDiscoverer
         {
             picked = await _askDirection("Draw the exit", $"'{command}' took you from {from.Name} to {name}.\n\n"
                 + "Which way from " + from.Name + " should the map draw it? The exit is saved as taken by typing "
-                + $"'{command}'. Not an exit draws none (a spell or something else moved you).");
+                + $"'{command}'. Teleport draws it as a jump to a new area, with no line across it. Not an exit "
+                + "draws none (a spell or something else moved you).");
         }
         catch (Exception ex)
         {
@@ -393,7 +433,8 @@ public sealed class RoomDiscoverer
         }
         RoomKey? stub = source.Exits.TryGetValue(dir, out RoomExit old) && _graph.IsUnvisited(old.Target) ? old.Target : null;
         string cell = DiscoveredRecordStore.Cell(to, command);
-        if (_store.FindRoom(from.Key) is not null)
+        // A row holds no teleport column: the room led to keeps the way in.
+        if (dir != Direction.Teleport && _store.FindRoom(from.Key) is not null)
             _store.ChangeRoom(from.Key, row => { row[DiscoveredRecordStore.Column(dir)] = cell; return true; });
         else
             _store.ChangeRoom(to, row => { DiscoveredRecordStore.AddEnteredBy(row, from.Key, dir, command); return true; });
@@ -404,7 +445,9 @@ public sealed class RoomDiscoverer
             _graph.RemoveDiscoveredRoom(s);
         }
         _log?.Info(LogSource, $"{from.Key} {dir} leads to {to}, taken by '{command}'");
-        _notice($"[EXIT DRAWN: '{command}' leads {dir} of {from.Name}]");
+        _notice(dir == Direction.Teleport
+            ? $"[TELEPORT DRAWN: '{command}' leads from {from.Name} to a new area]"
+            : $"[EXIT DRAWN: '{command}' leads {dir} of {from.Name}]");
     }
 
     // An unvisited room for each of exits, added to rows, its cell set on row.

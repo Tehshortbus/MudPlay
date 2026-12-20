@@ -254,6 +254,26 @@ public sealed partial class DiscoveredRecordStore
         }
     }
 
+    // The ways out of from by dirs drop out of every room's EnteredBy, so a build
+    // doesn't draw them again.
+    public void ForgetEnteredBy(RoomKey from, IReadOnlyCollection<Direction> dirs)
+    {
+        if (!_files.TryGetValue(RoomsTable, out TableFile? file)) return;
+        Change(file, rows =>
+        {
+            bool any = false;
+            foreach (JsonObject row in rows.Where(r => r["EnteredBy"] is not null))
+            {
+                List<(RoomKey From, Direction Dir, string? Command)> entries = RoomGraphManager.EnteredBy(row).ToList();
+                if (entries.RemoveAll(e => e.From == from && dirs.Contains(e.Dir)) == 0) continue;
+                if (entries.Count == 0) row.Remove("EnteredBy");
+                else row["EnteredBy"] = string.Join("; ", entries.Select(e => Entry(e.From, e.Dir, e.Command)));
+                any = true;
+            }
+            return any;
+        });
+    }
+
     public static void AddEnteredBy(JsonObject row, RoomKey from, Direction dir, string? command = null)
     {
         string entry = Entry(from, dir, command);

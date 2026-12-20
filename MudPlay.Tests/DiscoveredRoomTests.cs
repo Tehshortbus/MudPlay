@@ -64,6 +64,7 @@ public sealed class DiscoveredRoomTests : IDisposable
         public Direction? Draw { get; set; }
         public List<string> DirectionAsked { get; } = new();
         public required OutboundMovementObserver Outbound { get; init; }
+        public RoomDiscoverer Discoverer { get; set; } = null!;
         public AutoBuyManager Buy { get; set; } = null!;
         public ShopDiscoverer Shops { get; set; } = null!;
 
@@ -84,13 +85,22 @@ public sealed class DiscoveredRoomTests : IDisposable
 
         public void Walk(Direction dir) => Tracker.NoteMoveSentByObserver(dir);
 
+        // The game echoing a command on its prompt, as it does just before it answers.
+        public void Echo(string command) => Feed.Line("[HP=41/MA=39]:" + command);
+
+        public InboundMoveEchoScanner Echoes { get; set; } = null!;
+
         public void Show(string name, params Direction[] exits)
         {
             Feed.Line($"\u001b[1;36m{name}\u001b[0m");
             Feed.Line($"Obvious exits: {string.Join(", ", exits.Select(d => d.ToLongName()))}.");
         }
 
-        public void Dispose() => Rm?.Dispose();
+        public void Dispose()
+        {
+            Rm?.Dispose();
+            Echoes?.Dispose();
+        }
     }
 
     private World Open(bool paradigm)
@@ -150,6 +160,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         store.Changed += table => { if (table == DiscoveredRecordStore.ItemsTable) itemNames.OnActiveSetChanged("w"); };
         DiscoveryWatcher items = new(store, cache, itemNames.FindByName, _ => false, _ => false,
             () => true, () => true, world.Notices.Add);
+        world.Echoes = new InboundMoveEchoScanner(feed.Lines, tracker);
+        world.Discoverer = discoverer;
         world.Buy = new AutoBuyManager(router, resolve: _ => null, countCarried: _ => 0, isEnabled: () => false, log: log);
         world.Buy.AttachLineExtractor(feed.Lines);
         world.Shops = new ShopDiscoverer(store, cache, tracker, graph, items, new CurrencyNaming().Canonicalize,
@@ -390,6 +402,32 @@ public sealed class DiscoveredRoomTests : IDisposable
     }
 
     [Fact]
+    public void ARoomReachedByATypedCommand_DrawnAsATeleport_IsReachedByTheCommand_WithNoLineOnTheMap()
+    {
+        using World w = Open(paradigm: false);
+        RoomKey road = new(1, 2);
+        w.Tracker.SetLocated(road);
+        w.Draw = Direction.Teleport;
+
+        w.Type("go vortex");
+        w.Show("Black Wastes", Direction.N, Direction.S);
+
+        RoomKey wastes = Client(0);
+        Assert.Equal(wastes, w.Tracker.State.CurrentRoom?.Key);
+        Assert.Contains("1/2 teleport go vortex", (string?)FileRow(wastes)["EnteredBy"]);
+        Room from = w.Graph.GetRoom(road)!;
+        RoomExit exit = from.Exits[Direction.Teleport];
+        Assert.Equal((wastes, RoomExitHint.Teleport), (exit.Target, exit.Hint));
+        Assert.Equal(["go vortex"], exit.TextCommands);
+        Assert.Equal(0u, from.ExitMask & 1u << (int)Direction.Teleport);
+        Assert.Contains(w.Notices, n => n.Contains("TELEPORT DRAWN: 'go vortex' leads from North Road to a new area"));
+
+        // Read again from the files, the teleport is there.
+        using World again = Open(paradigm: false);
+        Assert.Equal(["go vortex"], again.Graph.GetRoom(road)!.Exits[Direction.Teleport].TextCommands);
+    }
+
+    [Fact]
     public void ARoomReachedByATypedCommand_ThatIsNotAnExit_IsAddedUndrawn()
     {
         using World w = Open(paradigm: false);
@@ -513,5 +551,89 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.NotEqual(shop, renumbered);
         JsonObject room = JsonNode.Parse(File.ReadAllText(Path.Combine(other, "discovered_rooms.json")))!.AsArray().Single()!.AsObject();
         Assert.Equal(renumbered, (int?)room["Shop"]);
+    }
+
+    [Fact]
+    public void ARowOfRoomsThatLookAlike_IsWalkedRoomByRoom_AndAStepTheGameDidntAnswerDrawsNoExit()
+    {
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        w.Walk(Direction.E);
+        w.Echo("e");
+        w.Show("Docks", Direction.W, Direction.E);
+        RoomKey first = w.Tracker.State.CurrentRoom!.Key;
+
+        // East again, into a room that looks just like it: the game echoed the move,
+        // so it is the next room, not the first shown again.
+        w.Walk(Direction.E);
+        w.Echo("e");
+        w.Show("Docks", Direction.W, Direction.E);
+        RoomKey second = w.Tracker.State.CurrentRoom!.Key;
+        Assert.NotEqual(first, second);
+        Assert.Equal(RoomConfidence.Confirmed, w.Tracker.State.Confidence);
+        Assert.Equal(second, w.Graph.GetRoom(first)!.Exits[Direction.E].Target);
+
+        // Back west: of the two, it can only be the first.
+        w.Walk(Direction.W);
+        w.Echo("w");
+        w.Show("Docks", Direction.W, Direction.E);
+        Assert.Equal(first, w.Tracker.State.CurrentRoom!.Key);
+        Assert.Equal(first, w.Graph.GetRoom(second)!.Exits[Direction.W].Target);
+
+        // East to the second, then a step east the game never echoes, and the display
+        // that comes answers another command: we are found in North Road, but the
+        // east exit isn't drawn to it.
+        w.Walk(Direction.E);
+        w.Echo("e");
+        w.Show("Docks", Direction.W, Direction.E);
+        Assert.Equal(second, w.Tracker.State.CurrentRoom!.Key);
+        RoomKey ahead = w.Graph.GetRoom(second)!.Exits[Direction.E].Target;
+        Assert.True(w.Graph.IsUnvisited(ahead));
+        w.Walk(Direction.E);
+        w.Echo("w");
+        w.Show("North Road", Direction.S);
+
+        Assert.Equal(new RoomKey(1, 2), w.Tracker.State.CurrentRoom!.Key);
+        Assert.Equal(ahead, w.Graph.GetRoom(second)!.Exits[Direction.E].Target);
+        Assert.True(w.Graph.IsUnvisited(ahead));
+    }
+
+    [Fact]
+    public void ExitsForgotten_LeadToUnvisitedRoomsAgain_AndAreDrawnAfreshWhenWalked()
+    {
+        RoomKey first, second;
+        using (World w = Open(paradigm: false))
+        {
+            w.Tracker.SetLocated(new RoomKey(1, 1));
+            w.Walk(Direction.E);
+            w.Echo("e");
+            w.Show("Docks", Direction.W, Direction.E);
+            first = w.Tracker.State.CurrentRoom!.Key;
+            w.Walk(Direction.E);
+            w.Echo("e");
+            w.Show("Docks", Direction.W, Direction.E);
+            second = w.Tracker.State.CurrentRoom!.Key;
+            w.Walk(Direction.W);
+            w.Echo("w");
+            w.Show("Docks", Direction.W, Direction.E);
+            Assert.Equal(first, w.Graph.GetRoom(second)!.Exits[Direction.W].Target);
+            Assert.Equal([Direction.W], w.Discoverer.DrawnExits(second));
+
+            Assert.Equal(1, w.Discoverer.ForgetExits(second));
+
+            Assert.True(w.Graph.IsUnvisited(w.Graph.GetRoom(second)!.Exits[Direction.W].Target));
+            Assert.Contains(w.Notices, n => n.Contains("EXITS FORGOTTEN: W of Docks"));
+        }
+
+        // Read again from the files, the way in drawn on the first room's side stays
+        // forgotten; walked again, it is drawn to the room it leads to.
+        using World again = Open(paradigm: false);
+        Assert.True(again.Graph.IsUnvisited(again.Graph.GetRoom(second)!.Exits[Direction.W].Target));
+        again.Tracker.SetLocated(second);
+        again.Walk(Direction.W);
+        again.Echo("w");
+        again.Show("Docks", Direction.W, Direction.E);
+        Assert.Equal(first, again.Tracker.State.CurrentRoom!.Key);
+        Assert.Equal(first, again.Graph.GetRoom(second)!.Exits[Direction.W].Target);
     }
 }

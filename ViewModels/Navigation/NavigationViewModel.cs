@@ -3167,6 +3167,29 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ContextIsAvoided));
     }
 
+    // Right-click → Forget exits drawn from here: a room discovered in play whose exits
+    // were drawn to the wrong rooms has them put back to rooms not walked yet.
+    [RelayCommand]
+    private async Task ForgetContextRoomExitsAsync()
+    {
+        if (ContextRoomKey is not { } k || Graph?.GetRoom(k) is not { } room) return;
+        Game.Map.RoomDiscoverer rooms = _services.RoomDiscoverer;
+        IReadOnlyList<Direction> drawn = rooms.DrawnExits(k);
+        if (drawn.Count == 0)
+        {
+            await _services.Confirm.ConfirmAsync("Forget exits",
+                $"{room.Name} has no exits drawn to rooms that can be forgotten: only a room discovered in play, by "
+                + "the exits walked out of it.", "OK");
+            return;
+        }
+        bool ok = await _services.Confirm.ConfirmAsync("Forget exits",
+            $"Forget where {string.Join(", ", drawn)} of {room.Name} lead{(drawn.Count == 1 ? "s" : "")}? Each goes back to "
+            + "a room not walked yet, and is drawn again the next time it's walked.", "Forget");
+        if (!ok) return;
+        int forgotten = rooms.ForgetExits(k);
+        _services.Log?.Info("Navigation", $"forget exits of {k}: {forgotten} forgotten");
+    }
+
     // Right-click → Mark as trainer…: the levels the room's trainer trains, saved as
     // a trainer shop of the rooms discovered in play.
     [RelayCommand]

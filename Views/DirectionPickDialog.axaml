@@ -35,6 +35,8 @@
                 </Grid>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Content="Teleport" Command="{Binding TeleportCommand}" MinWidth="80"
+                        ToolTip.Tip="A jump to another area, like go vortex: the map draws no line across it and starts the new area afresh."/>
                 <Button Content="Not an exit" Command="{Binding NotAnExitCommand}" MinWidth="80" IsCancel="True"/>
             </StackPanel>
         </StackPanel>

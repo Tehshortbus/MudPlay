@@ -13,7 +13,9 @@
 > - Game Data menu: No game data, to play a realm with none and discover it as you go
 > - Discovered items take their worn slot, weapon or key type from the inventory
 > - Monsters the shipped name list knows but no record holds are discovered
-> - A room reached by a typed command asks which way to draw the exit
+> - A room reached by a typed command asks which way to draw the exit, or to draw it as a teleport
+> - Rooms that look alike are told apart by the move's echo; an unanswered step draws no exit
+> - Map right-click: Forget exits drawn from here, to redraw a room's exits
 > - A shop's list files what it sells, its prices, and makes the room a shop
 > - Map right-click: Mark as trainer, with the levels it trains
 <!-- current-version:end -->
