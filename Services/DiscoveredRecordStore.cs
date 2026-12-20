@@ -156,7 +156,7 @@ public sealed partial class DiscoveredRecordStore
             }
             return any;
         });
-        if (wrote) _log?.Info(LogCategory, $"discovered {Singular(table)} #{number} edited: {string.Join(", ", fields.Keys)}.");
+        if (wrote) _log?.Info(LogCategory, $"discovered {Singular(table)} #{number} edited: {string.Join(", ", fields.Select(f => $"{f.Key} = {f.Value?.ToJsonString() ?? "(cleared)"}"))}.");
         return wrote;
     }
 

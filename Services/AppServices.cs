@@ -11293,8 +11293,11 @@ public sealed partial class AppServices
                 && (ParadigmResync.TryRequestResync(reason) || SysopLocate.TryRequestLocate(reason)),
             askUpdate: (title, body) => Confirm.ChooseAsync(title, body, "Update", "Ignore"),
             notice: WriteTerminalNotice,
+            // A room renumbered or folded changes keys the graph is laid out by: read again.
+            reloadRooms: () => RoomGraph.OnActiveSetChanged(GameData.ActiveSet),
             log: Log);
         RoomTracker.RoomDisplayRead += RoomDiscoverer.AfterDisplayRead;
+        RoomGraph.DiscoveredRoomsChanged += Bfs.InvalidateCache;
         ParadigmResync.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;
         SysopLocate.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;
         ParadigmResync.PositionResolved += RoomDiscoverer.NoteLocated;

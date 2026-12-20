@@ -15,9 +15,14 @@ namespace MudPlay.Game.Map;
 // A character that can't ask the game is given a number of the client's own, in
 // the map of the room it walked in from, clear of every room there; only a room
 // entered by a step from a room the tracker was sure of, by an exit the data
-// doesn't have, is taken as new that way, so a misread display isn't saved.
-// Exits are recorded only as they are walked: one the display lists leads to
-// DiscoveredRecordStore.UnknownRoom until it is.
+// doesn't have, is taken as new that way, so a misread display isn't saved. When
+// the game can later be asked, standing in such a room asks it, and the room takes
+// the game's number, or is folded into the room of the data it turns out to be.
+//
+// Each exit a new room shows leads to a room of its own, unvisited (named "?" and
+// drawn as not yet known on the map), until it is walked: then it is the room it
+// led into, a known one or a new one that takes its place (user, 2026-12-19). An
+// exit is never taken to lead back the way it was walked.
 public sealed class RoomDiscoverer
 {
     private const string LogSource = DiscoveredRecordStore.LogCategory;
@@ -32,12 +37,16 @@ public sealed class RoomDiscoverer
     private readonly Func<string, bool> _requestLocate;
     private readonly Func<string, string, Task<bool>> _askUpdate;
     private readonly Action<string> _notice;
+    private readonly Action _reloadRooms;
     private readonly LogService? _log;
 
     // The display that fit no room, and where it was walked into from; null once a
     // display fits one.
     private Miss? _miss;
     private (Room From, Direction Dir)? _step;
+    // The client-numbered room the tracker stands in, as of the last display.
+    private RoomKey? _clientHere;
+    private readonly HashSet<RoomKey> _clientAsked = new();
     private readonly HashSet<RoomKey> _asking = new();
 
     public RoomDiscoverer(
@@ -51,6 +60,7 @@ public sealed class RoomDiscoverer
         Func<string, bool> requestLocate,
         Func<string, string, Task<bool>> askUpdate,
         Action<string> notice,
+        Action reloadRooms,
         LogService? log = null)
     {
         _store = store;
@@ -63,6 +73,7 @@ public sealed class RoomDiscoverer
         _requestLocate = requestLocate;
         _askUpdate = askUpdate;
         _notice = notice;
+        _reloadRooms = reloadRooms;
         _log = log;
     }
 
@@ -99,56 +110,90 @@ public sealed class RoomDiscoverer
             + (from is not null && dir is { } step ? $" (walked {step} from {from.Key})" : ""));
     }
 
-    // After the tracker has read the display: link a step out of a discovered room
-    // into where it led, and for a miss, ask the game where we are or, when it can't
-    // be asked, give the room a number of our own.
+    // After the tracker has read the display: settle a step out of a discovered room
+    // by an exit not yet walked, and for a miss, ask the game where we are or, when
+    // it can't be asked, give the room a number of our own.
     public void AfterDisplayRead()
     {
+        _clientHere = _tracker.State is { Confidence: RoomConfidence.Confirmed, CurrentRoom: { } here }
+            && _store.FindRoom(here.Key) is { } row && DiscoveredRecordStore.IsClientNumbered(row)
+            && DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.NewRoom
+                ? here.Key : null;
         if (_step is { } step && _miss is null) LinkStep(step.From, step.Dir);
         _step = null;
-        if (_miss is not { Asked: false } miss) return;
-        miss.Asked = true;
 
-        if (_canLocate())
+        if (_miss is { Asked: false } miss)
         {
-            // Asked even with a move unconfirmed (a display that fits nothing leaves the
-            // tracker waiting on it): the game answers in the order it was sent, so the
-            // answer comes after every display before it, and names the room of the last
-            // one, which is the miss held then. A locate already on its way answers
-            // through TakeMissingRoom and NoteLocated all the same.
-            _requestLocate("a room the game data lacks");
+            miss.Asked = true;
+            if (_canLocate())
+            {
+                // Asked even with a move unconfirmed (a display that fits nothing leaves
+                // the tracker waiting on it): the game answers in the order it was sent,
+                // so the answer comes after every display before it and names the room
+                // of the last one, the miss held then. A locate already on its way
+                // answers through TakeMissingRoom and NoteLocated all the same.
+                _requestLocate("a room the game data lacks");
+                return;
+            }
+            if (!PlaceholderAllowed(miss) || !_ensureSet()) return;
+            RoomKey key = UnvisitedAhead(miss)
+                ?? _store.NextPlaceholderRoom(miss.From?.Key.Map ?? 1, k => _graph.GetRoom(k) is not null);
+            if (AddRoom(key, miss, numbered: false)) _tracker.SetLocated(key, reason: "discovered room");
             return;
         }
-        if (!PlaceholderAllowed(miss) || !_ensureSet()) return;
-        int map = miss.From?.Key.Map ?? 1;
-        RoomKey key = _store.NextPlaceholderRoom(map, k => _graph.GetRoom(k) is not null);
-        if (AddRoom(key, miss, numbered: false)) _tracker.SetLocated(key, reason: "discovered room");
+
+        // Standing in a room the client numbered, once the game can say where we are.
+        if (_clientHere is { } client && _canLocate() && _clientAsked.Add(client))
+        {
+            _log?.Info(LogSource, $"in {client}, numbered by the client: asking the game for its number");
+            _requestLocate("a room numbered by the client");
+        }
     }
 
     // The game reports a room the active data lacks. True when it was put into the
-    // graph, as the room of the display that fit nothing.
+    // graph: as the room of the display that fit nothing, or as the number of the
+    // client-numbered room we stand in.
     public bool TakeMissingRoom(RoomKey key)
     {
-        if (_graph.GetRoom(key) is not null || _miss is not { } miss || !_enabled() || !_ensureSet()) return false;
-        return AddRoom(key, miss, numbered: true);
+        if (_graph.GetRoom(key) is not null || !_enabled()) return false;
+        if (_miss is { } miss) return _ensureSet() && AddRoom(key, miss, numbered: true);
+        if (_clientHere is not { } client || !_store.RenumberRoom(client, key)) return false;
+        _clientHere = null;
+        _reloadRooms();
+        _notice($"[ROOM {client} NUMBERED BY THE GAME: {key}]");
+        return _graph.GetRoom(key) is not null;
     }
 
     // The game reported where we are, and the tracker is located there.
     public void NoteLocated(RoomKey key)
     {
-        if (_miss is not { } miss || _graph.GetRoom(key) is not { } room) return;
-        _miss = null;
-        if (Fits(room, miss.Display))
+        if (_graph.GetRoom(key) is not { } room) return;
+        if (_miss is { } miss)
         {
-            _log?.Info(LogSource, $"the game puts us in {key} '{room.Name}', which the data has as shown: "
-                + "the room wasn't missing");
+            _miss = null;
+            if (Fits(room, miss.Display))
+            {
+                _log?.Info(LogSource, $"the game puts us in {key} '{room.Name}', which the data has as shown: "
+                    + "the room wasn't missing");
+                return;
+            }
+            Ask(room, miss.Display, client: null);
             return;
         }
-        if (!_asking.Add(key)) return;
-        _ = AskUpdateAsync(room, miss.Display);
+        if (_clientHere is not { } client || client == key || _graph.GetRoom(client) is not { } ours) return;
+        _clientHere = null;
+        RoomObservation shown = new(ours.Name, ours.Exits.Keys.ToHashSet());
+        if (Fits(room, shown)) Fold(client, key);
+        else Ask(room, shown, client);
     }
 
-    private async Task AskUpdateAsync(Room room, RoomObservation shown)
+    private void Ask(Room room, RoomObservation shown, RoomKey? client)
+    {
+        if (!_asking.Add(room.Key)) return;
+        _ = AskUpdateAsync(room, shown, client);
+    }
+
+    private async Task AskUpdateAsync(Room room, RoomObservation shown, RoomKey? client)
     {
         string body = $"The game puts you in room {room.Key}.\n\n"
             + $"The game data has it as '{room.Name}', exits {ExitsText(room.Exits.Keys)}.\n"
@@ -160,7 +205,10 @@ public sealed class RoomDiscoverer
         try
         {
             if (await _askUpdate("Room differs from the game data", body))
+            {
                 Correct(room, shown);
+                if (client is { } c) Fold(c, room.Key);
+            }
             else
                 _log?.Info(LogSource, $"{room.Key}: the user left the game data as it is, for now");
         }
@@ -174,25 +222,50 @@ public sealed class RoomDiscoverer
         }
     }
 
+    // The client-numbered room is the game's room real: fold one into the other and
+    // read the rooms again, since keys of rooms in the graph change.
+    private void Fold(RoomKey client, RoomKey real)
+    {
+        if (!_store.FoldRoom(client, real, Known)) return;
+        _reloadRooms();
+        _notice($"[ROOM {client} IS {real} OF THE GAME DATA]");
+        if (_graph.GetRoom(real) is not null) _tracker.SetLocated(real, reason: "client room folded into the game's");
+    }
+
+    // A room of the graph that is real (not unvisited, not client-numbered), for
+    // matching a client-numbered room against.
+    private DiscoveredRecordStore.KnownRoom? Known(RoomKey key)
+    {
+        if (_graph.GetRoom(key) is not { } room || _graph.IsUnvisited(key)) return null;
+        if (_store.FindRoom(key) is { } row && DiscoveredRecordStore.IsClientNumbered(row)) return null;
+        Dictionary<Direction, RoomKey> exits = new();
+        foreach ((Direction dir, RoomExit exit) in room.Exits)
+            if (!_graph.IsUnvisited(exit.Target)) exits[dir] = exit.Target;
+        return new DiscoveredRecordStore.KnownRoom(room.Name, exits);
+    }
+
     // The room as the game shows it: its name, and the exits shown that the data
-    // lacks. An exit the data has that wasn't shown stays, since a closed door or an
-    // unsearched passage leaves one off the exits line.
+    // lacks, each to an unvisited room. An exit the data has that wasn't shown stays,
+    // since a closed door or an unsearched passage leaves one off the exits line.
     private void Correct(Room room, RoomObservation shown)
     {
+        if (!_ensureSet()) return;
         JsonObject row = _store.FindRoom(room.Key) is { } held ? (JsonObject)held.DeepClone() : ImportedRow(room.Key);
         row["Map Number"] = room.Key.Map;
         row["Room Number"] = room.Key.Room;
         row["Name"] = shown.Name;
         row["Discovered"] ??= DiscoveredRecordStore.CorrectedRoom;
-        foreach (Direction d in shown.Exits)
-            if (!room.Exits.ContainsKey(d)) row[Column(d)] = UnknownExit(room.Key.Map);
-        if (!_ensureSet() || !_store.PutRoom(row) || _graph.PutDiscoveredRoom(row) is null) return;
+        List<JsonObject> rows = [row];
+        UnvisitedExits(room.Key, row, shown.Exits.Where(d => !room.Exits.ContainsKey(d)), rows);
+        if (!_store.PutRooms(rows)) return;
+        _graph.PutDiscoveredRooms(rows);
         _notice($"[ROOM {room.Key} UPDATED: '{shown.Name}', as the game shows it]");
         if (_tracker.State.CurrentRoom?.Key == room.Key) _tracker.SetLocated(room.Key, reason: "room updated");
     }
 
     private bool AddRoom(RoomKey key, Miss miss, bool numbered)
     {
+        RoomKey? ahead = UnvisitedAhead(miss);
         JsonObject row = new()
         {
             ["Map Number"] = key.Map,
@@ -200,45 +273,99 @@ public sealed class RoomDiscoverer
             ["Name"] = miss.Display.Name,
             ["Discovered"] = DiscoveredRecordStore.NewRoom,
         };
-        foreach (Direction d in miss.Display.Exits) row[Column(d)] = UnknownExit(key.Map);
+        if (!numbered) row["Numbered"] = "client";
+        List<JsonObject> rows = [row];
+        IReadOnlyList<(Direction Dir, RoomKey Key)> unvisited = UnvisitedExits(key, row, miss.Display.Exits, rows);
 
         // The exit walked in by: on the room left, when its row is ours to change,
         // else noted on this one for the graph to give the room left.
         bool linkOnSource = false;
-        if (miss.From is { } from && miss.Dir is { } dir && !RoomGraphManager.LeadsSomewhere(from, dir))
+        if (miss.From is { } from && miss.Dir is { } dir && !_graph.LeadsToKnownRoom(from, dir))
         {
             if (_store.FindRoom(from.Key) is not null) linkOnSource = true;
-            else row["EnteredBy"] = $"{from.Key.Map}/{from.Key.Room} {dir.ToToken()}";
+            else DiscoveredRecordStore.AddEnteredBy(row, from.Key, dir);
         }
-        if (!_store.PutRoom(row) || _graph.PutDiscoveredRoom(row) is null) return false;
-        if (linkOnSource) LinkStep(miss.From!, miss.Dir!.Value, key);
+        if (ahead is { } stale && stale != key)
+        {
+            _store.RemoveRoom(stale);
+            _graph.RemoveDiscoveredRoom(stale);
+        }
+        if (!_store.PutRooms(rows) || _graph.PutDiscoveredRooms(rows).Count == 0) return false;
+        if (linkOnSource) Relink(miss.From!, miss.Dir!.Value, key);
         _miss = null;
-        _log?.Info(LogSource, $"new room {key} '{miss.Display.Name}' {ExitsText(miss.Display.Exits)}, numbered "
-            + (numbered ? "by the game" : "by the client"));
+
+        string how = numbered ? "numbered by the game" : "numbered by the client";
+        _log?.Info(LogSource, ahead is { } was && miss.From is { } f
+            ? $"unvisited room {was} ({miss.Dir} of {f.Key}) is now known: {key} '{miss.Display.Name}' "
+              + $"{ExitsText(miss.Display.Exits)}, {how}"
+            : $"new room {key} '{miss.Display.Name}' {ExitsText(miss.Display.Exits)}, {how}");
+        if (unvisited.Count > 0)
+            _log?.Info(LogSource, $"{key}: exits not walked yet lead to unvisited rooms "
+                + string.Join(", ", unvisited.Select(u => $"{u.Key} ({u.Dir})")));
         _notice($"[NEW ROOM DISCOVERED: {miss.Display.Name} ({key}"
             + (numbered ? "" : ", numbered by the client") + "), edit room properties when able]");
         return true;
     }
 
-    // A step out of a discovered room by an exit not yet walked, which led to where
-    // the tracker now is.
-    private void LinkStep(Room from, Direction dir, RoomKey? to = null)
+    // An unvisited room for each of exits, added to rows, its cell set on row.
+    private List<(Direction Dir, RoomKey Key)> UnvisitedExits(RoomKey of, JsonObject row, IEnumerable<Direction> exits,
+        List<JsonObject> rows)
     {
-        RoomKey? into = to ?? (_tracker.State.Confidence is RoomConfidence.Confirmed or RoomConfidence.Pending
-            ? _tracker.State.CurrentRoom?.Key : null);
-        if (into is not { } target || target == from.Key || RoomGraphManager.LeadsSomewhere(from, dir)) return;
-        if (!from.Exits.ContainsKey(dir) || _store.FindRoom(from.Key) is null) return;
-        string cell = $"{target.Map}/{target.Room}";
-        if (!_store.ChangeRoom(from.Key, row => { row[Column(dir)] = cell; return true; })) return;
-        _graph.SetDiscoveredExit(from.Key, dir, target);
-        _log?.Info(LogSource, $"{from.Key} {dir} leads to {target}");
+        List<(Direction, RoomKey)> made = new();
+        HashSet<RoomKey> taken = [of];
+        foreach (Direction d in exits.Where(d => d.IsCardinal()).Order())
+        {
+            RoomKey stub = _store.NextPlaceholderRoom(of.Map, k => taken.Contains(k) || _graph.GetRoom(k) is not null);
+            taken.Add(stub);
+            JsonObject placeholder = new()
+            {
+                ["Map Number"] = stub.Map,
+                ["Room Number"] = stub.Room,
+                ["Name"] = DiscoveredRecordStore.UnvisitedName,
+                ["Discovered"] = DiscoveredRecordStore.UnvisitedRoom,
+                ["Numbered"] = "client",
+            };
+            DiscoveredRecordStore.AddEnteredBy(placeholder, of, d);
+            rows.Add(placeholder);
+            row[DiscoveredRecordStore.Column(d)] = DiscoveredRecordStore.Cell(stub);
+            made.Add((d, stub));
+        }
+        return made;
     }
+
+    // A step out of a discovered room by an exit not yet walked, which led to a
+    // known room: the exit leads there, and the unvisited room it led to goes.
+    private void LinkStep(Room from, Direction dir)
+    {
+        if (_tracker.State is not { Confidence: RoomConfidence.Confirmed or RoomConfidence.Pending, CurrentRoom: { } here }
+            || here.Key == from.Key || !from.Exits.TryGetValue(dir, out RoomExit exit)
+            || _graph.LeadsToKnownRoom(from, dir) || _store.FindRoom(from.Key) is null)
+            return;
+        Relink(from, dir, here.Key);
+        if (!_graph.IsUnvisited(exit.Target)) return;
+        _store.RemoveRoom(exit.Target);
+        _graph.RemoveDiscoveredRoom(exit.Target);
+        _log?.Info(LogSource, $"unvisited room {exit.Target} ({dir} of {from.Key}) is now known: {here.Key} '{here.Name}'");
+    }
+
+    private void Relink(Room from, Direction dir, RoomKey to)
+    {
+        string cell = DiscoveredRecordStore.Cell(to);
+        if (!_store.ChangeRoom(from.Key, row => { row[DiscoveredRecordStore.Column(dir)] = cell; return true; })) return;
+        _graph.SetDiscoveredExit(from.Key, dir, to);
+        _log?.Info(LogSource, $"{from.Key} {dir} leads to {to}");
+    }
+
+    // The unvisited room the step of the miss was taken into, if it was one.
+    private RoomKey? UnvisitedAhead(Miss miss) =>
+        miss.From is { } from && miss.Dir is { } dir && from.Exits.TryGetValue(dir, out RoomExit exit)
+        && _graph.IsUnvisited(exit.Target) ? exit.Target : null;
 
     // Numbering a room ourselves is safe only for a step from a room the tracker was
     // sure of, by an exit the data doesn't have; or with no rooms at all, the first.
     private bool PlaceholderAllowed(Miss miss) =>
         miss.From is { } from && miss.Dir is { } dir
-            ? !RoomGraphManager.LeadsSomewhere(from, dir)
+            ? !_graph.LeadsToKnownRoom(from, dir)
             : !_graph.HoldsAnyRoom && _tracker.State.CurrentRoom is null;
 
     private bool LeadsIntoUnnamed(Room? from, Direction? dir) =>
@@ -264,10 +391,6 @@ public sealed class RoomDiscoverer
         }
         return row;
     }
-
-    private static string Column(Direction d) => d.ToToken().ToUpperInvariant();
-
-    private static string UnknownExit(int map) => $"{map}/{DiscoveredRecordStore.UnknownRoom}";
 
     private static string ExitsText(IEnumerable<Direction> exits) =>
         "{" + string.Join(",", exits.Order()) + "}";

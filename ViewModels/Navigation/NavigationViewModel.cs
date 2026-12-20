@@ -142,6 +142,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         _services.AutoLair.PhaseChanged  += OnAutoLairPhaseChanged;
         _services.AutoLair.PausedChanged += OnAutoLairPausedChanged;
         _services.RoomBlacklist.Changed   += OnBlacklistChanged;
+        _services.RoomGraph.DiscoveredRoomsChanged += OnDiscoveredRoomsChanged;
         _services.Lairs.SetupsChanged    += OnSetupsChanged;
         _services.NavFolders.FoldersChanged += OnNavFoldersChanged;
         OnAutoLairMarkedChanged();
@@ -402,6 +403,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         _services.AutoLair.PhaseChanged  -= OnAutoLairPhaseChanged;
         _services.AutoLair.PausedChanged -= OnAutoLairPausedChanged;
         _services.RoomBlacklist.Changed   -= OnBlacklistChanged;
+        _services.RoomGraph.DiscoveredRoomsChanged -= OnDiscoveredRoomsChanged;
         _services.Lairs.SetupsChanged    -= OnSetupsChanged;
         _services.NavFolders.FoldersChanged -= OnNavFoldersChanged;
         _services.Macros.Macros.CollectionChanged -= OnMacrosCollectionChanged;
@@ -4325,6 +4327,10 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         TeleportRooms = Graph is null ? null
             : Game.Map.TeleportRooms.Compute(Graph, _services.GameData, _services.TBInfo, _services.SpellCatalog);
     }
+
+    // A room found in play, or an exit of one walked: the map is laid out again
+    // around what it shows (the BFS cache was flushed in AppServices).
+    private void OnDiscoveredRoomsChanged() => RefreshLayout();
 
     // Blacklist Changed → rebuild the cached layout (BFS already flushed
     // its cache via AppServices wiring) and the room search results in

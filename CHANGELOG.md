@@ -6,7 +6,9 @@
 - A new room is checked with the game at once (`rm` / `sys st`) and takes the number it gives
 - A room the game reports that the data has but shows differently asks to Update or Ignore
 - Without a way to ask the game, a room gets a client number clear of its map
-- Walked exits are linked as they are walked; discovered rooms are edited in the Browser Rooms tab
+- A client number takes the game's once it can be asked, or folds into an imported room
+- Exits not walked yet show on the map as unvisited rooms, a slate box with a ?
+- Discovered rooms are edited in the Browser Rooms tab
 
 ## 3.227.0
 

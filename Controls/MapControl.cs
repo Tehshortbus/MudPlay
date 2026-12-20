@@ -665,6 +665,13 @@ public sealed class MapControl : Control
     internal static readonly IBrush LairFill     = new SolidColorBrush(Color.Parse("#8E4F7B"));
     internal static readonly IBrush ShopFill     = new SolidColorBrush(Color.Parse("#4A7791"));
     internal static readonly IBrush SpellFill    = new SolidColorBrush(Color.Parse("#6428A0"));
+    // A room an exit of a discovered room leads to that hasn't been walked into yet: a
+    // dark slate box, dashed, with a "?" in it, in colours no other room class uses, so
+    // what is still unknown reads at a glance (user, 2026-12-19).
+    internal static readonly IBrush UnvisitedFill = new SolidColorBrush(Color.Parse("#2F3B48"));
+    private static readonly IPen UnvisitedBorderPen = new Pen(new SolidColorBrush(Color.Parse("#8FA3B8")), 1.5)
+        { DashStyle = new DashStyle(new double[] { 2, 1.5 }, 0) };
+    private static readonly IBrush UnvisitedMarkBrush = new SolidColorBrush(Color.Parse("#E6EEF6"));
     // Vertical-exit indicators: green = up only,
     // yellow = down only, orange = both. Applied as the room-node fill
     // when no higher-priority highlight (current / auto-lair / lair /
@@ -2871,6 +2878,7 @@ public sealed class MapControl : Control
         bool isCurrent = !staticPass && CurrentRoomKey is { } current && current.Equals(key);
         bool isDestination = !staticPass && !isCurrent && DestinationRoomKey is { } dest && dest.Equals(key);
         bool isAutoLair = AutoLairRooms is not null && AutoLairRooms.Contains(key);
+        bool isUnvisited = Graph?.IsUnvisited(key) == true;
         Room? room = Graph?.GetRoom(key);
 
         IBrush fill;
@@ -2887,6 +2895,11 @@ public sealed class MapControl : Control
         {
             fill = DestinationFill;
             pen = DestinationRing;
+        }
+        else if (isUnvisited)
+        {
+            fill = UnvisitedFill;
+            pen = UnvisitedBorderPen;
         }
         else if (isAutoLair)
         {
@@ -2942,6 +2955,7 @@ public sealed class MapControl : Control
 
         ctx.FillRectangle(fill, node);
         ctx.DrawRectangle(null, pen, node);
+        if (isUnvisited && !isCurrent) DrawUnvisitedMark(ctx, node);
 
         // Teleport-CMD overlay — diagonal cross-hatch so rooms with a
         // keyword-triggered teleport (use chime → 1/65 etc.) read at
@@ -2968,6 +2982,15 @@ public sealed class MapControl : Control
 
         if (isCurrent || isDestination)
             DrawEndpointMarker(ctx, cell, isCurrent);
+    }
+
+    // The "?" of a room not yet visited, centred in its node.
+    private static void DrawUnvisitedMark(DrawingContext ctx, Rect node)
+    {
+        if (node.Height < 6) return;
+        FormattedText mark = new("?", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), node.Height * 0.8, UnvisitedMarkBrush);
+        ctx.DrawText(mark, new Point(node.X + (node.Width - mark.Width) / 2, node.Y + (node.Height - mark.Height) / 2));
     }
 
     // The current / destination "thick perimeter ring + centre dot" marker — same shape

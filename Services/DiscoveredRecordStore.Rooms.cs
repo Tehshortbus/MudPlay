@@ -9,26 +9,29 @@ namespace MudPlay.Services;
 // shape ("Map Number", "Room Number", "Name", an exit cell per direction), told
 // apart by map and room number rather than by a Number.
 //
-// A row is one of two kinds, its "Discovered" field says which:
-//   * "new" — a room the data doesn't hold, met in play. Its key is the game's own
-//     when the game named it (`rm`, `sys st`, the server's room data, or the exit
-//     the data gives into it), else a placeholder in the map it was entered from.
-//     An exit shown but not yet walked leads to UnknownRoom in its map, a room no
-//     data holds, so the room still reads with every exit its display lists.
+// A row's "Discovered" field says what it is:
+//   * "new" — a room the data doesn't hold, walked into;
+//   * "unvisited" — a room an exit of a new room leads to that hasn't been walked
+//     yet: named "?", with no exits, drawn on the map as not yet known;
 //   * "corrected" — a room the data holds that the game shows differently, saved
 //     whole when the user chose to update it. Read after the imported row, it
 //     stands in its place.
-// "EnteredBy" lists the exits ("<map>/<room> <dir>") of other rooms walked into
-// this one that their own rows lack; the graph adds them when it is built.
+// "Numbered": "client" marks a number the client gave (from FirstNumber up, in the
+// map the room was entered from); any other is the game's own. "EnteredBy" lists
+// the exits ("<map>/<room> <dir>", split by semicolons) of other rooms that lead
+// into this one when their own rows aren't ours to change; the graph adds them
+// when it is built.
 public sealed partial class DiscoveredRecordStore
 {
     public const string RoomsTable = "Rooms";
 
-    // The room number an exit not yet walked leads to, in its own map.
-    public const int UnknownRoom = 999999;
-
     public const string NewRoom = "new";
+    public const string UnvisitedRoom = "unvisited";
     public const string CorrectedRoom = "corrected";
+    public const string UnvisitedName = "?";
+
+    // The directions a Rooms row has an exit cell for.
+    public static readonly Direction[] ExitDirections = Enum.GetValues<Direction>().Where(d => d.IsCardinal()).ToArray();
 
     public static bool TryRoomKeyOf(JsonObject row, out RoomKey key)
     {
@@ -41,23 +44,39 @@ public sealed partial class DiscoveredRecordStore
         return true;
     }
 
+    public static string? KindOf(JsonObject row) =>
+        row["Discovered"] is JsonValue v && v.TryGetValue(out string? s) ? s : null;
+
+    public static bool IsClientNumbered(JsonObject row) =>
+        row["Numbered"] is JsonValue v && v.TryGetValue(out string? s) && s == "client";
+
+    public static string Cell(RoomKey key) => $"{key.Map}/{key.Room}";
+
+    public static string Column(Direction d) => d.ToToken().ToUpperInvariant();
+
     public JsonObject? FindRoom(RoomKey key) =>
         Rows(RoomsTable).FirstOrDefault(r => TryRoomKeyOf(r, out RoomKey k) && k == key);
 
-    // Add the row, or replace the one held for its key.
-    public bool PutRoom(JsonObject row)
+    // Add the rows, each replacing the one held for its key, in one write.
+    public bool PutRooms(IReadOnlyList<JsonObject> rows)
     {
-        if (!TryRoomKeyOf(row, out RoomKey key) || !_files.TryGetValue(RoomsTable, out TableFile? file)) return false;
-        bool wrote = Change(file, rows =>
+        if (!_files.TryGetValue(RoomsTable, out TableFile? file)) return false;
+        List<(RoomKey Key, JsonObject Row)> keyed = new();
+        foreach (JsonObject row in rows)
+            if (TryRoomKeyOf(row, out RoomKey key)) keyed.Add((key, row));
+        if (keyed.Count == 0) return false;
+        return Change(file, held =>
         {
-            rows.RemoveAll(r => TryRoomKeyOf(r, out RoomKey k) && k == key);
-            rows.Add((JsonObject)row.DeepClone());
+            foreach ((RoomKey key, JsonObject row) in keyed)
+            {
+                held.RemoveAll(r => TryRoomKeyOf(r, out RoomKey k) && k == key);
+                held.Add((JsonObject)row.DeepClone());
+            }
             return true;
         });
-        if (wrote)
-            _log?.Info(LogCategory, $"room {key} '{row["Name"]}' saved as {row["Discovered"]} in '{_set}'.");
-        return wrote;
     }
+
+    public bool PutRoom(JsonObject row) => PutRooms([row]);
 
     // Change the row held for key; change says whether it changed anything.
     public bool ChangeRoom(RoomKey key, Func<JsonObject, bool> change)
@@ -75,28 +94,163 @@ public sealed partial class DiscoveredRecordStore
         return wrote;
     }
 
-    // A placeholder room number in map: above FirstNumber, and above every room the
-    // set's discovered rooms hold there, clear of what taken says is a room.
+    // A client number in map, from FirstNumber up: above every room the set's
+    // discovered rooms hold there, and clear of what taken says is a room.
     public RoomKey NextPlaceholderRoom(int map, Func<RoomKey, bool> taken)
     {
         int next = FirstNumber;
         foreach (JsonObject row in Rows(RoomsTable))
-            if (TryRoomKeyOf(row, out RoomKey k) && k.Map == map && k.Room >= next && k.Room != UnknownRoom)
+            if (TryRoomKeyOf(row, out RoomKey k) && k.Map == map && k.Room >= next)
                 next = k.Room + 1;
-        while (taken(new RoomKey(map, next)) || next == UnknownRoom) next++;
+        while (taken(new RoomKey(map, next))) next++;
         return new RoomKey(map, next);
     }
 
-    // A new room the import now holds under the same key is the import's.
+    // The game gave a client-numbered room its own number: the row and every exit
+    // into it take the new key.
+    public bool RenumberRoom(RoomKey from, RoomKey to)
+    {
+        if (!_files.TryGetValue(RoomsTable, out TableFile? file)) return false;
+        bool wrote = Change(file, rows =>
+        {
+            if (rows.FirstOrDefault(r => TryRoomKeyOf(r, out RoomKey k) && k == from) is not { } row) return false;
+            rows.RemoveAll(r => TryRoomKeyOf(r, out RoomKey k) && k == to);
+            row["Map Number"] = to.Map;
+            row["Room Number"] = to.Room;
+            row.Remove("Numbered");
+            Repoint(rows, from, to);
+            return true;
+        });
+        if (wrote) _log?.Info(LogCategory, $"room {from}, numbered by the client, is the game's {to}.");
+        return wrote;
+    }
+
+    // A real room (the import's, or one the game numbered): name and exits, the
+    // way matching a client-numbered room against it needs them.
+    public readonly record struct KnownRoom(string Name, IReadOnlyDictionary<Direction, RoomKey> Exits);
+
+    // Match client-numbered rooms with the real rooms they are: a room entered by
+    // an exit of a real room, which the real data has leading to a room of the same
+    // name, is that room. It is folded into it: exits into it lead to the real
+    // room, its own exits become exits of the real room's where the real data
+    // lacks them, and placeholders for exits the real data has are dropped. A match
+    // can make the next one (a room entered from the one just matched), so it runs
+    // until nothing more matches. The keys matched, client number to real.
+    public IReadOnlyList<(RoomKey Client, RoomKey Real)> MatchClientNumbered(Func<RoomKey, KnownRoom?> real)
+    {
+        List<(RoomKey, RoomKey)> matched = new();
+        if (!_files.TryGetValue(RoomsTable, out TableFile? file)
+            || !file.Rows.Any(r => IsClientNumbered(r) && KindOf(r) == NewRoom))
+            return matched;
+        Change(file, rows =>
+        {
+            matched.Clear();
+            for (bool more = true; more;)
+            {
+                more = false;
+                foreach (JsonObject row in rows.ToList())
+                {
+                    if (!rows.Contains(row) || !IsClientNumbered(row) || KindOf(row) != NewRoom
+                        || !TryRoomKeyOf(row, out RoomKey client) || MatchOf(row, real) is not { } target)
+                        continue;
+                    Fold(rows, row, client, target, real);
+                    matched.Add((client, target));
+                    more = true;
+                }
+            }
+            return matched.Count > 0;
+        });
+        foreach ((RoomKey client, RoomKey target) in matched)
+            _log?.Info(LogCategory, $"room {client}, numbered by the client, is {target} of the game data; folded into it.");
+        return matched;
+    }
+
+    // The game put us in real while we stood in the client-numbered room client:
+    // fold one into the other, then match what that makes matchable.
+    public bool FoldRoom(RoomKey client, RoomKey real, Func<RoomKey, KnownRoom?> known)
+    {
+        if (!_files.TryGetValue(RoomsTable, out TableFile? file)) return false;
+        bool wrote = Change(file, rows =>
+        {
+            if (rows.FirstOrDefault(r => TryRoomKeyOf(r, out RoomKey k) && k == client) is not { } row) return false;
+            Fold(rows, row, client, real, known);
+            return true;
+        });
+        if (!wrote) return false;
+        _log?.Info(LogCategory, $"room {client}, numbered by the client, is the game's {real}; folded into it.");
+        MatchClientNumbered(known);
+        return true;
+    }
+
+    private static RoomKey? MatchOf(JsonObject row, Func<RoomKey, KnownRoom?> real)
+    {
+        string? name = NameOf(row);
+        foreach ((RoomKey from, Direction dir) in RoomGraphManager.EnteredBy(row))
+            if (real(from) is { } source && source.Exits.TryGetValue(dir, out RoomKey target)
+                && real(target) is { } there && string.Equals(there.Name, name, StringComparison.OrdinalIgnoreCase))
+                return target;
+        return null;
+    }
+
+    // Fold the client-numbered row into the real room target.
+    private static void Fold(List<JsonObject> rows, JsonObject row, RoomKey client, RoomKey target,
+        Func<RoomKey, KnownRoom?> real)
+    {
+        IReadOnlyDictionary<Direction, RoomKey> realExits = real(target)?.Exits ?? new Dictionary<Direction, RoomKey>();
+        rows.Remove(row);
+        Repoint(rows, client, target);
+        foreach (Direction dir in ExitDirections)
+        {
+            if (row[Column(dir)] is not JsonValue v || !v.TryGetValue(out string? cell)
+                || !RoomKey.TryParseWire(cell, out RoomKey to)
+                || rows.FirstOrDefault(r => TryRoomKeyOf(r, out RoomKey k) && k == to) is not { } next)
+                continue;
+            // The real data has this exit: a placeholder for it goes; a room walked
+            // into by it is matched against where the exit leads, next time round.
+            if (realExits.ContainsKey(dir) && KindOf(next) == UnvisitedRoom)
+            {
+                rows.Remove(next);
+                continue;
+            }
+            AddEnteredBy(next, target, dir);
+        }
+    }
+
+    // Every exit and EnteredBy of rows naming from names to instead.
+    private static void Repoint(List<JsonObject> rows, RoomKey from, RoomKey to)
+    {
+        foreach (JsonObject row in rows)
+        {
+            foreach (Direction dir in ExitDirections)
+                if (row[Column(dir)] is JsonValue v && v.TryGetValue(out string? cell)
+                    && RoomKey.TryParseWire(cell, out RoomKey k) && k == from)
+                    row[Column(dir)] = Cell(to);
+            if (row["EnteredBy"] is not null)
+                row["EnteredBy"] = string.Join("; ", RoomGraphManager.EnteredBy(row)
+                    .Select(x => $"{Cell(x.From == from ? to : x.From)} {x.Dir.ToToken()}").Distinct());
+        }
+    }
+
+    public static void AddEnteredBy(JsonObject row, RoomKey from, Direction dir)
+    {
+        string entry = $"{Cell(from)} {dir.ToToken()}";
+        List<string> entries = RoomGraphManager.EnteredBy(row).Select(x => $"{Cell(x.From)} {x.Dir.ToToken()}").ToList();
+        if (!entries.Contains(entry)) entries.Add(entry);
+        row["EnteredBy"] = string.Join("; ", entries);
+    }
+
+    // At a set load: a new room the import now holds under the same key is the
+    // import's, and a client-numbered room is matched with the room it is.
     private void ReconcileRooms()
     {
-        if (ImportedRoomKeys(_setDirFor(_set!)) is not { } imported) return;
+        if (ImportedRooms(_setDirFor(_set!)) is not { } imported) return;
         List<string> dropped = new();
         Change(_files[RoomsTable], rows =>
         {
             dropped.Clear();
             for (int i = rows.Count - 1; i >= 0; i--)
-                if (Kind(rows[i]) == NewRoom && TryRoomKeyOf(rows[i], out RoomKey key) && imported.Contains(key))
+                if (KindOf(rows[i]) == NewRoom && !IsClientNumbered(rows[i])
+                    && TryRoomKeyOf(rows[i], out RoomKey key) && imported.ContainsKey(key))
                 {
                     dropped.Add($"{key} {NameOf(rows[i])}");
                     rows.RemoveAt(i);
@@ -106,6 +260,20 @@ public sealed partial class DiscoveredRecordStore
         if (dropped.Count > 0)
             _log?.Info(LogCategory, $"'{_set}' imports {dropped.Count} room(s) once discovered, dropped from its "
                 + $"discovered file: {string.Join(", ", dropped)}.");
+        MatchClientNumbered(key => imported.TryGetValue(key, out KnownRoom room) ? room : RealDiscovered(key));
+    }
+
+    // A discovered room the game numbered, as a real room.
+    private KnownRoom? RealDiscovered(RoomKey key) =>
+        FindRoom(key) is { } row && !IsClientNumbered(row) && KindOf(row) != UnvisitedRoom ? KnownOf(row) : null;
+
+    private static KnownRoom KnownOf(JsonObject row)
+    {
+        Dictionary<Direction, RoomKey> exits = new();
+        foreach (Direction dir in ExitDirections)
+            if (row[Column(dir)] is JsonValue v && v.TryGetValue(out string? cell) && RoomKey.TryParseWire(cell, out RoomKey to))
+                exits[dir] = to;
+        return new KnownRoom(NameOf(row) ?? "", exits);
     }
 
     // Rooms carried to another set: one the destination's data or its discovered
@@ -117,7 +285,7 @@ public sealed partial class DiscoveredRecordStore
         if (!File.Exists(from)) return (0, 0);
         List<JsonObject> incoming = ReadRows(from);
         if (incoming.Count == 0) return (0, 0);
-        HashSet<RoomKey> imported = ImportedRoomKeys(destDir) ?? new();
+        Dictionary<RoomKey, KnownRoom> imported = ImportedRooms(destDir) ?? new();
         Directory.CreateDirectory(destDir);
         using IDisposable hold = SharedFileWrite.Hold(to, out _);
         List<JsonObject> rows = File.Exists(to) ? ReadRows(to) : new();
@@ -125,7 +293,7 @@ public sealed partial class DiscoveredRecordStore
         foreach (JsonObject row in incoming)
         {
             if (!TryRoomKeyOf(row, out RoomKey key)
-                || (Kind(row) == NewRoom && imported.Contains(key))
+                || (KindOf(row) == NewRoom && imported.ContainsKey(key))
                 || rows.Any(r => TryRoomKeyOf(r, out RoomKey k) && k == key))
             {
                 skipped++;
@@ -138,8 +306,8 @@ public sealed partial class DiscoveredRecordStore
         return (added, skipped);
     }
 
-    // The keys of the rooms imported into setDir; null with no imported Rooms file.
-    private static HashSet<RoomKey>? ImportedRoomKeys(string setDir)
+    // The rooms imported into setDir, by key; null with no imported Rooms file.
+    private static Dictionary<RoomKey, KnownRoom>? ImportedRooms(string setDir)
     {
         string? path = Directory.Exists(setDir)
             ? Directory.EnumerateFiles(setDir, "*.json").FirstOrDefault(p =>
@@ -149,19 +317,25 @@ public sealed partial class DiscoveredRecordStore
         try
         {
             using FileStream file = File.OpenRead(path);
-            HashSet<RoomKey> keys = new();
+            Dictionary<RoomKey, KnownRoom> rooms = new();
             foreach (GameRow row in GameTableReader.Read(file).Rows)
-                if (row.TryGetProperty("Map Number", out GameValue m) && m.TryGetInt32(out int map)
-                    && row.TryGetProperty("Room Number", out GameValue r) && r.TryGetInt32(out int room))
-                    keys.Add(new RoomKey(map, room));
-            return keys;
+            {
+                if (!row.TryGetProperty("Map Number", out GameValue m) || !m.TryGetInt32(out int map)
+                    || !row.TryGetProperty("Room Number", out GameValue r) || !r.TryGetInt32(out int room))
+                    continue;
+                Dictionary<Direction, RoomKey> exits = new();
+                foreach (Direction dir in ExitDirections)
+                    if (row.TryGetProperty(Column(dir), out GameValue cell) && cell.GetString() is { } text
+                        && RoomKey.TryParseWire(text, out RoomKey to))
+                        exits[dir] = to;
+                string name = row.TryGetProperty("Name", out GameValue n) ? n.GetString() ?? "" : "";
+                rooms[new RoomKey(map, room)] = new KnownRoom(name, exits);
+            }
+            return rooms;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             return null;
         }
     }
-
-    private static string? Kind(JsonObject row) =>
-        row["Discovered"] is JsonValue v && v.TryGetValue(out string? s) ? s : null;
 }

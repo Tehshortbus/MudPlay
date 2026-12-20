@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -11,35 +12,62 @@ namespace MudPlay.Game.Map;
 // when the Rooms table holds it; a room the graph has (one corrected, or one given
 // an exit walked out of it) is replaced in place. Either way the name index takes
 // it at once, so the tracker can place the character in it.
+//
+// The map and the route search read the graph off the UI thread while a room is
+// put in on it, so the rooms waiting beside the table, and the set of rooms not yet
+// visited, are concurrent.
 public sealed partial class RoomGraphManager
 {
-    private readonly Dictionary<RoomKey, Room> _discoveredLive = new();
+    private readonly ConcurrentDictionary<RoomKey, Room> _discoveredLive = new();
+    private readonly ConcurrentDictionary<RoomKey, byte> _unvisited = new();
+
+    // A room was put into the graph, changed or taken out of it while playing: the
+    // map lays itself out again.
+    public event Action? DiscoveredRoomsChanged;
 
     // Whether the graph holds any room, those found this session included.
-    public bool HoldsAnyRoom => _rooms.Count > 0 || _discoveredLive.Count > 0;
+    public bool HoldsAnyRoom => _rooms.Count > 0 || !_discoveredLive.IsEmpty;
 
-    // Put the room a discovered row describes into the graph, with the exits its
-    // EnteredBy lists given to the rooms they leave. The room, or null when the row
-    // doesn't read as one.
-    public Room? PutDiscoveredRoom(JsonObject row)
+    // A room an exit of a discovered room leads to that hasn't been walked into yet:
+    // drawn on the map as not yet known.
+    public bool IsUnvisited(RoomKey key) => _unvisited.ContainsKey(key);
+
+    // An exit dir out of room that leads to a room that is known: in the graph, and
+    // not one only seen as an exit (IsUnvisited).
+    public bool LeadsToKnownRoom(Room room, Direction dir) =>
+        room.Exits.TryGetValue(dir, out RoomExit exit) && GetRoom(exit.Target) is not null && !IsUnvisited(exit.Target);
+
+    // Put the rooms discovered rows describe into the graph, with the exits their
+    // EnteredBy lists given to the rooms they leave. The rooms put in.
+    public IReadOnlyList<Room> PutDiscoveredRooms(IEnumerable<JsonObject> rows)
     {
-        ArgumentNullException.ThrowIfNull(row);
-        if (RoomFromRow(row) is not { } room) return null;
-        Replace(room);
-        foreach ((RoomKey from, Direction dir) in EnteredBy(row))
-            if (GetRoom(from) is { } source && !LeadsSomewhere(source, dir))
-                Replace(WithExit(source, dir, room.Key));
-        ForgetDerived();
-        return room;
+        List<Room> put = new();
+        foreach (JsonObject row in rows)
+        {
+            if (RoomFromRow(row) is not { } room) continue;
+            Replace(room);
+            if (DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.UnvisitedRoom) _unvisited[room.Key] = 0;
+            else _unvisited.TryRemove(room.Key, out _);
+            foreach ((RoomKey from, Direction dir) in EnteredBy(row))
+                if (GetRoom(from) is { } source && !LeadsToKnownRoom(source, dir))
+                    Replace(WithExit(source, dir, room.Key));
+            put.Add(room);
+        }
+        Changed();
+        return put;
     }
 
-    // Take a room put here this session out again (a placeholder the game has since
-    // given its own number).
+    public Room? PutDiscoveredRoom(JsonObject row) => PutDiscoveredRooms([row]) is [var room] ? room : null;
+
+    // Take a discovered room out of the graph (a placeholder walked into a known
+    // room, or numbered by the game).
     public void RemoveDiscoveredRoom(RoomKey key)
     {
-        if (!_discoveredLive.Remove(key, out Room? room)) return;
-        DropFromIndexes(room);
-        ForgetDerived();
+        _unvisited.TryRemove(key, out _);
+        if (_discoveredLive.TryRemove(key, out Room? live)) DropFromIndexes(live);
+        else if (_rooms.TryGetValue(key, out Room? held) && _rooms.Remove(key)) DropFromIndexes(held);
+        else return;
+        Changed();
     }
 
     // Give from an exit dir into to.
@@ -47,13 +75,14 @@ public sealed partial class RoomGraphManager
     {
         if (GetRoom(from) is not { } source) return;
         Replace(WithExit(source, dir, to));
-        ForgetDerived();
+        Changed();
     }
 
-    // An exit dir out of room that leads to a room, not to the unknown one an exit
-    // not yet walked is given.
-    public static bool LeadsSomewhere(Room room, Direction dir) =>
-        room.Exits.TryGetValue(dir, out RoomExit exit) && exit.Target.Room != DiscoveredRecordStore.UnknownRoom;
+    private void Changed()
+    {
+        ForgetDerived();
+        DiscoveredRoomsChanged?.Invoke();
+    }
 
     private void Replace(Room room)
     {
@@ -64,7 +93,7 @@ public sealed partial class RoomGraphManager
         }
         else
         {
-            if (_discoveredLive.Remove(room.Key, out Room? prior)) DropFromIndexes(prior);
+            if (_discoveredLive.TryRemove(room.Key, out Room? prior)) DropFromIndexes(prior);
             _discoveredLive[room.Key] = room;
         }
         AddToIndexes(room);
@@ -94,13 +123,17 @@ public sealed partial class RoomGraphManager
     {
         foreach (GameRow row in rows)
         {
+            if (row.TryGetProperty("Discovered", out GameValue kind) && kind.GetString() == DiscoveredRecordStore.UnvisitedRoom
+                && row.TryGetProperty("Map Number", out GameValue um) && um.TryGetInt32(out int uMap)
+                && row.TryGetProperty("Room Number", out GameValue ur) && ur.TryGetInt32(out int uRoom))
+                _unvisited[new RoomKey(uMap, uRoom)] = 0;
             if (!row.TryGetProperty("EnteredBy", out GameValue value) || value.GetString() is not { } enteredBy
                 || !row.TryGetProperty("Map Number", out GameValue m) || !m.TryGetInt32(out int map)
                 || !row.TryGetProperty("Room Number", out GameValue r) || !r.TryGetInt32(out int number))
                 continue;
             RoomKey into = new(map, number);
             foreach ((RoomKey from, Direction dir) in ParseEnteredBy(enteredBy))
-                if (_rooms.TryGetValue(from, out Room? source) && !LeadsSomewhere(source, dir))
+                if (_rooms.TryGetValue(from, out Room? source) && !LeadsToKnownRoom(source, dir))
                     _rooms[from] = WithExit(source, dir, into);
         }
     }

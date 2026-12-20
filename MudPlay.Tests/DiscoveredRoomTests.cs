@@ -11,11 +11,11 @@ namespace MudPlay.Tests;
 // Rooms the game data lacks (RoomDiscoverer, DiscoveredRecordStore's rooms): a room
 // display no room of the data could have shown is filed under the number the game
 // gives it, or one of the client's own in the map it was walked into from when the
-// game can't be asked; the exits walked are linked both ways they were walked, and
-// survive the set being read again. A number the game gives for a room the data has
-// is checked against the display: one that fits was never missing, one that
-// differs is put to the user to update or ignore, and asked again when it differs
-// again.
+// game can't be asked. Each exit it shows leads to an unvisited room until walked,
+// when that room becomes the room it led into. A client number takes the game's
+// once the game can be asked, and is folded into the room an import has. A number
+// the game gives for a room the data has is checked against the display: one that
+// fits was never missing, one that differs is put to the user to update or ignore.
 public sealed class DiscoveredRoomTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "mudplay-discovered-rooms-" + Guid.NewGuid().ToString("N"));
@@ -55,6 +55,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         public List<string> Notices { get; } = new();
         public List<string> Sent { get; } = new();
         public List<string> Asked { get; } = new();
+        public required LogService Log { get; init; }
+        public bool Logged(string text) => Log.Snapshot().Any(e => e.Message.Contains(text, StringComparison.Ordinal));
         public bool Update { get; set; }
 
         public void Walk(Direction dir) => Tracker.NoteMoveSentByObserver(dir);
@@ -76,7 +78,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         if (paradigm) File.WriteAllText(Path.Combine(dir, "Info.json"), "[{\"Legit\":2}]");
 
         GameDataCache cache = new(_root);
-        DiscoveredRecordStore store = new(setDirFor: set => Path.Combine(_root, set));
+        LogService log = new(capacity: 2000);
+        DiscoveredRecordStore store = new(log, setDirFor: set => Path.Combine(_root, set));
         RoomGraphManager graph = new(cache);
         cache.ActiveSetChanged += store.OnActiveSetChanged;
         store.Changed += cache.DiscoveredRecordsChanged;
@@ -87,7 +90,7 @@ public sealed class DiscoveredRoomTests : IDisposable
         DefaultPatterns.Seed(router);
         RoomTracker tracker = new(graph);
         ServerFeed feed = new(router);
-        World world = new() { Cache = cache, Store = store, Graph = graph, Tracker = tracker, Feed = feed };
+        World world = new() { Cache = cache, Store = store, Graph = graph, Tracker = tracker, Feed = feed, Log = log };
         if (paradigm)
         {
             EngineRecoveryGate gate = new(graph, tracker);
@@ -105,7 +108,9 @@ public sealed class DiscoveredRoomTests : IDisposable
                 world.Asked.Add(body);
                 return Task.FromResult(world.Update);
             },
-            notice: world.Notices.Add);
+            notice: world.Notices.Add,
+            reloadRooms: () => graph.OnActiveSetChanged("w"),
+            log: log);
         RoomDisplayParser display = new(feed.Lines, tracker);
         display.RoomParsed += discoverer.NoteDisplay;
         tracker.RoomDisplayRead += discoverer.AfterDisplayRead;
@@ -120,34 +125,72 @@ public sealed class DiscoveredRoomTests : IDisposable
     private JsonArray FileRows() =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(_root, "w", "discovered_rooms.json")))!.AsArray();
 
+    private JsonObject FileRow(RoomKey key) =>
+        FileRows().Select(r => r!.AsObject()).Single(r => DiscoveredRecordStore.TryRoomKeyOf(r, out RoomKey k) && k == key);
+
+    private static RoomKey Client(int n) => new(1, DiscoveredRecordStore.FirstNumber + n);
+
+    // From Town Square, east into the garden the data leaves out.
+    private static void WalkIntoTheGarden(World w, params Direction[] exits)
+    {
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        w.Walk(Direction.E);
+        w.Show("Hidden Garden", exits.Length == 0 ? [Direction.W] : exits);
+    }
+
     [Fact]
-    public void WithNoWayToAskTheGame_ARoomWalkedIntoIsNumberedInItsMap_AndLinkedBothWaysItWasWalked()
+    public void WithNoWayToAskTheGame_ARoomWalkedIntoIsNumberedInItsMap_ItsExitsLeadToUnvisitedRooms()
     {
         using World w = Open(paradigm: false);
-        w.Tracker.SetLocated(new RoomKey(1, 1));
 
-        w.Walk(Direction.E);
-        w.Show("Hidden Garden", Direction.W);
+        WalkIntoTheGarden(w);
 
-        RoomKey garden = new(1, DiscoveredRecordStore.FirstNumber);
+        RoomKey garden = Client(0), west = Client(1);
         Assert.Equal(garden, w.Tracker.State.CurrentRoom?.Key);
         Assert.Equal(garden, w.Graph.GetRoom(new RoomKey(1, 1))!.Exits[Direction.E].Target);
-        Assert.Contains(w.Notices, n => n.Contains("NEW ROOM DISCOVERED: Hidden Garden"));
-        JsonObject row = Assert.Single(FileRows())!.AsObject();
+        Assert.Contains(w.Notices, n => n.Contains("NEW ROOM DISCOVERED: Hidden Garden (1/900001, numbered by the client)"));
+        JsonObject row = FileRow(garden);
         Assert.Equal("1/1 e", (string?)row["EnteredBy"]);
-        Assert.Equal($"1/{DiscoveredRecordStore.UnknownRoom}", (string?)row["W"]);
+        Assert.Equal("client", (string?)row["Numbered"]);
+        Assert.Equal("1/900002", (string?)row["W"]);
+        Assert.True(w.Graph.IsUnvisited(west));
+        Assert.Equal("?", w.Graph.GetRoom(west)!.Name);
+        Assert.True(w.Logged("exits not walked yet lead to unvisited rooms 1/900002 (W)"));
 
+        // Walked back, the unvisited room is the square, and goes.
         w.Walk(Direction.W);
         w.Show("Town Square", Direction.N, Direction.E, Direction.D);
 
         Assert.Equal(new RoomKey(1, 1), w.Tracker.State.CurrentRoom?.Key);
-        Assert.Equal("1/1", (string?)FileRows()[0]!["W"]);
+        Assert.Equal("1/1", (string?)FileRow(garden)["W"]);
+        Assert.Null(w.Graph.GetRoom(west));
+        Assert.True(w.Logged("unvisited room 1/900002 (W of 1/900001) is now known: 1/1 'Town Square'"));
 
         // Read again from the files, the walked exits are there both ways.
         using World again = Open(paradigm: false);
         Assert.Equal(garden, again.Graph.GetRoom(new RoomKey(1, 1))!.Exits[Direction.E].Target);
         Assert.Equal(new RoomKey(1, 1), again.Graph.GetRoom(garden)!.Exits[Direction.W].Target);
         Assert.Equal("Hidden Garden", again.Graph.GetRoom(garden)!.Name);
+        Assert.Null(again.Graph.GetRoom(west));
+    }
+
+    [Fact]
+    public void WalkingAnExitToAnUnvisitedRoom_IntoAnotherNewOne_MakesTheUnvisitedRoomThatRoom()
+    {
+        using World w = Open(paradigm: false);
+        WalkIntoTheGarden(w, Direction.N, Direction.W);
+        RoomKey north = Client(1);
+        Assert.True(w.Graph.IsUnvisited(north));
+
+        w.Walk(Direction.N);
+        w.Show("Rose Bower", Direction.S);
+
+        Assert.Equal(north, w.Tracker.State.CurrentRoom?.Key);
+        Assert.False(w.Graph.IsUnvisited(north));
+        Assert.Equal("Rose Bower", w.Graph.GetRoom(north)!.Name);
+        Assert.Equal(DiscoveredRecordStore.NewRoom, (string?)FileRow(north)["Discovered"]);
+        Assert.True(w.Graph.IsUnvisited(w.Graph.GetRoom(north)!.Exits[Direction.S].Target));
+        Assert.True(w.Logged("unvisited room 1/900002 (N of 1/900001) is now known: 1/900002 'Rose Bower'"));
     }
 
     [Fact]
@@ -165,20 +208,39 @@ public sealed class DiscoveredRoomTests : IDisposable
     public void OnParadigm_TheGameIsAskedAtOnce_AndTheRoomTakesTheNumberItGives()
     {
         using World w = Open(paradigm: true);
-        w.Tracker.SetLocated(new RoomKey(1, 1));
 
-        w.Walk(Direction.E);
-        w.Show("Hidden Garden", Direction.W);
+        WalkIntoTheGarden(w);
         Assert.Contains("rm", w.Sent);
-
         w.Feed.Line("Location:      1,7");
 
         RoomKey garden = new(1, 7);
         Assert.Equal(garden, w.Tracker.State.CurrentRoom?.Key);
         Assert.Equal("Hidden Garden", w.Graph.GetRoom(garden)!.Name);
         Assert.Equal(garden, w.Graph.GetRoom(new RoomKey(1, 1))!.Exits[Direction.E].Target);
+        Assert.True(w.Graph.IsUnvisited(w.Graph.GetRoom(garden)!.Exits[Direction.W].Target));
+        Assert.Null(FileRow(garden)["Numbered"]);
         Assert.Contains(w.Notices, n => n.Contains("NEW ROOM DISCOVERED: Hidden Garden (1/7)"));
         Assert.Empty(w.Asked);
+    }
+
+    [Fact]
+    public void AClientNumberedRoom_TakesTheGamesNumber_OnceTheGameCanBeAsked()
+    {
+        using (World w = Open(paradigm: false)) WalkIntoTheGarden(w);
+
+        using World later = Open(paradigm: true);
+        later.Tracker.SetLocated(Client(0));
+        later.Show("Hidden Garden", Direction.W);
+        Assert.Contains("rm", later.Sent);
+        later.Feed.Line("Location:      1,9");
+
+        RoomKey garden = new(1, 9);
+        Assert.Equal(garden, later.Tracker.State.CurrentRoom?.Key);
+        Assert.Null(later.Graph.GetRoom(Client(0)));
+        Assert.Equal("Hidden Garden", later.Graph.GetRoom(garden)!.Name);
+        Assert.Equal(garden, later.Graph.GetRoom(new RoomKey(1, 1))!.Exits[Direction.E].Target);
+        Assert.Equal("1/9 w", (string?)FileRow(Client(1))["EnteredBy"]);
+        Assert.True(later.Logged("room 1/900001, numbered by the client, is the game's 1/9."));
     }
 
     [Fact]
@@ -218,35 +280,41 @@ public sealed class DiscoveredRoomTests : IDisposable
         Room road = w.Graph.GetRoom(new RoomKey(1, 2))!;
         Assert.Equal("Old North Road", road.Name);
         Assert.Equal(new RoomKey(1, 1), road.Exits[Direction.S].Target);
-        JsonObject row = Assert.Single(FileRows())!.AsObject();
+        Assert.True(w.Graph.IsUnvisited(road.Exits[Direction.N].Target));
+        JsonObject row = FileRow(new RoomKey(1, 2));
         Assert.Equal(DiscoveredRecordStore.CorrectedRoom, (string?)row["Discovered"]);
-        Assert.Equal($"1/{DiscoveredRecordStore.UnknownRoom}", (string?)row["N"]);
         Assert.Equal("1/1", (string?)row["S"]);
     }
 
     [Fact]
-    public void AnImportThatNowHoldsARoom_DropsTheDiscoveredOne_AndMergeSkipsWhatTheDestinationHas()
+    public void AnImportThatHasAClientNumberedRoom_FoldsItIn_ByTheExitItWasEnteredBy()
     {
-        using (World w = Open(paradigm: false))
-        {
-            w.Tracker.SetLocated(new RoomKey(1, 1));
-            w.Walk(Direction.E);
-            w.Show("Hidden Garden", Direction.W);
-        }
+        using (World w = Open(paradigm: false)) WalkIntoTheGarden(w, Direction.W, Direction.N);
+
         string other = Path.Combine(_root, "other");
         Directory.CreateDirectory(other);
         File.WriteAllText(Path.Combine(other, "Rooms.json"), Rooms);
-        (int added, int skipped) = DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other);
-        Assert.Equal((1, 0), (added, skipped));
-        Assert.Equal((0, 1), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        Assert.Equal((3, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        Assert.Equal((0, 3), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
 
-        // The import now has the garden under the number the client gave it.
-        string imported = Rooms.TrimEnd().TrimEnd(']') + $$"""
-            , { "Map Number": 1, "Room Number": {{DiscoveredRecordStore.FirstNumber}}, "Name": "Hidden Garden",
+        // The import now has the garden as 1/4, east of the square, with a west exit.
+        string imported = Rooms.TrimEnd().TrimEnd(']').Replace(
+            "\"E\": \"0\", \"W\": \"0\", \"NE\": \"0\", \"NW\": \"0\", \"SE\": \"0\", \"SW\": \"0\", \"U\": \"0\", \"D\": \"1/3\"",
+            "\"E\": \"1/4\", \"W\": \"0\", \"NE\": \"0\", \"NW\": \"0\", \"SE\": \"0\", \"SW\": \"0\", \"U\": \"0\", \"D\": \"1/3\"")
+            + """
+            , { "Map Number": 1, "Room Number": 4, "Name": "Hidden Garden",
                 "N": "0", "S": "0", "E": "0", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" } ]
             """;
         File.WriteAllText(Path.Combine(_root, "w", "Rooms.json"), imported);
         using World after = Open(paradigm: false);
-        Assert.Empty(after.Store.Rows(DiscoveredRecordStore.RoomsTable));
+
+        // The west placeholder goes (the import has that exit); the north one, which
+        // the import lacks, now hangs off the real room.
+        JsonObject north = Assert.Single(after.Store.Rows(DiscoveredRecordStore.RoomsTable));
+        Assert.Equal(DiscoveredRecordStore.UnvisitedRoom, (string?)north["Discovered"]);
+        Assert.Contains("1/4 n", (string?)north["EnteredBy"]);
+        Assert.True(after.Graph.IsUnvisited(after.Graph.GetRoom(new RoomKey(1, 4))!.Exits[Direction.N].Target));
+        Assert.Null(after.Graph.GetRoom(Client(0)));
+        Assert.True(after.Logged("room 1/900001, numbered by the client, is 1/4 of the game data; folded into it."));
     }
 }

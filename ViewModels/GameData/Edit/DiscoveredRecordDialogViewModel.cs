@@ -74,13 +74,16 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
         if (rooms)
         {
             bool corrected = record?["Discovered"]?.ToString() == DiscoveredRecordStore.CorrectedRoom;
+            static string? KindOf(JsonObject? r) => r is null ? null : DiscoveredRecordStore.KindOf(r);
             Title = record is not null && DiscoveredRecordStore.TryRoomKeyOf(record, out RoomKey key)
                 ? $"{(corrected ? "Corrected" : "Discovered")} room {key}" : "Discovered room";
             Note = (corrected
                     ? "The game showed this room differently from the game data, and it was updated to match. "
+                    : KindOf(record) == DiscoveredRecordStore.UnvisitedRoom
+                    ? "A room an exit leads to that hasn't been walked into yet. "
                     : "Found in play: the game data has no such room. ")
-                + "An exit names the room it leads to as map/room; "
-                + $"map/{DiscoveredRecordStore.UnknownRoom} is one not walked yet, and 0 is no exit.";
+                + "An exit names the room it leads to as map/room, and 0 is no exit; "
+                + $"a room named '{DiscoveredRecordStore.UnvisitedName}' is one not walked into yet.";
         }
         else
         {
