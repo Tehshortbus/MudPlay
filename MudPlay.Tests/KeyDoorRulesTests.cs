@@ -165,8 +165,7 @@ public sealed class KeyDoorRulesTests : IDisposable
         ServerFeed server = new(router);
         InventoryManager pack = new(isKey: name => Keys.ContainsValue(name));
         pack.AttachLineExtractor(server.Lines);
-        RoomEntityClassifier roster = new(router, new MonsterMessageStore(),
-            new PlayerDatabase(new ProfileService(), () => null), roomTracker: null);
+        RoomEntityClassifier roster = new(router, new PlayerDatabase(new ProfileService(), () => null), roomTracker: null);
         roster.AttachLineExtractor(server.Lines);
         PlayerStats stats = new() { Strength = strength, Picklocks = picklocks };
 

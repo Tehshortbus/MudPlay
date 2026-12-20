@@ -36,7 +36,7 @@ public sealed class EmbeddedSeedsTests : IDisposable
             "MonsterOverlay.stock.seed.json", "MonsterOverlay.paradigm.seed.json",
             "ItemOverlay.stock.seed.json",    "ItemOverlay.paradigm.seed.json",
             "Messages.stock.seed.json",       "Messages.paradigm.seed.json",
-            "MonsterMessages.seed.json",      "BossDefs.seed.json",
+            "BossDefs.seed.json",
             "QuestDefs.seed.json",            "Triggers.seed.json",
         })
         {

@@ -20,7 +20,7 @@ public sealed class CombatManagerTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PartyState Party { get; } = new();
         public LogService Log { get; } = new();
@@ -93,7 +93,7 @@ public sealed class CombatManagerTests
         {
             DefaultPatterns.Seed(Router);
             Server = new ServerFeed(Router, () => Clock.Now);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log, now: () => Clock.Now);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, now: () => Clock.Now, gameData: Monsters.Cache);
             if (wireDeathWatcher)
             {
                 Deaths = new MonsterDeathWatcher(Router, Log, now: () => Clock.Now);
@@ -102,8 +102,7 @@ public sealed class CombatManagerTests
                     if (evt.RoomSpellRoster is null) Combat!.NoteUnattributedDeath();
                 };
             }
-            Combat = new CombatManager(Router, Classifier, Monsters,
-                resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o)
+            Combat = new CombatManager(Router, Classifier, resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o)
                                      ? o : new MonsterOverlay(),
                 party: Party,
                 readSettings: () => Settings,
@@ -134,10 +133,7 @@ public sealed class CombatManagerTests
 
         public void AddMonster(int number, string name)
         {
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}",
-                Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
         }
 
         // Register a player so RoomEntityClassifier tags a matching "Also here:"

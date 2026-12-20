@@ -83,7 +83,7 @@ public sealed class CombatManagerRoomChangeHoldTests
             return Clock.Now;
         }
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PartyState Party { get; } = new();
         public LogService Log { get; } = new();
@@ -146,7 +146,7 @@ public sealed class CombatManagerRoomChangeHoldTests
             Display = new RoomDisplayParser(Lines, Tracker, Log);
             Deaths = new DeathDetector(Tracker, Log);
             Deaths.AttachLineExtractor(Lines);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Tracker, Log, now: ReadClock);
+            Classifier = new RoomEntityClassifier(Router, Players, Tracker, Log, now: ReadClock, gameData: Monsters.Cache);
             // Built ahead of the combat engine, as in AppServices: a kill drops the
             // monster from the roster through it.
             MonsterDeaths = new MonsterDeathWatcher(Router, Log, now: ReadClock);
@@ -156,8 +156,7 @@ public sealed class CombatManagerRoomChangeHoldTests
             };
             Classifier.AttachLineExtractor(Lines);
             Entry = new RoomEntryWatcher(Router, Classifier, Log, now: ReadClock);
-            Combat = new CombatManager(Router, Classifier, Monsters,
-                resolveOverlay: _ => new MonsterOverlay(),
+            Combat = new CombatManager(Router, Classifier, resolveOverlay: _ => new MonsterOverlay(),
                 party: Party,
                 readSettings: () => Settings,
                 isEnabled: () => true,
@@ -198,8 +197,7 @@ public sealed class CombatManagerRoomChangeHoldTests
         }
 
         private void AddMonster(int number, string name)
-            => Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name, Links: new[] { new GameDataLink("Monsters", number) }));
+            => Monsters.Add(number, name);
 
         // One flush from the server; what it posted runs once it has been read.
         public void Wire(params string[] lines)

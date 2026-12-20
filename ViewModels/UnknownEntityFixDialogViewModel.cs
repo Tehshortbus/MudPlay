@@ -12,7 +12,7 @@ namespace MudPlay.ViewModels;
 // Game.Combat.RoomEntityClassifier emits the underlying Warn row; the Log-pane
 // double-click handler registered at App startup opens this dialog and wires the
 // chosen action to
-// the MonsterMessageStore (add-as-monster placeholder), the per-set
+// the discovered monsters (add-as-monster), the per-set
 // FlavorPrefixStore (add-flavor-prefix), or the PlayerDatabase (player
 // observation). The dialog itself doesn't touch the data layer — it only
 // collects the user's intent, returns it via CloseRequested, and lets the
@@ -47,8 +47,8 @@ public sealed partial class UnknownEntityFixDialogViewModel : ObservableObject,
     // options before picking.
     public string GuidanceText =>
         "If this is a new monster species the database doesn't have yet, add it as a " +
-        "monster — a placeholder record lands in the catalogue immediately so the " +
-        "classifier recognises it next time. If it's a flavor variant of an existing " +
+        "monster — it is filed as a monster discovered in play, so the classifier " +
+        "recognises it next time; edit its fields in the Game Data Browser. If it's a flavor variant of an existing " +
         "species (e.g. \"stinking\" → giant rat), add it as a flavor prefix: the leading " +
         "word joins the game data set's shared adjective vocabulary, so every monster resolves " +
         "it. If it's a player the database hasn't observed via `who`, add a placeholder " +
@@ -76,8 +76,8 @@ public sealed partial class UnknownEntityFixDialogViewModel : ObservableObject,
 // Outcome of the user's pick in UnknownEntityFixDialogViewModel.
 public enum UnknownEntityFixAction
 {
-    // Add the unknown name as a new bare-name Models.GameData.MonsterMessageRecord.
-    // The classifier recognises the name on the next observation.
+    // File the unknown name as a monster discovered in play. The classifier
+    // recognises the name on the next observation.
     AddAsMonster,
 
     // Treat the unknown name's leading word as a flavor adjective and add it to

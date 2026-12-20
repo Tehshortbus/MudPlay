@@ -26,7 +26,7 @@ public sealed class FollowerBackstabTests
         private readonly PlayerState _state = new();
         private readonly ManualClock _clock = new();
         private readonly ManualTimers _timers = new();
-        private readonly MonsterMessageStore _monsters = new();
+        private readonly TestMonsters _monsters = new();
         private readonly LogService _log = new();
         private readonly RoomEntityClassifier _classifier;
         private readonly CombatStateTracker _tracker;
@@ -42,15 +42,13 @@ public sealed class FollowerBackstabTests
                 GivenName: "Xerxes", FamilyName: "", Class: "Ranger", Race: "Human", Alignment: "Neutral",
                 Title: null, Gang: null, Role: null,
                 FirstSeenUtc: DateTime.UtcNow, LastSeenUtc: DateTime.UtcNow));
-            _monsters.Messages.Add(new MonsterMessageRecord(
-                Id: "M455", Name: "duergar warrior", Links: [new GameDataLink("Monsters", 455)]));
+            _monsters.Add(455, "duergar warrior");
 
-            _classifier = new RoomEntityClassifier(_router, _monsters, players, _log, now: () => _clock.Now);
-            _tracker = new CombatStateTracker(_router, new MovementCoordinator(), _classifier, _monsters, _state,
+            _classifier = new RoomEntityClassifier(_router, players, roomTracker: null, _log, now: () => _clock.Now, gameData: _monsters.Cache);
+            _tracker = new CombatStateTracker(_router, new MovementCoordinator(), _classifier, _state,
                 isAutoAttackEnabled: () => true, resolveOverlay: _ => new MonsterOverlay(), clock: () => _clock.Now);
             _deaths = new MonsterDeathWatcher(_router, _log, now: () => _clock.Now);
-            Combat = new CombatManager(_router, _classifier, _monsters,
-                resolveOverlay: _ => new MonsterOverlay(), party: new PartyState(), readSettings: () => Settings,
+            Combat = new CombatManager(_router, _classifier, resolveOverlay: _ => new MonsterOverlay(), party: new PartyState(), readSettings: () => Settings,
                 isEnabled: () => true, readOwnGivenName: () => "Vanish", post: a => a(), log: _log,
                 now: () => _clock.Now);
             _deaths.MonsterDied += evt => { if (evt.RoomSpellRoster is null) Combat.NoteUnattributedDeath(); };

@@ -17,18 +17,15 @@ namespace MudPlay.Game.Combat;
 // Algorithm:
 // 1. Split the comma-separated occupant capture, normalising the Oxford " and "
 //    form into a comma.
-// 2. For each entry: try a bare-name match against every MonsterMessageRecord.Name.
-//    A flavor adjective ("large giant rat") is stripped generically later (Pass 3.5)
-//    using the shared per-set FlavorPrefixStore vocabulary, then the base name is
-//    re-fed here — so no per-monster prefix data is involved.
+// 2. For each entry: match the whole name against the active set's Monsters table:
+//    the MDB it was imported from, with the monsters discovered in play. With no
+//    game data loaded nothing is a monster until it is discovered.
 // 3. If no monster match, fall through to player lookup: the entry's first
 //    whitespace token compared against every PlayerRecord.GivenName in the
 //    active per-BBS database (case-insensitive).
-// 4. If still unmatched, match the WHOLE entry against the Monsters table by
-//    name — this catches a monster whose Monsters-table row exists under its
-//    full (possibly multi-word) name but which carries no MonsterMessageRecord
-//    ("brigand chief"). The full name is canonical, so no missing-flavor warning
-//    is logged.
+// 4. If still unmatched, strip a flavor adjective ("large giant rat") from the
+//    shared per-set FlavorPrefixStore vocabulary and match the base name the same
+//    way, so no per-monster prefix data is involved.
 // 5. If still unmatched and the entry is multi-word, strip the FIRST word and
 //    match the remainder against the Monsters table by name — this catches a
 //    monster whose Monsters-table row exists but whose leading flavor word
@@ -38,10 +35,6 @@ namespace MudPlay.Game.Combat;
 // 6. Else Unknown — emit a Warn-severity log row with the raw "Also here:" line
 //    carried as LogEntry.Context. The LogPane double-click handler opens the
 //    UnknownEntityFixDialogViewModel from this row.
-//
-// Performance: ~1100 monster records in a typical realm × ~5 entries per
-// Also-Here line, a bare-name compare each, plus one prefix strip per entry.
-// Naive scan is fine for the hot path (rooms display every few seconds at most).
 public sealed class RoomEntityClassifier : IDisposable
 {
     // LogService category for all rows this classifier emits.
@@ -58,7 +51,6 @@ public sealed class RoomEntityClassifier : IDisposable
 
     private readonly MessageRouter _router;
     private readonly Func<DateTimeOffset> _now;
-    private readonly MonsterMessageStore _monsters;
     private readonly PlayerDatabase _players;
     private readonly RoomTracker? _roomTracker;
     private readonly LogService? _log;
@@ -185,11 +177,10 @@ public sealed class RoomEntityClassifier : IDisposable
 
     public RoomEntityClassifier(
         MessageRouter router,
-        MonsterMessageStore monsters,
         PlayerDatabase players,
         LogService? log = null,
         Func<DateTimeOffset>? now = null)
-        : this(router, monsters, players, roomTracker: null, log, now: now) { }
+        : this(router, players, roomTracker: null, log, now: now) { }
 
     // Construct with a RoomTracker binding so the classifier wipes its
     // observation when the player moves rooms. Without this, a stale Also-Here
@@ -201,7 +192,6 @@ public sealed class RoomEntityClassifier : IDisposable
     // default store carrying the built-in stock list.
     public RoomEntityClassifier(
         MessageRouter router,
-        MonsterMessageStore monsters,
         PlayerDatabase players,
         RoomTracker? roomTracker,
         LogService? log = null,
@@ -210,11 +200,9 @@ public sealed class RoomEntityClassifier : IDisposable
         Func<DateTimeOffset>? now = null)
     {
         ArgumentNullException.ThrowIfNull(router);
-        ArgumentNullException.ThrowIfNull(monsters);
         ArgumentNullException.ThrowIfNull(players);
         _now      = now ?? (static () => DateTimeOffset.Now);
         _router   = router;
-        _monsters = monsters;
         _players  = players;
         _roomTracker = roomTracker;
         _log      = log;
@@ -488,27 +476,16 @@ public sealed class RoomEntityClassifier : IDisposable
             return new RoomEntity(entry, _gameData?.FindNameByNumber("Monsters", roomNum) ?? entry,
                                   EntityKind.Monster, roomNum);
 
-        // Pass 1 — monster match (direct + prefix-stripped).
-        if (TryMatchMonster(entry, out MonsterMessageRecord? mm))
-            return new RoomEntity(entry, mm!.Name, EntityKind.Monster, ResolveMonsterNumber(mm));
+        // Pass 1 — the whole name is a Monsters-table row.
+        if (TryMatchMonstersTable(entry, out int number, out string name))
+            return new RoomEntity(entry, name, EntityKind.Monster, number);
 
         // Pass 2 — player match (first whitespace token vs GivenName).
         string given = FirstToken(entry);
         if (given.Length > 0 && TryMatchPlayer(given, out PlayerRecord? pr))
             return new RoomEntity(entry, pr!.GivenName, EntityKind.Player, MonsterNumber: null);
 
-        // Pass 3 — full-name Monsters-table match. A monster whose Monsters-table
-        // row exists under its full (possibly multi-word) name but which carries
-        // no MonsterMessageRecord — e.g. a lair boss like "brigand chief" with no
-        // flavor prefix — is missed by both message-catalog passes above AND the
-        // first-word-strip fallback below (which would reduce "brigand chief" to
-        // "chief" and find nothing). Match the whole entry against the Monsters
-        // table directly; on a hit it's the canonical name, so no missing-flavor
-        // warning applies.
-        if (TryMatchMonstersTable(entry, out int fullMatchNumber))
-            return new RoomEntity(entry, entry, EntityKind.Monster, fullMatchNumber);
-
-        // Pass 3.5 — shared flavor-prefix vocabulary. Strip a leading adjective from
+        // Pass 3 — shared flavor-prefix vocabulary. Strip a leading adjective from
         // the per-set vocabulary (FlavorPrefixStore: large / nasty / huge / … by
         // default, plus any custom words a modified realm adds) and match the remainder
         // against a known monster, so "large giant rat" resolves without any per-monster
@@ -517,14 +494,9 @@ public sealed class RoomEntityClassifier : IDisposable
         // matched itself and isn't reduced to its tail. No missing-flavor warning — this
         // prefix is expected.
         int gsp = entry.IndexOf(' ');
-        if (gsp > 0 && _flavorPrefixes.IsPrefix(entry[..gsp]))
-        {
-            string baseName = entry[(gsp + 1)..];
-            if (TryMatchMonster(baseName, out MonsterMessageRecord? gm) && gm is not null)
-                return new RoomEntity(entry, gm.Name, EntityKind.Monster, ResolveMonsterNumber(gm));
-            if (TryMatchMonstersTable(baseName, out int gnum))
-                return new RoomEntity(entry, baseName, EntityKind.Monster, gnum);
-        }
+        if (gsp > 0 && _flavorPrefixes.IsPrefix(entry[..gsp])
+            && TryMatchMonstersTable(entry[(gsp + 1)..], out int gnum, out string gname))
+            return new RoomEntity(entry, gname, EntityKind.Monster, gnum);
 
         // Pass 4 — leading word not in the flavor vocabulary. A monster whose
         // Monsters-table row exists but whose leading adjective isn't in the per-set
@@ -535,7 +507,7 @@ public sealed class RoomEntityClassifier : IDisposable
         // the prefix resolves cleanly next time (the word rides in LogEntry.Context).
         int sp = entry.IndexOf(' ');
         if (sp > 0 && sp + 1 < entry.Length
-            && TryMatchMonstersTable(entry[(sp + 1)..], out int monsterNumber))
+            && TryMatchMonstersTable(entry[(sp + 1)..], out int monsterNumber, out string monsterName))
         {
             if (_log is not null && rawAlsoHereLine.Length > 0)
             {
@@ -545,7 +517,7 @@ public sealed class RoomEntityClassifier : IDisposable
                     "double-click to add it",
                     context: leadingWord);
             }
-            return new RoomEntity(entry, entry[(sp + 1)..], EntityKind.Monster, monsterNumber);
+            return new RoomEntity(entry, monsterName, EntityKind.Monster, monsterNumber);
         }
 
         // Unknown — surface to the LogPane so the user can double-click
@@ -559,20 +531,22 @@ public sealed class RoomEntityClassifier : IDisposable
         return new RoomEntity(entry, entry, EntityKind.Unknown, MonsterNumber: null);
     }
 
-    // Match name against the active set's Monsters table by Name (case-
-    // insensitive) and hand back its Number. Returns false when no GameDataCache
-    // is bound, the table isn't loaded, no row matches, or the row carries no
-    // numeric Number. Backs the first-word-strip flavor fallback in Classify.
-    private bool TryMatchMonstersTable(string name, out int number)
+    // Match name against the active set's Monsters table by Name (case-insensitive)
+    // and hand back its Number and the name as the table spells it. False when no
+    // GameDataCache is bound, the table isn't loaded, no row matches, or the row
+    // carries no numeric Number.
+    private bool TryMatchMonstersTable(string name, out int number, out string spelled)
     {
         number = 0;
+        spelled = name;
         if (_gameData is null) return false;
         if (_gameData.FindRowByName("Monsters", name) is not { } row) return false;
         if (!row.TryGetProperty("Number", out GameValue numEl)) return false;
-        if (numEl.ValueKind != JsonValueKind.Number) return false;
-        return numEl.TryGetInt32(out number);
+        if (numEl.ValueKind != JsonValueKind.Number || !numEl.TryGetInt32(out number)) return false;
+        if (row.TryGetProperty("Name", out GameValue nameEl) && nameEl.GetString() is { Length: > 0 } tableName)
+            spelled = tableName;
+        return true;
     }
-
 
     // Strip a monster display name's flavor prefix down to its canonical base name
     // ("short orc lieutenant" → "orc lieutenant") using the same matching Classify does
@@ -583,57 +557,14 @@ public sealed class RoomEntityClassifier : IDisposable
     {
         if (string.IsNullOrWhiteSpace(display)) return null;
         string trimmed = display.Trim();
-        if (TryMatchMonster(trimmed, out MonsterMessageRecord? m) && m is not null)
-            return m.Name;
-        // Exact Monsters-table hit: the name is already its own base (no prefix).
-        if (TryMatchMonstersTable(trimmed, out _)) return trimmed;
+        if (TryMatchMonstersTable(trimmed, out _, out string name)) return name;
         // Strip a leading flavor adjective from the per-set vocabulary and retry the base
-        // name — mirrors Classify's Pass 3.5 so "short orc lieutenant" → "orc lieutenant".
+        // name — mirrors Classify's Pass 3 so "short orc lieutenant" → "orc lieutenant".
         int sp = trimmed.IndexOf(' ');
-        if (sp > 0 && _flavorPrefixes.IsPrefix(trimmed[..sp]))
-        {
-            string baseName = trimmed[(sp + 1)..];
-            if (TryMatchMonster(baseName, out MonsterMessageRecord? bm) && bm is not null)
-                return bm.Name;
-            if (TryMatchMonstersTable(baseName, out _)) return baseName;
-        }
+        if (sp > 0 && _flavorPrefixes.IsPrefix(trimmed[..sp])
+            && TryMatchMonstersTable(trimmed[(sp + 1)..], out _, out string baseName))
+            return baseName;
         return null;
-    }
-
-    private bool TryMatchMonster(string entry, out MonsterMessageRecord? hit)
-    {
-        // Direct bare-name match against the message-catalog Names. A prefixed
-        // display name ("large giant rat") never lands here — the flavor adjective
-        // is stripped one level up in Pass 3.5 (shared FlavorPrefixStore vocabulary)
-        // and the base name re-fed through this method. So no per-monster prefix data
-        // is needed: every record is matchable by its bare Name.
-        foreach (MonsterMessageRecord m in _monsters.Messages)
-        {
-            if (string.Equals(m.Name, entry, StringComparison.OrdinalIgnoreCase))
-            {
-                hit = m;
-                return true;
-            }
-        }
-
-        hit = null;
-        return false;
-    }
-
-    // The MonsterMessageRecord carries a back-reference to the Monsters-table row via its
-    // Links; typically a single (Monsters, N) entry. When it has none — a user-curated entry,
-    // or a greet/flavor record that was never bound to a specific row — fall back to matching
-    // the record's own Name against the Monsters table. Without this fallback the classifier
-    // hands back a numberless Monster, and the combat gate then can't read its relationship /
-    // KillOnSight overlay, so it defaults a friendly NPC (a greet-only "old man" quest-giver)
-    // to a fightable enemy. Returns null only when neither a link nor a name match resolves.
-    private int? ResolveMonsterNumber(MonsterMessageRecord m)
-    {
-        if (m.Links is { } links)
-            foreach (GameDataLink link in links)
-                if (string.Equals(link.Table, "Monsters", StringComparison.OrdinalIgnoreCase))
-                    return link.Number;
-        return TryMatchMonstersTable(m.Name, out int number) ? number : null;
     }
 
     private bool TryMatchPlayer(string givenName, out PlayerRecord? hit)

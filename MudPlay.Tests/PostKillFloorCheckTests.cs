@@ -64,7 +64,7 @@ public sealed class PostKillFloorCheckTests : IDisposable
     private readonly ManualTimers _timers = new();
     private readonly PostKillFloorCheck _check;
     private readonly CombatStateTracker _combat;
-    private readonly MonsterMessageStore _monsterNames = new();
+    private readonly TestMonsters _monsterNames = new();
     private readonly List<string> _sent = new();
 
     // How long each monster's death spell stalls the room (AppServices.DeathStallOf).
@@ -100,11 +100,10 @@ public sealed class PostKillFloorCheckTests : IDisposable
         _master = new AutoModeController(_profile);
         _acquisition = new AcquisitionGate(_coordinator);
         foreach ((int number, string name) in new[] { (1, "orc lieutenant"), (3, "kobold") })
-            _monsterNames.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name, Links: new[] { new GameDataLink("Monsters", number) }));
-        RoomEntityClassifier classifier = new(_router, _monsterNames,
-            new PlayerDatabase(new ProfileService(), () => null));
-        _combat = new CombatStateTracker(_router, _coordinator, classifier, _monsterNames, new PlayerState(),
+            _monsterNames.Add(number, name);
+        RoomEntityClassifier classifier = new(_router,
+            new PlayerDatabase(new ProfileService(), () => null), roomTracker: null, gameData: _monsterNames.Cache);
+        _combat = new CombatStateTracker(_router, _coordinator, classifier, new PlayerState(),
             () => true, resolveOverlay: _ => new MonsterOverlay());
 
         _check = new PostKillFloorCheck(_router,

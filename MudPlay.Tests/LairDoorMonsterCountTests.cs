@@ -23,7 +23,7 @@ public sealed class LairDoorMonsterCountTests
     {
         public MessageRouter Router { get; } = new();
         public MovementCoordinator Coordinator { get; }
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PlayerState State { get; } = new();
         public PartyState Party { get; } = new();
@@ -60,14 +60,13 @@ public sealed class LairDoorMonsterCountTests
             DefaultPatterns.Seed(Router);
             Server = new ServerFeed(Router, () => Clock.Now);
             Coordinator = new MovementCoordinator(Log);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log, now: () => Clock.Now);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, now: () => Clock.Now, gameData: Monsters.Cache);
             // Auto-combat on, less the loop's suppression of this room, as AppServices
             // gives both engines their enable signal.
-            Tracker = new CombatStateTracker(Router, Coordinator, Classifier, Monsters, State,
+            Tracker = new CombatStateTracker(Router, Coordinator, Classifier, State,
                 isAutoAttackEnabled: () => !LoopSuppresses(), resolveOverlay: _ => new MonsterOverlay(), log: Log,
                 clock: () => Clock.Now);
-            Combat = new CombatManager(Router, Classifier, Monsters,
-                resolveOverlay: _ => new MonsterOverlay(),
+            Combat = new CombatManager(Router, Classifier, resolveOverlay: _ => new MonsterOverlay(),
                 party: Party,
                 readSettings: () => Settings,
                 isEnabled: () => !LoopSuppresses(),
@@ -99,8 +98,7 @@ public sealed class LairDoorMonsterCountTests
                 Classifier.ReemitCurrent();
             };
 
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: "M2852", Name: "pinion rat", Links: new[] { new GameDataLink("Monsters", 2852) }));
+            Monsters.Add(2852, "pinion rat");
         }
 
         public bool HeldAtTheDoor => Coordinator.IsGateAsserted(MovementCoordinator.LairDebuffGate);

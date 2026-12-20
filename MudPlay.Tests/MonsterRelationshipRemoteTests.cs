@@ -160,11 +160,10 @@ public sealed class MonsterRelationshipRemoteTests : IDisposable
 
         // The combat engine and the Flee / Hangup watch, reading relationships as the
         // client wires them (AppServices.ResolveMonsterOverlay).
-        MonsterMessageStore monsters = new();
+        TestMonsters monsters = new();
         foreach ((int number, string name) in new[] { (DaoLord, "dao lord"), (50, "hill giant") })
-            monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name, Links: new[] { new GameDataLink("Monsters", number) }));
-        RoomEntityClassifier classifier = new(router, monsters, players, log);
+            monsters.Add(number, name);
+        RoomEntityClassifier classifier = new(router, players, roomTracker: null, log, monsters.Cache);
         List<string> hangUps = new();
         List<string> flees = new();
         MonsterRelationshipWatcher watcher = new(
@@ -180,7 +179,7 @@ public sealed class MonsterRelationshipRemoteTests : IDisposable
             describeRoom: () => "here",
             schedule: (_, _) => { },
             log: log);
-        CombatManager combat = new(router, classifier, monsters,
+        CombatManager combat = new(router, classifier,
             resolveOverlay: n => seed.Resolve(resolver, n),
             party: party,
             readSettings: () => new CombatSettings { NormalAttackCommand = "a" },

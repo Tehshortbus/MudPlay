@@ -137,10 +137,9 @@ public sealed class DiscoveryWatcher
         return "";
     }
 
-    // A name nothing recognises is unplaced, and so is one the shipped monster-name
-    // catalogue knows (it is read with no game data loaded too) but no Monsters row
-    // holds: on a realm with no database, or one its database leaves out, every
-    // monster is that. The catalogue's name is the one filed, its flavor word gone.
+    // A name nothing recognises is unplaced, and so is a monster the server's roster
+    // names under a number no Monsters row holds. A flavor word is dropped from the
+    // name filed.
     public void NoteRoom(RoomEntitiesObservation observation) =>
         _unplaced = observation.Entities
             .Where(e => e.Kind == EntityKind.Unknown || (e.Kind == EntityKind.Monster && e.MonsterNumber is null))

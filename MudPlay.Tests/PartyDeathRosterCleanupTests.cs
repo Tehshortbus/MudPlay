@@ -57,7 +57,7 @@ public sealed class PartyDeathRosterCleanupTests
                 UninvitedForDeath = given => Cleanup.UninvitedForDeath(given),
             };
             AutoParty.SetWireSender(b => Wire.Add(Encoding.Latin1.GetString(b)));
-            AutoParty.SetRoomRoster(new RoomEntityClassifier(Router, new MonsterMessageStore(), Players));
+            AutoParty.SetRoomRoster(new RoomEntityClassifier(Router, Players));
         }
 
         public void Line(string text) => _server.Line(text);

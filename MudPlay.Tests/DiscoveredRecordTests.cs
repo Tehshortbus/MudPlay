@@ -207,7 +207,7 @@ public sealed class DiscoveredRecordTests : IDisposable
         public List<string> Notices { get; } = new();
     }
 
-    private Played Play(string set, MonsterMessageStore? catalogue = null)
+    private Played Play(string set)
     {
         (GameDataCache cache, DiscoveredRecordStore store) = Open(set);
         MessageRouter router = new();
@@ -219,7 +219,7 @@ public sealed class DiscoveredRecordTests : IDisposable
         GroundItemTracker ground = new(router, new CurrencyNaming(), e => itemNames.FindByName(e) is not null);
         ground.AttachLineExtractor(feed.Lines);
         PlayerDatabase players = new(TestProfiles.Service(), () => null);
-        RoomEntityClassifier classifier = new(router, catalogue ?? new MonsterMessageStore(), players, roomTracker: null, gameData: cache);
+        RoomEntityClassifier classifier = new(router, players, roomTracker: null, gameData: cache);
         Played played = new() { Cache = cache, Store = store, Feed = feed };
         DiscoveryWatcher watcher = new(store, cache, itemNames.FindByName, word => word == "large",
             name => players.Find(name) is not null, () => true, () => true, played.Notices.Add);
@@ -269,22 +269,6 @@ public sealed class DiscoveredRecordTests : IDisposable
 
         Assert.Empty(p.Notices);
         Assert.Empty(p.Store.Rows("Monsters"));
-    }
-
-    [Fact]
-    public void AMonsterTheShippedCatalogueNamesButNoRowHolds_IsFiled_UnderTheCataloguesName()
-    {
-        // With no Monsters table at all, as on a realm played with no game data.
-        SeedSet("s");
-        MonsterMessageStore catalogue = new();
-        catalogue.Messages.Add(new MonsterMessageRecord("giant-rat", "giant rat"));
-        Played p = Play("s", catalogue);
-
-        p.Feed.Line("Also here: big giant rat.");
-        p.Feed.Line("You whap big giant rat for 8 damage!");
-
-        Assert.Equal(["[NEW MONSTER DISCOVERED: giant rat, edit monster properties when able]"], p.Notices);
-        Assert.NotNull(p.Cache.FindRowByName("Monsters", "giant rat"));
     }
 
     [Fact]

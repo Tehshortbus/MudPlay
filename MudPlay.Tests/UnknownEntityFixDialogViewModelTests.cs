@@ -35,8 +35,8 @@ public sealed class UnknownEntityFixDialogViewModelTests
         // The Cave-Bear path — user sees an unknown name that's a
         // legitimately new species, not a flavor variant of anything
         // and not a player. The new third button maps to AddAsMonster
-        // so the App-level handler can drop a placeholder
-        // MonsterMessageRecord into the catalogue.
+        // so the App-level handler can file it as a monster
+        // discovered in play.
         UnknownEntityFixDialogViewModel vm = new("Also here: cave bear", "cave bear");
         UnknownEntityFixResult? observed = null;
         vm.CloseRequested += r => observed = r;

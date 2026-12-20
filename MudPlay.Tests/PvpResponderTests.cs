@@ -28,7 +28,7 @@ public sealed class PvpResponderTests
         // The Hangup-monster watch, wired as the app wires it: built ahead of the
         // responder, so its handler reads each roster first and has to ask the
         // responder whether the roster is its to answer.
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public MonsterRelationshipWatcher MonsterWatch { get; }
         public HashSet<int> HangupMonsters { get; } = new();
         public List<string> MonsterHangUps { get; } = new();
@@ -59,7 +59,7 @@ public sealed class PvpResponderTests
         public Harness()
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, new LogService());
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, new LogService(), gameData: Monsters.Cache);
             MonsterWatch = new MonsterRelationshipWatcher(
                 Classifier,
                 resolveOverlay: number => new MonsterOverlay
@@ -125,15 +125,13 @@ public sealed class PvpResponderTests
 
         public void AddHangupMonster(int number, string name)
         {
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name, Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
             HangupMonsters.Add(number);
         }
 
         public void AddFleeMonster(int number, string name)
         {
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name, Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
             FleeMonsters.Add(number);
         }
 

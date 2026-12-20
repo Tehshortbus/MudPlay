@@ -164,8 +164,7 @@ public sealed class PartyComebackManagerTests : IDisposable
         LoopRunner loop = new(tracker, coord, promptScanner: prompt, graph: graph, bfs: bfs, walker: walker, postToUi: posted.Add);
         LairTimerStore timers = new(cache, graph, tracker);
         AutoLairManager lair = new(walker, tracker, graph, bfs, timers);
-        MonsterMessageStore monsters = new();
-        RoomEntityClassifier classifier = new(router, monsters, players, tracker);
+        RoomEntityClassifier classifier = new(router, players, tracker);
 
         PartyManager party = new(router, partyState);
         Harness h = null!;

@@ -259,7 +259,7 @@ public sealed class MasterSwitchGateTests
         DefaultPatterns.Seed(router);
         PlayerDatabase players = new(new ProfileService(), () => null);
         LogService log = new();
-        using RoomEntityClassifier classifier = new(router, new MonsterMessageStore(), players, log);
+        using RoomEntityClassifier classifier = new(router, players, log);
         List<string> sent = new();
         bool switchOff = off;
         using GreetManager greet = new(classifier, players, new PartyState(), () => null)
@@ -292,7 +292,7 @@ public sealed class MasterSwitchGateTests
         DefaultPatterns.Seed(router);
         PlayerDatabase players = new(new ProfileService(), () => null);
         LogService log = new();
-        using RoomEntityClassifier classifier = new(router, new MonsterMessageStore(), players, log);
+        using RoomEntityClassifier classifier = new(router, players, log);
         using RoomEntryWatcher entry = new(router, classifier, log);
         List<string> sent = new();
         using PlayerLookManager look = new(router, entry, players, new PartyState(), () => null)

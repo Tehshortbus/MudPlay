@@ -16,7 +16,7 @@ public sealed class PvpAttackWatcherTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PartyState Party { get; } = new();
         public RoomEntityClassifier Classifier { get; }
@@ -35,7 +35,7 @@ public sealed class PvpAttackWatcherTests
         public Harness()
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, new LogService());
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, new LogService(), gameData: Monsters.Cache);
             Room = new PvpRoomSafety(
                 Router, Classifier,
                 pvpEnabled: () => PvpEnabled,
@@ -57,10 +57,8 @@ public sealed class PvpAttackWatcherTests
                 now: () => Clock);
             Watcher.Attacked += Attacks.Add;
 
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: "M1", Name: "giant rat", Links: new[] { new GameDataLink("Monsters", 1) }));
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: "M2", Name: "Gorgon", Links: new[] { new GameDataLink("Monsters", 2) }));
+            Monsters.Add(1, "giant rat");
+            Monsters.Add(2, "Gorgon");
             Players.RecordObservation("Bob", "Mage", null, null, null, null, null, DateTime.UtcNow);
         }
 

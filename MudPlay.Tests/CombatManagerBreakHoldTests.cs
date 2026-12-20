@@ -27,7 +27,7 @@ public sealed class CombatManagerBreakHoldTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PartyState Party { get; } = new();
         public LogService Log { get; } = new();
@@ -70,11 +70,11 @@ public sealed class CombatManagerBreakHoldTests
         {
             DefaultPatterns.Seed(Router);
             Coordinator = new MovementCoordinator(Log);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log, now: () => Clock.Now);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, now: () => Clock.Now, gameData: Monsters.Cache);
             // Same construction order as AppServices: the tracker hears a room
             // observation, and the death watcher an exp line, ahead of the engine.
             Tracker = new CombatStateTracker(
-                Router, Coordinator, Classifier, Monsters, State,
+                Router, Coordinator, Classifier, State,
                 () => AutoCombatEnabled,
                 resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o) ? o : new MonsterOverlay(),
                 log: Log,
@@ -87,8 +87,7 @@ public sealed class CombatManagerBreakHoldTests
             };
             Cast = new CastCoordinator(Router, Log, now: () => Clock.Now);
             Cast.SetWireSender(b => Sent.Add(b));
-            Combat = new CombatManager(Router, Classifier, Monsters,
-                resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o) ? o : new MonsterOverlay(),
+            Combat = new CombatManager(Router, Classifier, resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o) ? o : new MonsterOverlay(),
                 party: Party,
                 readSettings: () => Settings,
                 isEnabled: () => AutoCombatEnabled,
@@ -110,10 +109,7 @@ public sealed class CombatManagerBreakHoldTests
         }
 
         public void AddMonster(int number, string name)
-            => Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}",
-                Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            => Monsters.Add(number, name);
 
         public void Feed(string line)
         {

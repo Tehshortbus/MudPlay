@@ -98,11 +98,10 @@ public sealed partial class GmcpIntegrationTests
             // As the client wires it: a too-dark line marks the room dark.
             router.Subscribe(KnownPatterns.RoomPitchBlack, _ => Tracker.NoteDarkRoomEntered());
             router.Subscribe(KnownPatterns.RoomVeryDark, _ => Tracker.NoteDarkRoomEntered());
-            MonsterMessageStore monsters = new();
-            Classifier = new(router, monsters, new PlayerDatabase(new ProfileService(), () => null), Tracker, Log,
+            Classifier = new(router, new PlayerDatabase(new ProfileService(), () => null), Tracker, Log,
                 gameData: monsterTable is null && gameDataSetFolder is null ? null : cache);
             Classifier.AttachLineExtractor(Feed.Lines);
-            Combat = new(router, new MovementCoordinator(Log), Classifier, monsters, Player, () => true,
+            Combat = new(router, new MovementCoordinator(Log), Classifier, Player, () => true,
                 resolveOverlay: null, Log, clock is null ? null : () => clock.Now);
             _encumbrance = new(router, Player, Log);
             Gmcp = new(Prompt, StatParser, Graph, Tracker, Classifier, Combat, _encumbrance, Log, router);

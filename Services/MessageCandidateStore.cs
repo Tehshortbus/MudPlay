@@ -4,9 +4,9 @@ using MudPlay.Models.GameData;
 namespace MudPlay.Services;
 
 // In-memory cache of staged, unrecognized-message candidates for the active
-// realm. Parallels MessageStore/MonsterMessageStore's load/save shape, but
+// realm. Parallels MessageStore's load/save shape, but
 // candidates are pure runtime-observed state rather than curated data —
-// there's nothing to ship as a starting point, so unlike those two stores
+// there's nothing to ship as a starting point, so unlike that store
 // there is no universal-seed fallback: a missing file just means an empty
 // catalogue.
 //
@@ -44,7 +44,7 @@ public sealed class MessageCandidateStore
 
     // Live mirror of the active set's staged candidates. BulkObservableCollection
     // so a full (re)load raises one Reset instead of Clear + N Add, matching
-    // MessageStore/MonsterMessageStore's rationale.
+    // MessageStore's rationale.
     public BulkObservableCollection<MessageCandidateRecord> Candidates { get; } = new();
 
     // The realm whose lines are loaded, or null when none. Unrecognized lines are

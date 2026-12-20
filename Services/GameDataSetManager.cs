@@ -211,7 +211,6 @@ public sealed class GameDataSetManager
         GameDataSetPart.Messages          => new[]
         {
             AppPaths.MessagesFile(setName),
-            AppPaths.MonsterMessagesFile(setName),
             AppPaths.FlavorPrefixesFile(setName),
         },
         GameDataSetPart.Discovered        => DiscoveredRecordStore.FiledTables

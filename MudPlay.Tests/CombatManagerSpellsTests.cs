@@ -22,7 +22,7 @@ public sealed class CombatManagerSpellsTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PartyState Party { get; } = new();
         public LogService Log { get; } = new();
@@ -94,7 +94,7 @@ public sealed class CombatManagerSpellsTests
         {
             _deferPost = deferPost;
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log, now: () => Clock.Now);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, now: () => Clock.Now, gameData: Monsters.Cache);
             if (wireDeathWatcher)
             {
                 Deaths = new MonsterDeathWatcher(Router, Log, now: () => Clock.Now);
@@ -106,8 +106,7 @@ public sealed class CombatManagerSpellsTests
             }
             Cast = new CastCoordinator(Router, Log, now: () => Clock.Now);
             Cast.SetWireSender(b => Sent.Add(b));
-            Combat = new CombatManager(Router, Classifier, Monsters,
-                resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o)
+            Combat = new CombatManager(Router, Classifier, resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o)
                                      ? o : new MonsterOverlay(),
                 party: Party,
                 readSettings: () => Settings,
@@ -173,21 +172,7 @@ public sealed class CombatManagerSpellsTests
             };
 
         public void AddMonster(int number, string name)
-            => Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}",
-                Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
-
-        // A monster the classifier recognises by name (so it's EntityKind.Monster)
-        // but which carries no Monsters-table link, so its number never resolves —
-        // the real-world case where the server colours a variant hostile whose
-        // flavored name isn't in game data. Mirrors ResolveMonsterNumber returning
-        // null; the room-nuke still hits it, so it must count toward MinEnemies.
-        public void AddUnnumberedMonster(string name)
-            => Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"U-{name}",
-                Name: name,
-                Links: Array.Empty<GameDataLink>()));
+            => Monsters.Add(number, name);
 
         // Moves the clock without the round-boundary side effects Tick()/
         // TickSameRound()/TickFast() carry (they also bump _roundCount and drive
@@ -392,7 +377,7 @@ public sealed class CombatManagerSpellsTests
         h.Settings.NormalAttackSpell = new CombatSpellSlot { SpellName = "nuke", MinEnemies = 1 };
         h.Settings.MultiAttackSpell = new CombatSpellSlot { SpellName = "blast", MinEnemies = 2 };
         h.AddMonster(1, "giant rat");        // resolvable
-        h.AddUnnumberedMonster("dark stalker");   // Monster kind, number never resolves
+        h.AddMonster(2, "cave bear");
 
         // One resolvable mob → below MinEnemies=2 → single-target attack spell.
         h.Feed("Also here: giant rat.");
@@ -402,7 +387,13 @@ public sealed class CombatManagerSpellsTests
         // A second mob arrives whose number we can't resolve. The "already engaged"
         // guard blocks a re-dispatch here (giant rat still current), so the switch
         // is the heartbeat's job — and its count must include the unknown mob.
-        h.Feed("Also here: giant rat, dark stalker.");
+        // The server's roster numbers it 2, which the data gives another monster, so it
+        // stays a monster with no number.
+        h.Classifier.ApplyGmcp(
+        [
+            new RoomEntity("giant rat", "giant rat", EntityKind.Monster, 1, 1),
+            new RoomEntity("dark stalker", "dark stalker", EntityKind.Monster, 2, 2),
+        ]);
         h.Tick();
 
         // Count reached MinEnemies → room spell, cast BARE (never "blast <mob>").
@@ -3098,7 +3089,7 @@ public sealed class CombatManagerSpellsTests
         using Harness h = new(wireDeathWatcher: true);
         MovementCoordinator coordinator = new(h.Log);
         using CombatStateTracker tracker = new(
-            h.Router, coordinator, h.Classifier, h.Monsters, new PlayerState(), () => true,
+            h.Router, coordinator, h.Classifier, new PlayerState(), () => true,
             resolveOverlay: null, h.Log, clock: () => h.Clock.Now);
         bool GateHeld() => coordinator.AssertedGates.Contains(MovementCoordinator.CombatGate);
         int emptyRosters = 0;
@@ -3202,7 +3193,7 @@ public sealed class CombatManagerSpellsTests
         using Harness h = new();
         MovementCoordinator coordinator = new(h.Log);
         using CombatStateTracker tracker = new(
-            h.Router, coordinator, h.Classifier, h.Monsters, new PlayerState(), () => true,
+            h.Router, coordinator, h.Classifier, new PlayerState(), () => true,
             resolveOverlay: null, h.Log, clock: () => h.Clock.Now);
         bool GateHeld() => coordinator.AssertedGates.Contains(MovementCoordinator.CombatGate);
         h.Settings.MultiAttackSpell = new CombatSpellSlot { SpellName = "hsto", MinEnemies = 2 };
@@ -3235,7 +3226,7 @@ public sealed class CombatManagerSpellsTests
         using Harness h = new(wireDeathWatcher: true);
         MovementCoordinator coordinator = new(h.Log);
         using CombatStateTracker tracker = new(
-            h.Router, coordinator, h.Classifier, h.Monsters, new PlayerState(), () => true,
+            h.Router, coordinator, h.Classifier, new PlayerState(), () => true,
             resolveOverlay: null, h.Log, clock: () => h.Clock.Now);
         RoomSpellKillsThreeOfFour_SurvivorAttacked(h, landingLineRead: false);
 
@@ -3288,7 +3279,7 @@ public sealed class CombatManagerSpellsTests
         using Harness h = new(wireDeathWatcher: true);
         MovementCoordinator coordinator = new(h.Log);
         using CombatStateTracker tracker = new(
-            h.Router, coordinator, h.Classifier, h.Monsters, new PlayerState(), () => true,
+            h.Router, coordinator, h.Classifier, new PlayerState(), () => true,
             resolveOverlay: null, h.Log, clock: () => h.Clock.Now);
         h.Settings.MultiAttackSpell = new CombatSpellSlot { SpellName = "hsto", MinEnemies = 2 };
         h.AddMonster(1, "brute zombie");

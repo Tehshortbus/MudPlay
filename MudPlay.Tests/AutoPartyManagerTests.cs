@@ -35,7 +35,7 @@ public sealed class AutoPartyManagerTests
         PlayerDatabase players = new(new ProfileService(), () => null);
         PartyState party = new();
         AutoPartyManager engine = new(router, players, party, schedule: _partyTimers.Arm, now: () => _partyNow());
-        engine.SetRoomRoster(new RoomEntityClassifier(router, new MonsterMessageStore(), players));
+        engine.SetRoomRoster(new RoomEntityClassifier(router, players));
         _partyNow = () => Now;
         // The wire-sender-null guard exists to prevent TTL burn during the
         // startup window where AutoPartyManager subscribes before
@@ -98,7 +98,7 @@ public sealed class AutoPartyManagerTests
         using AutoPartyManager engine = new(router, players, new PartyState(), schedule: _partyTimers.Arm, now: () => Now);
         engine.SetWireSender(_sent.Add);
         ServerFeed game = new(router);
-        RoomEntityClassifier roster = new(router, new MonsterMessageStore(), players);
+        RoomEntityClassifier roster = new(router, players);
         roster.AttachLineExtractor(game.Lines);
         engine.SetRoomRoster(roster);
         foreach (string name in new[] { "Aunty", "Barter", "Masta" })
@@ -116,7 +116,7 @@ public sealed class AutoPartyManagerTests
     {
         var (engine, router, players, _) = Setup();
         SeedPlayer(players, "Raijin", inviteOnSeen: true);
-        RoomEntityClassifier roster = new(router, new MonsterMessageStore(), players) { GmcpOwnsOccupants = () => true };
+        RoomEntityClassifier roster = new(router, players) { GmcpOwnsOccupants = () => true };
         engine.SetRoomRoster(roster);
 
         roster.ApplyGmcp(new[] { new RoomEntity("Raijin", "Raijin", EntityKind.Player, null) });
@@ -134,7 +134,7 @@ public sealed class AutoPartyManagerTests
         var (engine, router, players, _) = Setup();
         SeedPlayer(players, "Raijin", inviteOnSeen: true);
         SeedPlayer(players, "Stranger");
-        engine.SetRoomRoster(new RoomEntityClassifier(router, new MonsterMessageStore(), players)
+        engine.SetRoomRoster(new RoomEntityClassifier(router, players)
             { GmcpOwnsOccupants = () => serverRoster });
 
         Dispatch(router, "Stranger just entered the Realm.");
@@ -441,7 +441,7 @@ public sealed class AutoPartyManagerTests
         PartyState party = new();
         _partyNow = () => Now;
         AutoPartyManager engine = new(router, players, party, schedule: _partyTimers.Arm, now: () => _partyNow());
-        engine.SetRoomRoster(new RoomEntityClassifier(router, new MonsterMessageStore(), players));
+        engine.SetRoomRoster(new RoomEntityClassifier(router, players));
         // NOTE: no SetWireSender. The pre-fix path set
         // _recentlyInvited[given]=now before the send went nowhere — so
         // the next dispatch within 60 s would TTL-suppress even after
@@ -1217,7 +1217,7 @@ public sealed class AutoPartyManagerTests
     public void LeaderReconnectReform_ServerRoster_InvitesTheFollowersItAlreadyLists()
     {
         var (engine, router, players, _) = Setup();
-        RoomEntityClassifier roster = new(router, new MonsterMessageStore(), players) { GmcpOwnsOccupants = () => true };
+        RoomEntityClassifier roster = new(router, players) { GmcpOwnsOccupants = () => true };
         engine.SetRoomRoster(roster);
         roster.ApplyGmcp(new[]
         {
@@ -1237,7 +1237,7 @@ public sealed class AutoPartyManagerTests
     public void LeaderReconnectReform_ServerRoster_WaitsForTheListToNameAMember()
     {
         var (engine, router, players, _) = Setup();
-        RoomEntityClassifier roster = new(router, new MonsterMessageStore(), players) { GmcpOwnsOccupants = () => true };
+        RoomEntityClassifier roster = new(router, players) { GmcpOwnsOccupants = () => true };
         engine.SetRoomRoster(roster);
         roster.ApplyGmcp(new[] { new RoomEntity("Raijin", "Raijin", EntityKind.Player, null) });
 
@@ -1557,7 +1557,7 @@ public sealed class AutoPartyManagerTests
         TrainerMenuTracker tracker = new(router, party, now: () => Now, schedule: _partyTimers.Arm);
         _partyNow = () => Now;
         AutoPartyManager engine = new(router, players, party, tracker, schedule: _partyTimers.Arm, now: () => _partyNow());
-        RoomEntityClassifier roster = new(router, new MonsterMessageStore(), players) { GmcpOwnsOccupants = () => serverRoster };
+        RoomEntityClassifier roster = new(router, players) { GmcpOwnsOccupants = () => serverRoster };
         engine.SetRoomRoster(roster);
         engine.SetWireSender(_sent.Add);
         manager.LeaderReconnectReformInvites += engine.NoteLeaderReconnectReform;

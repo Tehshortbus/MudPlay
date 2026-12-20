@@ -17,7 +17,7 @@ public sealed class MonsterObservationCastLineTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public LogService Log { get; } = new();
         public FlavorPrefixStore Prefixes { get; } = new();
@@ -31,8 +31,7 @@ public sealed class MonsterObservationCastLineTests
         public Harness(bool withSpell = true)
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(
-                Router, Monsters, Players, roomTracker: null, Log, gameData: null, Prefixes);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, gameData: Monsters.Cache, Prefixes);
             Rounds = new RoundDamageTracker(Router, State);
             IReadOnlyList<SpellLineMatcher>? lines = withSpell
                 ? new[]
@@ -47,10 +46,8 @@ public sealed class MonsterObservationCastLineTests
             Observations = new MonsterObservationTracker(Router, Classifier, () => CurrentTarget, profile: null);
             Session.CastLineMissRetracted += () => Observations.RetractLastMiss();
 
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: "M1", Name: "giant rat", Links: new[] { new GameDataLink("Monsters", 1) }));
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: "M2", Name: "kobold", Links: new[] { new GameDataLink("Monsters", 2) }));
+            Monsters.Add(1, "giant rat");
+            Monsters.Add(2, "kobold");
             Feed("Also here: giant rat, kobold.");
             Rounds.NoteRoomEntities(Classifier.Current!.Value);
         }

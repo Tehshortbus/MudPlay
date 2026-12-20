@@ -26,7 +26,7 @@ public sealed class SpellEngageGateTests
         public MessageRouter Router { get; } = new();
         public ManualClock Clock { get; } = new();
         public ServerFeed Server { get; }
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PartyState Party { get; } = new();
         public PartyManager PartyManager { get; }
@@ -61,18 +61,17 @@ public sealed class SpellEngageGateTests
             Log.Diagnostics = new LogDiagnosticState { CombatDiagnostics = true };
             Log.EntryAdded += e => Logged.Add(e.Message);
             PartyManager = new PartyManager(Router, Party, Log, now: () => Clock.Now);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log, now: () => Clock.Now);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, now: () => Clock.Now, gameData: Monsters.Cache);
             // Built ahead of the combat manager, as AppServices builds it, so it reads
             // each room before the combat manager does.
             Coordinator = new MovementCoordinator(Log);
-            Tracker = new CombatStateTracker(Router, Coordinator, Classifier, Monsters, State,
+            Tracker = new CombatStateTracker(Router, Coordinator, Classifier, State,
                 () => true, resolveOverlay: Overlay, log: Log, clock: () => Clock.Now);
             Cast = new CastCoordinator(Router, Log, now: () => Clock.Now);
             Cast.SetWireSender(b => Sent.Add(b));
             Spellbook = new SpellbookState(new KnownSpellCatalog(cache));
             Spellbook.Refresh(classNumber, level);
-            Combat = new CombatManager(Router, Classifier, Monsters,
-                resolveOverlay: Overlay,
+            Combat = new CombatManager(Router, Classifier, resolveOverlay: Overlay,
                 party: Party,
                 // The weapons are the Default gear set's, overlaid on each read.
                 readSettings: () =>
@@ -178,8 +177,7 @@ public sealed class SpellEngageGateTests
                 """);
         }
 
-        private void AddMonster(int number, string name) => Monsters.Messages.Add(
-            new MonsterMessageRecord($"M{number}", name, new[] { new GameDataLink("Monsters", number) }));
+        private void AddMonster(int number, string name) => Monsters.Add(number, name);
 
         // The weapon set in the Equipment Manager's Default gear set, and wielded.
         public void WieldFromGearSet(string weapon)
