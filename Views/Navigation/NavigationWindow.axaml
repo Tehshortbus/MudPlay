@@ -961,8 +961,9 @@
                                   Command="{Binding ToggleContextGhRoomCommand}"/>
                         <MenuItem Header="Mark as trainer…"
                                   Command="{Binding MarkContextRoomTrainerCommand}"/>
-                        <MenuItem Header="Forget exits drawn from here…"
-                                  Command="{Binding ForgetContextRoomExitsCommand}"/>
+                        <MenuItem Header="Forget this room…"
+                                  Command="{Binding ForgetContextRoomCommand}"
+                                  IsVisible="{Binding ContextIsDiscovered}"/>
                         <!-- Auto-lair marking lives in the top-right
                              "Lair mode" toggle: enter the mode, click
                              rooms on the map to add / remove markers,

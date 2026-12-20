@@ -5,7 +5,7 @@
 - Rooms missing from the game data are discovered as they are walked into, kept in discovered_rooms.json
 - A new room is checked with the game at once (`rm` / `sys st`) and takes the number it gives
 - A room the game reports that the data has but shows differently asks to Update or Ignore
-- Without a way to ask the game, a room gets a client number clear of its map
+- Without a way to ask the game, a room gets a client number in map 500, from room 1
 - A client number takes the game's once it can be asked, or folds into an imported room
 - Exits not walked yet show on the map as unvisited rooms, a slate box with a ?
 - Discovered rooms are edited in the Browser Rooms tab
@@ -14,7 +14,7 @@
 - Monsters the shipped name list knows but no record holds are discovered
 - A room reached by a typed command asks which way to draw the exit, or to draw it as a teleport
 - Rooms that look alike are told apart by the move's echo; an unanswered step draws no exit
-- Map right-click: Forget exits drawn from here, to redraw a room's exits
+- Map right-click: Forget this room, on discovered rooms, with the rooms it orphans
 - A shop's list files what it sells, its prices, and makes the room a shop
 - Map right-click: Mark as trainer, with the levels it trains
 - bug reports addressed: stock-20261219-233443

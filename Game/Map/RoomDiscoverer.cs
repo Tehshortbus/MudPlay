@@ -133,12 +133,13 @@ public sealed class RoomDiscoverer
         }
         _command = null;
 
-        // A step the game answered into a room not walked yet didn't stay in the room
-        // left, however alike the two look (a row of docks): that room is no fit.
-        RoomKey? left = from is not null && dir is { } ahead && from.Exits.TryGetValue(ahead, out RoomExit into)
-            && _graph.IsUnvisited(into.Target) && _tracker.HeadMoveAnswered ? from.Key : null;
-        if (_graph.FindCandidates(display.Name, display.Exits).Any(k => k != left)
-            || _graph.FindByNameCoveringExits(display.Name, display.Exits).Any(k => k != left)
+        // A step the game answered into a room not walked yet didn't lead where the exits
+        // drawn say it can't (the room left, the room behind it), however alike they look.
+        bool intoUnvisited = from is not null && dir is { } ahead && from.Exits.TryGetValue(ahead, out RoomExit into)
+            && _graph.IsUnvisited(into.Target) && _tracker.HeadMoveAnswered;
+        bool Fit(RoomKey k) => !intoUnvisited || !_graph.StepContradicts(from!, dir!.Value, k);
+        if (_graph.FindCandidates(display.Name, display.Exits).Any(Fit)
+            || _graph.FindByNameCoveringExits(display.Name, display.Exits).Any(Fit)
             || LeadsIntoUnnamed(from, dir))
         {
             _miss = null;
@@ -177,7 +178,7 @@ public sealed class RoomDiscoverer
             }
             if (!PlaceholderAllowed(miss) || !_ensureSet()) return;
             RoomKey key = UnvisitedAhead(miss)
-                ?? _store.NextPlaceholderRoom(miss.From?.Key.Map ?? 1, k => _graph.GetRoom(k) is not null);
+                ?? _store.NextPlaceholderRoom(k => _graph.GetRoom(k) is not null);
             if (AddRoom(key, miss, numbered: false)) _tracker.SetLocated(key, reason: "discovered room");
             return;
         }
@@ -303,34 +304,71 @@ public sealed class RoomDiscoverer
         if (_tracker.State.CurrentRoom?.Key == room.Key) _tracker.SetLocated(room.Key, reason: "room updated");
     }
 
-    // The exits of a room discovered in play that lead to a room drawn already, by a
-    // direction: what Forget exits would put back to rooms not walked yet. A command
-    // exit or teleport the user drew is left as drawn.
-    public IReadOnlyList<Direction> DrawnExits(RoomKey key) =>
-        _store.FindRoom(key) is { } row && DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.NewRoom
-        && _graph.GetRoom(key) is { } room
-            ? room.Exits.Where(e => e.Key.IsCardinal() && e.Value.Hint != RoomExitHint.Text && !_graph.IsUnvisited(e.Value.Target))
-                .Select(e => e.Key).Order().ToList()
-            : [];
+    // Only a room discovered in play is forgotten: the game data's rooms, and rooms of
+    // it corrected to what the game shows, stay as they are (user, 2026-12-20).
+    public bool IsForgettable(RoomKey key) =>
+        _store.FindRoom(key) is { } row
+        && DiscoveredRecordStore.KindOf(row) is DiscoveredRecordStore.NewRoom or DiscoveredRecordStore.UnvisitedRoom;
 
-    // Map right-click → Forget exits drawn from here (user, 2026-12-19): each exit
-    // DrawnExits names leads to a room not walked yet again, to be drawn when next
-    // walked. The mend for an exit drawn to the wrong room, where rooms look alike.
-    public int ForgetExits(RoomKey key)
+    // The rooms discovered in play that forgetting key would cut off from the rest of
+    // the map: joined to the game data's rooms and the room we stand in only through
+    // it, by an exit either way. Refused says why it can't be forgotten.
+    public (IReadOnlyList<RoomKey> Orphans, string? Refused) PlanForget(RoomKey key)
     {
-        IReadOnlyList<Direction> drawn = DrawnExits(key);
-        if (drawn.Count == 0 || _store.FindRoom(key) is not { } held || !_ensureSet()) return 0;
-        JsonObject row = (JsonObject)held.DeepClone();
-        List<JsonObject> rows = new();
-        List<(Direction Dir, RoomKey Key)> made = UnvisitedExits(key, row, drawn, rows);
-        rows.Insert(0, row);
-        if (!_store.PutRooms(rows)) return 0;
-        _store.ForgetEnteredBy(key, drawn);
-        _graph.PutDiscoveredRooms(rows);
-        _log?.Info(LogSource, $"{key} '{DiscoveredRecordStore.NameOf(row)}': exits forgotten, now leading to unvisited rooms "
-            + string.Join(", ", made.Select(m => $"{m.Key} ({m.Dir})")));
-        _notice($"[EXITS FORGOTTEN: {string.Join(", ", drawn)} of {DiscoveredRecordStore.NameOf(row)}, drawn again when walked]");
-        return drawn.Count;
+        if (!IsForgettable(key))
+            return ([], "Only a room discovered in play can be forgotten; the game data's rooms stay as imported.");
+        if (_tracker.State.CurrentRoom?.Key == key) return ([], "You're standing in it; step out of it first.");
+
+        HashSet<RoomKey> ours = new();
+        Dictionary<RoomKey, HashSet<RoomKey>> joined = new();
+        void Join(RoomKey a, RoomKey b)
+        {
+            if (a == b) return;
+            (joined.TryGetValue(a, out HashSet<RoomKey>? x) ? x : joined[a] = new()).Add(b);
+            (joined.TryGetValue(b, out HashSet<RoomKey>? y) ? y : joined[b] = new()).Add(a);
+        }
+        foreach (JsonObject row in _store.Rows(DiscoveredRecordStore.RoomsTable))
+        {
+            if (!DiscoveredRecordStore.TryRoomKeyOf(row, out RoomKey k)) continue;
+            if (DiscoveredRecordStore.KindOf(row) is DiscoveredRecordStore.NewRoom or DiscoveredRecordStore.UnvisitedRoom) ours.Add(k);
+            if (_graph.GetRoom(k) is { } room)
+                foreach (RoomExit exit in room.Exits.Values) Join(k, exit.Target);
+            foreach ((RoomKey from, _, _) in RoomGraphManager.EnteredBy(row)) Join(k, from);
+        }
+
+        List<RoomKey> anchors = joined.Keys.Where(k => !ours.Contains(k) && _graph.GetRoom(k) is not null).ToList();
+        if (_tracker.State.CurrentRoom?.Key is { } here) anchors.Add(here);
+        // Nothing to hold the map to (no game data, and nowhere we know we stand): what
+        // is cut off can't be told, so only the room goes.
+        if (anchors.Count == 0) return ([], null);
+        HashSet<RoomKey> reached = new(anchors);
+        Queue<RoomKey> next = new(anchors);
+        while (next.TryDequeue(out RoomKey at))
+            if (joined.TryGetValue(at, out HashSet<RoomKey>? near))
+                foreach (RoomKey n in near)
+                    if (n != key && reached.Add(n)) next.Enqueue(n);
+        return (ours.Where(k => k != key && !reached.Contains(k)).OrderBy(k => k.Map).ThenBy(k => k.Room).ToList(), null);
+    }
+
+    // Map right-click → Forget this room (user, 2026-12-20): the room and the rooms
+    // PlanForget finds it cuts off go, with any shop found in them; an exit of a room
+    // kept that led into one leads to a room not walked yet, drawn again when walked.
+    public int ForgetRoom(RoomKey key)
+    {
+        (IReadOnlyList<RoomKey> orphans, string? refused) = PlanForget(key);
+        if (refused is not null || !_ensureSet()) return 0;
+        HashSet<RoomKey> gone = [key, .. orphans];
+        string name = _graph.GetRoom(key)?.Name ?? key.ToString();
+        foreach (RoomKey room in gone)
+            if (_store.FindShop(room) is { } shop && DiscoveredRecordStore.NumberOf(shop) is int number)
+                _store.RemoveShop(number);
+        // The rooms made in their place take numbers of their own, not the forgotten ones.
+        _store.ForgetRooms(gone, k => gone.Contains(k) || _graph.GetRoom(k) is not null);
+        _reloadRooms();
+        _log?.Info(LogSource, $"{key} '{name}' forgotten, with {orphans.Count} room(s) it cut off");
+        _notice($"[ROOM FORGOTTEN: {name}" + (orphans.Count > 0 ? $", and {orphans.Count} room(s) only it led to" : "")
+            + ", found again when walked]");
+        return gone.Count;
     }
 
     // Give a room the shop numbered shop (0 for none), as the game data ties a room
@@ -458,7 +496,7 @@ public sealed class RoomDiscoverer
         HashSet<RoomKey> taken = [of];
         foreach (Direction d in exits.Where(d => d.IsCardinal()).Order())
         {
-            RoomKey stub = _store.NextPlaceholderRoom(of.Map, k => taken.Contains(k) || _graph.GetRoom(k) is not null);
+            RoomKey stub = _store.NextPlaceholderRoom(k => taken.Contains(k) || _graph.GetRoom(k) is not null);
             taken.Add(stub);
             JsonObject placeholder = new()
             {

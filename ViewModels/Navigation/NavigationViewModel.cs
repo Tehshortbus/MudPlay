@@ -2759,12 +2759,15 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ContextIsAvoided));
         OnPropertyChanged(nameof(ContextIsStash));
         OnPropertyChanged(nameof(ContextIsFavorite));
+        OnPropertyChanged(nameof(ContextIsDiscovered));
         RebuildContextTeleports(value);
         RebuildContextFloorMoves(value);
     }
 
     public bool ContextIsAvoided => ContextRoomKey is { } k && _services.Movement.IsAvoided(k);
     public bool ContextIsStash   => ContextRoomKey is { } k && _services.Movement.IsStash(k);
+    // The room was discovered in play, so it can be forgotten; the game data's rooms can't.
+    public bool ContextIsDiscovered => ContextRoomKey is { } k && _services.RoomDiscoverer.IsForgettable(k);
     public bool ContextIsFavorite => ContextRoomKey is { } k && _services.Favorites.IsFavorite(k);
 
     // "Transfer Stash to Bank" on a stash room's menu: every bank in the game data,
@@ -3167,27 +3170,30 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ContextIsAvoided));
     }
 
-    // Right-click → Forget exits drawn from here: a room discovered in play whose exits
-    // were drawn to the wrong rooms has them put back to rooms not walked yet.
+    // Right-click → Forget this room: a room discovered in play drawn wrong goes, with
+    // the rooms only it joins to the rest of the map; the user is told how many first.
     [RelayCommand]
-    private async Task ForgetContextRoomExitsAsync()
+    private async Task ForgetContextRoomAsync()
     {
         if (ContextRoomKey is not { } k || Graph?.GetRoom(k) is not { } room) return;
         Game.Map.RoomDiscoverer rooms = _services.RoomDiscoverer;
-        IReadOnlyList<Direction> drawn = rooms.DrawnExits(k);
-        if (drawn.Count == 0)
+        (IReadOnlyList<RoomKey> orphans, string? refused) = rooms.PlanForget(k);
+        if (refused is not null)
         {
-            await _services.Confirm.ConfirmAsync("Forget exits",
-                $"{room.Name} has no exits drawn to rooms that can be forgotten: only a room discovered in play, by "
-                + "the exits walked out of it.", "OK");
+            await _services.Confirm.ConfirmAsync("Forget this room", refused, "OK");
             return;
         }
-        bool ok = await _services.Confirm.ConfirmAsync("Forget exits",
-            $"Forget where {string.Join(", ", drawn)} of {room.Name} lead{(drawn.Count == 1 ? "s" : "")}? Each goes back to "
-            + "a room not walked yet, and is drawn again the next time it's walked.", "Forget");
+        int unvisited = orphans.Count(o => Graph.IsUnvisited(o)), walked = orphans.Count - unvisited;
+        string cutOff = walked == 0 ? ""
+            : $"\n\nForgetting it orphans {walked} room{(walked == 1 ? "" : "s")} reached only through it"
+              + $" ({string.Join(", ", orphans.Where(o => !Graph.IsUnvisited(o)).Take(6).Select(o => $"{Graph.GetRoom(o)?.Name} {o}"))}"
+              + (walked > 6 ? ", …" : "") + "); they are forgotten too.";
+        bool ok = await _services.Confirm.ConfirmAsync("Forget this room",
+            $"Forget {room.Name} ({k}), discovered in play? It is found again the next time it's walked into, and the "
+            + "exits that led to it lead to rooms not walked yet." + cutOff, "Forget");
         if (!ok) return;
-        int forgotten = rooms.ForgetExits(k);
-        _services.Log?.Info("Navigation", $"forget exits of {k}: {forgotten} forgotten");
+        int forgotten = rooms.ForgetRoom(k);
+        _services.Log?.Info("Navigation", $"forget room {k}: {forgotten} room(s) forgotten ({walked} orphaned, {unvisited} unvisited)");
     }
 
     // Right-click → Mark as trainer…: the levels the room's trainer trains, saved as

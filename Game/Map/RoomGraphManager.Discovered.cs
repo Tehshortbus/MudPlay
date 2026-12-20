@@ -70,6 +70,25 @@ public sealed partial class RoomGraphManager
         Changed();
     }
 
+    // A step dir out of from that the game answered can't have led into into by the
+    // exits drawn: from itself (the step left it), a room whose exit dir leads into
+    // from, or the room from's way back leads to. In a row of rooms that look alike
+    // (a run of docks) the room two back looks just like the one ahead.
+    public bool StepContradicts(Room from, Direction dir, RoomKey into) =>
+        into == from.Key
+        || GetRoom(into) is { } room && room.Exits.TryGetValue(dir, out RoomExit back) && back.Target == from.Key
+        || from.Exits.TryGetValue(dir.Opposite(), out RoomExit behind) && behind.Target == into;
+
+    // Of the rooms a step dir out of from could have led into, the one whose way back
+    // leads into from: in rooms that look alike, the room the step returns to. Null
+    // when not exactly one does.
+    public RoomKey? ReciprocalOf(Room from, Direction dir, IReadOnlyList<RoomKey> candidates)
+    {
+        List<RoomKey> back = candidates.Where(k => GetRoom(k) is { } room
+            && room.Exits.TryGetValue(dir.Opposite(), out RoomExit exit) && exit.Target == from.Key).ToList();
+        return back.Count == 1 ? back[0] : null;
+    }
+
     // Give from an exit dir into to.
     public void SetDiscoveredExit(RoomKey from, Direction dir, RoomKey to, string? command = null)
     {

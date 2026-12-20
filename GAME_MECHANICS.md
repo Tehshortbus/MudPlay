@@ -5147,6 +5147,7 @@ How moves, bonks, dark/blind rooms, light, stealth, doors, gates, teleports, fer
 - **A display can arrive well after the move that caused it** — combat / spell / event lines and even other commands' echoes can interleave between a move's echo and its landing room display.
 - **Every room display has an identifiable cause on the wire:**
   - **Move succeeded** — the move's echo, then a NEW room display. This is the only case that should advance position.
+    - **Client use:** for a step into an exit not walked yet, a display after the move's echo is the room it led to even when it looks just like the room left (a row of `Docks` with the same exits): `RoomTracker.ReconcileFromPending` takes it as the arrival, not a re-look, and `RoomDiscoverer.NoteDisplay` files it as a new room, ruling out the rooms the exits drawn say it can't be (`RoomGraphManager.StepContradicts`) and preferring the one whose way back leads here (`ReciprocalOf`). An exit is drawn only for a display that surely answers its step (`RoomTracker.DisplayAnswersHeadMove`). Report `stock-20261219-233443`.
   - **Move failed, stayed put** — the move's echo, then a failure line, no new room: `There is no exit in that direction!` (wall), `The gate is closed!`, `The door is closed.` / `The door is Closed!`, or `You are typing too quickly - command ignored` (rate-limiter drop — common in fast command bursts; the command did NOT execute). These mean the move never happened.
   - **`look` / `look <dir>`** — a `look` echo, then a room display that is the *same* room or an *adjacent* room (peek). Never a move. A shut door/gate blocks the peek entirely (see *`look <dir>` — peeking an adjacent room*: the server answers *"The door is closed in that direction!"* and renders no room). (Directional peeks are already suppressed via the outbound `NoteLookSent` path.)
   - **Spontaneous re-display** — NO command echo. An NPC self-moving (`X moves into the room from the <dir>` / `just left to the <dir>` — see *Monsters, lairs & spawns → Monster movement lines* for the exact captured forms) or a regen/KAI tick re-renders the CURRENT room. This is what fools a naive tracker into a phantom move. (A refused move never redisplays the room — see *Refused ("bonked") moves*.)
@@ -5184,6 +5185,12 @@ How moves, bonks, dark/blind rooms, light, stealth, doors, gates, teleports, fer
   - It goes only through exits of type 0, 3, 4, 7, 9 and 11 (plain, item, toll, door, trap and gate); a door needn't be open.
   - It isn't sent for a sneak that held, or for a follower's move (@0x419074–0x419087).
   - A monster spawning or walking in sends it too (`_generate_monster` @0x424e70, `_move_monster` @0x42591f).
+
+### Map and room numbers in the game data
+*Status: [OBSERVED] 2026-12-20 (game-data lookup of the MDBs the user supplied) · Realm: differs*
+
+- **The highest map and room numbers in each realm's MDB:** Stock `data-v1.11p.mdb`: 17 maps, highest map 17, highest room 3463 (26,694 rooms). Paradigm `data-Paradigm-1.9-TEST.mdb`: 17 maps, highest map 17, highest room 15000 (57,511 rooms). Anomaly `data-Anomaly-v1.14.2-checked.mdb`: 166 maps, highest map 309, highest room 22115 (89,273 rooms).
+- **Client policy** (user, 2026-12-20): a room the client numbers itself, when the game can't be asked, goes in map 500 from room 1 up (`DiscoveredRecordStore.ClientRoomMap`), past every realm's maps. A later import that uses a client number anyway moves the client's room to a free one (`DiscoveredRecordStore.ReconcileRooms`).
 
 ### Exit messages and socials on the wire
 *Status: [OBSERVED] 2026-10-19 (Stock 1.11p `wccmmud.dll`, `wccmp002.dat`, `wccmsg2`); the messages are the same on both realms [CONFIRMED] 2026-10-19 (user: "they're the same on stock and paradigm"); the print order is read from Stock only · Realm: both for the messages, Stock for the order*

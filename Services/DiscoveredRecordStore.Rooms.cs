@@ -16,8 +16,8 @@ namespace MudPlay.Services;
 //   * "corrected" — a room the data holds that the game shows differently, saved
 //     whole when the user chose to update it. Read after the imported row, it
 //     stands in its place.
-// "Numbered": "client" marks a number the client gave (from FirstNumber up, in the
-// map the room was entered from); any other is the game's own. "EnteredBy" lists
+// "Numbered": "client" marks a number the client gave (in map ClientRoomMap, from
+// room 1 up: user, 2026-12-20); any other is the game's own. "EnteredBy" lists
 // the exits ("<map>/<room> <dir>", split by semicolons) of other rooms that lead
 // into this one when their own rows aren't ours to change; the graph adds them
 // when it is built.
@@ -112,16 +112,21 @@ public sealed partial class DiscoveredRecordStore
         return wrote;
     }
 
-    // A client number in map, from FirstNumber up: above every room the set's
-    // discovered rooms hold there, and clear of what taken says is a room.
-    public RoomKey NextPlaceholderRoom(int map, Func<RoomKey, bool> taken)
+    // The map the client numbers the rooms it can't ask the game about in, from room 1.
+    public const int ClientRoomMap = 500;
+
+    // A client number: above every room the set's discovered rooms hold in the client's
+    // map, and clear of what taken says is a room.
+    public RoomKey NextPlaceholderRoom(Func<RoomKey, bool> taken) => NextClientRoom(Rows(RoomsTable), taken);
+
+    private static RoomKey NextClientRoom(IEnumerable<JsonObject> rows, Func<RoomKey, bool> taken)
     {
-        int next = FirstNumber;
-        foreach (JsonObject row in Rows(RoomsTable))
-            if (TryRoomKeyOf(row, out RoomKey k) && k.Map == map && k.Room >= next)
+        int next = 1;
+        foreach (JsonObject row in rows)
+            if (TryRoomKeyOf(row, out RoomKey k) && k.Map == ClientRoomMap && k.Room >= next)
                 next = k.Room + 1;
-        while (taken(new RoomKey(map, next))) next++;
-        return new RoomKey(map, next);
+        while (taken(new RoomKey(ClientRoomMap, next))) next++;
+        return new RoomKey(ClientRoomMap, next);
     }
 
     // The game gave a client-numbered room its own number: the row and every exit
@@ -254,24 +259,68 @@ public sealed partial class DiscoveredRecordStore
         }
     }
 
-    // The ways out of from by dirs drop out of every room's EnteredBy, so a build
-    // doesn't draw them again.
-    public void ForgetEnteredBy(RoomKey from, IReadOnlyCollection<Direction> dirs)
+    // Forget the rooms gone: their rows go, the ways out of them drop from every
+    // EnteredBy, and an exit of a room kept that led into one leads to a room not
+    // walked yet instead, drawn again when walked. A command exit into one goes with
+    // it; the way is asked again when the command is next typed. Taken says what else
+    // is a room. The unvisited rooms made are returned.
+    public IReadOnlyList<RoomKey> ForgetRooms(IReadOnlySet<RoomKey> gone, Func<RoomKey, bool> taken)
     {
-        if (!_files.TryGetValue(RoomsTable, out TableFile? file)) return;
+        if (!_files.TryGetValue(RoomsTable, out TableFile? file)) return [];
+        List<RoomKey> made = new();
+        int removed = 0;
         Change(file, rows =>
         {
-            bool any = false;
-            foreach (JsonObject row in rows.Where(r => r["EnteredBy"] is not null))
+            made.Clear();
+            removed = rows.RemoveAll(r => TryRoomKeyOf(r, out RoomKey k) && gone.Contains(k));
+            bool stripped = false;
+            List<JsonObject> stubs = new();
+            foreach (JsonObject row in rows)
             {
-                List<(RoomKey From, Direction Dir, string? Command)> entries = RoomGraphManager.EnteredBy(row).ToList();
-                if (entries.RemoveAll(e => e.From == from && dirs.Contains(e.Dir)) == 0) continue;
-                if (entries.Count == 0) row.Remove("EnteredBy");
-                else row["EnteredBy"] = string.Join("; ", entries.Select(e => Entry(e.From, e.Dir, e.Command)));
-                any = true;
+                if (row["EnteredBy"] is not null)
+                {
+                    List<(RoomKey From, Direction Dir, string? Command)> entries = RoomGraphManager.EnteredBy(row).ToList();
+                    if (entries.RemoveAll(e => gone.Contains(e.From)) > 0)
+                    {
+                        if (entries.Count == 0) row.Remove("EnteredBy");
+                        else row["EnteredBy"] = string.Join("; ", entries.Select(e => Entry(e.From, e.Dir, e.Command)));
+                        stripped = true;
+                    }
+                }
+                if (!TryRoomKeyOf(row, out RoomKey of)) continue;
+                foreach (Direction d in ExitDirections)
+                {
+                    if (row[Column(d)] is not JsonValue v || !v.TryGetValue(out string? cell)
+                        || !RoomKey.TryParseWire(cell.Split(' ', 2)[0], out RoomKey to) || !gone.Contains(to))
+                        continue;
+                    if (CommandOf(cell) is not null)
+                    {
+                        row.Remove(Column(d));
+                        stripped = true;
+                        continue;
+                    }
+                    RoomKey stub = NextClientRoom(rows.Concat(stubs), taken);
+                    JsonObject placeholder = new()
+                    {
+                        ["Map Number"] = stub.Map,
+                        ["Room Number"] = stub.Room,
+                        ["Name"] = UnvisitedName,
+                        ["Discovered"] = UnvisitedRoom,
+                        ["Numbered"] = "client",
+                    };
+                    AddEnteredBy(placeholder, of, d);
+                    stubs.Add(placeholder);
+                    row[Column(d)] = Cell(stub);
+                    made.Add(stub);
+                }
             }
-            return any;
+            rows.AddRange(stubs);
+            return removed > 0 || stripped || stubs.Count > 0;
         });
+        if (removed > 0)
+            _log?.Info(LogCategory, $"{removed} room(s) forgotten from what was discovered in '{_set}': {string.Join(", ", gone.OrderBy(k => k.Map).ThenBy(k => k.Room))}"
+                + (made.Count > 0 ? $"; exits into them now lead to unvisited {string.Join(", ", made)}" : "") + ".");
+        return made;
     }
 
     public static void AddEnteredBy(JsonObject row, RoomKey from, Direction dir, string? command = null)
@@ -304,6 +353,17 @@ public sealed partial class DiscoveredRecordStore
             _log?.Info(LogCategory, $"'{_set}' imports {dropped.Count} room(s) once discovered, dropped from its "
                 + $"discovered file: {string.Join(", ", dropped)}.");
         MatchClientNumbered(key => imported.TryGetValue(key, out KnownRoom room) ? room : RealDiscovered(key));
+        // A room the client numbered whose number the import has come to use, for another
+        // room, takes a free one.
+        List<RoomKey> clashing = Rows(RoomsTable).Where(IsClientNumbered)
+            .Select(r => TryRoomKeyOf(r, out RoomKey k) ? k : (RoomKey?)null)
+            .OfType<RoomKey>().Where(imported.ContainsKey).ToList();
+        foreach (RoomKey clash in clashing)
+        {
+            RoomKey free = NextPlaceholderRoom(k => imported.ContainsKey(k));
+            if (RenumberRoom(clash, free))
+                _log?.Info(LogCategory, $"room {clash}, numbered by the client, is {free} now: '{_set}' imports a room as {clash}.");
+        }
     }
 
     // A discovered room the game numbered, as a real room.
