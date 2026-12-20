@@ -56,6 +56,14 @@ public sealed class ShopsSectionViewModel : JsonTableSectionViewModel, IEditable
             ["ShopType"] = LookupEnums.FormatShopType,
         };
 
+    // A trainer the user marked has no known fee: its markup reads "unknown", not 0.
+    protected override IReadOnlyDictionary<string, string?>? ComputeRowCells(GameRow element) =>
+        element.TryGetProperty("Number", out GameValue n) && n.TryGetInt32(out int number)
+        && element.TryGetProperty("ShopType", out GameValue t) && t.TryGetInt32(out int type)
+        && DiscoveredRecordStore.TrainerFeeUnknown(number, type)
+            ? new Dictionary<string, string?> { ["Markup%"] = "unknown" }
+            : null;
+
     public IRelayCommand<GameDataRow?> OpenEditAsyncCommand { get; }
     ICommand IEditableTableSectionViewModel.OpenEditCommand => OpenEditAsyncCommand;
 

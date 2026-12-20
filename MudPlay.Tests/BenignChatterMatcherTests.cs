@@ -59,6 +59,7 @@ public sealed class BenignChatterMatcherTests
     [InlineData("You counterstrike giant ant for 4 damage!")]
     [InlineData("The nasty dark cultist skewers Fujin, but the swing glances off!")]
     [InlineData("Your smash glances off Dao Lord!")]
+    [InlineData("Your swipe at cave bear hits, but glances off its armour.")]
     [InlineData("The large shade reaches out for Boost, but she dodges out of the way!")]
     [InlineData("Boost swings at nanati shadow, but he dodges out of the way!")]
     [InlineData("The fierce nexus hunter misses Fujin with their nexus chakram, but he dodges!")]

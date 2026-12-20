@@ -25,7 +25,11 @@ public readonly record struct ShopStockEntry(
 public sealed record ShopDefinition(
     int Number, string Name, int ShopType, int MarkupPercent,
     IReadOnlyList<ShopStockEntry> Stock,
-    int MinLevel, int MaxLevel, int ClassRestriction);
+    int MinLevel, int MaxLevel, int ClassRestriction)
+{
+    // A trainer the user marked charges what nobody has seen (DiscoveredRecordStore.TrainerFeeUnknown).
+    public bool FeeUnknown => Services.DiscoveredRecordStore.TrainerFeeUnknown(Number, ShopType);
+}
 
 // Reads a shop's full stock from the active game-data set. Distinct from
 // ShopStockIndex (which builds only an item→shops reverse map and evicts the

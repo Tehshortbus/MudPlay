@@ -143,6 +143,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         _services.AutoLair.PausedChanged += OnAutoLairPausedChanged;
         _services.RoomBlacklist.Changed   += OnBlacklistChanged;
         _services.RoomGraph.DiscoveredRoomsChanged += OnDiscoveredRoomsChanged;
+        _services.GameData.TableRecordsChanged += OnTableRecordsChanged;
         _services.Lairs.SetupsChanged    += OnSetupsChanged;
         _services.NavFolders.FoldersChanged += OnNavFoldersChanged;
         OnAutoLairMarkedChanged();
@@ -404,6 +405,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         _services.AutoLair.PausedChanged -= OnAutoLairPausedChanged;
         _services.RoomBlacklist.Changed   -= OnBlacklistChanged;
         _services.RoomGraph.DiscoveredRoomsChanged -= OnDiscoveredRoomsChanged;
+        _services.GameData.TableRecordsChanged -= OnTableRecordsChanged;
         _services.Lairs.SetupsChanged    -= OnSetupsChanged;
         _services.NavFolders.FoldersChanged -= OnNavFoldersChanged;
         _services.Macros.Macros.CollectionChanged -= OnMacrosCollectionChanged;
@@ -758,7 +760,8 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // All trainer rooms for the active game-data set (shops with ShopType == 8),
     // crawled straight from TrainerCatalog. Realm-scoped by the active set; the map
     // draws only the current map, so off-map trainers never paint. Refreshed on set
-    // swap via OnGraphReloaded (the same beat that re-lays out the map).
+    // swap via OnGraphReloaded (the same beat that re-lays out the map), and when a
+    // trainer is marked or unmarked in play (OnTableRecordsChanged).
     private void RefreshTrainerRooms()
     {
         HashSet<RoomKey>? rooms = null;
@@ -4378,6 +4381,14 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // A room found in play, or an exit of one walked: the map is laid out again
     // around what it shows (the BFS cache was flushed in AppServices).
     private void OnDiscoveredRoomsChanged() => RefreshLayout();
+
+    // A shop marked a trainer, or the mark taken off, changes the Shops table without a
+    // set reload; it may come from another client's write, read on the heartbeat.
+    private void OnTableRecordsChanged(string table)
+    {
+        if (string.Equals(table, DiscoveredRecordStore.ShopsTable, StringComparison.OrdinalIgnoreCase))
+            Avalonia.Threading.Dispatcher.UIThread.Post(RefreshTrainerRooms);
+    }
 
     // Blacklist Changed → rebuild the cached layout (BFS already flushed
     // its cache via AppServices wiring) and the room search results in

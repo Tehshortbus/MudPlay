@@ -752,6 +752,20 @@ public sealed class DiscoveredRoomTests : IDisposable
     }
 
     [Fact]
+    public async Task ATrainerMarkedByTheUser_HasAnUnknownFee()
+    {
+        using World w = Open(paradigm: false);
+        WalkIntoTheGarden(w);
+        Assert.True(w.Shops.MarkTrainer(Client(0), 1, 10).Done);
+        int shop = w.Graph.GetRoom(Client(0))!.Shop;
+
+        Assert.True(ShopInventoryReader.Read(w.Cache, shop)!.FeeUnknown);
+        using ShopsSectionViewModel shops = new(w.Cache);
+        await shops.LoadAsync();
+        Assert.Equal("unknown", Assert.Single(shops.AllRows, r => r.Get("Number") == shop.ToString()).Get("Markup%"));
+    }
+
+    [Fact]
     public void ACorrectionChangedBackToTheGameData_IsNoLongerKept()
     {
         using World w = Open(paradigm: false);

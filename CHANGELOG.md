@@ -1,11 +1,14 @@
 # Version history
 
-## 3.229.0
+## 3.229.3
 
 - Game Data Browser: a new Corrections tab adds, edits and undoes room and shop corrections
 - The Rooms tab shows a corrected room in place of the game data's row
 - The Shops tab marks a shop found in play new or corrected
 - Undoing a room correction puts the game data's room back at once
+- A room marked as a trainer gets its map chevron at once
+- A trainer marked by the player shows its fee as unknown, not priced
+- Unrecognized Lines no longer catches room names, a swing glancing off armour, or the shop and who lists
 
 ## 3.228.2
 
