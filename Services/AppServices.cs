@@ -17643,7 +17643,9 @@ public sealed partial class AppServices
     // a name every store keyed on the set would be handed.
     private string? ProfileGameDataSet()
     {
-        string? set = PeekActiveRealm()?.Realm.ActiveGameDataSet ?? Settings.Current.DefaultGameDataSet;
+        string? set = PeekActiveRealm() is { } active
+            ? active.Realm.GameDataSetOr(Settings.Current.DefaultGameDataSet)
+            : Settings.Current.DefaultGameDataSet;
         string? usable = GameData.UsableSet(set, out string? whyNot);
         if (whyNot is null)
         {
@@ -17797,8 +17799,9 @@ public sealed partial class AppServices
     // The game-data set a profile loads onto: its realm's set, else the default one.
     public string? GameDataSetOf(Models.Profile.ProfileRef target)
     {
-        string? set = Bbs.Get(target.Bbs)?.RealmFor(Profile.RealmOf(target))?.ActiveGameDataSet
-            ?? Settings.Current.DefaultGameDataSet;
+        string? set = Bbs.Get(target.Bbs)?.RealmFor(Profile.RealmOf(target)) is { } realm
+            ? realm.GameDataSetOr(Settings.Current.DefaultGameDataSet)
+            : Settings.Current.DefaultGameDataSet;
         return string.IsNullOrWhiteSpace(set) ? null : set;
     }
 

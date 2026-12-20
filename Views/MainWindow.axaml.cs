@@ -680,7 +680,7 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
         }
     }
 
-    // Compose the Game Data menu's items: every imported set on top
+    // Compose the Game Data menu's items: "No game data", then every imported set
     // (each as a checkable MenuItem the user can click to activate),
     // a separator, then the static actions (Open Browser / Import .mdb
     // / Import loops / Manage Game Data, then the blacklist and
@@ -690,6 +690,15 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
     private void RebuildGameDataMenu(MainWindowViewModel vm)
     {
         GameDataMenu.Items.Clear();
+
+        // Playing with no game data at all, the world discovered as it is played.
+        GameDataMenu.Items.Add(new MenuItem
+        {
+            Header     = "No game data — discover as you play",
+            ToggleType = MenuItemToggleType.CheckBox,
+            IsChecked  = vm.PlaysWithNoGameData,
+            Command    = vm.PlayWithNoGameDataCommand,
+        });
 
         foreach (GameDataSetMenuItem set in vm.GameDataSets)
         {
@@ -702,7 +711,7 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
             });
         }
 
-        if (vm.GameDataSets.Count > 0) GameDataMenu.Items.Add(new Separator());
+        GameDataMenu.Items.Add(new Separator());
 
         MenuItem openBrowser = new()
         {

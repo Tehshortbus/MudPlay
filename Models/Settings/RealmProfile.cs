@@ -16,9 +16,27 @@ public sealed class RealmProfile
     public string Name { get; set; } = string.Empty;
 
     // Imported game-data set folder this realm uses. null falls back to
-    // GlobalSettings.DefaultGameDataSet. Also writable from File → Game Data →
-    // Active set.
-    public string? ActiveGameDataSet { get; set; }
+    // GlobalSettings.DefaultGameDataSet, unless NoGameData says the realm is played
+    // with none. Also writable from the Game Data menu. Naming a set ends NoGameData.
+    public string? ActiveGameDataSet
+    {
+        get => _activeGameDataSet;
+        set
+        {
+            _activeGameDataSet = value;
+            if (!string.IsNullOrWhiteSpace(value)) NoGameData = false;
+        }
+    }
+    private string? _activeGameDataSet;
+
+    // The user chose to play this realm with no game data (Game Data → No game data),
+    // so the world is discovered as it is played; the global default set doesn't
+    // stand in.
+    public bool NoGameData { get; set; }
+
+    // The set the realm plays on: its own, none when it is played with none, else
+    // the global default.
+    public string? GameDataSetOr(string? globalDefault) => NoGameData ? null : ActiveGameDataSet ?? globalDefault;
 
     // ----- Game-menu commands -----
     // The commands the client sends at the MajorMUD main menu to enter / leave

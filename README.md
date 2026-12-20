@@ -10,6 +10,7 @@
 > - A client number takes the game's once it can be asked, or folds into an imported room
 > - Exits not walked yet show on the map as unvisited rooms, a slate box with a ?
 > - Discovered rooms are edited in the Browser Rooms tab
+> - Game Data menu: No game data, to play a realm with none and discover it as you go
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

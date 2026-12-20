@@ -439,7 +439,7 @@ public static class BugReportBuilder
             + (svc.Alignment.SelfEvilPoints(svc.GameData.ActiveRealm) is { } range
                 ? $" · evil points {range} (evil-only gear gate)" : ""));
         Kv(sb, "BBS realm", svc.ResolveActiveRealm() is { } bbsRealm
-            ? $"{bbsRealm.Realm.Name} (game data {bbsRealm.Realm.ActiveGameDataSet ?? "global default"}; "
+            ? $"{bbsRealm.Realm.Name} (game data {(bbsRealm.Realm.NoGameData ? "none, discovered as played" : bbsRealm.Realm.ActiveGameDataSet ?? "global default")}; "
               + $"{bbsRealm.Bbs.Realms.Count} realm(s) on the BBS)"
             : "(none)");
         // PvP: whether the realm is marked for it, and how many players carry a

@@ -360,7 +360,7 @@ public sealed class MegaMudInstallImporter(
 
     // The realm of a board that plays the active game data, else its first.
     private RealmProfile? RealmOn(BbsProfile board) =>
-        board.Realms.FirstOrDefault(r => (r.ActiveGameDataSet ?? defaultSet) == activeSet) ?? board.RealmFor(null);
+        board.Realms.FirstOrDefault(r => r.GameDataSetOr(defaultSet) == activeSet) ?? board.RealmFor(null);
 
     // ----- GOTOs and avoided rooms -----------------------------------------
 

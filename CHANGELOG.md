@@ -9,6 +9,7 @@
 - A client number takes the game's once it can be asked, or folds into an imported room
 - Exits not walked yet show on the map as unvisited rooms, a slate box with a ?
 - Discovered rooms are edited in the Browser Rooms tab
+- Game Data menu: No game data, to play a realm with none and discover it as you go
 
 ## 3.227.0
 
