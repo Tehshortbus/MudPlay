@@ -62,4 +62,9 @@ public interface IEditableTableSectionViewModel
     // it; the command's CanExecute greys the button out while no spell message differs
     // from the shipped seed.
     ICommand? SeedCompareCommand => null;
+
+    // Optional button beside Add / Remove for the selected row's own record when it
+    // was discovered in play: the Items and Monsters tabs' "Edit discovered…".
+    ICommand? DiscoveredCommand => null;
+    string? DiscoveredLabel => null;
 }

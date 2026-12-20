@@ -34,6 +34,8 @@ public sealed partial class GameDataManagerViewModel
             "Your changes to spell and condition messages, monster messages and flavor prefixes. Replaces the destination's."),
         new(GameDataSetPart.RecordOverrides, "Game Data Browser edits",
             "Your changes to items, monsters, spells, rooms and the other tables, at every level: all characters, each realm and each character. Replaces the destination's."),
+        new(GameDataSetPart.Discovered, "Discovered items and monsters",
+            "Items and monsters found in play that the game data lacked. Added to the destination's one by one: a record the destination's game data or its own discovered list already has is skipped."),
     };
 
     [ObservableProperty]

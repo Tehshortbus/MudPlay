@@ -73,6 +73,12 @@ public sealed class GeneralSettings
     // General.
     public bool InventoryTabCompleteEnabled { get; set; } = true;
 
+    // When on (the default), items and monsters the game data lacks are filed in the
+    // set's discovered files as they are met, with a notice in the terminal; with
+    // no game data at all, the realm is given a set for them. Off, nothing is added.
+    // Surfaced in Settings → General.
+    public bool DiscoverMissingGameData { get; set; } = true;
+
     // When on (the default), the animated splash plays on the terminal at startup
     // until a session begins. Off shows only the static header (the "MudPlay"
     // title, byline, and hint) — those stay regardless. Surfaced in Settings →

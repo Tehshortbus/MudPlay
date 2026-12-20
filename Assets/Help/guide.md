@@ -4264,6 +4264,7 @@ The menu has:
   - **Loops and lair setups** — loops, Auto-Lair setups and their nav folders. These are added to the destination's; a loop of the same name is replaced.
   - **Message edits** (spell, condition and monster messages, flavor prefixes) — replaces the destination's.
   - **Game Data Browser edits** — your changes to items, monsters, spells, rooms and the other tables, at every level (all characters, each realm, each character). Replaces the destination's.
+  - **Discovered items and monsters** — the records found in play that the game data lacked (see *Items and monsters missing from the game data*). Added to the destination's one by one: a record the destination's game data or its own discovered list already names is skipped, and one whose number is taken there gets a free one. The result says how many were added and how many were already there. A move removes the source's discovered files.
 
   This is the way to carry your work over after importing a newer MDB under a new name. If either set is the active one, it reloads when the copy finishes. Favourites and triggers belong to each character, and the boss list and unrecognized lines to the realm, so they come along on their own and aren't in this list.
 
@@ -4272,6 +4273,19 @@ The menu has:
 
   The **Modify Room Blacklist** window lists each room with a **Can't reach** flag. Use **Toggle can't reach** to mark a room no normal player can stand in, so navigation never places you there. **Add** takes a map and room number, **Remove selected** clears rows, and **Save** commits (**Cancel** discards).
 - **Modify avoid/stash rooms…** — a staged editor over your character's **avoid rooms** and **stash rooms** together. Each row is tagged by type (*Avoid Room* / *Stash Room*) with its map/room number and name. Avoid rooms are your personal no-go list — the walker, loops, and auto-lair route around them; stash rooms are the drop-off points the cash/item engines use. Quick-add a room by picking a type, typing its map and room number (the name fills in from the active set), and clicking **Add room**; select one or more rows and **Remove selected** to clear them. **Save** commits every change and redraws the map; **Cancel** or the title-bar X discards. (You can still mark either kind straight off the map with a right-click — this editor is for reviewing and bulk-editing the whole list.) The two sets are independent, so a room flagged as both appears once per type.
+
+## Items and monsters missing from the game data
+
+A sysop can leave items, monsters or rooms out of the database given to players, and a realm can be played with no database at all. MudPlay fills in what it meets as you play, while **Discover items and monsters missing from the game data** is ticked (Settings → General, on by default):
+
+- **An item** on the floor (the room's *You notice … here.* list) or in your inventory that no item record names is added under its bare name: `5 piece of amber` is added as *piece of amber*. The terminal says `[NEW ITEM DISCOVERED: piece of amber, edit item properties when able]`.
+- **A monster** is added once it fights: the room lists a name nothing places, and then a combat line has it attack you, or you hit it. A name that only stands in the room is not added, since it may be a player MudPlay hasn't seen on `who` yet, and a known player is never added. A flavor word the set knows is left off (`large cave thing` is added as *cave thing*). The terminal says `[NEW MONSTER DISCOVERED: cave thing, edit monster properties when able]`.
+- **A discovered monster is only fought back** until you give it an alignment: it reads as **Neutral**, never attacked first. Once it has an alignment, it takes the relationship that alignment gives any monster, and you can still set its Relationship yourself.
+- **Where they are kept:** `discovered_items.json` and `discovered_monsters.json` in the set's folder, beside the imported tables. MudPlay reads them as part of the Items and Monsters tables, so everything that looks an item or monster up finds them. Every character and client on the set shares them.
+- **Numbers:** a discovered record gets a number from 900001 up, which no imported record uses. When a later import of the set names the record, the import's record takes its place and the discovered one is dropped (the program log lists them).
+- **Editing them:** in the Browser's **Items** and **Monsters** tabs, discovered rows have a ✓ in the **Discovered** column (Monsters also has a *Discovered* filter). Select one and press **Edit discovered…** to fill in what you learn of it (weight, type, price, HP, EXP, alignment and so on); a number is saved as a number, and a box left blank is taken off. **Add** makes a record by hand, by name, and **Remove** deletes the selected discovered record (it is added again the next time it is met, while discovery is on). Your own settings for the record (auto-collect, relationship and the rest) are in its usual editor, double-click as for any row.
+- **With no game data loaded,** the first discovery makes a set for the realm you're playing, named `<BBS>-<realm> discovered`, makes it the realm's game data and switches to it. It holds only what you discover. If you later import an MDB, carry your discoveries into it with **Manage Game Data → Discovered items and monsters**.
+- A bug report's **Game data: discovered in play** line gives the counts, the last few found, and whether discovery is on.
 
 ## Getting around the Browser
 
@@ -5319,6 +5333,11 @@ With a real font selected (JetBrains Mono or a system font, not MX437), the zoom
 
 **Default:** Off
 **What it does:** Before saving any change to this character (including from this very tab), copies the existing profile file to a `.json.bak` file first — a simple one-step-back safety net if a settings change goes wrong.
+
+### Discover items and monsters missing from the game data
+
+**Default:** On
+**What it does:** Adds an item you see or carry, or a monster that fights you, that the game data has no record of to the set's discovered files, with a notice on the terminal. With no game data loaded, the first discovery makes a set for the realm. See *Items and monsters missing from the game data* under Game Data.
 
 ### Auto-detect completed quests from flags on login
 

@@ -1160,6 +1160,12 @@ How to keep it current:
 - Checks: the deposit/sell detour holds combat only outside the loop's rooms, releases when the detour ends, never holds with the box off, holds for a whole lair detour.
 - Why: report paradigm-20260929-224330 (a deposit trip walked past monsters).
 
+### DiscoveredRecordTests.cs
+- Covers: Services/DiscoveredRecordStore, Game/GameData/DiscoveryWatcher, the discovered files in GameDataCache, MonsterOverlaySeedStore and GameDataSetManager
+- Checks: an unknown floor item (fed as the survey line) and an unplaced name that attacks us (fed as `Also here:` then a hit line) are filed once with their notice, the item without its count and the monster without its flavor word; a name that only stands in the room isn't filed; a filed record reads as part of its table under a number clear of the table's and the other discovered ones; an edit lands in the discovered file; a broken discovered file leaves the imported table readable; a set with no imported table reads its discovered one; loading a set whose import names a record drops it and renumbers a taken number; the merge skips what the destination's table or discovered file names and adds the rest under a free number; a Manage Game Data move merges and empties the source; a discovered monster with no alignment is Neutral, then takes its alignment's default.
+- Why: a sysop can leave items and monsters out of the database given out, or a realm can be played with none, and what is met has to be usable (user, 2026-12-19).
+- Named seam: DiscoveredRecordStore's setDirFor and GameDataCache's internal root constructor, to keep a test's sets in its own folder.
+
 ### DisplaySectionViewModelTests.cs
 - Covers: ViewModels/Settings/DisplaySectionViewModel
 - Checks: the Conversation channel colours load from the character's Talk record, and saving writes them back into it without touching the Talk tab's other fields.

@@ -355,6 +355,10 @@ public partial class App : Application
             AppServices.Current.Dialogs.RegisterWindow<
                 MudPlay.ViewModels.UnsavedChangesDialogViewModel,
                 MudPlay.Views.UnsavedChangesDialog>();
+            // The game-data columns of an item or monster discovered in play.
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.GameData.Edit.DiscoveredRecordDialogViewModel,
+                MudPlay.Views.GameData.Edit.DiscoveredRecordDialog>();
 
             // "Which waiting events should run?" — asked when the master switch
             // comes back on after holding the event queue for a long spell.

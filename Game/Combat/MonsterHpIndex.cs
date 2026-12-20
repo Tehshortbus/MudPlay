@@ -19,6 +19,7 @@ public sealed class MonsterHpIndex
         ArgumentNullException.ThrowIfNull(cache);
         _cache = cache;
         _cache.ActiveSetChanged += _ => _maxHp = null;
+        _cache.TableRecordsChanged += _ => _maxHp = null;
     }
 
     // Max HP for the monster with the given Number, or null when the Number is

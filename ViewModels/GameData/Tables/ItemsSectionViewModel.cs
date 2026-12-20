@@ -63,6 +63,7 @@ public sealed class ItemsSectionViewModel : JsonTableSectionViewModel, IEditable
         "Price",
         "Currency",
         TogglesColumn,   // our configured auto-* / carry flags for this item
+        "Discovered",    // ✓ for an item found in play that the game data lacked
     };
 
     public override string? FilterHint =>
@@ -94,6 +95,12 @@ public sealed class ItemsSectionViewModel : JsonTableSectionViewModel, IEditable
     ICommand? IEditableTableSectionViewModel.BatchEditCommand => BatchEditAsyncCommand;
     string? IEditableTableSectionViewModel.BatchEditLabel => "Batch edit";
 
+    // Add, edit and remove the items discovered in play (null in a bare section).
+    private readonly DiscoveredRecordActions? _discovered;
+    ICommand? IEditableTableSectionViewModel.AddCommand => _discovered?.AddCommand;
+    ICommand? IEditableTableSectionViewModel.RemoveCommand => _discovered?.RemoveCommand;
+    ICommand? IEditableTableSectionViewModel.DiscoveredCommand => _discovered?.EditCommand;
+
     public ItemsSectionViewModel(
         GameDataCache cache,
         SettingsResolver? resolver = null,
@@ -116,6 +123,7 @@ public sealed class ItemsSectionViewModel : JsonTableSectionViewModel, IEditable
         OpenEditAsyncCommand = new AsyncRelayCommand<GameDataRow?>(
             OpenEditAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         BatchEditAsyncCommand = new AsyncRelayCommand(BatchEditAsync);
+        if (dialogs is not null) _discovered = new DiscoveredRecordActions(this, "Items", AppServices.Current);
     }
 
     // Batch edit every selected item: fold the chosen flags / carry policy onto each
@@ -244,6 +252,7 @@ public sealed class ItemsSectionViewModel : JsonTableSectionViewModel, IEditable
                 (o.MustHaveMinimum   == true, "Keep-min"),
                 (o.LoyalItem         == true, "Loyal"),
                 (o.AutoObtainForPath == true, "Path-get")),
+            ["Discovered"] = int.TryParse(wcc, out int number) ? _discovered?.CellFor(number) : null,
         };
     }
 

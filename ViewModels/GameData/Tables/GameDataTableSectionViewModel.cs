@@ -706,6 +706,7 @@ public abstract class JsonTableSectionViewModel : GameDataTableSectionViewModel
     // ever created (leaking section VMs + their cached row collections +
     // their lazy-built Views across every browser open).
     private readonly Action<string?> _activeSetHandler;
+    private readonly Action<string> _recordsHandler;
 
     protected JsonTableSectionViewModel(GameDataCache cache, SettingsResolver? resolver = null)
     {
@@ -721,12 +722,20 @@ public abstract class JsonTableSectionViewModel : GameDataTableSectionViewModel
             if (IsLoaded) Reload();
         };
         _cache.ActiveSetChanged += _activeSetHandler;
+        // Records discovered in play are added to a table without a set reload.
+        _recordsHandler = table =>
+        {
+            if (string.Equals(table, TableName, StringComparison.OrdinalIgnoreCase))
+                Dispatcher.UIThread.Post(() => { if (IsLoaded) Reload(); });
+        };
+        _cache.TableRecordsChanged += _recordsHandler;
         // NOTE: ctor does NOT call Reload() — that's lazy via OnActivated.
     }
 
     public override void Dispose()
     {
         _cache.ActiveSetChanged -= _activeSetHandler;
+        _cache.TableRecordsChanged -= _recordsHandler;
         base.Dispose();
     }
 

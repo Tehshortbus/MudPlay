@@ -653,11 +653,50 @@ public sealed partial class GameDataCache
             // Of the open file, so they describe the bytes read even if the file is
             // replaced on disk meanwhile.
             TableFileStamp stamp = new(file.Length, File.GetLastWriteTimeUtc(file.SafeFileHandle));
-            return new ReadOutcome(GameTableReader.Read(file), null, file.Length / 1024, stamp);
+            if (DiscoveredBeside(path, tableName) is not { } discovered)
+                return new ReadOutcome(GameTableReader.Read(file), null, file.Length / 1024, stamp);
+
+            // The records discovered for the table follow its own rows, and the stamp
+            // covers both files: a change to either is a change to the table.
+            using FileStream more = OpenTableFile(discovered);
+            DateTime moreWritten = File.GetLastWriteTimeUtc(more.SafeFileHandle);
+            stamp = new(file.Length + more.Length, moreWritten > stamp.LastWriteUtc ? moreWritten : stamp.LastWriteUtc);
+            if (!ReadsAsTable(more, discovered))
+                return new ReadOutcome(GameTableReader.Read(file), null, file.Length / 1024, stamp);
+            more.Position = 0;
+            return new ReadOutcome(GameTableReader.Read([file, more]), null, (file.Length + more.Length) / 1024, stamp);
         }
         catch (Exception ex)
         {
             return new ReadOutcome(null, ex, 0, default);
+        }
+    }
+
+    // The discovered-records file read after the table at path, when there is one
+    // beside it; null when path is that file itself (a set with no imported table).
+    private static string? DiscoveredBeside(string path, string tableName)
+    {
+        if (Path.GetDirectoryName(path) is not { } dir
+            || DiscoveredRecordStore.FileFor(dir, tableName) is not { } discovered
+            || !File.Exists(discovered)
+            || string.Equals(Path.GetFullPath(discovered), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+            return null;
+        return discovered;
+    }
+
+    // A discovered file that doesn't parse is the user's own data, not the import:
+    // the imported table is still read, and the file is named in the log for mending.
+    private bool ReadsAsTable(FileStream stream, string path)
+    {
+        try
+        {
+            GameTableReader.Read(stream);
+            return true;
+        }
+        catch (JsonException ex)
+        {
+            Log?.Log(LogSeverity.Warn, "GameData", $"'{path}' could not be parsed ({ex.Message}): its discovered records are left out.");
+            return false;
         }
     }
 
@@ -900,6 +939,25 @@ public sealed partial class GameDataCache
         }
     }
 
+    // The records discovered for tableName changed: its next lookup reads it again,
+    // with them. Not a reload of the set: nothing walking by room numbers is stopped,
+    // and the room graph and the results worked out from the tables stand, none of
+    // which can name a discovered record's placeholder number.
+    // A table's records changed within the active set (DiscoveredRecordsChanged).
+    // What caches a table's rows until the set changes drops them on this as well.
+    public event Action<string>? TableRecordsChanged;
+
+    public void DiscoveredRecordsChanged(string tableName)
+    {
+        ArgumentNullException.ThrowIfNull(tableName);
+        lock (_tables)
+        {
+            DropTable(tableName);
+            _stamps.Remove(tableName);
+        }
+        TableRecordsChanged?.Invoke(tableName);
+    }
+
     // Drop one cached table now.
     private bool DropTable(string tableName)
     {
@@ -972,7 +1030,13 @@ public sealed partial class GameDataCache
         // FS level, so a table named "Monsters" on a Wine-imported set
         // is "Monsters.json" but a hand-renamed one could be "monsters.json".
         string target = tableName + ".json";
-        return Directory.EnumerateFiles(setDir, "*.json")
+        string? found = Directory.EnumerateFiles(setDir, "*.json")
             .FirstOrDefault(p => string.Equals(Path.GetFileName(p), target, StringComparison.OrdinalIgnoreCase));
+        if (found is not null) return found;
+
+        // A set built from play with no database imported: the table is what has
+        // been discovered of it.
+        return DiscoveredRecordStore.FileFor(setDir, tableName) is { } discovered && File.Exists(discovered)
+            ? discovered : null;
     }
 }
