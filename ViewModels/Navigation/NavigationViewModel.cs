@@ -2760,6 +2760,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ContextIsStash));
         OnPropertyChanged(nameof(ContextIsFavorite));
         OnPropertyChanged(nameof(ContextIsDiscovered));
+        OnPropertyChanged(nameof(ContextCanMarkTrainer));
         RebuildContextTeleports(value);
         RebuildContextFloorMoves(value);
     }
@@ -2768,6 +2769,8 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     public bool ContextIsStash   => ContextRoomKey is { } k && _services.Movement.IsStash(k);
     // The room was discovered in play, so it can be forgotten; the game data's rooms can't.
     public bool ContextIsDiscovered => ContextRoomKey is { } k && _services.RoomDiscoverer.IsForgettable(k);
+    // The room was discovered in play and walked, so it can be marked a trainer.
+    public bool ContextCanMarkTrainer => ContextRoomKey is { } k && _services.ShopDiscoverer.CanMarkTrainer(k);
     public bool ContextIsFavorite => ContextRoomKey is { } k && _services.Favorites.IsFavorite(k);
 
     // "Transfer Stash to Bank" on a stash room's menu: every bank in the game data,
@@ -3203,12 +3206,6 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     {
         if (ContextRoomKey is not { } k || Graph?.GetRoom(k) is not { } room) return;
         Game.GameData.ShopDiscoverer shops = _services.ShopDiscoverer;
-        if (shops.HasImportedShop(k))
-        {
-            await _services.Confirm.ConfirmAsync("Mark as trainer",
-                $"The game data has shop #{room.Shop} in {room.Name}. Change it in Game Data → Shops.", "OK");
-            return;
-        }
         TrainerMark? mark = await _services.Dialogs.OpenWindowAsync<TrainerMarkDialogViewModel, TrainerMark>(
             new TrainerMarkDialogViewModel(room.Name, shops.TrainerLevels(k)));
         if (mark is null) return;

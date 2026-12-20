@@ -497,13 +497,17 @@ public sealed class DiscoveredRoomTests : IDisposable
     public void ARoomMarkedAsATrainer_IsATrainerOfItsLevels_UntilTheMarkIsTakenOff()
     {
         using World w = Open(paradigm: false);
-        RoomKey square = new(1, 1);
+        // A room of the game data isn't marked.
+        Assert.False(w.Shops.MarkTrainer(new RoomKey(1, 1), 1, 10).Done);
+        Assert.Empty(w.Store.Rows(DiscoveredRecordStore.ShopsTable));
+        WalkIntoTheGarden(w);
+        RoomKey square = Client(0);
 
         (bool done, _) = w.Shops.MarkTrainer(square, 1, 10);
 
         Assert.True(done);
         TrainerShop trainer = Assert.Single(TrainerCatalog.Enumerate(w.Cache));
-        Assert.Equal((1, 1, 1, 10), (trainer.Map, trainer.Room, trainer.MinLevel, trainer.MaxLevel));
+        Assert.Equal((square.Map, square.Room, 1, 10), (trainer.Map, trainer.Room, trainer.MinLevel, trainer.MaxLevel));
         Assert.Equal(trainer.Number, w.Graph.GetRoom(square)!.Shop);
         Assert.Equal((1, 10), w.Shops.TrainerLevels(square));
 
@@ -519,7 +523,11 @@ public sealed class DiscoveredRoomTests : IDisposable
     [Fact]
     public void AnImportThatGivesAShopsRoomAShop_TakesTheDiscoveredShopsPlace()
     {
-        using (World w = Open(paradigm: false)) w.Shops.MarkTrainer(new RoomKey(1, 2), 1, 10);
+        using (World w = Open(paradigm: false))
+        {
+            w.Tracker.SetLocated(new RoomKey(1, 2));
+            w.List(("club", 26, "5 silver nobles"));
+        }
 
         JsonArray rooms = JsonNode.Parse(Rooms)!.AsArray();
         rooms.Single(r => (int?)r!["Room Number"] == 2)!["Shop"] = 7;
@@ -536,15 +544,17 @@ public sealed class DiscoveredRoomTests : IDisposable
         int shop;
         using (World w = Open(paradigm: false))
         {
-            w.Shops.MarkTrainer(new RoomKey(1, 2), 1, 10);
+            w.Tracker.SetLocated(new RoomKey(1, 2));
+            w.List(("club", 26, "5 silver nobles"));
             shop = w.Graph.GetRoom(new RoomKey(1, 2))!.Shop;
         }
         string other = Path.Combine(_root, "other");
         Directory.CreateDirectory(other);
         File.WriteAllText(Path.Combine(other, "Shops.json"), $$"""[{"Number":{{shop}},"Name":"Some Shop"}]""");
 
-        Assert.Equal((2, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
-        Assert.Equal((0, 2), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        // The club, the room and its shop.
+        Assert.Equal((3, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        Assert.Equal((0, 3), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
 
         JsonObject carried = JsonNode.Parse(File.ReadAllText(Path.Combine(other, "discovered_shops.json")))!.AsArray().Single()!.AsObject();
         int renumbered = (int)carried["Number"]!;

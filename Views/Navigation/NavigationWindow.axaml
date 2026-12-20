@@ -960,7 +960,8 @@
                         <MenuItem Header="Toggle: Roomba Room"
                                   Command="{Binding ToggleContextGhRoomCommand}"/>
                         <MenuItem Header="Mark as trainer…"
-                                  Command="{Binding MarkContextRoomTrainerCommand}"/>
+                                  Command="{Binding MarkContextRoomTrainerCommand}"
+                                  IsVisible="{Binding ContextCanMarkTrainer}"/>
                         <MenuItem Header="Forget this room…"
                                   Command="{Binding ForgetContextRoomCommand}"
                                   IsVisible="{Binding ContextIsDiscovered}"/>

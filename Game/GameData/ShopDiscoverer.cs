@@ -163,17 +163,18 @@ public sealed class ShopDiscoverer
             ? (IntOf(shop, "MinLVL"), IntOf(shop, "MaxLVL"))
             : null;
 
-    // True when the game data itself has a shop in room, which isn't marked over.
-    public bool HasImportedShop(RoomKey room) =>
-        _graph.GetRoom(room) is { Shop: > 0 } r && _store.FindShop(room) is null && _store.FindShop(r.Shop) is null;
+    // Only a room discovered in play is marked a trainer: the game data's rooms stay as
+    // imported (user, 2026-12-20).
+    public bool CanMarkTrainer(RoomKey room) =>
+        _store.FindRoom(room) is { } row && DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.NewRoom;
 
     // Mark room a trainer of levels min to max; the message says what was done.
     public (bool Done, string Message) MarkTrainer(RoomKey key, int min, int max)
     {
         if (min < 1 || max < min) return (false, "The levels run from 1 up, the highest no lower than the lowest.");
         if (_graph.GetRoom(key) is not { } room) return (false, "That room isn't on the map.");
-        if (HasImportedShop(key))
-            return (false, $"The game data has shop #{room.Shop} in {room.Name}; change it in Game Data → Shops.");
+        if (!CanMarkTrainer(key))
+            return (false, $"{room.Name} is a room of the game data; only a room discovered in play is marked a trainer here.");
         if (!_ensureSet()) return (false, "No game data set can hold it.");
         Dictionary<string, JsonNode?> trainer = new()
         {

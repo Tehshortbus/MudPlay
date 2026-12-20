@@ -16,7 +16,7 @@
 - Rooms that look alike are told apart by the move's echo; an unanswered step draws no exit
 - Map right-click: Forget this room, on discovered rooms, with the rooms it orphans
 - A shop's list files what it sells, its prices, and makes the room a shop
-- Map right-click: Mark as trainer, with the levels it trains
+- Map right-click on a discovered room: Mark as trainer, with the levels it trains
 - bug reports addressed: stock-20261219-233443
 
 ## 3.227.0

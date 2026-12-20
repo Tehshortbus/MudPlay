@@ -17,7 +17,7 @@
 > - Rooms that look alike are told apart by the move's echo; an unanswered step draws no exit
 > - Map right-click: Forget this room, on discovered rooms, with the rooms it orphans
 > - A shop's list files what it sells, its prices, and makes the room a shop
-> - Map right-click: Mark as trainer, with the levels it trains
+> - Map right-click on a discovered room: Mark as trainer, with the levels it trains
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
