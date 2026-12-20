@@ -52,6 +52,24 @@ public sealed partial class DiscoveredRecordStore
 
     public static string Cell(RoomKey key) => $"{key.Map}/{key.Room}";
 
+    // An exit cell to key taken by typing command, as the game data writes one.
+    public static string Cell(RoomKey key, string? command) =>
+        command is null ? Cell(key) : $"{Cell(key)} (Text: {command})";
+
+    // The command of a "(Text: …)" exit cell, or null.
+    private static string? CommandOf(string cell)
+    {
+        const string Text = "(Text:";
+        int at = cell.IndexOf(Text, StringComparison.OrdinalIgnoreCase);
+        if (at < 0) return null;
+        int close = cell.IndexOf(')', at);
+        string command = (close > at ? cell[(at + Text.Length)..close] : cell[(at + Text.Length)..]).Trim();
+        return command.Length > 0 ? command : null;
+    }
+
+    private static string Entry(RoomKey from, Direction dir, string? command) =>
+        command is null ? $"{Cell(from)} {dir.ToToken()}" : $"{Cell(from)} {dir.ToToken()} {command}";
+
     public static string Column(Direction d) => d.ToToken().ToUpperInvariant();
 
     public JsonObject? FindRoom(RoomKey key) =>
@@ -185,7 +203,7 @@ public sealed partial class DiscoveredRecordStore
     private static RoomKey? MatchOf(JsonObject row, Func<RoomKey, KnownRoom?> real)
     {
         string? name = NameOf(row);
-        foreach ((RoomKey from, Direction dir) in RoomGraphManager.EnteredBy(row))
+        foreach ((RoomKey from, Direction dir, _) in RoomGraphManager.EnteredBy(row))
             if (real(from) is { } source && source.Exits.TryGetValue(dir, out RoomKey target)
                 && real(target) is { } there && string.Equals(there.Name, name, StringComparison.OrdinalIgnoreCase))
                 return target;
@@ -224,17 +242,17 @@ public sealed partial class DiscoveredRecordStore
             foreach (Direction dir in ExitDirections)
                 if (row[Column(dir)] is JsonValue v && v.TryGetValue(out string? cell)
                     && RoomKey.TryParseWire(cell, out RoomKey k) && k == from)
-                    row[Column(dir)] = Cell(to);
+                    row[Column(dir)] = Cell(to, CommandOf(cell));
             if (row["EnteredBy"] is not null)
                 row["EnteredBy"] = string.Join("; ", RoomGraphManager.EnteredBy(row)
-                    .Select(x => $"{Cell(x.From == from ? to : x.From)} {x.Dir.ToToken()}").Distinct());
+                    .Select(x => Entry(x.From == from ? to : x.From, x.Dir, x.Command)).Distinct());
         }
     }
 
-    public static void AddEnteredBy(JsonObject row, RoomKey from, Direction dir)
+    public static void AddEnteredBy(JsonObject row, RoomKey from, Direction dir, string? command = null)
     {
-        string entry = $"{Cell(from)} {dir.ToToken()}";
-        List<string> entries = RoomGraphManager.EnteredBy(row).Select(x => $"{Cell(x.From)} {x.Dir.ToToken()}").ToList();
+        string entry = Entry(from, dir, command);
+        List<string> entries = RoomGraphManager.EnteredBy(row).Select(x => Entry(x.From, x.Dir, x.Command)).ToList();
         if (!entries.Contains(entry)) entries.Add(entry);
         row["EnteredBy"] = string.Join("; ", entries);
     }

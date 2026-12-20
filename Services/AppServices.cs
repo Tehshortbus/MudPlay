@@ -11268,15 +11268,7 @@ public sealed partial class AppServices
             ensureSet: EnsureSetForDiscoveries,
             notice: WriteTerminalNotice);
         GroundItems.SurveyUpdated += () => DiscoveryWatcher.NoteItems(GroundItems.Items);
-        Inventory.FullInventoryParsed += () =>
-        {
-            Game.Inventory.InventorySnapshot held = Inventory.Snapshot;
-            // A stack ("2 torches") may be listed under a plural no record holds, so only
-            // single items are taken from the pack; the floor list names a stack singly.
-            DiscoveryWatcher.NoteItems(held.CarriedItems
-                .Where(e => !char.IsAsciiDigit(e.TrimStart().FirstOrDefault()))
-                .Concat(held.EquippedItems.Select(e => e.Name)));
-        };
+        Inventory.FullInventoryParsed += () => DiscoveryWatcher.NoteHeld(Inventory.Snapshot);
         RoomClassifier.EntitiesObserved += DiscoveryWatcher.NoteRoom;
         Router.LineDispatched += DiscoveryWatcher.NoteLine;
         // Rooms: a display that fits no room asks the game where we are, when it can
@@ -11295,8 +11287,11 @@ public sealed partial class AppServices
             notice: WriteTerminalNotice,
             // A room renumbered or folded changes keys the graph is laid out by: read again.
             reloadRooms: () => RoomGraph.OnActiveSetChanged(GameData.ActiveSet),
+            askDirection: (title, body) => Dialogs.OpenWindowAsync<ViewModels.DirectionPickDialogViewModel, Game.Map.Direction?>(new(title, body)),
             log: Log);
         RoomTracker.RoomDisplayRead += RoomDiscoverer.AfterDisplayRead;
+        OutboundMovement.CommandSent += RoomDiscoverer.NoteCommandSent;
+        OutboundMovement.DirectionalMoveSent += RoomDiscoverer.NoteDirectionSent;
         RoomGraph.DiscoveredRoomsChanged += Bfs.InvalidateCache;
         ParadigmResync.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;
         SysopLocate.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;

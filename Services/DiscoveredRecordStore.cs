@@ -139,7 +139,7 @@ public sealed partial class DiscoveredRecordStore
 
     // Set fields of a discovered record. A null value takes the field off. The
     // Number can't be changed here.
-    public bool Update(string table, int number, IReadOnlyDictionary<string, JsonNode?> fields)
+    public bool Update(string table, int number, IReadOnlyDictionary<string, JsonNode?> fields, string why = "edited")
     {
         if (!_files.TryGetValue(table, out TableFile? file)) return false;
         bool wrote = Change(file, rows =>
@@ -156,7 +156,7 @@ public sealed partial class DiscoveredRecordStore
             }
             return any;
         });
-        if (wrote) _log?.Info(LogCategory, $"discovered {Singular(table)} #{number} edited: {string.Join(", ", fields.Select(f => $"{f.Key} = {f.Value?.ToJsonString() ?? "(cleared)"}"))}.");
+        if (wrote) _log?.Info(LogCategory, $"discovered {Singular(table)} #{number} {why}: {string.Join(", ", fields.Select(f => $"{f.Key} = {f.Value?.ToJsonString() ?? "(cleared)"}"))}.");
         return wrote;
     }
 

@@ -48,9 +48,9 @@ public sealed partial class RoomGraphManager
             Replace(room);
             if (DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.UnvisitedRoom) _unvisited[room.Key] = 0;
             else _unvisited.TryRemove(room.Key, out _);
-            foreach ((RoomKey from, Direction dir) in EnteredBy(row))
+            foreach ((RoomKey from, Direction dir, string? command) in EnteredBy(row))
                 if (GetRoom(from) is { } source && !LeadsToKnownRoom(source, dir))
-                    Replace(WithExit(source, dir, room.Key));
+                    Replace(WithExit(source, dir, room.Key, command));
             put.Add(room);
         }
         Changed();
@@ -71,10 +71,10 @@ public sealed partial class RoomGraphManager
     }
 
     // Give from an exit dir into to.
-    public void SetDiscoveredExit(RoomKey from, Direction dir, RoomKey to)
+    public void SetDiscoveredExit(RoomKey from, Direction dir, RoomKey to, string? command = null)
     {
         if (GetRoom(from) is not { } source) return;
-        Replace(WithExit(source, dir, to));
+        Replace(WithExit(source, dir, to, command));
         Changed();
     }
 
@@ -99,10 +99,14 @@ public sealed partial class RoomGraphManager
         AddToIndexes(room);
     }
 
-    private static Room WithExit(Room room, Direction dir, RoomKey to)
+    // With a command, the exit is a command exit the way the game data writes one
+    // ("1/7 (Text: borrow skiff)"), so the walker sends the command to take it.
+    private static Room WithExit(Room room, Direction dir, RoomKey to, string? command = null)
     {
         Dictionary<Direction, RoomExit> exits = new(room.Exits);
-        exits[dir] = room.Exits.TryGetValue(dir, out RoomExit old)
+        exits[dir] = command is not null && RoomExit.TryParseWire(DiscoveredRecordStore.Cell(to, command), out RoomExit typed)
+            ? typed
+            : room.Exits.TryGetValue(dir, out RoomExit old)
             ? old with { Target = to }
             : new RoomExit(to, RoomExitHint.None, null);
         return room with { Exits = RoomExitSet.From(exits), ExitMask = room.ExitMask | 1u << (int)dir };
@@ -132,24 +136,26 @@ public sealed partial class RoomGraphManager
                 || !row.TryGetProperty("Room Number", out GameValue r) || !r.TryGetInt32(out int number))
                 continue;
             RoomKey into = new(map, number);
-            foreach ((RoomKey from, Direction dir) in ParseEnteredBy(enteredBy))
+            foreach ((RoomKey from, Direction dir, string? command) in ParseEnteredBy(enteredBy))
                 if (_rooms.TryGetValue(from, out Room? source) && !LeadsToKnownRoom(source, dir))
-                    _rooms[from] = WithExit(source, dir, into);
+                    _rooms[from] = WithExit(source, dir, into, command);
         }
     }
 
-    // A row's EnteredBy: "<map>/<room> <dir>" entries, split by semicolons.
-    internal static IEnumerable<(RoomKey From, Direction Dir)> EnteredBy(JsonObject row) =>
+    // A row's EnteredBy: "<map>/<room> <dir>" entries, split by semicolons, with the
+    // command typed after the direction when the room was entered by one ("1/3 s
+    // borrow skiff").
+    internal static IEnumerable<(RoomKey From, Direction Dir, string? Command)> EnteredBy(JsonObject row) =>
         row["EnteredBy"] is JsonValue v && v.TryGetValue(out string? text) ? ParseEnteredBy(text) : [];
 
-    private static IEnumerable<(RoomKey From, Direction Dir)> ParseEnteredBy(string text)
+    private static IEnumerable<(RoomKey From, Direction Dir, string? Command)> ParseEnteredBy(string text)
     {
         foreach (string entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             string[] parts = entry.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 2 && RoomKey.TryParseWire(parts[0], out RoomKey from)
+            if (parts.Length >= 2 && RoomKey.TryParseWire(parts[0], out RoomKey from)
                 && DirectionExtensions.TryFromToken(parts[1], out Direction dir))
-                yield return (from, dir);
+                yield return (from, dir, parts.Length > 2 ? string.Join(' ', parts[2..]) : null);
         }
     }
 }

@@ -58,6 +58,12 @@ public sealed class DiscoveredRoomTests : IDisposable
         public required LogService Log { get; init; }
         public bool Logged(string text) => Log.Snapshot().Any(e => e.Message.Contains(text, StringComparison.Ordinal));
         public bool Update { get; set; }
+        public Direction? Draw { get; set; }
+        public List<string> DirectionAsked { get; } = new();
+        public required OutboundMovementObserver Outbound { get; init; }
+
+        // A command typed at the terminal, as the wire sends it.
+        public void Type(string command) => Outbound.ObserveOutbound(Encoding.Latin1.GetBytes(command + "\r\n"));
 
         public void Walk(Direction dir) => Tracker.NoteMoveSentByObserver(dir);
 
@@ -90,7 +96,11 @@ public sealed class DiscoveredRoomTests : IDisposable
         DefaultPatterns.Seed(router);
         RoomTracker tracker = new(graph);
         ServerFeed feed = new(router);
-        World world = new() { Cache = cache, Store = store, Graph = graph, Tracker = tracker, Feed = feed, Log = log };
+        World world = new()
+        {
+            Cache = cache, Store = store, Graph = graph, Tracker = tracker, Feed = feed, Log = log,
+            Outbound = new OutboundMovementObserver(tracker, log),
+        };
         if (paradigm)
         {
             EngineRecoveryGate gate = new(graph, tracker);
@@ -110,7 +120,14 @@ public sealed class DiscoveredRoomTests : IDisposable
             },
             notice: world.Notices.Add,
             reloadRooms: () => graph.OnActiveSetChanged("w"),
+            askDirection: (title, body) =>
+            {
+                world.DirectionAsked.Add(body);
+                return Task.FromResult(world.Draw);
+            },
             log: log);
+        world.Outbound.CommandSent += discoverer.NoteCommandSent;
+        world.Outbound.DirectionalMoveSent += discoverer.NoteDirectionSent;
         RoomDisplayParser display = new(feed.Lines, tracker);
         display.RoomParsed += discoverer.NoteDisplay;
         tracker.RoomDisplayRead += discoverer.AfterDisplayRead;
@@ -316,5 +333,46 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.True(after.Graph.IsUnvisited(after.Graph.GetRoom(new RoomKey(1, 4))!.Exits[Direction.N].Target));
         Assert.Null(after.Graph.GetRoom(Client(0)));
         Assert.True(after.Logged("room 1/900001, numbered by the client, is 1/4 of the game data; folded into it."));
+    }
+
+    [Fact]
+    public void ARoomReachedByATypedCommand_IsAdded_AndDrawnTheWayTheUserPicks_AsACommandExit()
+    {
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 2));
+        w.Draw = Direction.N;
+
+        w.Type("borrow skiff");
+        w.Feed.Line("You climb into one of the skiffs, and row to Silvermere.");
+        w.Show("Small Pier", Direction.N, Direction.S);
+
+        RoomKey pier = Client(0);
+        Assert.Equal(pier, w.Tracker.State.CurrentRoom?.Key);
+        Assert.Contains("'borrow skiff' took you from North Road to Small Pier.", Assert.Single(w.DirectionAsked));
+        // North Road is the import's, so the exit rides on the new room's row.
+        Assert.Contains("1/2 n borrow skiff", (string?)FileRow(pier)["EnteredBy"]);
+        RoomExit exit = w.Graph.GetRoom(new RoomKey(1, 2))!.Exits[Direction.N];
+        Assert.Equal(pier, exit.Target);
+        Assert.Equal(RoomExitHint.Text, exit.Hint);
+        Assert.Equal(["borrow skiff"], exit.TextCommands);
+        Assert.Contains(w.Notices, n => n.Contains("EXIT DRAWN: 'borrow skiff' leads N of North Road"));
+
+        // Read again from the files, the command exit is there.
+        using World again = Open(paradigm: false);
+        Assert.Equal(["borrow skiff"], again.Graph.GetRoom(new RoomKey(1, 2))!.Exits[Direction.N].TextCommands);
+    }
+
+    [Fact]
+    public void ARoomReachedByATypedCommand_ThatIsNotAnExit_IsAddedUndrawn()
+    {
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 2));
+
+        w.Type("cast teleport");
+        w.Show("Small Pier", Direction.N);
+
+        Assert.Single(w.DirectionAsked);
+        Assert.False(w.Graph.GetRoom(new RoomKey(1, 2))!.Exits.ContainsKey(Direction.N));
+        Assert.True(w.Logged("'cast teleport' from 1/2: the user drew no exit"));
     }
 }

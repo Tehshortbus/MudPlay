@@ -1,0 +1,42 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MudPlay.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="440" d:DesignHeight="300"
+        x:Class="MudPlay.Views.DirectionPickDialog"
+        x:DataType="vm:DirectionPickDialogViewModel"
+        Title="{Binding Title}"
+        Width="440" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Border Padding="22" Background="{StaticResource ChromeBgBrush}">
+        <StackPanel Spacing="16">
+            <TextBlock Text="{Binding Body}"
+                       Foreground="{StaticResource ChromeFgBrush}"
+                       FontSize="{StaticResource FontSizeMd}"
+                       TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="24" HorizontalAlignment="Center">
+                <Grid ColumnDefinitions="56,56,56" RowDefinitions="34,34,34">
+                    <Button Grid.Row="0" Grid.Column="0" Content="NW" Command="{Binding PickCommand}" CommandParameter="nw" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                    <Button Grid.Row="0" Grid.Column="1" Content="N"  Command="{Binding PickCommand}" CommandParameter="n"  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                    <Button Grid.Row="0" Grid.Column="2" Content="NE" Command="{Binding PickCommand}" CommandParameter="ne" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                    <Button Grid.Row="1" Grid.Column="0" Content="W"  Command="{Binding PickCommand}" CommandParameter="w"  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                    <Button Grid.Row="1" Grid.Column="2" Content="E"  Command="{Binding PickCommand}" CommandParameter="e"  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                    <Button Grid.Row="2" Grid.Column="0" Content="SW" Command="{Binding PickCommand}" CommandParameter="sw" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                    <Button Grid.Row="2" Grid.Column="1" Content="S"  Command="{Binding PickCommand}" CommandParameter="s"  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                    <Button Grid.Row="2" Grid.Column="2" Content="SE" Command="{Binding PickCommand}" CommandParameter="se" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                </Grid>
+                <Grid ColumnDefinitions="64" RowDefinitions="34,34,34">
+                    <Button Grid.Row="0" Content="Up"   Command="{Binding PickCommand}" CommandParameter="u" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                    <Button Grid.Row="2" Content="Down" Command="{Binding PickCommand}" CommandParameter="d" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="2"/>
+                </Grid>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Content="Not an exit" Command="{Binding NotAnExitCommand}" MinWidth="80" IsCancel="True"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

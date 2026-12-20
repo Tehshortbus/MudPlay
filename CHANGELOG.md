@@ -10,6 +10,9 @@
 - Exits not walked yet show on the map as unvisited rooms, a slate box with a ?
 - Discovered rooms are edited in the Browser Rooms tab
 - Game Data menu: No game data, to play a realm with none and discover it as you go
+- Discovered items take their worn slot, weapon or key type from the inventory
+- Monsters the shipped name list knows but no record holds are discovered
+- A room reached by a typed command asks which way to draw the exit
 
 ## 3.227.0
 

@@ -38,6 +38,8 @@ public sealed class RoomDiscoverer
     private readonly Func<string, string, Task<bool>> _askUpdate;
     private readonly Action<string> _notice;
     private readonly Action _reloadRooms;
+    private readonly Func<string, string, Task<Direction?>> _askDirection;
+    private readonly Func<DateTimeOffset> _now;
     private readonly LogService? _log;
 
     // The display that fit no room, and where it was walked into from; null once a
@@ -48,6 +50,12 @@ public sealed class RoomDiscoverer
     private RoomKey? _clientHere;
     private readonly HashSet<RoomKey> _clientAsked = new();
     private readonly HashSet<RoomKey> _asking = new();
+    // The last command typed that isn't a direction, and the room it was typed in.
+    private (string Command, RoomKey From, DateTimeOffset At)? _command;
+    // A command answered by a room display comes back at once; one older than this
+    // was answered some other way (`list`, `rest`), and a display after it is not
+    // its doing.
+    private static readonly TimeSpan CommandAnswer = TimeSpan.FromSeconds(10);
 
     public RoomDiscoverer(
         DiscoveredRecordStore store,
@@ -61,7 +69,9 @@ public sealed class RoomDiscoverer
         Func<string, string, Task<bool>> askUpdate,
         Action<string> notice,
         Action reloadRooms,
-        LogService? log = null)
+        Func<string, string, Task<Direction?>> askDirection,
+        LogService? log = null,
+        Func<DateTimeOffset>? now = null)
     {
         _store = store;
         _graph = graph;
@@ -74,11 +84,22 @@ public sealed class RoomDiscoverer
         _askUpdate = askUpdate;
         _notice = notice;
         _reloadRooms = reloadRooms;
+        _askDirection = askDirection;
+        _now = now ?? (() => DateTimeOffset.UtcNow);
         _log = log;
     }
 
     // The display that fit no room, as the bug report shows it.
     public string? PendingMiss => _miss is { } m ? $"'{m.Display.Name}' {ExitsText(m.Display.Exits)}" : null;
+
+    // A command typed that isn't a direction (OutboundMovementObserver.CommandSent).
+    public void NoteCommandSent(string command) =>
+        _command = _tracker.State is { Confidence: RoomConfidence.Confirmed, CurrentRoom: { } here }
+            ? (command, here.Key, _now()) : null;
+
+    // A direction typed: whatever command came before it is not what the next
+    // display answers.
+    public void NoteDirectionSent() => _command = null;
 
     // A room display, before the tracker reads it.
     public void NoteDisplay(RoomObservation display)
@@ -97,6 +118,17 @@ public sealed class RoomDiscoverer
             ? _tracker.State.CurrentRoom : null;
         Direction? dir = _tracker.NextAnsweredMove?.Cardinal;
         if (from is not null && dir is { } d) _step = (from, d);
+        // A step by a command, not a direction: a text exit the tracker holds, or a
+        // command typed in the room we were sure of. Where the room lies is the
+        // user's to say.
+        string? command = null;
+        if (from is not null && dir is null)
+        {
+            if (_tracker.NextAnsweredMove is { Cardinal: null, Command: { } text }) command = text;
+            else if (_command is { } typed && typed.From == from.Key && _now() - typed.At <= CommandAnswer)
+                command = typed.Command;
+        }
+        _command = null;
 
         if (_graph.FindCandidates(display.Name, display.Exits).Count > 0
             || _graph.FindByNameCoveringExits(display.Name, display.Exits).Count > 0
@@ -105,9 +137,10 @@ public sealed class RoomDiscoverer
             _miss = null;
             return;
         }
-        _miss = new Miss(display, from, dir);
+        _miss = new Miss(display, from, dir, command);
         _log?.Info(LogSource, $"'{display.Name}' {ExitsText(display.Exits)} fits no room of the game data"
-            + (from is not null && dir is { } step ? $" (walked {step} from {from.Key})" : ""));
+            + (from is not null && dir is { } step ? $" (walked {step} from {from.Key})"
+                : from is not null && command is not null ? $" (after '{command}' in {from.Key})" : ""));
     }
 
     // After the tracker has read the display: settle a step out of a discovered room
@@ -304,7 +337,56 @@ public sealed class RoomDiscoverer
                 + string.Join(", ", unvisited.Select(u => $"{u.Key} ({u.Dir})")));
         _notice($"[NEW ROOM DISCOVERED: {miss.Display.Name} ({key}"
             + (numbered ? "" : ", numbered by the client") + "), edit room properties when able]");
+        if (miss.Dir is null && miss.From is { } source && miss.Command is { } command)
+            _ = AskDirectionAsync(source, key, miss.Display.Name, command);
         return true;
+    }
+
+    // A room reached by a typed command: the user says which way the map draws it
+    // from the room the command was typed in (user, 2026-12-19). The exit is saved as
+    // a command exit, the way the game data writes one, so a walk takes it by sending
+    // the command.
+    private async Task AskDirectionAsync(Room from, RoomKey to, string name, string command)
+    {
+        _log?.Info(LogSource, $"'{command}' took us from {from.Key} '{from.Name}' to {to} '{name}': asking which way to draw it");
+        Direction? picked;
+        try
+        {
+            picked = await _askDirection("Draw the exit", $"'{command}' took you from {from.Name} to {name}.\n\n"
+                + "Which way from " + from.Name + " should the map draw it? The exit is saved as taken by typing "
+                + $"'{command}'. Not an exit draws none (a spell or something else moved you).");
+        }
+        catch (Exception ex)
+        {
+            _log?.Warn(LogSource, $"asking which way '{command}' leads failed: {ex.Message}");
+            return;
+        }
+        if (picked is not { } dir)
+        {
+            _log?.Info(LogSource, $"'{command}' from {from.Key}: the user drew no exit");
+            return;
+        }
+        if (_graph.GetRoom(from.Key) is not { } source || _graph.GetRoom(to) is null) return;
+        if (_graph.LeadsToKnownRoom(source, dir))
+        {
+            _log?.Info(LogSource, $"{from.Key} {dir} already leads to {source.Exits[dir].Target}; '{command}' isn't drawn there");
+            _notice($"[EXIT NOT DRAWN: {dir} of {from.Name} already leads to another room]");
+            return;
+        }
+        RoomKey? stub = source.Exits.TryGetValue(dir, out RoomExit old) && _graph.IsUnvisited(old.Target) ? old.Target : null;
+        string cell = DiscoveredRecordStore.Cell(to, command);
+        if (_store.FindRoom(from.Key) is not null)
+            _store.ChangeRoom(from.Key, row => { row[DiscoveredRecordStore.Column(dir)] = cell; return true; });
+        else
+            _store.ChangeRoom(to, row => { DiscoveredRecordStore.AddEnteredBy(row, from.Key, dir, command); return true; });
+        _graph.SetDiscoveredExit(from.Key, dir, to, command);
+        if (stub is { } s)
+        {
+            _store.RemoveRoom(s);
+            _graph.RemoveDiscoveredRoom(s);
+        }
+        _log?.Info(LogSource, $"{from.Key} {dir} leads to {to}, taken by '{command}'");
+        _notice($"[EXIT DRAWN: '{command}' leads {dir} of {from.Name}]");
     }
 
     // An unvisited room for each of exits, added to rows, its cell set on row.
@@ -362,11 +444,13 @@ public sealed class RoomDiscoverer
         && _graph.IsUnvisited(exit.Target) ? exit.Target : null;
 
     // Numbering a room ourselves is safe only for a step from a room the tracker was
-    // sure of, by an exit the data doesn't have; or with no rooms at all, the first.
+    // sure of, by an exit the data doesn't have or by a typed command; or with no
+    // rooms at all, the first.
     private bool PlaceholderAllowed(Miss miss) =>
         miss.From is { } from && miss.Dir is { } dir
             ? !_graph.LeadsToKnownRoom(from, dir)
-            : !_graph.HoldsAnyRoom && _tracker.State.CurrentRoom is null;
+            : miss.From is not null && miss.Command is not null
+                || !_graph.HoldsAnyRoom && _tracker.State.CurrentRoom is null;
 
     private bool LeadsIntoUnnamed(Room? from, Direction? dir) =>
         from is not null && dir is { } d && from.Exits.TryGetValue(d, out RoomExit exit)
@@ -395,8 +479,9 @@ public sealed class RoomDiscoverer
     private static string ExitsText(IEnumerable<Direction> exits) =>
         "{" + string.Join(",", exits.Order()) + "}";
 
-    private sealed class Miss(RoomObservation display, Room? from, Direction? dir)
+    private sealed class Miss(RoomObservation display, Room? from, Direction? dir, string? command)
     {
+        public string? Command { get; } = command;
         public RoomObservation Display { get; } = display;
         public Room? From { get; } = from;
         public Direction? Dir { get; } = dir;
