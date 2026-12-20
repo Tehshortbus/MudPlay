@@ -744,9 +744,11 @@ public static class BugReportBuilder
             $"{r["Map Number"]}/{r["Room Number"]} {DiscoveredRecordStore.NameOf(r)} ({r["Discovered"]})")) + ")";
         int correctedRooms = rooms.Count(r => DiscoveredRecordStore.KindOf(r) == DiscoveredRecordStore.CorrectedRoom);
         int correctedShops = shops.Count(DiscoveredRecordStore.IsCorrection);
+        int assumedExits = rooms.Sum(r => DiscoveredRecordStore.AssumedOf(r).Count);
         return $"discovery {(svc.DiscoverMissingGameData ? "on" : "off")}; {items.Count} item(s){Last(items)}; "
             + $"{monsters.Count} monster(s){Last(monsters)}; {rooms.Count} room(s){lastRooms}; {shops.Count} shop(s) and trainer(s){lastShops}; "
             + $"corrections: {correctedRooms} room(s), {correctedShops} shop(s); "
+            + $"ways back assumed, not walked yet: {assumedExits}; "
             + $"display fitting no room: {svc.RoomDiscoverer.PendingMiss ?? "(none)"}";
     }
 

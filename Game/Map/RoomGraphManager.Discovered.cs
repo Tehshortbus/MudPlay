@@ -20,6 +20,7 @@ public sealed partial class RoomGraphManager
 {
     private readonly ConcurrentDictionary<RoomKey, Room> _discoveredLive = new();
     private readonly ConcurrentDictionary<RoomKey, byte> _unvisited = new();
+    private readonly ConcurrentDictionary<RoomKey, byte> _discoveredNew = new();
 
     // A room was put into the graph, changed or taken out of it while playing: the
     // map lays itself out again.
@@ -32,10 +33,15 @@ public sealed partial class RoomGraphManager
     // drawn on the map as not yet known.
     public bool IsUnvisited(RoomKey key) => _unvisited.ContainsKey(key);
 
-    // An exit dir out of room that leads to a room that is known: in the graph, and
-    // not one only seen as an exit (IsUnvisited).
+    // A room discovered in play, not one of the game data (nor one corrected over it):
+    // the map outlines it apart.
+    public bool IsDiscoveredRoom(RoomKey key) => _discoveredNew.ContainsKey(key);
+
+    // An exit dir out of room that leads to a room that is known: in the graph, not one
+    // only seen as an exit (IsUnvisited), and not only assumed to lead there.
     public bool LeadsToKnownRoom(Room room, Direction dir) =>
-        room.Exits.TryGetValue(dir, out RoomExit exit) && GetRoom(exit.Target) is not null && !IsUnvisited(exit.Target);
+        room.Exits.TryGetValue(dir, out RoomExit exit) && !exit.Assumed
+        && GetRoom(exit.Target) is not null && !IsUnvisited(exit.Target);
 
     // Put the rooms discovered rows describe into the graph, with the exits their
     // EnteredBy lists given to the rooms they leave. The rooms put in.
@@ -48,6 +54,8 @@ public sealed partial class RoomGraphManager
             Replace(room);
             if (DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.UnvisitedRoom) _unvisited[room.Key] = 0;
             else _unvisited.TryRemove(room.Key, out _);
+            if (DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.NewRoom) _discoveredNew[room.Key] = 0;
+            else _discoveredNew.TryRemove(room.Key, out _);
             foreach ((RoomKey from, Direction dir, string? command) in EnteredBy(row))
                 if (GetRoom(from) is { } source && !LeadsToKnownRoom(source, dir))
                     Replace(WithExit(source, dir, room.Key, command));
@@ -64,6 +72,7 @@ public sealed partial class RoomGraphManager
     public void RemoveDiscoveredRoom(RoomKey key)
     {
         _unvisited.TryRemove(key, out _);
+        _discoveredNew.TryRemove(key, out _);
         if (_discoveredLive.TryRemove(key, out Room? live)) DropFromIndexes(live);
         else if (_rooms.TryGetValue(key, out Room? held) && _rooms.Remove(key)) DropFromIndexes(held);
         else return;
@@ -74,10 +83,16 @@ public sealed partial class RoomGraphManager
     // exits drawn: from itself (the step left it), a room whose exit dir leads into
     // from, or the room from's way back leads to. In a row of rooms that look alike
     // (a run of docks) the room two back looks just like the one ahead.
+    // Nor a room whose way back, walked, leads to another known room: a way back is
+    // taken to lead back (user, 2026-12-20), so of two River Streets each walked north
+    // to its own docks, neither is the one south of a third docks (report
+    // stock-20261220-135000).
     public bool StepContradicts(Room from, Direction dir, RoomKey into) =>
         into == from.Key
         || GetRoom(into) is { } room && room.Exits.TryGetValue(dir, out RoomExit back) && back.Target == from.Key
-        || from.Exits.TryGetValue(dir.Opposite(), out RoomExit behind) && behind.Target == into;
+        || from.Exits.TryGetValue(dir.Opposite(), out RoomExit behind) && behind.Target == into
+        || dir.IsCardinal() && GetRoom(into) is { } arrived && arrived.Exits.TryGetValue(dir.Opposite(), out RoomExit wayBack)
+            && !wayBack.Assumed && wayBack.Target != from.Key && !IsUnvisited(wayBack.Target) && GetRoom(wayBack.Target) is not null;
 
     // Of the rooms a step dir out of from could have led into, the one whose way back
     // leads into from: in rooms that look alike, the room the step returns to. Null
@@ -89,11 +104,11 @@ public sealed partial class RoomGraphManager
         return back.Count == 1 ? back[0] : null;
     }
 
-    // Give from an exit dir into to.
-    public void SetDiscoveredExit(RoomKey from, Direction dir, RoomKey to, string? command = null)
+    // Give from an exit dir into to: walked, or only assumed to lead there.
+    public void SetDiscoveredExit(RoomKey from, Direction dir, RoomKey to, string? command = null, bool assumed = false)
     {
         if (GetRoom(from) is not { } source) return;
-        Replace(WithExit(source, dir, to, command));
+        Replace(WithExit(source, dir, to, command, assumed));
         Changed();
     }
 
@@ -122,7 +137,7 @@ public sealed partial class RoomGraphManager
     // ("1/7 (Text: borrow skiff)"), so the walker sends the command to take it.
     // A teleport is filed as the graph files one for a teleport the data has: routable
     // by its command, drawn as no line, and outside the cardinal exit mask.
-    private static Room WithExit(Room room, Direction dir, RoomKey to, string? command = null)
+    private static Room WithExit(Room room, Direction dir, RoomKey to, string? command = null, bool assumed = false)
     {
         Dictionary<Direction, RoomExit> exits = new(room.Exits);
         if (dir == Direction.Teleport)
@@ -136,6 +151,7 @@ public sealed partial class RoomGraphManager
             : room.Exits.TryGetValue(dir, out RoomExit old)
             ? old with { Target = to }
             : new RoomExit(to, RoomExitHint.None, null);
+        exits[dir] = exits[dir] with { Assumed = assumed };
         return room with { Exits = RoomExitSet.From(exits), ExitMask = room.ExitMask | 1u << (int)dir };
     }
 
@@ -145,7 +161,18 @@ public sealed partial class RoomGraphManager
         using MemoryStream stream = new(Encoding.UTF8.GetBytes(new JsonArray(row.DeepClone()).ToJsonString()));
         GameTable table = GameTableReader.Read(stream);
         if (table.Rows.Count == 0) return null;
-        return ReadRow(table.Rows[0], new RoomExitSet.Builder(), _cache.Strings).Room;
+        Room? room = ReadRow(table.Rows[0], new RoomExitSet.Builder(), _cache.Strings).Room;
+        return room is null ? null : WithAssumed(room, DiscoveredRecordStore.AssumedOf(row));
+    }
+
+    // The room with the exits its row lists as assumed marked so.
+    private static Room WithAssumed(Room room, IReadOnlySet<Direction> assumed)
+    {
+        if (assumed.Count == 0) return room;
+        Dictionary<Direction, RoomExit> exits = new(room.Exits);
+        foreach (Direction dir in assumed)
+            if (exits.TryGetValue(dir, out RoomExit exit)) exits[dir] = exit with { Assumed = true };
+        return room with { Exits = RoomExitSet.From(exits) };
     }
 
     // At a build: the exits other rooms were walked out of into a discovered room,
@@ -158,6 +185,16 @@ public sealed partial class RoomGraphManager
                 && row.TryGetProperty("Map Number", out GameValue um) && um.TryGetInt32(out int uMap)
                 && row.TryGetProperty("Room Number", out GameValue ur) && ur.TryGetInt32(out int uRoom))
                 _unvisited[new RoomKey(uMap, uRoom)] = 0;
+            if (row.TryGetProperty("Discovered", out GameValue isNew) && isNew.GetString() == DiscoveredRecordStore.NewRoom
+                && row.TryGetProperty("Map Number", out GameValue nm) && nm.TryGetInt32(out int nMap)
+                && row.TryGetProperty("Room Number", out GameValue nr) && nr.TryGetInt32(out int nRoom))
+            {
+                RoomKey key = new(nMap, nRoom);
+                _discoveredNew[key] = 0;
+                if (row.TryGetProperty(DiscoveredRecordStore.AssumedColumn, out GameValue assumed)
+                    && _rooms.TryGetValue(key, out Room? held))
+                    _rooms[key] = WithAssumed(held, DiscoveredRecordStore.AssumedDirections(assumed.GetString()));
+            }
             if (!row.TryGetProperty("EnteredBy", out GameValue value) || value.GetString() is not { } enteredBy
                 || !row.TryGetProperty("Map Number", out GameValue m) || !m.TryGetInt32(out int map)
                 || !row.TryGetProperty("Room Number", out GameValue r) || !r.TryGetInt32(out int number))

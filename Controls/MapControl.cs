@@ -733,6 +733,14 @@ public sealed class MapControl : Control
     // rooms are too far apart to bridge cleanly and we fall back to a dangling
     // stub rather than shoot a line across the map.
     private const int BridgeMaxCells = 4;
+    // Orange, dashed, for a half of a connector whose exit nobody has walked yet: a way
+    // back only assumed, or an exit into a room not visited. A line orange at one end
+    // has been walked only from the other (user, 2026-12-20).
+    private static readonly IPen   UnwalkedPen       = new Pen(new SolidColorBrush(Color.Parse("#E8913A")), 2.0) { DashStyle = new DashStyle(new double[] { 2, 1.5 }, 0) };
+    private static readonly IPen   UnwalkedBridgePen = new Pen(new SolidColorBrush(Color.Parse("#E8913A")), 1.5) { DashStyle = BridgeDash, LineCap = PenLineCap.Round };
+    // A ring around a room discovered in play, set apart from the game data's rooms
+    // whatever its fill (user, 2026-12-20).
+    private static readonly IPen   DiscoveredRingPen = new Pen(new SolidColorBrush(Color.Parse("#4FD6E8")), 1.5);
     private static readonly IPen   RoomBorderPen = new Pen(new SolidColorBrush(Color.Parse("#D0D0D0")), 1.0);
     private static readonly IPen   CurrentPen    = new Pen(new SolidColorBrush(Color.Parse("#FFD24D")), 2.0);
     private static readonly IPen   LairBorderPen  = new Pen(new SolidColorBrush(Color.Parse("#B36F9C")), 1.5);
@@ -2086,7 +2094,9 @@ public sealed class MapControl : Control
                         break;
                     }
                     IPen basePen = c.IsAction ? ActionPen : c.IsHidden ? HiddenPen : ExitPen;
-                    DrawExitConnector(ctx, srcPt, farPt, basePen, TrapPen, c.SrcTrap, c.TgtTrap);
+                    DrawExitConnector(ctx, srcPt, farPt,
+                        HalfPen(c.SrcTrap, c.SrcUnwalked, basePen, ExitPen, TrapPen, UnwalkedPen),
+                        HalfPen(c.TgtTrap, c.TgtUnwalked, basePen, ExitPen, TrapPen, UnwalkedPen));
                     if (!details) break;
                     if (c.OneWay) DrawOneWayArrow(ctx, isTrap ? TrapPen : basePen, srcPt, farPt, tilePixels);
                     if (c.IsSpell) DrawSpellWall(ctx, SpellWallPen, Midpoint(srcPt, farPt), c.Dir, tilePixels);
@@ -2104,7 +2114,9 @@ public sealed class MapControl : Control
                     }
                     IPen baseBridge = c.IsAction ? ActionBridgePen
                              : c.IsHidden ? HiddenBridgePen : ExitBridgePen;
-                    DrawExitConnector(ctx, srcPt, farPt, baseBridge, TrapBridgePen, c.SrcTrap, c.TgtTrap);
+                    DrawExitConnector(ctx, srcPt, farPt,
+                        HalfPen(c.SrcTrap, c.SrcUnwalked, baseBridge, ExitBridgePen, TrapBridgePen, UnwalkedBridgePen),
+                        HalfPen(c.TgtTrap, c.TgtUnwalked, baseBridge, ExitBridgePen, TrapBridgePen, UnwalkedBridgePen));
                     if (!details) break;
                     if (c.OneWay) DrawOneWayArrow(ctx, isTrap ? TrapBridgePen : baseBridge, srcPt, farPt, tilePixels);
                     if (c.IsSpell) DrawSpellWall(ctx, SpellWallPen, Midpoint(srcPt, farPt), c.Dir, tilePixels);
@@ -2121,7 +2133,8 @@ public sealed class MapControl : Control
                     // stub. A one-way exit keeps its directional arrowhead —
                     // slightly enlarged and tipped at the divider — so a
                     // cut-off pocket still reads as "out this way, no return".
-                    IPen pen = isTrap ? TrapPen : c.IsAction ? ActionPen : c.IsHidden ? HiddenPen : ExitPen;
+                    IPen pen = isTrap ? TrapPen : c.IsAction ? ActionPen : c.IsHidden ? HiddenPen
+                        : c.SrcUnwalked ? UnwalkedPen : ExitPen;
                     Rect cell = ComputeCellRect(c.Source, tilePixels, cx, cy);
                     if (StubEndpoint(cell, srcPt.X, srcPt.Y, c.Dir) is not { } endPt) break;
                     ctx.DrawLine(pen, srcPt, endPt);
@@ -2138,7 +2151,8 @@ public sealed class MapControl : Control
     // cell for a placed target, else the cell the exit points at.
     private readonly record struct Connector(
         (int X, int Y) Source, (int X, int Y) Far, Direction Dir, ConnectionKind Kind,
-        bool SrcTrap, bool TgtTrap, bool IsAction, bool IsHidden, bool IsSpell, bool OneWay);
+        bool SrcTrap, bool TgtTrap, bool IsAction, bool IsHidden, bool IsSpell, bool OneWay,
+        bool SrcUnwalked, bool TgtUnwalked);
 
     // Every connection of a layout, classified once and kept with it. Nothing here
     // depends on the view, and working it out (each exit's real target, its way back,
@@ -2199,6 +2213,7 @@ public sealed class MapControl : Control
                 bool targetPlaced;
                 (int X, int Y) actual;
                 bool oneWay = false;
+                bool srcUnwalked = false, tgtUnwalked = false;
                 if (sourceRoom is not null
                     && sourceRoom.Exits.TryGetValue(dir, out RoomExit exit))
                 {
@@ -2207,6 +2222,7 @@ public sealed class MapControl : Control
                     // dangling stub — don't fall back to the adjacent-cell
                     // heuristic, which could connect to the wrong room.
                     targetPlaced = layout.Positions.TryGetValue(exit.Target, out (int X, int Y) ac);
+                    srcUnwalked = exit.Assumed || Graph?.IsUnvisited(exit.Target) == true;
                     actual = targetPlaced ? ac : expected;
 
                     // One-way when the destination carries no exit back to
@@ -2220,6 +2236,7 @@ public sealed class MapControl : Control
                     if (haveSrcKey && Graph?.GetRoom(exit.Target) is { } destRoom)
                     {
                         oneWay = !HasExitTo(destRoom, srcKey);
+                        tgtUnwalked = WayBackOf(destRoom, srcKey, dir) is { Assumed: true };
                     }
                 }
                 else
@@ -2268,7 +2285,7 @@ public sealed class MapControl : Control
 
                 connectors.Add(new Connector(source, bCoord, dir,
                     ClassifyConnection(targetPlaced, source, expected, actual, BridgeMaxCells),
-                    srcTrap, tgtTrap, isAction, isHidden, isSpell, oneWay));
+                    srcTrap, tgtTrap, isAction, isHidden, isSpell, oneWay, srcUnwalked, tgtUnwalked));
             }
         }
         return connectors;
@@ -2279,17 +2296,30 @@ public sealed class MapControl : Control
     // one base line; exactly one → split at the midpoint so only the trapped half
     // (the half against the room whose exit is trapped) is red. Keeps a one-way trap
     // from reading as a two-way one.
-    private static void DrawExitConnector(DrawingContext ctx, Point srcPt, Point tgtPt,
-        IPen basePen, IPen trapPen, bool srcTrap, bool tgtTrap)
+    private static void DrawExitConnector(DrawingContext ctx, Point srcPt, Point tgtPt, IPen srcPen, IPen tgtPen)
     {
-        if (srcTrap == tgtTrap)
+        if (ReferenceEquals(srcPen, tgtPen))
         {
-            ctx.DrawLine(srcTrap ? trapPen : basePen, srcPt, tgtPt);
+            ctx.DrawLine(srcPen, srcPt, tgtPt);
             return;
         }
         Point mid = Midpoint(srcPt, tgtPt);
-        ctx.DrawLine(srcTrap ? trapPen : basePen, srcPt, mid);
-        ctx.DrawLine(tgtTrap ? trapPen : basePen, mid, tgtPt);
+        ctx.DrawLine(srcPen, srcPt, mid);
+        ctx.DrawLine(tgtPen, mid, tgtPt);
+    }
+
+    // The pen for one half of a connector: a trap first, then the exit's own kind
+    // (action, hidden), then a plain exit not walked yet.
+    private static IPen HalfPen(bool trap, bool unwalked, IPen basePen, IPen plainPen, IPen trapPen, IPen unwalkedPen) =>
+        trap ? trapPen : unwalked && ReferenceEquals(basePen, plainPen) ? unwalkedPen : basePen;
+
+    // room's exit that leads to target, the one opposite dir first.
+    private static RoomExit? WayBackOf(Room room, RoomKey target, Direction dir)
+    {
+        if (room.Exits.TryGetValue(Opposite(dir), out RoomExit back) && back.Target == target) return back;
+        foreach (RoomExit exit in room.Exits.Values)
+            if (exit.Target == target) return exit;
+        return null;
     }
 
     // Redraw only the red trapped portion(s) of a connector — used by the trap-overlay
@@ -2956,6 +2986,7 @@ public sealed class MapControl : Control
         ctx.FillRectangle(fill, node);
         ctx.DrawRectangle(null, pen, node);
         if (isUnvisited && !isCurrent) DrawUnvisitedMark(ctx, node);
+        else if (Graph?.IsDiscoveredRoom(key) == true) ctx.DrawRectangle(null, DiscoveredRingPen, node.Inflate(2.0));
 
         // Teleport-CMD overlay — diagonal cross-hatch so rooms with a
         // keyword-triggered teleport (use chime → 1/65 etc.) read at

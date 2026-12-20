@@ -2576,10 +2576,12 @@ public sealed partial class RoomTracker
             // source while the player had actually moved on, and cascaded
             // into a bogus recovery that bonked a real exit at the true
             // room.
-            // An exit not walked yet leads to a room the map can't predict, and rooms
-            // side by side can look alike (a row of docks). Once the game has echoed the
-            // move, its display is where it led: not the room left, shown again.
-            if (expected is not null && _graph.IsUnvisited(expected.Key) && HeadMoveAnswered && head.Cardinal is { } stepDir)
+            // An exit not walked yet (into an unvisited room, or a way back only assumed)
+            // leads to a room the map can't be sure of, and rooms side by side can look
+            // alike (a row of docks). Once the game has echoed the move, its display is
+            // where it led: not the room left, shown again.
+            if (expected is not null && HeadMoveAnswered && head.Cardinal is { } stepDir
+                && (_graph.IsUnvisited(expected.Key) || source.Exits.TryGetValue(stepDir, out RoomExit taken) && taken.Assumed))
                 unvisitedStep = (source, stepDir);
             if (MatchesPredicted(source, observation))
             {
@@ -2591,7 +2593,7 @@ public sealed partial class RoomTracker
                     return;
                 }
                 _log?.Log(LogSeverity.Info, "RoomTracker",
-                    $"Move {moveLabel} into unvisited {expected!.Key} answered by a display like the room left, '{source.Name}'; it isn't {source.Key}.");
+                    $"Move {moveLabel} by an exit not walked yet (toward {expected!.Key}) answered by a display like the room left, '{source.Name}'; it isn't {source.Key}.");
             }
 
             sourceUnderAnotherName = !head.IsFollowDrag
@@ -2622,8 +2624,10 @@ public sealed partial class RoomTracker
         // paths already use, instead of accruing Suspect strikes — this is what
         // snaps the map back the moment the player leaves a dark maze for a named
         // room, rather than staying frozen at the last dead-reckoned anchor.
-        if (TryReanchorByName(observation, when, "name-unique after Pending miss",
-            unvisitedStep is { } walked ? k => _graph.StepContradicts(walked.From, walked.Dir, k) : null)) return;
+        // Not after a step by an exit not walked yet: a room that only covers the exits
+        // shown is then likelier a new look-alike than that room behind a closed door
+        // (report stock-20261220-134052), and the room discoverer adds it.
+        if (unvisitedStep is null && TryReanchorByName(observation, when, "name-unique after Pending miss")) return;
 
         // The room being left, shown under a name it doesn't bear yet (we came
         // back into the game in it, renamed while we were away): nothing says
@@ -2872,11 +2876,9 @@ public sealed partial class RoomTracker
     // Deliberately NOT a strict anchor — like replay-recovery, this is a
     // deduction, so it updates in-memory state without overwriting the stronger
     // on-disk LastKnownRoom.
-    private bool TryReanchorByName(RoomObservation observation, DateTimeOffset when, string context,
-        Func<RoomKey, bool>? ruledOut = null)
+    private bool TryReanchorByName(RoomObservation observation, DateTimeOffset when, string context)
     {
-        IReadOnlyList<RoomKey> covering = _graph.FindByNameCoveringExits(observation.Name, observation.Exits)
-            .Where(k => ruledOut?.Invoke(k) != true).ToList();
+        IReadOnlyList<RoomKey> covering = _graph.FindByNameCoveringExits(observation.Name, observation.Exits);
         if (covering.Count != 1) return false;
         if (_graph.GetRoom(covering[0]) is not { } room) return false;
 

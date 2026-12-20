@@ -311,6 +311,7 @@ public sealed partial class DiscoveredRecordStore
                     AddEnteredBy(placeholder, of, d);
                     stubs.Add(placeholder);
                     row[Column(d)] = Cell(stub);
+                    SetAssumed(row, d, false);
                     made.Add(stub);
                 }
             }
