@@ -32,6 +32,19 @@ public abstract partial class SettingsSectionViewModel : ObservableObject, IDisp
     // True when this section has unapplied edits.
     public virtual bool IsDirty => false;
 
+    // True when the user changed something here. IsDirty can also be something the
+    // section saves on its own at OK; Esc asks only about the user's edits.
+    public virtual bool HasEdits => IsDirty;
+
+    // Logged so a section that turns itself changed with no edit can be found.
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(IsDirty) && IsDirty)
+            AppServices.CurrentOrNull?.Log.Debug("Settings", $"{Title} has changes to save"
+                + (HasEdits ? "." : ", none of them the user's."));
+        base.OnPropertyChanged(e);
+    }
+
     // Extra words the shell's search box finds this section by, beside the text its
     // settings show on screen (labels and tooltips, read from the View). Default:
     // title only. Tabs override to add names a user might search that the screen

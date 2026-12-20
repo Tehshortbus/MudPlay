@@ -406,6 +406,11 @@ How to keep it current:
 - Checks: on a new board, picking a realm set whose Info names Anomaly fills the blank host, port and the untouched Stock prefill with Anomaly's; a typed host and edited steps stay when a set is picked; Apply setup puts Paradigm's host, port and steps in over what's there, Stock replaces only the steps, and OK saves the host; a board saved with the client's Stock steps shows Anomaly's once the realm's data is Anomaly (opening the tab leaves the saved steps whole), and Stock applied by hand is saved on the board as the player's own and stays; steps set with one character loaded are saved on the board, not the character, and the next character on the board shows them with its own blank username; a character checked "only for this character" saves its own steps on its login while the board's stay as they were, another character on the board still shows the board's, and unchecking shows the board's again and drops the character's own on OK; another board's steps are offered for import (the board being edited is not) and replace these on OK; a board whose bbs.json doesn't parse is left out of the import picker and the tab still opens; a board on Anomaly's host keeps Anomaly's steps when Paradigm data is picked; changing the board's steps raises a save warning naming the other characters on the board that log on with them, leaving out the loaded one and any with steps of its own, and a character's own steps raise none.
 - Why: a board's logon setup goes by its realm's game data and fills in only what isn't set, with a manual Apply setup in the Connection header (user, 2026-10-28); the steps are the board's, shared by its characters (issue #1219, report `stock-20261118-083629`, user 2026-11-19), and a character can keep its own (Paradigm accounts pick a character slot each; user, 2026-11-19); report paradigm-20261203-085942 (Anomaly's board on Paradigm data never sent the username); report paradigm-20261203-190345 (a character-slot step put in the board's steps changed the logon of every character on it)
 
+### BbsSectionPinIsNoEditTests.cs
+- Covers: ViewModels/Settings/BbsSectionViewModel (load guard, HasEdits); SettingsWindowViewModel.CloseOnEscapeAsync
+- Checks: on a profile no BBS is saved into, the BBS tab readies the board for OK but counts no edit, so Esc closes without asking; a field the user edits is asked about.
+- Why: opening Settings and pressing Esc asked about unsaved changes when nothing was changed (user, 2026-12-19): the suicide-password load cleared the load guard, so the rest of the load counted as edits.
+
 ### BbsSectionRealmGameDataSetTests.cs
 - Covers: ViewModels/Settings/BbsSectionViewModel (realm Game data picker)
 - Checks: a realm naming an uninstalled set shows it as "(not installed)" and keeps the name in bbs.json when another field is edited and saved; picking an installed set or the global default saves that.
@@ -4121,10 +4126,10 @@ How to keep it current:
 - Why: Program-log diagnostics of per-set index rebuild time.
 
 ### SettingsExitSaveTests.cs
-- Covers: ViewModels/Settings/SettingsWindowViewModel.ApplyDirty
-- Checks: On exit, changed sections are saved and untouched ones left alone. A changed section with a SaveWarning is held on exit, but applied on an answered OK/Apply.
-- Why: CLAUDE.md "Edit windows": client exit saves pending settings without prompting (user, 2026-10-08).
-- Named seam: the internal SettingsWindowViewModel(profile, log, sections) constructor: the public one builds every section from AppServices.Current.
+- Covers: ViewModels/Settings/SettingsWindowViewModel.ApplyDirty, CloseOnEscapeAsync
+- Checks: On exit, changed sections are saved and untouched ones left alone. A changed section with a SaveWarning is held on exit, but applied on an answered OK/Apply. Esc closes an untouched window without asking; with changes it asks once, and Save saves and closes, Discard drops and closes, Keep editing leaves the window open with the changes.
+- Why: CLAUDE.md "Edit windows": client exit saves pending settings without prompting (user, 2026-10-08); a stray Esc must never lose Settings edits unasked (user, 2026-12-19).
+- Named seam: the internal SettingsWindowViewModel(profile, log, sections, askUnsaved) constructor: the public one builds every section from AppServices.Current, and askUnsaved stands in for the Save / Discard / Keep editing window.
 
 ### SettingsSearchTests.cs
 - Covers: ViewModels/Settings/SettingsWindowViewModel (search)

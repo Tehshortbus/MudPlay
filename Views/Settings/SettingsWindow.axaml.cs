@@ -7,8 +7,25 @@ using MudPlay.ViewModels.Settings;
 
 namespace MudPlay.Views.Settings;
 
-public partial class SettingsWindow : Window
+public partial class SettingsWindow : Window, MudPlay.Controls.IClosesOnEscape
 {
+    public void CloseOnEscape()
+    {
+        // Many fields push their text on losing focus; taking it first counts a
+        // half-typed edit as unsaved instead of dropping it unasked.
+        ClearFocusGlobal();
+        if (DataContext is SettingsWindowViewModel vm) _ = CloseOnEscapeAsync(vm);
+        else Close();
+    }
+
+    // Esc's question is asked from a key handler that cannot await it; a failure
+    // is logged rather than lost with the discarded task.
+    private static async Task CloseOnEscapeAsync(SettingsWindowViewModel vm)
+    {
+        try { await vm.CloseOnEscapeAsync(); }
+        catch (Exception ex) { MudPlay.Services.AppServices.CurrentOrNull?.Log.Warn("Settings", $"Esc close failed: {ex.Message}"); }
+    }
+
     public SettingsWindow()
     {
         InitializeComponent();

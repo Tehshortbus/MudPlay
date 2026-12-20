@@ -62,6 +62,7 @@ public partial class App : Application
             // directly-shown ones); the main window is excluded so its own input
             // is untouched.
             MudPlay.Controls.DialogKeyboardFallthrough.Install(mainWindow);
+            MudPlay.Controls.EscapeClosesWindow.Install(mainWindow);
             // Every other window opens on the main window's monitor, over the window
             // it was opened from.
             MudPlay.Services.WindowPlacement.Install(mainWindow, MudPlay.Services.AppServices.Current.WindowLayouts.Places);
@@ -350,6 +351,10 @@ public partial class App : Application
             AppServices.Current.Dialogs.RegisterWindow<
                 MudPlay.ViewModels.ConfirmDialogViewModel,
                 MudPlay.Views.ConfirmDialog>();
+            // Save / Discard / Keep editing — Esc on a window with unsaved edits.
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.UnsavedChangesDialogViewModel,
+                MudPlay.Views.UnsavedChangesDialog>();
 
             // "Which waiting events should run?" — asked when the master switch
             // comes back on after holding the event queue for a long spell.

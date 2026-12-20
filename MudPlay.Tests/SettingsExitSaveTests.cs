@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Avalonia.Controls;
+using MudPlay.Services;
+using MudPlay.ViewModels;
 using MudPlay.ViewModels.Settings;
 using Xunit;
 
@@ -8,7 +11,8 @@ namespace MudPlay.Tests;
 
 // Which Settings sections are saved when the client closes with the window open:
 // every one the user changed, except a changed one that would have asked "Save
-// anyway?" — nobody is there to answer it on the way out.
+// anyway?" — nobody is there to answer it on the way out. And what Esc does to
+// pending edits: asks Save / Discard / Keep editing, and does what was answered.
 public sealed class SettingsExitSaveTests
 {
     private sealed class Section : SettingsSectionViewModel
@@ -24,6 +28,7 @@ public sealed class SettingsExitSaveTests
         }
 
         public int Applied { get; private set; }
+        public int Discarded { get; private set; }
         public override string Id => Title;
         public override string Title { get; }
         public override bool IsDirty => _dirty;
@@ -35,6 +40,87 @@ public sealed class SettingsExitSaveTests
             Applied++;
             _dirty = false;
         }
+
+        public override void Discard()
+        {
+            Discarded++;
+            _dirty = false;
+        }
+    }
+
+    private sealed class EscWindow
+    {
+        public readonly SettingsWindowViewModel Vm;
+        public int Asked;
+        public IReadOnlyList<string> NamedChanged = Array.Empty<string>();
+        public bool Closed;
+
+        public EscWindow(UnsavedChangesChoice answer, params SettingsSectionViewModel[] sections)
+        {
+            Vm = new SettingsWindowViewModel(TestProfiles.Service(), new LogService(), sections, changed =>
+            {
+                Asked++;
+                NamedChanged = changed;
+                return Task.FromResult(answer);
+            });
+            Vm.CloseRequested += () => Closed = true;
+        }
+    }
+
+    [Fact]
+    public async Task Esc_OnAWindowWithNothingChanged_ClosesWithoutAsking()
+    {
+        var health = new Section("Health", dirty: false);
+        var w = new EscWindow(UnsavedChangesChoice.KeepEditing, health);
+
+        await w.Vm.CloseOnEscapeAsync();
+
+        Assert.True(w.Closed);
+        Assert.Equal(0, w.Asked);
+        Assert.Equal(0, health.Applied);
+    }
+
+    [Fact]
+    public async Task Esc_WithChanges_AnsweredSave_SavesThemAndCloses()
+    {
+        var health = new Section("Health", dirty: true);
+        var combat = new Section("Combat", dirty: false);
+        var w = new EscWindow(UnsavedChangesChoice.Save, health, combat);
+
+        await w.Vm.CloseOnEscapeAsync();
+
+        Assert.Equal(1, w.Asked);
+        Assert.Equal(new[] { "Health" }, w.NamedChanged);
+        Assert.Equal(1, health.Applied);
+        Assert.True(w.Closed);
+        Assert.True(w.Vm.IsCommitted);
+    }
+
+    [Fact]
+    public async Task Esc_WithChanges_AnsweredDiscard_DropsThemAndCloses()
+    {
+        var health = new Section("Health", dirty: true);
+        var w = new EscWindow(UnsavedChangesChoice.Discard, health);
+
+        await w.Vm.CloseOnEscapeAsync();
+
+        Assert.Equal(0, health.Applied);
+        Assert.Equal(1, health.Discarded);
+        Assert.True(w.Closed);
+    }
+
+    [Fact]
+    public async Task Esc_WithChanges_AnsweredKeepEditing_LeavesTheWindowOpenWithTheChanges()
+    {
+        var health = new Section("Health", dirty: true);
+        var w = new EscWindow(UnsavedChangesChoice.KeepEditing, health);
+
+        await w.Vm.CloseOnEscapeAsync();
+
+        Assert.False(w.Closed);
+        Assert.False(w.Vm.IsCommitted);
+        Assert.True(health.IsDirty);
+        Assert.Equal(0, health.Applied + health.Discarded);
     }
 
     [Fact]

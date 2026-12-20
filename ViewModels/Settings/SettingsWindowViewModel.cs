@@ -16,6 +16,7 @@ namespace MudPlay.ViewModels.Settings;
 //   OK     = apply dirty sections, close.
 //   Apply  = apply dirty sections, stay open.
 //   Cancel / title-bar X = drop pending edits, close.
+//   Esc    = close; with pending edits, ask Save / Discard / Keep editing first.
 //   Settings hotkey / menu re-press while open = raise it when it's buried; when
 //     it's already in front, the same as OK (ApplyAndClose) — CLAUDE.md's
 //     window re-press policy.
@@ -36,6 +37,10 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
 
     // Raised when the shell wants the host window to close.
     public event Action? CloseRequested;
+
+    private Func<IReadOnlyList<string>, Task<UnsavedChangesChoice>> _askUnsaved =
+        changed => AppServices.Current.Confirm.AskUnsavedChangesAsync("Settings", changed);
+    private bool _askingOnEscape;
 
     // Full section catalog, in sidebar order. The search box highlights sections
     // (SettingsSectionViewModel.IsMatch) and never hides one — the Help window's
@@ -82,12 +87,15 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         if (initialBbsName is not null) SelectBbs(initialBbsName, initialRealmName);
     }
 
-    // Testable ctor — takes the sections instead of building the real catalog.
-    internal SettingsWindowViewModel(ProfileService profile, LogService log, IEnumerable<SettingsSectionViewModel> sections)
+    // Testable ctor — takes the sections instead of building the real catalog, and
+    // optionally the Save / Discard / Keep editing question Esc asks.
+    internal SettingsWindowViewModel(ProfileService profile, LogService log, IEnumerable<SettingsSectionViewModel> sections,
+        Func<IReadOnlyList<string>, Task<UnsavedChangesChoice>>? askUnsaved = null)
         : this(profile, log, sendText: null)
     {
         foreach (SettingsSectionViewModel s in sections) Sections.Add(s);
         SelectedSection = Sections.FirstOrDefault();
+        if (askUnsaved is not null) _askUnsaved = askUnsaved;
     }
 
     private SettingsWindowViewModel(ProfileService profile, LogService log, Func<string, Task<bool>>? sendText)
@@ -166,6 +174,40 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         DiscardChanges();
         IsCommitted = true;
         CloseRequested?.Invoke();
+    }
+
+    // Esc: a window the user changed nothing in closes as Cancel would; with their
+    // edits pending they pick Save, Discard or Keep editing. Save was chosen in the
+    // question, so "Save your changes?" is not asked again; a section's own warning
+    // still is.
+    public async Task CloseOnEscapeAsync()
+    {
+        if (_askingOnEscape) return;
+        if (!Sections.Any(s => s.HasEdits))
+        {
+            DiscardAndClose();
+            return;
+        }
+        _askingOnEscape = true;
+        try
+        {
+            List<string> changed = Sections.Where(s => s.HasEdits).Select(s => s.Title).ToList();
+            UnsavedChangesChoice choice = await _askUnsaved(changed);
+            _log.Info("Settings", $"Esc with unsaved changes in {string.Join(", ", changed)}: {choice}.");
+            switch (choice)
+            {
+                case UnsavedChangesChoice.Save:
+                    if (!await ConfirmSaveWarningsAsync()) return;
+                    ApplyAll();
+                    IsCommitted = true;
+                    CloseRequested?.Invoke();
+                    break;
+                case UnsavedChangesChoice.Discard:
+                    DiscardAndClose();
+                    break;
+            }
+        }
+        finally { _askingOnEscape = false; }
     }
 
     // Drop pending edits but don't close the window, so the title-bar X / Alt-F4
