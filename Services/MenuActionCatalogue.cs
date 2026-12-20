@@ -202,6 +202,7 @@ public static class MenuActionCatalogue
         new("gamedata.rooms", "Rooms", Kind.GameDataSection, "Game Data", Parameter: "rooms"),
         new("gamedata.lairs", "Lairs", Kind.GameDataSection, "Game Data", Parameter: "lairs"),
         new("gamedata.shops", "Shops", Kind.GameDataSection, "Game Data", Parameter: "shops"),
+        new("gamedata.corrections", "Corrections", Kind.GameDataSection, "Game Data", Parameter: "corrections"),
         new("gamedata.races", "Races", Kind.GameDataSection, "Game Data", Parameter: "races"),
         new("gamedata.classes", "Classes", Kind.GameDataSection, "Game Data", Parameter: "classes"),
         new("gamedata.messages", "Messages", Kind.GameDataSection, "Game Data", Parameter: "messages"),

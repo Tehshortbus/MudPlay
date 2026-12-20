@@ -20,6 +20,11 @@ public sealed partial class DiscoveredRecordStore
     public const int MerchantShopType = 10;
     public const int TrainerShopType = 8;
 
+    // A trainer the user marked (user, 2026-12-20): its fee was never seen, so what it
+    // charges is unknown, never priced as if it had no markup.
+    public static bool TrainerFeeUnknown(int shopNumber, int shopType) =>
+        shopType == TrainerShopType && shopNumber >= FirstNumber;
+
     // A shop row holds twenty stock slots (Item-N, Max-N, ...).
     public const int ShopSlots = 20;
 
@@ -226,11 +231,7 @@ public sealed partial class DiscoveredRecordStore
     private static Dictionary<RoomKey, int> ImportedRoomShops(string setDir)
     {
         Dictionary<RoomKey, int> shops = new();
-        string? path = Directory.Exists(setDir)
-            ? Directory.EnumerateFiles(setDir, "*.json").FirstOrDefault(p =>
-                string.Equals(Path.GetFileName(p), RoomsTable + ".json", StringComparison.OrdinalIgnoreCase))
-            : null;
-        if (path is null) return shops;
+        if (ImportedFile(setDir, RoomsTable) is not { } path) return shops;
         try
         {
             using FileStream file = File.OpenRead(path);

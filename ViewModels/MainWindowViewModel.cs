@@ -1297,6 +1297,10 @@ public partial class MainWindowViewModel : ObservableObject
         // And settles a boss's roster vanish: the "Also here:" it went missing from is a
         // kill only if this display is the same room.
         _roomDisplayParser.RoomParsed += obs => AppServices.Current.BossTimers.OnRoomDisplayed(obs.Name);
+        // The display's title line was a room name, not a message the catalogue lacks: one
+        // the map doesn't know yet (a room not discovered, a realm with no game data) has
+        // no other way to be told apart.
+        _roomDisplayParser.RoomParsed += obs => AppServices.Current.MessageCandidateWatcher.NoteRoomDisplayed(obs.Name);
         // A room display is the statline reconciler's in-game gate. Not the first
         // matching prompt — a prompt that never matches is the very thing it
         // watches for.

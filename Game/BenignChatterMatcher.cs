@@ -141,7 +141,7 @@ public static partial class BenignChatterMatcher
     private static partial Regex StatusLabelRx();
 
     [GeneratedRegex(
-        @"^(?:Item\s{2,}Quantity\s{2,}Price$|Top .+ of the Realm\b|The SET command is used to change|Player ID:\s+\d+$|HP Regen:\s+\S+\s+AC vs Evil:|.+ members \(\d+\)$"
+        @"^(?:Item\s{2,}Quantity\s{2,}Price$|The following items are for sale here:$|\s*Current Adventurers$|Top .+ of the Realm\b|The SET command is used to change|Player ID:\s+\d+$|HP Regen:\s+\S+\s+AC vs Evil:|.+ members \(\d+\)$"
       + @"|\[ (?:corpse of )?[A-Z][\w '-]* \](?:\(.*\))?$)",
         RegexOptions.CultureInvariant)]
     private static partial Regex ListingHeaderRx();
@@ -246,7 +246,7 @@ public static partial class BenignChatterMatcher
 
     // A blow that landed and did nothing: a monster's on someone, or ours on a monster.
     [GeneratedRegex(
-        @"^(?:The .+, but the swing glances off!|Your \w+ glances off .+!)$",
+        @"^(?:The .+, but the swing glances off!|Your \w+ glances off .+!|Your \w+ at .+ hits, but glances off its armour\.)$",
         RegexOptions.CultureInvariant)]
     private static partial Regex GlancesOffRx();
 

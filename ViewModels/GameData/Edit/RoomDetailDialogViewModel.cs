@@ -246,7 +246,8 @@ public sealed partial class RoomDetailDialogViewModel
     // INTO that level, so it's priced off the previous level's exp step —
     // TrainCopper takes level-1. Level 1 is the free 0-exp start, so the table
     // begins at level 2 (or the trainer's floor, whichever is higher). The band is
-    // capped at MaxTrainerCostRows; a wider band flags the omitted tail.
+    // capped at MaxTrainerCostRows; a wider band flags the omitted tail. A trainer the user
+    // marked has no known fee, so each level reads "unknown".
     private void PopulateTrainerCosts(ShopDefinition def)
     {
         int first = Math.Max(2, def.MinLevel);
@@ -256,10 +257,10 @@ public sealed partial class RoomDetailDialogViewModel
         int shown = 0;
         for (int level = first; level <= last && shown < MaxTrainerCostRows; level++, shown++)
         {
-            double copper = ShopPriceCalculator.TrainCopper(level - 1, def.MarkupPercent);
             TrainerCosts.Add(new TrainerCostRow(
                 level.ToString(CultureInfo.InvariantCulture),
-                ShopPriceCalculator.FormatCopper(copper)));
+                def.FeeUnknown ? "unknown"
+                    : ShopPriceCalculator.FormatCopper(ShopPriceCalculator.TrainCopper(level - 1, def.MarkupPercent))));
         }
         TrainerCostsTruncated = last >= first + MaxTrainerCostRows;
     }

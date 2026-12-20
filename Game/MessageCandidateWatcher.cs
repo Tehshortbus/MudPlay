@@ -237,6 +237,23 @@ public sealed class MessageCandidateWatcher : IDisposable
         NotifyLeftGame();
     }
 
+    // A room display was read, titled name. A room the map knows is skipped as it
+    // arrives (IsKnownRoomName), but one it doesn't (not yet discovered, or a realm
+    // played with no game data) is only known for a room's title once the display
+    // under it has been read: take the line back, held or staged (this session or an
+    // earlier one).
+    public void NoteRoomDisplayed(string name)
+    {
+        string text = name.Trim();
+        if (text.Length == 0) return;
+        if (_pending is { } p && p.Text == text) _pending = null;
+        if (!_candidates.Contains(text)) return;
+        string id = MessageCandidateRecord.ComputeId(text);
+        _newlyStaged.RemoveAll(s => s.Id == id);
+        _candidates.Remove(id);
+        _log?.Debug(LogCategory, $"un-staged a room's title, read with its display: '{Truncate(text, 80)}'");
+    }
+
     // A menu is drawn in one burst; its banner sits a few lines above the row that
     // gives it away.
     private static readonly TimeSpan MenuBannerWindow = TimeSpan.FromSeconds(2);

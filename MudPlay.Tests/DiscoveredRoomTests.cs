@@ -7,6 +7,7 @@ using MudPlay.Game.Inventory;
 using MudPlay.Game.Map;
 using MudPlay.Services;
 using MudPlay.Services.Patterns;
+using MudPlay.ViewModels.GameData.Tables;
 using Xunit;
 
 namespace MudPlay.Tests;
@@ -706,5 +707,114 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.NotEqual(Client(0), moved);
         Assert.Equal("Hidden Garden", after.Graph.GetRoom(moved)!.Name);
         Assert.True(after.Logged($"room 500/1, numbered by the client, is {moved} now"));
+    }
+
+    // ----- Corrections made and undone by hand ---------------------------
+
+    [Fact]
+    public void ARoomCorrectedByHand_IsUsedAtOnce_AndUndoingItPutsTheGameDatasRoomBack()
+    {
+        using World w = Open(paradigm: false);
+        RoomKey road = new(1, 2);
+        Assert.Equal("North Road", DiscoveredRecordStore.NameOf(w.Discoverer.CorrectionOf(road)!));
+        Assert.Null(w.Discoverer.CorrectionOf(new RoomKey(9, 9)));
+
+        Assert.True(w.Discoverer.SaveCorrection(road,
+            new Dictionary<string, JsonNode?> { ["Name"] = "Old North Road", ["E"] = "1/1" }));
+
+        Room corrected = w.Graph.GetRoom(road)!;
+        Assert.Equal("Old North Road", corrected.Name);
+        Assert.Equal(new RoomKey(1, 1), corrected.Exits[Direction.E].Target);
+        JsonObject row = FileRow(road);
+        Assert.Equal(DiscoveredRecordStore.CorrectedRoom, (string?)row["Discovered"]);
+        Assert.Equal(["Name", "E"], RoomDiscoverer.DiffersFrom(row, w.Store.ImportedRoomRow(road)));
+
+        Assert.True(w.Discoverer.UndoRoomCorrection(road));
+
+        Assert.Equal("North Road", w.Graph.GetRoom(road)!.Name);
+        Assert.False(w.Graph.GetRoom(road)!.Exits.ContainsKey(Direction.E));
+        Assert.Null(w.Store.FindRoom(road));
+    }
+
+    [Fact]
+    public async Task TheBrowsersRoomsTab_ListsACorrectedRoomOnce_AsTheClientReadsIt()
+    {
+        using World w = Open(paradigm: false);
+        w.Discoverer.SaveCorrection(new RoomKey(1, 2), new Dictionary<string, JsonNode?> { ["Name"] = "Old North Road" });
+        using RoomsSectionViewModel rooms = new(w.Cache);
+
+        await rooms.LoadAsync();
+
+        GameDataRow road = Assert.Single(rooms.AllRows, r => r.Get("Map Number") == "1" && r.Get("Room Number") == "2");
+        Assert.Equal("Old North Road", road.Get("Name"));
+        Assert.Equal(DiscoveredRecordStore.CorrectedRoom, road.Get("Discovered"));
+        Assert.Equal(3, rooms.AllRows.Count);
+    }
+
+    [Fact]
+    public async Task ATrainerMarkedByTheUser_HasAnUnknownFee()
+    {
+        using World w = Open(paradigm: false);
+        WalkIntoTheGarden(w);
+        Assert.True(w.Shops.MarkTrainer(Client(0), 1, 10).Done);
+        int shop = w.Graph.GetRoom(Client(0))!.Shop;
+
+        Assert.True(ShopInventoryReader.Read(w.Cache, shop)!.FeeUnknown);
+        using ShopsSectionViewModel shops = new(w.Cache);
+        await shops.LoadAsync();
+        Assert.Equal("unknown", Assert.Single(shops.AllRows, r => r.Get("Number") == shop.ToString()).Get("Markup%"));
+    }
+
+    [Fact]
+    public void ACorrectionChangedBackToTheGameData_IsNoLongerKept()
+    {
+        using World w = Open(paradigm: false);
+        RoomKey road = new(1, 2);
+        w.Discoverer.SaveCorrection(road, new Dictionary<string, JsonNode?> { ["Name"] = "Old North Road" });
+
+        w.Discoverer.SaveCorrection(road, new Dictionary<string, JsonNode?> { ["Name"] = "North Road" });
+
+        Assert.Null(w.Store.FindRoom(road));
+        Assert.Equal("North Road", w.Graph.GetRoom(road)!.Name);
+    }
+
+    [Fact]
+    public void UndoingAShopFoundInARoomOfTheGameData_LeavesTheRoomAsTheDataHasIt()
+    {
+        using World w = Open(paradigm: false);
+        RoomKey road = new(1, 2);
+        w.Tracker.SetLocated(road);
+        w.List(("quarterstaff", 31, "Free"));
+        int shop = w.Graph.GetRoom(road)!.Shop;
+
+        Assert.True(w.Discoverer.UndoShopCorrection(shop));
+
+        Assert.Empty(w.Store.Rows(DiscoveredRecordStore.ShopsTable));
+        Assert.Null(w.Store.FindRoom(road));
+        Assert.Equal(0, w.Graph.GetRoom(road)!.Shop);
+    }
+
+    [Fact]
+    public void UndoingARoomUpdatedToWhatTheGameShows_TakesItsShopAndTheUnwalkedRoomsOnlyItLedTo()
+    {
+        using World w = Open(paradigm: true);
+        w.Update = true;
+        RoomKey road = new(1, 2);
+        w.Show("Old North Road", Direction.N, Direction.S);
+        w.Feed.Line("Location:      1,2");
+        RoomKey ahead = w.Graph.GetRoom(road)!.Exits[Direction.N].Target;
+        Assert.True(w.Graph.IsUnvisited(ahead));
+        w.Tracker.SetLocated(road);
+        w.List(("quarterstaff", 31, "Free"));
+        Assert.Single(w.Store.Rows(DiscoveredRecordStore.ShopsTable));
+
+        Assert.True(w.Discoverer.UndoRoomCorrection(road));
+
+        Room room = w.Graph.GetRoom(road)!;
+        Assert.Equal("North Road", room.Name);
+        Assert.Equal(0, room.Shop);
+        Assert.Empty(w.Store.Rows(DiscoveredRecordStore.ShopsTable));
+        Assert.Empty(w.Store.Rows(DiscoveredRecordStore.RoomsTable));
+        Assert.Null(w.Graph.GetRoom(ahead));
     }
 }

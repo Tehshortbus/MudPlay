@@ -445,6 +445,26 @@ public sealed class MessageCandidateWatcherTests
     }
 
     [Fact]
+    public void ARoomTheMapDoesntKnow_HasItsTitleTakenBack_OnceItsDisplayIsRead()
+    {
+        // A realm played with no game data, or a room not discovered yet: the title is
+        // only known for one when the display under it has been read
+        // (MainWindowViewModel hands each RoomDisplayParser display to the watcher).
+        Harness h = new(seedDefaultPatterns: true);
+        h.Feed("Newhaven, Narrow Path", flush: false);
+        h.Feed("Obvious exits: north, south", flush: false);
+        h.Watcher.NoteRoomDisplayed("Newhaven, Narrow Path");
+        h.GoOn();
+        Assert.Empty(h.Candidates.Candidates);
+
+        // One staged before (an earlier session) is taken back on its next display.
+        h.Feed("Newhaven, Docks");
+        Assert.Single(h.Candidates.Candidates);
+        h.Watcher.NoteRoomDisplayed("Newhaven, Docks");
+        Assert.Empty(h.Candidates.Candidates);
+    }
+
+    [Fact]
     public void SpellLineSharingRoomNameColour_IsStillStaged()
     {
         // ...but a genuine unrecognized spell/monster line that is NOT a room name
@@ -877,6 +897,26 @@ public sealed class MessageCandidateWatcherTests
         h.Feed("------------------------------------------------------", flush: false);
         h.Feed("crystal club                  10        1375 gold crowns", flush: false);
         h.Feed("a row no shape could describe", flush: false);
+        h.GoOn();
+        Assert.Empty(h.Candidates.Candidates);
+
+        h.Server.Prompt("[HP=91/MA=42]:");
+        h.Feed("A shimmering rune flickers.", flush: false);
+        h.GoOn();
+        Assert.Single(h.Candidates.Candidates);
+    }
+
+    [Theory]
+    [InlineData("The following items are for sale here:")]
+    [InlineData("                 Current Adventurers")]
+    public void ShopAndWhoListings_AreSkippedFromTheirHeaderToThePrompt(string header)
+    {
+        Harness h = new();
+        h.Feed(header, flush: false);
+        h.Feed("                 ===================", flush: false);
+        h.Feed("Good Bocephus Bojangles  -  Troubadour  of The Knuckleheads", flush: false);
+        h.Feed("Good Boogie Nights       -  Guide  of TerrorTots", flush: false);
+        h.Feed("Good DrXTC Sein          -  Guide", flush: false);
         h.GoOn();
         Assert.Empty(h.Candidates.Candidates);
 
