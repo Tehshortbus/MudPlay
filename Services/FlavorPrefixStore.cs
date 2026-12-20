@@ -11,7 +11,7 @@ namespace MudPlay.Services;
 //
 // The vocabulary is game-TYPE-specific: a different door game uses different adjectives.
 // So it lives WITH the game data — one file per set at game data/{set}/flavor-prefixes.json,
-// travelling with the realm the same way monster-messages.json does. Absent that file the
+// travelling with the realm the same way messages.json does. Absent that file the
 // built-in MonsterFlavorPrefixes.DefaultPrefixes (the 17 stock MajorMUD adjectives) apply;
 // the Game Data Browser's Flavor Prefixes section lets the user add / remove words for a
 // custom realm, writing the FULL current list to the per-set file. There is no delta seed
@@ -19,7 +19,7 @@ namespace MudPlay.Services;
 //
 // Wiring: AppServices subscribes Load to GameDataCache.ActiveSetChanged, so every set
 // switch swaps the vocabulary in real time. Edits with no active set stay in memory only
-// (Save no-ops, matching MonsterMessageStore).
+// (Save no-ops, matching MessageStore).
 public sealed class FlavorPrefixStore
 {
     private readonly LogService? _log;

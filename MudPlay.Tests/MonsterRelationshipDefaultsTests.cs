@@ -123,14 +123,13 @@ public sealed class MonsterRelationshipDefaultsTests : IDisposable
 
         MessageRouter router = new();
         DefaultPatterns.Seed(router);
-        MonsterMessageStore monsters = new();
+        TestMonsters monsters = new();
         foreach ((int number, string name) in new[]
                  { (WhiteStag, "white stag"), (Unicorn, "unicorn"), (Hermit, "hermit"), (Bandit, "bandit"),
                    (ChaosImp, "chaos imp"), (Faceless, "faceless thing"), (TemplePriest, "temple priest") })
-            monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name, Links: new[] { new GameDataLink("Monsters", number) }));
-        RoomEntityClassifier classifier = new(router, monsters, new PlayerDatabase(new ProfileService(), () => null), log);
-        CombatManager combat = new(router, classifier, monsters,
+            monsters.Add(number, name);
+        RoomEntityClassifier classifier = new(router, new PlayerDatabase(new ProfileService(), () => null), roomTracker: null, log, monsters.Cache);
+        CombatManager combat = new(router, classifier,
             resolveOverlay: n => seed.Resolve(resolver, n),
             party: new PartyState(),
             readSettings: () => new CombatSettings { NormalAttackCommand = "a" },

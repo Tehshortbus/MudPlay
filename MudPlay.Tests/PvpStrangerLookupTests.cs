@@ -26,10 +26,9 @@ public sealed class PvpStrangerLookupTests
         public Harness()
         {
             DefaultPatterns.Seed(Router);
-            MonsterMessageStore monsters = new();
-            monsters.Messages.Add(new MonsterMessageRecord(
-                Id: "M1", Name: "giant rat", Links: new[] { new GameDataLink("Monsters", 1) }));
-            Classifier = new RoomEntityClassifier(Router, monsters, Players, new LogService());
+            TestMonsters monsters = new();
+            monsters.Add(1, "giant rat");
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, new LogService(), gameData: monsters.Cache);
             Lookup = new PvpStrangerLookup(
                 Router, Classifier, Players,
                 pvpEnabled: () => PvpEnabled,

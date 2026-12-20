@@ -19,7 +19,7 @@ public sealed class RoomDepartureWatcherTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public LogService Log { get; } = new();
         public RoomEntityClassifier Classifier { get; }
@@ -29,17 +29,14 @@ public sealed class RoomDepartureWatcherTests
         public Harness()
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, gameData: Monsters.Cache);
             Watcher = new RoomDepartureWatcher(Router, Classifier, Log);
             Classifier.EntitiesObserved += Observations.Add;
         }
 
         public void AddMonster(int number, string name)
         {
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}",
-                Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
         }
 
         public void AddPlayer(string givenName)

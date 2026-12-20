@@ -297,7 +297,7 @@ public static class AppPaths
     // macOS), so MdbImporter writes such a table under another name.
     public static IReadOnlyList<string> ClientSetFiles(string setName) =>
     [
-        MessagesFile(setName), MonsterMessagesFile(setName), LegacySetMessageCandidatesFile(setName),
+        MessagesFile(setName), LegacySetMessageCandidatesFile(setName),
         FlavorPrefixesFile(setName), LegacySetTriggersFile(setName), LegacySetBossesFile(setName),
         QuestsFile(setName), LearnedArrivalRoomsFile(setName), QuestsAdoptedRealmsFile(setName),
         LegacySetBossTimersFile(setName), GameDataSetFavoritesFile(setName), NavSeedLedgerFile(setName),
@@ -320,13 +320,6 @@ public static class AppPaths
     // machine, etc.).
     public static string MessagesFile(string setName) =>
         Path.Combine(GameDataSetDir(setName), "messages.json");
-
-    // Per-set Monster Messages catalogue file — one name record per Monsters
-    // table row (the canonical name the room classifier resolves a display name
-    // back to). Sits beside the per-set spell MessagesFile so the realm's
-    // complete parser dataset travels together.
-    public static string MonsterMessagesFile(string setName) =>
-        Path.Combine(GameDataSetDir(setName), "monster-messages.json");
 
     // Where unrecognized lines used to be kept, per game-data set, before they moved
     // to the realm (RealmMessageCandidatesFile). A realm with none takes a copy.
@@ -351,17 +344,6 @@ public static class AppPaths
     // and EnsureGlobalSeedsBootstrapped syncs the read-only seeds into Global.
     public static string BundledSeedsDir =>
         Path.Combine(DataRoot, "_bundled");
-
-    // User-writable MonsterMessages seed JSON, hosted in the XDG-resolved
-    // Global/ folder. MonsterMessageStore builds the catalogue from this, layering
-    // the per-set MonsterMessagesFile's delta on top. Byte-synced from
-    // BundledMonsterMessagesSeedFile on every launch.
-    public static string DefaultMonsterMessagesSeedFile =>
-        Path.Combine(DataRoot, "Global", "MonsterMessages.seed.json");
-
-    // Read-only bundled copy shipped next to the executable — the bootstrap source.
-    public static string BundledMonsterMessagesSeedFile =>
-        Path.Combine(BundledSeedsDir, "MonsterMessages.seed.json");
 
     // User-writable MonsterOverlay seed JSON for the given realm flavor, hosted
     // in the XDG-resolved Global/ folder. Holds the Defaults-tier baseline
@@ -536,7 +518,10 @@ public static class AppPaths
         // Read-only seeds — user edits live in a higher-resolving overlay, so a
         // refreshed seed never clobbers customization. Byte-synced so shipped
         // updates reach existing installs.
-        SyncReadOnlySeed(BundledMonsterMessagesSeedFile, DefaultMonsterMessagesSeedFile);
+        // Monster names come from the set's own Monsters table now; the copies of the
+        // shipped Stock name list a launch used to write are removed.
+        foreach (string retired in new[] { Path.Combine(DataRoot, "Global", "MonsterMessages.seed.json"), Path.Combine(BundledSeedsDir, "MonsterMessages.seed.json") })
+            if (File.Exists(retired)) File.Delete(retired);
         SyncReadOnlySeed(BundledQuestDefsSeedFile,       DefaultQuestDefsSeedFile);
         SyncReadOnlySeed(BundledBossDefsSeedFile,        DefaultBossDefsSeedFile);
         SyncReadOnlySeed(BundledBareKeyLocksSeedFile,    DefaultBareKeyLocksSeedFile);

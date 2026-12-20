@@ -159,7 +159,7 @@ public sealed class GameDataChangeDropsHeldStartsTests : IDisposable
         MessageRouter router = new();
         PlayerDatabase players = new(new ProfileService(), () => null);
         DefaultPatterns.Seed(router);
-        RoomEntityClassifier classifier = new(router, new MonsterMessageStore(), players, new LogService());
+        RoomEntityClassifier classifier = new(router, players, new LogService());
         RoomDepartureWatcher departure = new(router, classifier);
         PvpFight? fight = null;
         HeldDetourResume held = new(w.Walker, w.Runner, w.Lairs, "a fight", () => fight!.IsActive, w.Log);

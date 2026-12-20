@@ -51,7 +51,7 @@ public sealed class PvpFightTests
         public Harness()
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, new MonsterMessageStore(), Players, new LogService());
+            Classifier = new RoomEntityClassifier(Router, Players, new LogService());
             Departure = new RoomDepartureWatcher(Router, Classifier);
             Fight = new PvpFight(
                 Router, Classifier,

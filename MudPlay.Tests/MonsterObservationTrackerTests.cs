@@ -13,7 +13,7 @@ public sealed class MonsterObservationTrackerTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public LogService Log { get; } = new();
         public FlavorPrefixStore Prefixes { get; } = new();
@@ -25,17 +25,14 @@ public sealed class MonsterObservationTrackerTests
         public Harness(Func<string, bool>? isPartyMember = null)
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(
-                Router, Monsters, Players, roomTracker: null, Log, gameData: null, Prefixes);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, gameData: Monsters.Cache, Prefixes);
             Tracker = new MonsterObservationTracker(
                 Router, Classifier, () => CurrentTarget, profile: null, isPartyMember: isPartyMember);
             Tracker.Changed += () => ChangedCount++;
         }
 
         public void AddMonster(int number, string name) =>
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
 
         public void Feed(string line)
         {

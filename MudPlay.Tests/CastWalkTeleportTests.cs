@@ -1098,7 +1098,7 @@ public sealed class CastWalkTeleportTests : IDisposable
         using PartyManager party = new(router, partyState);
         PlayerDatabase players = new(new ProfileService(), () => null);
         using AutoPartyManager autoParty = new(router, players, partyState);
-        autoParty.SetRoomRoster(new RoomEntityClassifier(router, new MonsterMessageStore(), players, h.Tracker, log: null));
+        autoParty.SetRoomRoster(new RoomEntityClassifier(router, players, h.Tracker, log: null));
         List<string> partySent = new();
         autoParty.SetWireSender(b => partySent.Add(Encoding.Latin1.GetString(b)));
         autoParty.SetMovementGate(h.Coordinator, isLooping: () => false);

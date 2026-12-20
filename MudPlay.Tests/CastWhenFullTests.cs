@@ -23,7 +23,7 @@ public sealed class CastWhenFullTests : IDisposable
     private readonly WirePromptScanner _scanner = new();
     private readonly PromptParser _prompts;
     private readonly ServerFeed _feed;
-    private readonly MonsterMessageStore _monsters = new();
+    private readonly TestMonsters _monsters = new();
     private readonly RoomEntityClassifier _classifier;
     private readonly CombatStateTracker _combat;
     private readonly CastCoordinator _cast;
@@ -40,9 +40,9 @@ public sealed class CastWhenFullTests : IDisposable
         DefaultPatterns.Seed(_router);
         _prompts = new PromptParser(_scanner, _state);
         _feed = new ServerFeed(_router, () => _clock.Now);
-        _classifier = new RoomEntityClassifier(_router, _monsters,
-            new PlayerDatabase(TestProfiles.Service(), () => null), _log);
-        _combat = new CombatStateTracker(_router, new MovementCoordinator(_log), _classifier, _monsters, _state,
+        _classifier = new RoomEntityClassifier(_router,
+            new PlayerDatabase(TestProfiles.Service(), () => null), roomTracker: null, _log, _monsters.Cache);
+        _combat = new CombatStateTracker(_router, new MovementCoordinator(_log), _classifier, _state,
             () => true, resolveOverlay: _ => new MonsterOverlay(), log: _log, clock: () => _clock.Now);
         _cast = new CastCoordinator(_router, _log, () => _clock.Now);
         _cast.SetWireSender(bytes => _wire.Add(Encoding.Latin1.GetString(bytes).TrimEnd('\r')));
@@ -52,8 +52,7 @@ public sealed class CastWhenFullTests : IDisposable
         _director.SetAutoBlessGate(() => _autoBless);
         _director.SetTriggeredRestGate(() => _triggeredRest);
         _log.EntryAdded += e => _logged.Add(e.Message);
-        _monsters.Messages.Add(new MonsterMessageRecord(Id: "M1", Name: "giant rat",
-            Links: new[] { new GameDataLink("Monsters", 1) }));
+        _monsters.Add(1, "giant rat");
     }
 
     public void Dispose()

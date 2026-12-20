@@ -28,7 +28,7 @@ public sealed class SummonOnDeathSettleTests
         private readonly string _root;
 
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PlayerState State { get; } = new();
         public LogService Log { get; } = new();
@@ -75,11 +75,11 @@ public sealed class SummonOnDeathSettleTests
 
             Coordinator = new MovementCoordinator(Log);
             Coordinator.PauseStateChanged += paused => { if (!paused) Releases++; };
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, gameData: Monsters.Cache);
             // Same construction order as AppServices: the Combat gate's tracker
             // hears a room observation before the settle does.
             Tracker = new CombatStateTracker(
-                Router, Coordinator, Classifier, Monsters, State,
+                Router, Coordinator, Classifier, State,
                 () => true,
                 resolveOverlay: _ => new MonsterOverlay(),
                 log: Log);
@@ -100,10 +100,7 @@ public sealed class SummonOnDeathSettleTests
         }
 
         private void AddMonster(int number, string name) =>
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}",
-                Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
 
         public void Feed(string line) =>
             Router.Dispatch(new LineExtractor.EmittedLine(

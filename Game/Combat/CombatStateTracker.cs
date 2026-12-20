@@ -57,7 +57,6 @@ public sealed class CombatStateTracker : IDisposable
 
     private readonly MovementCoordinator _coordinator;
     private readonly RoomEntityClassifier _classifier;
-    private readonly MonsterMessageStore _monsters;
     private readonly Func<int, MonsterOverlay>? _resolveOverlay;
     private readonly PlayerState _state;
     private readonly Func<bool> _isAutoAttackEnabled;
@@ -256,11 +255,10 @@ public sealed class CombatStateTracker : IDisposable
         MessageRouter router,
         MovementCoordinator coordinator,
         RoomEntityClassifier classifier,
-        MonsterMessageStore monsters,
         PlayerState state,
         Func<bool> isAutoAttackEnabled,
         LogService? log = null)
-        : this(router, coordinator, classifier, monsters, state,
+        : this(router, coordinator, classifier, state,
                isAutoAttackEnabled, resolveOverlay: null, log) { }
 
     // Construct with a per-monster overlay resolver so the engageable predicate
@@ -273,7 +271,6 @@ public sealed class CombatStateTracker : IDisposable
         MessageRouter router,
         MovementCoordinator coordinator,
         RoomEntityClassifier classifier,
-        MonsterMessageStore monsters,
         PlayerState state,
         Func<bool> isAutoAttackEnabled,
         Func<int, MonsterOverlay>? resolveOverlay,
@@ -283,13 +280,11 @@ public sealed class CombatStateTracker : IDisposable
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(coordinator);
         ArgumentNullException.ThrowIfNull(classifier);
-        ArgumentNullException.ThrowIfNull(monsters);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(isAutoAttackEnabled);
 
         _coordinator = coordinator;
         _classifier  = classifier;
-        _monsters    = monsters;
         _resolveOverlay = resolveOverlay;
         _state       = state;
         _isAutoAttackEnabled = isAutoAttackEnabled;

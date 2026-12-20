@@ -85,7 +85,6 @@ public sealed partial class CombatManager : IDisposable
 
     private readonly MessageRouter _router;
     private readonly RoomEntityClassifier _classifier;
-    private readonly MonsterMessageStore _monsters;
     private readonly Func<int, MonsterOverlay> _resolveOverlay;
     // Optional room-aware name→Number resolver: prefers the record actually in the
     // current room so a display name shared across zones picks this room's variant.
@@ -1091,7 +1090,6 @@ public sealed partial class CombatManager : IDisposable
     public CombatManager(
         MessageRouter router,
         RoomEntityClassifier classifier,
-        MonsterMessageStore monsters,
         Func<int, MonsterOverlay> resolveOverlay,
         PartyState party,
         Func<CombatSettings> readSettings,
@@ -1107,7 +1105,6 @@ public sealed partial class CombatManager : IDisposable
         _now = now ?? (() => DateTimeOffset.Now);
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(classifier);
-        ArgumentNullException.ThrowIfNull(monsters);
         ArgumentNullException.ThrowIfNull(resolveOverlay);
         ArgumentNullException.ThrowIfNull(party);
         ArgumentNullException.ThrowIfNull(readSettings);
@@ -1117,7 +1114,6 @@ public sealed partial class CombatManager : IDisposable
         _post         = post;
         _classifier   = classifier;
         _router       = router;
-        _monsters     = monsters;
         _resolveOverlay = resolveOverlay;
         _roomAwareResolve = roomAwareResolve;
         _resolveSpellByCode = resolveSpellByCode;

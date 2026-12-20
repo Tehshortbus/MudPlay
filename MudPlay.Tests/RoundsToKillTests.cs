@@ -34,13 +34,12 @@ public sealed class RoundsToKillTests
         public Harness(bool deathHeardFirst = false)
         {
             DefaultPatterns.Seed(Router);
-            MonsterMessageStore monsters = new();
             PlayerDatabase players = new(new ProfileService(), () => null);
-            RoomEntityClassifier classifier = new(Router, monsters, players, Log);
+            RoomEntityClassifier classifier = new(Router, players, Log);
             if (deathHeardFirst) Deaths = new MonsterDeathWatcher(Router, Log, () => _clock.Now);
             Rounds = new RoundDamageTracker(Router, State, clock: () => _clock.Now);
             Combat = new CombatStateTracker(
-                Router, new MovementCoordinator(Log), classifier, monsters, State,
+                Router, new MovementCoordinator(Log), classifier, State,
                 () => true, resolveOverlay: _ => new MonsterOverlay(), log: Log);
             Deaths ??= new MonsterDeathWatcher(Router, Log, () => _clock.Now);
             Tracker = new CombatSessionTracker(Router, Rounds);

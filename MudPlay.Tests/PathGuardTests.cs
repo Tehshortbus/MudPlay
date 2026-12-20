@@ -178,7 +178,6 @@ public sealed class PathGuardTests : IDisposable
         ("GameDataSetLoopsFolder", h => AppPaths.GameDataSetLoopsFolder(h), () => AppPaths.GameDataRoot),
         ("GameDataSetFavoritesFile", h => AppPaths.GameDataSetFavoritesFile(h), () => AppPaths.GameDataRoot),
         ("MessagesFile", h => AppPaths.MessagesFile(h), () => AppPaths.GameDataRoot),
-        ("MonsterMessagesFile", h => AppPaths.MonsterMessagesFile(h), () => AppPaths.GameDataRoot),
         ("FlavorPrefixesFile", h => AppPaths.FlavorPrefixesFile(h), () => AppPaths.GameDataRoot),
         ("QuestsFile", h => AppPaths.QuestsFile(h), () => AppPaths.GameDataRoot),
         ("LearnedArrivalRoomsFile", h => AppPaths.LearnedArrivalRoomsFile(h), () => AppPaths.GameDataRoot),

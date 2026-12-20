@@ -20,7 +20,7 @@ public sealed class DarkRoomCombatWatcherTests
     {
         private readonly string _root;
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public LogService Log { get; } = new();
         public RoomTracker Tracker { get; }
@@ -42,7 +42,7 @@ public sealed class DarkRoomCombatWatcherTests
             Tracker = new RoomTracker(graph);
 
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, gameData: Monsters.Cache);
             Classifier.EntitiesObserved += Observations.Add;
             Watcher = new DarkRoomCombatWatcher(
                 Router, Tracker, Classifier,
@@ -56,10 +56,7 @@ public sealed class DarkRoomCombatWatcherTests
 
         public void AddMonster(int number, string name)
         {
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}",
-                Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
         }
 
         public void Feed(string line)

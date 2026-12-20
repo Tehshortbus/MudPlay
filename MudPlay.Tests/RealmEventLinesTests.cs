@@ -149,8 +149,7 @@ public sealed class RealmEventLinesTests : IDisposable
     {
         MessageRouter router = new();
         DefaultPatterns.Seed(router);
-        using RoomEntityClassifier classifier = new(router, new MonsterMessageStore(),
-            new PlayerDatabase(new ProfileService(), () => null), new LogService());
+        using RoomEntityClassifier classifier = new(router, new PlayerDatabase(new ProfileService(), () => null), new LogService());
         RealmEventLines lines = Lines();
         List<string> refreshes = [];
         using MonsterEntranceWatcher watcher = new(router, classifier, () => lines,

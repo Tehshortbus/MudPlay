@@ -18,7 +18,7 @@ public sealed class GreetManagerTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; }
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public LogService Log { get; } = new();
         public RoomEntityClassifier Classifier { get; }
@@ -33,7 +33,7 @@ public sealed class GreetManagerTests
         {
             Router = new MessageRouter();
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, gameData: Monsters.Cache);
             Greet = new GreetManager(Classifier, Players, Party, () => SelfName, now: () => Now)
             { Enabled = true };
             Greet.SetWireSender(bytes => Sent.Add(Encoding.Latin1.GetString(bytes)));

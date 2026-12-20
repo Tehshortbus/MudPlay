@@ -50,7 +50,7 @@ public sealed class MonsterSummonWatcherTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public RoomEntityClassifier Classifier { get; }
         public MonsterSummonWatcher Watcher { get; }
         public List<string> Refreshes { get; } = new();
@@ -58,9 +58,8 @@ public sealed class MonsterSummonWatcherTests
         public Harness()
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, new PlayerDatabase(new ProfileService(), () => null), new LogService());
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: "M479", Name: "half-orc sentry", Links: new[] { new GameDataLink("Monsters", 479) }));
+            Classifier = new RoomEntityClassifier(Router, new PlayerDatabase(new ProfileService(), () => null), roomTracker: null, new LogService(), Monsters.Cache);
+            Monsters.Add(479, "half-orc sentry");
             Watcher = new MonsterSummonWatcher(Router, Classifier, ShoutsForAid,
                 requestRoomRefresh: reason => { Refreshes.Add(reason); return true; });
         }

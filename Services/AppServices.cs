@@ -1328,12 +1328,6 @@ public sealed partial class AppServices
     // runtime to gate on observed conditions.
     public MessageStore Messages { get; private set; } = null!;
 
-    // Active game-data set's per-monster name records: the canonical
-    // name the room classifier resolves a display name to, linked back
-    // to its Monsters row. Per-set edits land at
-    // game data/{set}/monster-messages.json.
-    public MonsterMessageStore MonsterMessages { get; private set; } = null!;
-
     // Staged, unrecognized-message candidates for the active set —
     // Game.MessageCandidateWatcher's output, reviewed via the LogPane
     // double-click flow or the Game Data Browser's Unrecognized Lines tab. Pure
@@ -4135,10 +4129,6 @@ public sealed partial class AppServices
         _cureSpells = new Game.GameData.CureSpellIndex(GameData, DiseaseApplySpellNumbers);
         GameData.ActiveSetChanged += _ => { _applyMatchers = null; _spellFormulas = null; _cureSpells.Invalidate(); _cureMatchers = null; };
         Messages.Messages.CollectionChanged += (_, _) => { _applyMatchers = null; _cureSpells.Invalidate(); _cureMatchers = null; };
-        // Monster-message catalogue parallels the spell-message one —
-        // same per-set storage + universal seed fallback pattern.
-        MonsterMessages = new MonsterMessageStore(Log);
-        GameData.ActiveSetChanged += MonsterMessages.Load;
         // Staged candidates are what the characters on a realm saw there, so they
         // load per realm and take in what another client on it recorded.
         MessageCandidates = new MessageCandidateStore(Log);
@@ -4774,7 +4764,7 @@ public sealed partial class AppServices
         // write the same flag; the delegate is queried on every
         // Also-Here line so toggling takes effect immediately.
         RoomClassifier = new Game.Combat.RoomEntityClassifier(
-            Router, MonsterMessages, Players, RoomTracker, Log, GameData, FlavorPrefixes);
+            Router, Players, RoomTracker, Log, GameData, FlavorPrefixes);
         // Built before the combat tracker and engine so it reads each room roster
         // ahead of them: they ask it about the room inside their own handlers.
         PvpRoom = new Game.Pvp.PvpRoomSafety(
@@ -4833,7 +4823,7 @@ public sealed partial class AppServices
             RoomClassifier.ReemitCurrent();
         });
         CombatTracker = new Game.Combat.CombatStateTracker(
-            Router, MovementCoordinator, RoomClassifier, MonsterMessages,
+            Router, MovementCoordinator, RoomClassifier,
             PlayerState,
             isAutoAttackEnabled: () => ReadAutoModeFlag(d => d.AutoCombat) && !CombatSuppressedInCurrentRoom(),
             // Same overlay-resolve helper CombatManager uses — keeps the
@@ -5188,7 +5178,7 @@ public sealed partial class AppServices
         // TargetOrder / etc. mid-session takes effect on the next
         // Also-Here line.
         Combat = new Game.Combat.CombatManager(
-            Router, RoomClassifier, MonsterMessages,
+            Router, RoomClassifier,
             // Resolve per-monster overlay through the shared tier-merge helper
             // (seed Defaults + Global / BBS / Char overrides).
             resolveOverlay: ResolveMonsterOverlay,
@@ -11267,7 +11257,9 @@ public sealed partial class AppServices
             name => Players.Find(name) is not null,
             enabled: () => DiscoverMissingGameData,
             ensureSet: EnsureSetForDiscoveries,
-            notice: WriteTerminalNotice);
+            notice: WriteTerminalNotice,
+            markHostile: MarkDiscoveredMonsterHostile,
+            defer: action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
         GroundItems.SurveyUpdated += () => DiscoveryWatcher.NoteItems(GroundItems.Items);
         Inventory.FullInventoryParsed += () => DiscoveryWatcher.NoteHeld(Inventory.Snapshot);
         RoomClassifier.EntitiesObserved += DiscoveryWatcher.NoteRoom;
@@ -17344,6 +17336,24 @@ public sealed partial class AppServices
         }
         MonsterOverlaySeed.Load(GameData.ActiveSet);
         RoomClassifier.ReclassifyUnknown();
+    }
+
+    // A discovered monster attacked us before we swung at it: one still on the Neutral
+    // a discovered monster starts with is made an Enemy, once, for all characters, so it
+    // is fought on sight from now on (user, 2026-12-20). The user can set it back in the
+    // Game Data Browser, and a monster given any relationship or alignment is left alone.
+    private void MarkDiscoveredMonsterHostile(int number)
+    {
+        if (!MonsterOverlaySeed.HoldsDiscoveredNeutral(Resolver, number)) return;
+        Models.GameData.MonsterOverlay installed = MonsterOverlaySeed.GetOverlay(number);
+        GameDataOverrideApplier.ApplyFieldsAt(Resolver, DiscoveredRecordStore.MonstersTable,
+            number.ToString(System.Globalization.CultureInfo.InvariantCulture), SettingsTier.Global,
+            installed with { Relationship = Models.GameData.MonsterRelationship.Enemy }, installed, [nameof(Models.GameData.MonsterOverlay.Relationship)]);
+        string name = GameData.FindNameByNumber(DiscoveredRecordStore.MonstersTable, number) ?? $"#{number}";
+        WriteTerminalNotice($"[DISCOVERED MONSTER ATTACKED FIRST: {name} is an Enemy from now on]");
+        Log.Info(DiscoveredRecordStore.LogCategory,
+            $"Discovered monster '{name}' (#{number}) attacked us before we attacked it: its Neutral default is now Enemy "
+            + "at the 'for all characters' tier.");
     }
 
     // With no game data loaded, the realm being played is given a set of its own to

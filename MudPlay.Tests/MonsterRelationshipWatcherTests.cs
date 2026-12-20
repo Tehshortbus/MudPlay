@@ -25,7 +25,7 @@ public sealed class MonsterRelationshipWatcherTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public LogService Log { get; } = new();
         public RoomEntityClassifier Classifier { get; }
         public RoomEntryWatcher Arrivals { get; }
@@ -68,7 +68,7 @@ public sealed class MonsterRelationshipWatcherTests
             Func<bool>? fleeInFlight = null)
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, new PlayerDatabase(new ProfileService(), () => null), Log);
+            Classifier = new RoomEntityClassifier(Router, new PlayerDatabase(new ProfileService(), () => null), roomTracker: null, Log, Monsters.Cache);
             Watcher = new MonsterRelationshipWatcher(
                 Classifier,
                 resolveOverlay: ResolveOverlay,
@@ -107,8 +107,7 @@ public sealed class MonsterRelationshipWatcherTests
         }
 
         public void AddMonster(int number, string name) =>
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name, Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
 
         public void Feed(string line) => Router.Dispatch(new LineExtractor.EmittedLine(
             line, Array.Empty<CellAttributes>(), DateTimeOffset.UtcNow, IsPromptLine: false));

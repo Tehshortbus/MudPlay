@@ -11,7 +11,7 @@ using Xunit;
 namespace MudPlay.Tests;
 
 // RoomEntityClassifier Also-Here parsing,
-// prefix-strip resolution against MonsterMessageStore, player lookup
+// prefix-strip resolution against the Monsters table, player lookup
 // against PlayerDatabase, and the Unknown-entity Warn path with
 // raw-line Context payload.
 public sealed class RoomEntityClassifierTests
@@ -19,7 +19,7 @@ public sealed class RoomEntityClassifierTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; }
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; }
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public LogService Log { get; } = new();
         public FlavorPrefixStore Prefixes { get; } = new();
@@ -31,8 +31,8 @@ public sealed class RoomEntityClassifierTests
         {
             Router = new MessageRouter();
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(
-                Router, Monsters, Players, roomTracker: null, Log, gameData, Prefixes);
+            Monsters = gameData is null ? new TestMonsters() : new TestMonsters(gameData);
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, Monsters.Cache, Prefixes);
             Log.EntryAdded += LogEntries.Add;
             Classifier.EntitiesObserved += Observations.Add;
         }
@@ -43,10 +43,7 @@ public sealed class RoomEntityClassifierTests
         // word with Prefixes.Add.
         public void AddMonster(int number, string name)
         {
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}",
-                Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
         }
 
         public void AddPlayer(string givenName, string familyName = "")
@@ -217,18 +214,6 @@ public sealed class RoomEntityClassifierTests
     }
 
     [Fact]
-    public void UnknownPrefix_FallsToUnknown()
-    {
-        using Harness h = new();
-        h.AddMonster(1, "giant rat");
-
-        h.Feed("Also here: stinking giant rat.");
-
-        Assert.Single(h.Observations);
-        Assert.Equal(EntityKind.Unknown, h.Observations[0].Entities[0].Kind);
-    }
-
-    [Fact]
     public void CustomVocab_AddedWord_ResolvesPrefix()
     {
         // A custom realm's adjective the built-in list doesn't have: once added to
@@ -248,15 +233,17 @@ public sealed class RoomEntityClassifierTests
     [Fact]
     public void CustomVocab_RemovedWord_NoLongerStrips()
     {
-        // Removing a default adjective takes it out of the vocabulary — the prefixed
-        // name no longer resolves (no GameData here, so Pass 4 can't rescue it).
+        // Removing a default adjective takes it out of the vocabulary: the prefixed name
+        // is no longer stripped quietly, only by the first-word fallback, which flags the
+        // word as missing from the vocabulary.
         using Harness h = new();
         h.AddMonster(1, "giant rat");
         h.Prefixes.Remove("large");
 
         h.Feed("Also here: large giant rat.");
 
-        Assert.Equal(EntityKind.Unknown, h.Observations[0].Entities[0].Kind);
+        Assert.Equal(1, h.Observations[0].Entities[0].MonsterNumber);
+        Assert.Contains(h.LogEntries, e => e.Source == RoomEntityClassifier.MissingFlavorCategory && e.Context == "large");
     }
 
     // ----- ReemitCurrent (auto-combat-off gate re-evaluation, report 121114) -----
@@ -391,10 +378,9 @@ public sealed class RoomEntityClassifierTests
     {
         MessageRouter router = new();
         DefaultPatterns.Seed(router);
-        MonsterMessageStore monsters = new();
         PlayerDatabase players = new(new ProfileService(), () => null);
 
-        using RoomEntityClassifier classifier = new(router, monsters, players, log: null);
+        using RoomEntityClassifier classifier = new(router, players, log: null);
 
         LineExtractor.EmittedLine emitted = new(
             "Also here: foozle.", Array.Empty<CellAttributes>(),
@@ -453,7 +439,7 @@ public sealed class RoomEntityClassifierTests
     }
 
     // A monster whose Monsters-table row exists but whose leading flavor word
-    // isn't in any MonsterMessageRecord resolves by stripping the first word.
+    // isn't in the flavor vocabulary resolves by stripping the first word.
     [Fact]
     public void UnknownFlavorWord_ResolvesToMonstersTableRow()
     {
@@ -533,33 +519,10 @@ public sealed class RoomEntityClassifierTests
         Assert.Equal(EntityKind.Unknown, h.Observations[0].Entities[0].Kind);
     }
 
-    // A greet-only NPC ("old man") whose MonsterMessageRecord carries no Monsters link still
-    // resolves to its Monsters-table row by name — so downstream (the combat gate) can read its
-    // relationship / KillOnSight overlay instead of getting a numberless Monster and defaulting
-    // it to a fightable enemy. Regression: the neutral-NPC on-sight-attack bug.
-    [Fact]
-    public void MessageRecordWithoutLink_ResolvesToMonstersTableRowByName()
-    {
-        (GameDataCache cache, string dir) = MonstersTable(
-            """[ { "Number": 499, "Name": "old man" } ]""");
-        try
-        {
-            using Harness h = new(cache);
-            h.Monsters.Messages.Add(new MonsterMessageRecord(Id: "OM", Name: "old man", Links: null));
-
-            h.Feed("Also here: old man.");
-
-            RoomEntity ent = h.Observations[0].Entities[0];
-            Assert.Equal(EntityKind.Monster, ent.Kind);
-            Assert.Equal(499, ent.MonsterNumber);
-        }
-        finally { try { Directory.Delete(dir, true); } catch { /* best-effort */ } }
-    }
-
     // ----- full-name Monsters-table match ----------------------------
 
     // A monster whose Monsters-table row exists under its full multi-word name
-    // but which has no MonsterMessageRecord (a lair boss like "brigand chief")
+    // (a lair boss like "brigand chief")
     // resolves by matching the WHOLE entry — not by stripping the first word,
     // which would reduce it to "chief" and find nothing. Classified as the
     // canonical monster with no missing-flavor warning.
@@ -1003,7 +966,7 @@ public sealed class RoomEntityClassifierTests
     {
         private readonly string _root;
         public MessageRouter Router { get; }
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; }
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public RoomTracker Tracker { get; }
         public RoomEntityClassifier Classifier { get; }
@@ -1021,6 +984,7 @@ public sealed class RoomEntityClassifierTests
 
             GameDataCache cache = new(_root);
             cache.SwitchSet("alpha");
+            Monsters = new TestMonsters(cache);
             RoomGraphManager graph = new(cache);
             graph.OnActiveSetChanged("alpha");
             Tracker = new RoomTracker(graph);
@@ -1028,7 +992,7 @@ public sealed class RoomEntityClassifierTests
             Router = new MessageRouter();
             DefaultPatterns.Seed(Router);
             // gameData wired so Pass 0 (room-aware) + Pass 3 (Monsters-table) can resolve.
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Tracker, log: null, gameData: cache);
+            Classifier = new RoomEntityClassifier(Router, Players, Tracker, log: null, gameData: cache);
             // Wire room-aware Pass 0 (placed NPC + lair + Summoned-By spawns + their summons) —
             // the same resolver production uses.
             var roomAware = new RoomAwareMonsterResolver(
@@ -1042,9 +1006,7 @@ public sealed class RoomEntityClassifierTests
         }
 
         public void AddMonster(int number, string name)
-            => Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}", Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            => Monsters.Add(number, name);
 
         public void FeedAlsoHere(string line)
             => Router.Dispatch(new LineExtractor.EmittedLine(

@@ -26,7 +26,7 @@ public sealed class CombatRedisplaySettleTests
     private sealed class Harness : IDisposable
     {
         public MessageRouter Router { get; } = new();
-        public MonsterMessageStore Monsters { get; } = new();
+        public TestMonsters Monsters { get; } = new();
         public PlayerDatabase Players { get; } = new(new ProfileService(), () => null);
         public PartyState Party { get; } = new();
         public LogService Log { get; } = new();
@@ -49,9 +49,8 @@ public sealed class CombatRedisplaySettleTests
         public Harness()
         {
             DefaultPatterns.Seed(Router);
-            Classifier = new RoomEntityClassifier(Router, Monsters, Players, Log);
-            Combat = new CombatManager(Router, Classifier, Monsters,
-                resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o)
+            Classifier = new RoomEntityClassifier(Router, Players, roomTracker: null, Log, gameData: Monsters.Cache);
+            Combat = new CombatManager(Router, Classifier, resolveOverlay: n => Overlays.TryGetValue(n, out MonsterOverlay? o)
                                      ? o : new MonsterOverlay(),
                 party: Party,
                 readSettings: () => Settings,
@@ -67,10 +66,7 @@ public sealed class CombatRedisplaySettleTests
 
         public void AddMonster(int number, string name)
         {
-            Monsters.Messages.Add(new MonsterMessageRecord(
-                Id: $"M{number}",
-                Name: name,
-                Links: new[] { new GameDataLink("Monsters", number) }));
+            Monsters.Add(number, name);
         }
 
         public void Feed(string line)

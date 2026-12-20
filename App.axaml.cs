@@ -526,50 +526,30 @@ public partial class App : Application
         return message.Substring(open + 1, close - open - 1);
     }
 
-    // Insert a placeholder MonsterMessageRecord for an unknown name into the active
-    // MonsterMessageStore so the room classifier recognizes the bare name from then on.
-    // Links is null (no MDB row to bind yet). Skips when a record with the same
-    // case-insensitive name already exists.
+    // File an unknown name as a monster discovered in play, so the room classifier
+    // reads it from the set's Monsters table from then on, as it does a monster first
+    // seen fighting us. Its fields are edited in the Game Data Browser.
     private static void AddPlaceholderMonster(string name)
     {
         string trimmed = (name ?? string.Empty).Trim();
         if (trimmed.Length == 0) return;
 
-        MudPlay.Services.MonsterMessageStore store = AppServices.Current.MonsterMessages;
-        foreach (MudPlay.Models.GameData.MonsterMessageRecord existing in store.Messages)
+        AppServices services = AppServices.Current;
+        if (services.GameData.FindRowByName(MudPlay.Services.DiscoveredRecordStore.MonstersTable, trimmed) is not null)
         {
-            if (string.Equals(existing.Name, trimmed, StringComparison.OrdinalIgnoreCase))
-            {
-                AppServices.Current.Log.Warn("RoomClassifier",
-                    $"Monster record for '{trimmed}' already exists — not adding a duplicate.");
-                return;
-            }
+            services.Log.Warn("RoomClassifier", $"The game data already has a monster '{trimmed}' — not adding a duplicate.");
+            return;
         }
-
-        // Stable SHA1-derived id (first 8 bytes hex) keyed off the name, so the
-        // record round-trips through Save / Load without churning the on-disk file.
-        string id = ComputeMonsterMessageId(trimmed);
-        MudPlay.Models.GameData.MonsterMessageRecord placeholder = new(
-            Id:   id,
-            Name: trimmed,
-            Links: null);
-
-        store.Upsert(placeholder);
-        AppServices.Current.Log.Info("RoomClassifier",
-            $"Added placeholder monster record: '{trimmed}' — the room classifier now " +
-            "recognizes this name.");
-    }
-
-    // Stable id for a placeholder record — SHA1 of the name, first 8 bytes as hex.
-    private static string ComputeMonsterMessageId(string name)
-    {
-        string blob = name;
-        byte[] hash = System.Security.Cryptography.SHA1.HashData(
-            System.Text.Encoding.UTF8.GetBytes(blob));
-        System.Text.StringBuilder sb = new(16);
-        for (int i = 0; i < 8; i++)
-            sb.Append(hash[i].ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
-        return sb.ToString();
+        if (!services.EnsureSetForDiscoveries())
+        {
+            services.Log.Warn("RoomClassifier", $"'{trimmed}' not added: no realm is being played to hold it.");
+            return;
+        }
+        if (services.Discovered.Add(MudPlay.Services.DiscoveredRecordStore.MonstersTable, trimmed,
+                MudPlay.Services.DiscoveredRecordStore.TakenNumbers(services.GameData, MudPlay.Services.DiscoveredRecordStore.MonstersTable)) is not { } number)
+            return;
+        services.WriteTerminalNotice($"[NEW MONSTER DISCOVERED: {trimmed}, edit monster properties when able]");
+        services.Log.Info("RoomClassifier", $"Added '{trimmed}' as discovered monster #{number} — the room classifier now recognizes this name.");
     }
 
     // Add the leading whitespace token of entry to the active game-data set's

@@ -163,7 +163,7 @@ public sealed class GameDataSwitchEndsHeldRunsTests : IDisposable
         runner.SetWireSender(Send);
         LairTimerStore timers = new(cache, graph, tracker);
         AutoLairManager lair = new(walker, tracker, graph, bfs, timers);
-        RoomEntityClassifier classifier = new(router, new MonsterMessageStore(), players, tracker);
+        RoomEntityClassifier classifier = new(router, players, tracker);
         PartyManager party = new(router, partyState);
         ManualTimers comebackTimers = new();
         PartyComebackManager comeback = new(engine, party, tracker, classifier, walker, runner, lair, router, bfs,

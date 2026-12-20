@@ -10,8 +10,7 @@ public enum EntityKind
     // (case-insensitive on PlayerRecord.GivenName).
     Player,
 
-    // Name matched a monster — a MonsterMessageRecord.Name or a Monsters-table
-    // row — either directly or after stripping a leading word in the per-set
+    // Name matched a row of the set's Monsters table — either directly or after stripping a leading word in the per-set
     // flavor vocabulary (Services.FlavorPrefixStore).
     Monster,
 

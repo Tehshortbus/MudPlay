@@ -146,7 +146,7 @@ public sealed class ConditionTrackerRosterTests
 
             DefaultPatterns.Seed(_router);
             Classifier = new RoomEntityClassifier(
-                _router, new MonsterMessageStore(), new PlayerDatabase(new ProfileService(), () => null), roomTracker: null, gameData: cache);
+                _router, new PlayerDatabase(new ProfileService(), () => null), roomTracker: null, gameData: cache);
             _watcher = new RoomEntryWatcher(_router, Classifier);
 
             Room room = new()

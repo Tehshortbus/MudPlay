@@ -12,7 +12,7 @@ namespace MudPlay.Tests;
 
 // The per-set message files store only the user's delta against the shipped seed, so
 // seed fixes keep reaching every record the user hasn't changed. Exercises the real
-// MessageStore / MonsterMessageStore delta specs against scratch files in a temp dir.
+// MessageStore delta specs against scratch files in a temp dir.
 public sealed class SeedDeltaTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "mudplay-seeddelta-" + Guid.NewGuid().ToString("N"));
@@ -255,20 +255,6 @@ public sealed class SeedDeltaTests : IDisposable
     }
 
     [Fact]
-    public void MonsterNames_UserPlaceholderSurvives_SeedAdditionsArrive()
-    {
-        SeedDelta<MonsterMessageRecord> monsters = MonsterMessageStore.Delta;
-        MonsterMessageRecord rat = new("r1", "giant rat", new[] { new GameDataLink("Monsters", 1) });
-        MonsterMessageRecord placeholder = new("p1", "odd thing", null);
-        MonsterMessageRecord newcomer = new("n1", "new beast", new[] { new GameDataLink("Monsters", 2) });
-
-        monsters.Save(File_, new[] { rat, placeholder }, new[] { rat }, log: null, "MonsterMessages");
-        List<MonsterMessageRecord> loaded = monsters.Load(File_, new[] { rat, newcomer }, log: null, "MonsterMessages")!;
-
-        Assert.Equal(new[] { "giant rat", "new beast", "odd thing" }, loaded.Select(r => r.Name));
-    }
-
-    [Fact]
     public void ShippedSeeds_UneditedCatalogue_SavesAnEmptyDelta()
     {
         AppPaths.ExtractEmbeddedSeeds(_dir);
@@ -281,13 +267,6 @@ public sealed class SeedDeltaTests : IDisposable
             Assert.Empty(delta.Removed);
             Assert.Equal(seed, Delta.Merge(seed, delta).Records);
         }
-
-        List<MonsterMessageRecord> monsters =
-            JsonStore.Load<List<MonsterMessageRecord>>(Path.Combine(_dir, "MonsterMessages.seed.json"))!;
-        SeedDelta<MonsterMessageRecord>.DeltaFile monsterDelta = MonsterMessageStore.Delta.Diff(monsters, monsters);
-        Assert.Empty(monsterDelta.Records);
-        Assert.Empty(monsterDelta.Overrides);
-        Assert.Empty(monsterDelta.Removed);
     }
 
     // ----- Compare with seed / revert ---------
@@ -449,18 +428,6 @@ public sealed class SeedDeltaTests : IDisposable
         Assert.Equal("removed", states[4]);
         Assert.Equal(4, states.Count);   // the item-linked record belongs to no spell
         Assert.Empty(SpellsSectionViewModel.LinkedSpells(diffs.Single(x => ReferenceEquals(x.Current, itemProc))));
-    }
-
-    [Fact]
-    public void MonsterNames_CompareListsAPlaceholder()
-    {
-        SeedDelta<MonsterMessageRecord> monsters = MonsterMessageStore.Delta;
-        MonsterMessageRecord rat = new("r1", "giant rat", new[] { new GameDataLink("Monsters", 1) });
-        MonsterMessageRecord placeholder = new("p1", "odd thing", null);
-
-        SeedDelta<MonsterMessageRecord>.Difference only = Assert.Single(monsters.Compare(new[] { rat, placeholder }, new[] { rat }));
-        Assert.Equal(SeedDifferenceKind.Added, only.Kind);
-        Assert.Same(placeholder, only.Current);
     }
 
     [Fact]

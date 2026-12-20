@@ -1162,7 +1162,7 @@ How to keep it current:
 
 ### DiscoveredRecordTests.cs
 - Covers: Services/DiscoveredRecordStore, Game/GameData/DiscoveryWatcher, the discovered files in GameDataCache, MonsterOverlaySeedStore and GameDataSetManager
-- Checks: a monster the shipped monster-name catalogue knows but no Monsters row holds (no Monsters table at all) is filed under the catalogue's name once we hit it; a full `i` (fed as its lines) gives a worn piece its Worn code, a weapon-hand piece ItemType 1 and a key-ring key ItemType 7, filling them into a record discovered earlier with a name alone and naming the type in a new one's notice; an unknown floor item (fed as the survey line) and an unplaced name that attacks us (fed as `Also here:` then a hit line) are filed once with their notice, the item without its count and the monster without its flavor word; a name that only stands in the room isn't filed; a filed record reads as part of its table under a number clear of the table's and the other discovered ones; an edit lands in the discovered file; a broken discovered file leaves the imported table readable; a set with no imported table reads its discovered one; loading a set whose import names a record drops it and renumbers a taken number; the merge skips what the destination's table or discovered file names and adds the rest under a free number; a Manage Game Data move merges and empties the source; a discovered monster with no alignment is Neutral, then takes its alignment's default.
+- Checks: a full `i` (fed as its lines) gives a worn piece its Worn code, a weapon-hand piece ItemType 1 and a key-ring key ItemType 7, filling them into a record discovered earlier with a name alone and naming the type in a new one's notice; an unknown floor item (fed as the survey line) and an unplaced name that attacks us (fed as `Also here:` then a hit line) are filed once with their notice, the item without its count and the monster without its flavor word; a lower-case unplaced name is filed as soon as the room lists it, once; a capitalised name that only stands in the room isn't filed; a discovered monster that attacks us first is reported hostile, and one answering our swing isn't; the discovered Neutral holds only with no relationship at any tier and no alignment, and an Enemy written at the Global tier ends it; a filed record reads as part of its table under a number clear of the table's and the other discovered ones; an edit lands in the discovered file; a broken discovered file leaves the imported table readable; a set with no imported table reads its discovered one; loading a set whose import names a record drops it and renumbers a taken number; the merge skips what the destination's table or discovered file names and adds the rest under a free number; a Manage Game Data move merges and empties the source; a discovered monster with no alignment is Neutral, then takes its alignment's default.
 - Why: a sysop can leave items and monsters out of the database given out, or a realm can be played with none, and what is met has to be usable (user, 2026-12-19).
 - Named seam: DiscoveredRecordStore's setDirFor and GameDataCache's internal root constructor, to keep a test's sets in its own folder.
 
@@ -3818,7 +3818,7 @@ How to keep it current:
 
 ### RoomEntityClassifierTests.cs
 - Covers: Game/Combat/RoomEntityClassifier
-- Checks: Also-here parse (monster, flavor prefix, player, unknown); Monsters-table fallbacks; list forms; dead and departed removal; room-change wipe versus fresh keep; room-aware Pass 0; dark-room advance; peek suppression. The `(Petrified)` tag after `(Charmed)`, alone, and split by the wrap, with the name still resolved. The server roster's monster numbers are checked against the game data (a number counts under its own name, else the monster is placed by name).
+- Checks: Also-here parse (monster, flavor prefix, player, unknown), monsters known from the set's Monsters table alone; the full-name and first-word Monsters-table matches; list forms; dead and departed removal; room-change wipe versus fresh keep; room-aware Pass 0; dark-room advance; peek suppression. The `(Petrified)` tag after `(Charmed)`, alone, and split by the wrap, with the name still resolved. The server roster's monster numbers are checked against the game data (a number counts under its own name, else the monster is placed by name).
 - Why: reports stock-20260708-000606, paradigm-20260915-130624; the Paradigm client-developer handoff (2026-12-06).
 
 ### RoomEntryWatcherTests.cs
@@ -4045,7 +4045,7 @@ How to keep it current:
 - Why: Shared by the Help and Settings search boxes.
 
 ### SeedDeltaTests.cs
-- Covers: Services/SeedDelta (MessageStore.Delta, MonsterMessageStore.Delta), SpellsSectionViewModel.SeedStatesBySpell, MessageEditDialogViewModel
+- Covers: Services/SeedDelta (MessageStore.Delta), SpellsSectionViewModel.SeedStatesBySpell, MessageEditDialogViewModel
 - Checks: Saves store only the user's delta, so seed fixes reach untouched records while user text and flag edits, deletions and additions survive. Shared seed ids are addressed by links. Legacy snapshot migration with backup. Game-table rows with no Id (a database table imported over the file) are dropped from a delta or a snapshot, the delta written back without them, and the Spells-tab comparison runs over what's left. The shipped seeds produce an empty delta. Compare and Revert with seed. Spell-tab seed states. A flag-only edit keeps a stale seed id.
 - Why: Seed fixes (e.g. arcane assault's text) must keep reaching users' message catalogues; `Crash-20261101-094634` / `-094635` / `-100406` / `-100632` (opening Game Data → Spells threw on Id-less records).
 
@@ -4636,6 +4636,12 @@ How to keep it current:
 - Covers: Terminal/Cp437.Encode into TerminalEmulator and LineExtractor, framed as MainWindowViewModel.WriteTerminalStatus frames a notice.
 - Checks: dashes, arrows, an ellipsis, curly quotes and × reach the grid as their ASCII stand-ins; an accent and a box line keep their CP437 glyphs; a glyph found only among the low control bytes gets a stand-in, and one with none shows as "?".
 - Why: the client's notices were encoded as Latin-1 and drew "?" for every dash and arrow, e.g. `[AUTO-RECONNECT ARMED — DIALING …]`.
+
+### TestMonsters.cs
+- Test infrastructure.
+- Covers: test helper: the monsters a test's room classifier knows, as rows of a game-data set's Monsters table (a set of its own, or the active set of a cache the test made), read again by the cache after each one is added.
+- Checks: n/a (helper).
+- Why: the classifier knows a monster from the set's Monsters table alone, the way an MDB import or a discovery leaves it, so tests give it monsters the same way.
 
 ### TestProfiles.cs
 - Test infrastructure.

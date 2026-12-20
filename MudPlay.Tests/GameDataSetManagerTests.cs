@@ -245,23 +245,20 @@ public sealed class GameDataSetManagerTests : IDisposable
     }
 
     [Fact]
-    public void Move_Messages_TakesAllThreeFilesAndRemovesThemFromTheSource()
+    public void Move_Messages_TakesBothFilesAndRemovesThemFromTheSource()
     {
         GameDataCache cache = new();
         string src = CreateSet();
         string dst = CreateSet();
         File.WriteAllText(AppPaths.MessagesFile(src), "m");
-        File.WriteAllText(AppPaths.MonsterMessagesFile(src), "mm");
         File.WriteAllText(AppPaths.FlavorPrefixesFile(src), "fp");
 
         GameDataSetManager.OpResult result = NewManager(cache).Move(src, dst, GameDataSetPart.Messages);
 
         Assert.True(result.Ok, result.Message);
         Assert.Equal("m", File.ReadAllText(AppPaths.MessagesFile(dst)));
-        Assert.Equal("mm", File.ReadAllText(AppPaths.MonsterMessagesFile(dst)));
         Assert.Equal("fp", File.ReadAllText(AppPaths.FlavorPrefixesFile(dst)));
         Assert.False(File.Exists(AppPaths.MessagesFile(src)));
-        Assert.False(File.Exists(AppPaths.MonsterMessagesFile(src)));
         Assert.False(File.Exists(AppPaths.FlavorPrefixesFile(src)));
     }
 

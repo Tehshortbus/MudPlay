@@ -1,5 +1,13 @@
 # Version history
 
+## 3.228.2
+
+- Monsters are known only from the set's game data and the monsters discovered in play
+- The shipped Stock monster name list is removed
+- A log's unknown-name row: Add as monster files it as a discovered monster
+- A monster missing from the data is discovered when the room lists it, a lower-case name at once
+- A discovered monster that attacks first is made an Enemy, once
+
 ## 3.228.0
 
 - Rooms missing from the game data are discovered as they are walked into, kept in discovered_rooms.json
