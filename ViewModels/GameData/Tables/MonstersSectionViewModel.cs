@@ -77,6 +77,7 @@ public sealed class MonstersSectionViewModel : JsonTableSectionViewModel, IEdita
         "LairRespawn",   // synthesised: its lair rooms' respawn clocks from their Delay, by realm
         "Mag",           // synthesised hitmag level from ability code 28
         "Undead",        // raw MDB flag (0 = living), rendered + filterable
+        "Discovered",    // ✓ for a monster found in play that the game data lacked
     };
 
     // Friendly grid headers — the columns above keep their raw MDB keys (so binding / search /
@@ -187,6 +188,12 @@ public sealed class MonstersSectionViewModel : JsonTableSectionViewModel, IEdita
     ICommand? IEditableTableSectionViewModel.BatchEditCommand => BatchEditAsyncCommand;
     string? IEditableTableSectionViewModel.BatchEditLabel => "Batch edit";
 
+    // Add, edit and remove the monsters discovered in play (null in a bare section).
+    private readonly DiscoveredRecordActions? _discovered;
+    ICommand? IEditableTableSectionViewModel.AddCommand => _discovered?.AddCommand;
+    ICommand? IEditableTableSectionViewModel.RemoveCommand => _discovered?.RemoveCommand;
+    ICommand? IEditableTableSectionViewModel.DiscoveredCommand => _discovered?.EditCommand;
+
     public MonstersSectionViewModel(
         GameDataCache cache,
         SettingsResolver? resolver = null,
@@ -202,6 +209,7 @@ public sealed class MonstersSectionViewModel : JsonTableSectionViewModel, IEdita
         _roomGraph = roomGraph;
         OpenEditAsyncCommand = new AsyncRelayCommand<GameDataRow?>(OpenEditAsync);
         BatchEditAsyncCommand = new AsyncRelayCommand(BatchEditAsync);
+        if (dialogs is not null) _discovered = new DiscoveredRecordActions(this, "Monsters", AppServices.Current);
 
         // Curation filter panel, grouped into legible sections. Every numeric facet
         // is a min/max range (either bound optional) so you can bracket — HP 500–2000,
@@ -256,6 +264,7 @@ public sealed class MonstersSectionViewModel : JsonTableSectionViewModel, IEdita
                 new BoolFilter("Undead", "Undead", FlagPresent),
                 new BoolFilter("Animal", "Animal", FlagPresent),
                 new BoolFilter("Non-living", "NonLiving", FlagPresent, "Immune to life-drain"),
+                new BoolFilter("Discovered", "Discovered", FlagPresent, "Found in play: the game data has no record of it"),
             },
             categories: new[]
             {
@@ -413,6 +422,7 @@ public sealed class MonstersSectionViewModel : JsonTableSectionViewModel, IEdita
             ["KillOnSight"]  = overlay.KillOnSight  == true ? "✓" : null,
             ["DontBackstab"] = overlay.DontBackstab == true ? "✓" : null,
         };
+        cells["Discovered"] = _discovered?.CellFor(ReadInt(element, "Number"));
         if (_lairIndex.TryGetValue(ReadInt(element, "Number"), out (int Count, long SumMax, int MaxMax, int MinDelay, int MaxDelay) lair)
             && lair.Count > 0)
         {

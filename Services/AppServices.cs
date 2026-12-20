@@ -463,6 +463,9 @@ public sealed partial class AppServices
     // being pushed into every instance separately.
     public bool InventoryTabCompleteEnabled { get; set; } = true;
 
+    // Settings → General's discovery switch, read by DiscoveryWatcher on each sighting.
+    public bool DiscoverMissingGameData { get; set; } = true;
+
     // Live party-membership state — roster, leader, per-member HP%/MA%/
     // position/status-flags. Updated by Party from
     // follows-you / stops-following messages and the multi-line
@@ -731,6 +734,10 @@ public sealed partial class AppServices
     // and the watcher that learns a pair from a death the client witnesses. The
     // hang-up death check reads them for the rooms no list covers.
     public LearnedArrivalRoomStore LearnedArrivals { get; private set; } = null!;
+
+    // The active set's discovered items and monsters, and the watcher that finds them.
+    public DiscoveredRecordStore Discovered { get; private set; } = null!;
+    public Game.GameData.DiscoveryWatcher DiscoveryWatcher { get; private set; } = null!;
     public Game.Recovery.LearnedArrivalLookup LearnedArrivalLands { get; private set; } = null!;
     public Game.Recovery.ArrivalRoomLearner ArrivalLearner { get; private set; } = null!;
 
@@ -11241,6 +11248,36 @@ public sealed partial class AppServices
         GameData.ActiveSetChanged += LearnedArrivals.OnActiveSetChanged;
         if (GameData.ActiveSet is not null) LearnedArrivals.OnActiveSetChanged(GameData.ActiveSet);
         Tick.HeartbeatElapsed += () => LearnedArrivals.TakeInOutsideChanges();
+
+        // Items and monsters the game data lacks, filed as they are met and read as
+        // part of the set's tables. A change re-reads the table and rebuilds what is
+        // indexed from it, without reloading the set (nothing walking is stopped).
+        Discovered = new DiscoveredRecordStore(Log);
+        GameData.ActiveSetChanged += Discovered.OnActiveSetChanged;
+        if (GameData.ActiveSet is not null) Discovered.OnActiveSetChanged(GameData.ActiveSet);
+        Tick.HeartbeatElapsed += Discovered.TakeInOutsideChanges;
+        Discovered.Changed += OnDiscoveredRecordsChanged;
+        DiscoveryWatcher = new Game.GameData.DiscoveryWatcher(
+            Discovered,
+            GameData,
+            ItemNames.FindByName,
+            FlavorPrefixes.IsPrefix,
+            name => Players.Find(name) is not null,
+            enabled: () => DiscoverMissingGameData,
+            ensureSet: EnsureSetForDiscoveries,
+            notice: WriteTerminalNotice);
+        GroundItems.SurveyUpdated += () => DiscoveryWatcher.NoteItems(GroundItems.Items);
+        Inventory.FullInventoryParsed += () =>
+        {
+            Game.Inventory.InventorySnapshot held = Inventory.Snapshot;
+            // A stack ("2 torches") may be listed under a plural no record holds, so only
+            // single items are taken from the pack; the floor list names a stack singly.
+            DiscoveryWatcher.NoteItems(held.CarriedItems
+                .Where(e => !char.IsAsciiDigit(e.TrimStart().FirstOrDefault()))
+                .Concat(held.EquippedItems.Select(e => e.Name)));
+        };
+        RoomClassifier.EntitiesObserved += DiscoveryWatcher.NoteRoom;
+        Router.LineDispatched += DiscoveryWatcher.NoteLine;
         // The land a room stands on, for what a death seen in one room says of
         // the rooms around it: a map's lands are worked out the first time one of
         // its rooms is asked about, and kept with the graph.
@@ -17257,6 +17294,51 @@ public sealed partial class AppServices
     private (Models.Settings.BbsProfile Bbs, Models.Settings.RealmProfile Realm)? RealmPlayedOn(Models.Settings.BbsProfile? bbs) =>
         bbs?.RealmFor(Profile.Current?.Realm) is { } realm ? (bbs, realm) : null;
 
+    // A discovered item or monster was filed, edited or removed: the table is read
+    // again with it, and what is indexed from the table follows.
+    private void OnDiscoveredRecordsChanged(string table)
+    {
+        GameData.DiscoveredRecordsChanged(table);
+        if (string.Equals(table, DiscoveredRecordStore.ItemsTable, StringComparison.OrdinalIgnoreCase))
+        {
+            ItemNames.OnActiveSetChanged(GameData.ActiveSet);
+            return;
+        }
+        MonsterOverlaySeed.Load(GameData.ActiveSet);
+        RoomClassifier.ReclassifyUnknown();
+    }
+
+    // With no game data loaded, the realm being played is given a set of its own to
+    // hold what is discovered on it, and the client switches to it (user,
+    // 2026-12-19). False when no realm is being played, or its set can't be made.
+    public bool EnsureSetForDiscoveries()
+    {
+        if (GameData.ActiveSet is not null) return true;
+        if (ResolveActiveRealm() is not { } active) return false;
+        string set = $"{active.Bbs.Name}-{active.Realm.Name} discovered";
+        if (GameData.UsableSet(set, out string? whyNot) is null)
+        {
+            Log.Warn(DiscoveredRecordStore.LogCategory, $"No game data is loaded and a set named '{set}' can't be made for "
+                + $"what is discovered: {whyNot} Nothing is filed.");
+            return false;
+        }
+        try
+        {
+            Directory.CreateDirectory(AppPaths.GameDataSetDir(set));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn(DiscoveredRecordStore.LogCategory, $"No game data is loaded and the set '{set}' can't be made ({ex.Message}). Nothing is filed.");
+            return false;
+        }
+        Realms.SetGameDataSet(active.Bbs.Name, active.Realm.Name, set);
+        GameData.SwitchSet(set);
+        Log.Info(DiscoveredRecordStore.LogCategory,
+            $"No game data was loaded for realm '{active.Realm.Name}' on '{active.Bbs.Name}': made the set '{set}' for what is discovered, and switched to it.");
+        WriteTerminalNotice($"[No game data loaded: discoveries are kept in the new set '{set}']");
+        return GameData.ActiveSet is not null;
+    }
+
     // The active realm's data folder, or null with no BBS or when a name in the way
     // can't be a folder (AppPaths.UsableRealmFolder).
     public string? ActiveRealmFolder() =>
@@ -17636,6 +17718,7 @@ public sealed partial class AppServices
         // user turned off, and flash the animation for a beat before connect.
         TerminalInput.Enabled = general.TypeToTerminalFromOtherWindows;
         InventoryTabCompleteEnabled = general.InventoryTabCompleteEnabled;
+        DiscoverMissingGameData = general.DiscoverMissingGameData;
 
         // Game-menu commands are the realm's — HangupHandler consumes ExitCommand
         // synchronously on @hangup; MainMenuEntryAutomation + the cleanup-logout

@@ -146,7 +146,7 @@ Top-level folders, each with one responsibility (no catch-all `Util/` / `Common/
 
 All app data lives directly under the app folder, resolved per-platform by `AppPaths` (Linux `~/.local/share/MudPlay/`, Windows `%AppData%\MudPlay\`, macOS `~/Library/Application Support/MudPlay/`) — no nested `Data/` level (older installs are lifted out of it on first launch by `FlattenDataSubfolder`). Files store **deltas only**, stacked per the 4-tier hierarchy:
 
-- `game data/{set}/*.json` — imported MDB tables (Defaults tier, read-only base); `game data/{set}/Loops/` holds the set's loops and Auto-Lair setups.
+- `game data/{set}/*.json` — imported MDB tables (Defaults tier, read-only base); `game data/{set}/Loops/` holds the set's loops and Auto-Lair setups. `game data/{set}/discovered_items.json` and `discovered_monsters.json` hold the records discovered in play that the tables lack, read as part of those tables.
 - `Global/global.json` — Global-tier setting + game-data deltas, default active set.
 - `BBS/{bbs}/bbs.json` — BBS-tier setting deltas + connection info (host / port / accounts) and the BBS's realms.
 - `BBS/{bbs}/Realms/{realm}/` — the BBS tier's game-data overrides (they follow the active realm) and the realm's shared files: players seen, bosses and boss timers, learned room names, staged message candidates, Roomba data.

@@ -99,6 +99,7 @@ public sealed partial class GeneralSectionViewModel : SettingsSectionViewModel
     // QuestFlagSyncManager at login. Off by default — it sends commands on connect.
     [ObservableProperty] private bool _autoSyncQuestFlagsOnLogin;
     [ObservableProperty] private bool _backupOnSave;
+    [ObservableProperty] private bool _discoverMissingGameData = true;
     [ObservableProperty] private bool _scaleTerminalToWindow;
     [ObservableProperty] private bool _typeToTerminalFromOtherWindows = true;
     [ObservableProperty] private bool _inventoryTabCompleteEnabled = true;
@@ -373,6 +374,7 @@ public sealed partial class GeneralSectionViewModel : SettingsSectionViewModel
             LoadLastRanLoop = LoadLastRanLoop,
             AutoSyncQuestFlagsOnLogin = AutoSyncQuestFlagsOnLogin,
             BackupOnSave = BackupOnSave,
+            DiscoverMissingGameData = DiscoverMissingGameData,
             ScaleTerminalToWindow = ScaleTerminalToWindow,
             TypeToTerminalFromOtherWindows = TypeToTerminalFromOtherWindows,
             InventoryTabCompleteEnabled = InventoryTabCompleteEnabled,
@@ -533,6 +535,7 @@ public sealed partial class GeneralSectionViewModel : SettingsSectionViewModel
         LoadLastRanLoop      = dto.LoadLastRanLoop;
         AutoSyncQuestFlagsOnLogin = dto.AutoSyncQuestFlagsOnLogin;
         BackupOnSave         = dto.BackupOnSave;
+        DiscoverMissingGameData = dto.DiscoverMissingGameData;
         ScaleTerminalToWindow = dto.ScaleTerminalToWindow;
         TypeToTerminalFromOtherWindows = dto.TypeToTerminalFromOtherWindows;
         InventoryTabCompleteEnabled = dto.InventoryTabCompleteEnabled;
@@ -684,6 +687,7 @@ public sealed partial class GeneralSectionViewModel : SettingsSectionViewModel
     partial void OnLoadLastRanLoopChanged(bool value)        => Dirty();
     partial void OnAutoSyncQuestFlagsOnLoginChanged(bool value) => Dirty();
     partial void OnBackupOnSaveChanged(bool value)           => Dirty();
+    partial void OnDiscoverMissingGameDataChanged(bool value) => Dirty();
     partial void OnScaleTerminalToWindowChanged(bool value)  => Dirty();
     partial void OnTypeToTerminalFromOtherWindowsChanged(bool value) => Dirty();
     partial void OnInventoryTabCompleteEnabledChanged(bool value) => Dirty();

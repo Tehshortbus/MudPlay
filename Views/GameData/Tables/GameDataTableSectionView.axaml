@@ -131,6 +131,8 @@
                     <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.GameDataRemoveButton}" x:Name="RemoveButton" Content="Remove" IsVisible="False"/>
                     <!-- Optional "Wildcards" viewer (Triggers tab only); wired in code-behind. -->
                     <Button x:Name="WildcardsButton" Content="Wildcards" IsVisible="False"/>
+                    <!-- Optional "Edit discovered…" (Items / Monsters); wired in code-behind. -->
+                    <Button x:Name="DiscoveredButton" Content="Edit discovered…" IsVisible="False"/>
                     <!-- Optional "Compare with seed…" (Spells tab); wired in code-behind. -->
                     <Button x:Name="SeedCompareButton" Content="Compare with seed…" IsVisible="False"
                             ToolTip.Tip="Compare the selected spells' messages (or, with none selected, every spell message that differs) with the shipped seed, and put any back to it"/>

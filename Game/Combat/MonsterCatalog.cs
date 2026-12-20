@@ -323,6 +323,7 @@ public sealed class MonsterCatalog
         _cache = cache;
         _getRoom = getRoom;
         _cache.ActiveSetChanged += _ => { _byNumber = null; _spellAttType = null; _outOfPlay = null; };
+        _cache.TableRecordsChanged += _ => { _byNumber = null; _spellAttType = null; _outOfPlay = null; };
     }
 
     // The monster record for Number, or null when unknown in the active set.

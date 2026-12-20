@@ -31,9 +31,25 @@ internal static class GameTableReader
 
     public static GameTable Read(Stream stream) => Read(stream, MaxTokenBytes);
 
+    // Several files of one table read as one: the rows of each after the rows of
+    // the one before (an imported table, then the records discovered for it).
+    public static GameTable Read(IEnumerable<Stream> streams)
+    {
+        Builder builder = new();
+        foreach (Stream stream in streams) Feed(builder, stream, MaxTokenBytes);
+        return builder.Build();
+    }
+
     internal static GameTable Read(Stream stream, int maxTokenBytes)
     {
         Builder builder = new();
+        Feed(builder, stream, maxTokenBytes);
+        return builder.Build();
+    }
+
+    private static void Feed(Builder builder, Stream stream, int maxTokenBytes)
+    {
+        builder.BeginDocument();
         byte[] block = ArrayPool<byte>.Shared.Rent(BlockBytes);
         try
         {
@@ -86,7 +102,7 @@ internal static class GameTableReader
         {
             ArrayPool<byte>.Shared.Return(block);
         }
-        return builder.Build(stream);
+        builder.ResolveNested(stream);
     }
 
     private static JsonException NotUnicode(Exception? inner) =>
@@ -442,7 +458,17 @@ internal static class GameTableReader
             return _scratch.AsSpan(0, written);
         }
 
-        public GameTable Build(Stream stream)
+        // A new file starts: its root is read afresh. The rows and shapes read so far
+        // are kept, so the file's rows follow them.
+        public void BeginDocument()
+        {
+            _started = false;
+            _rootIsArray = false;
+        }
+
+        // A nested value is kept as its exact JSON text, read back from the file once
+        // the file is through: its offsets are the file's own.
+        public void ResolveNested(Stream stream)
         {
             foreach ((int cell, long start, long length) in _nested)
             {
@@ -452,6 +478,11 @@ internal static class GameTableReader
                 if (!Utf8.IsValid(raw)) throw NotUnicode(null);
                 _values[cell] = _texts.IdOf(raw);
             }
+            _nested.Clear();
+        }
+
+        public GameTable Build()
+        {
 
             (byte[] text, int[] textStart) = _texts.Join();
             bool uniform = _shapes.Count == 1;

@@ -16,4 +16,7 @@ public enum GameDataSetPart
     // Game Data Browser edits: the `{table}_overrides.{set}.json` files beside each
     // tier (all characters, each realm, each character).
     RecordOverrides   = 1 << 2,
+    // Items and monsters discovered in play (discovered_*.json in the set's folder).
+    // Merged record by record rather than copied: see DiscoveredRecordStore.Merge.
+    Discovered        = 1 << 3,
 }

@@ -421,6 +421,7 @@ public static class BugReportBuilder
         Kv(sb, "Game data: last MDB import", LastMdbImport(svc.GameData.ActiveSet));
         Kv(sb, "Game data: items with room-command sources", svc.ItemSources.RoomCommandItemCount.ToString());
         Kv(sb, "Game data: monster relationship defaults", svc.MonsterOverlaySeed.RelationshipSummary);
+        Kv(sb, "Game data: discovered in play", DiscoveredText(svc));
         Kv(sb, "Game data: class titles", svc.Players.ClassTitles.Describe());
         Kv(sb, "Game data: realm message lines", svc.Messages.RealmLines);
         Kv(sb, "Game data: lines of no spell (death, chase, entrance, trap, failure, hit)", svc.RealmEvents.Summary);
@@ -724,6 +725,19 @@ public static class BugReportBuilder
     // again), which rooms' own reading is at odds with their land's, the pair the
     // last hang-up death check went by, and whether this board's deaths have
     // shown its rooms to differ from the standard data set.
+    // How many items and monsters the active set has had filed from play, the last
+    // few of each by number and name, and whether discovery is on.
+    private static string DiscoveredText(AppServices svc)
+    {
+        static string Last(IReadOnlyList<System.Text.Json.Nodes.JsonObject> rows) =>
+            rows.Count == 0 ? "" : " (last: " + string.Join(", ", rows.TakeLast(3).Select(r =>
+                $"#{DiscoveredRecordStore.NumberOf(r)} {DiscoveredRecordStore.NameOf(r)}")) + ")";
+        IReadOnlyList<System.Text.Json.Nodes.JsonObject> items = svc.Discovered.Rows(DiscoveredRecordStore.ItemsTable);
+        IReadOnlyList<System.Text.Json.Nodes.JsonObject> monsters = svc.Discovered.Rows(DiscoveredRecordStore.MonstersTable);
+        return $"discovery {(svc.DiscoverMissingGameData ? "on" : "off")}; {items.Count} item(s){Last(items)}; "
+            + $"{monsters.Count} monster(s){Last(monsters)}";
+    }
+
     private static string LearnedArrivalsText(AppServices svc)
     {
         LearnedArrivalRoomStore store = svc.LearnedArrivals;

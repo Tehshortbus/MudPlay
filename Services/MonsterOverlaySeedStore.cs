@@ -131,7 +131,7 @@ public sealed class MonsterOverlaySeedStore
         }
 
         // Counted among the set's own monsters: a seed carries numbers some sets lack.
-        int fromSeed = 0, seedDefault = 0, noAlign = 0;
+        int fromSeed = 0, seedDefault = 0, noAlign = 0, discovered = 0;
         if (monsters is not null)
         {
             foreach ((int number, SetMonster m) in monsters)
@@ -141,6 +141,14 @@ public sealed class MonsterOverlaySeedStore
                 {
                     if (seeded?.Relationship is not null) fromSeed++;
                     else seedDefault++;
+                    continue;
+                }
+                if (m.Align is null && number >= DiscoveredRecordStore.FirstNumber)
+                {
+                    // A monster met in play that nobody has described yet: fought when it
+                    // attacks, never first, until it is given an alignment (user, 2026-12-19).
+                    byNumber[number] = (seeded ?? new MonsterOverlay()) with { Relationship = MonsterRelationship.Neutral };
+                    discovered++;
                     continue;
                 }
                 if (m.Align is not { } align || MonsterEngagement.DefaultForAlignment(align) is not { } derived)
@@ -164,6 +172,7 @@ public sealed class MonsterOverlaySeedStore
             : $"{fromSeed} from the seed, {seedDefault} known to the seed with none set (Enemy), "
               + $"{fromAlignment.Count} from alignment ({Derived(MonsterRelationship.Friend)} friend / "
               + $"{Derived(MonsterRelationship.Neutral)} neutral / {Derived(MonsterRelationship.Enemy)} enemy), "
+              + (discovered > 0 ? $"{discovered} discovered with no alignment yet (Neutral), " : "")
               + $"{noAlign} with no alignment (Enemy), {nameDiffers.Count} seed entries skipped (name differs)";
 
         _current = new Snapshot(
@@ -224,7 +233,9 @@ public sealed class MonsterOverlaySeedStore
                 : "the seed, none set";
         string defaults = now.FromAlignment.TryGetValue(monsterNumber, out int align)
             ? $"its alignment, {LookupEnums.FormatMonAlignment(Id(align))}"
-            : "no seed or alignment";
+            : monsterNumber >= DiscoveredRecordStore.FirstNumber && now.ByNumber.ContainsKey(monsterNumber)
+                ? "discovered in play, no alignment yet (Neutral)"
+                : "no seed or alignment";
         return now.Skipped.Contains(monsterNumber) ? defaults + "; seed entry skipped (name differs)" : defaults;
     }
 

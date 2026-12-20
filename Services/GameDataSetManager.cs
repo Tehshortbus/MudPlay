@@ -59,6 +59,7 @@ public sealed class GameDataSetManager
         (GameDataSetPart.Loops,             "loops and lair setups"),
         (GameDataSetPart.Messages,          "message edits"),
         (GameDataSetPart.RecordOverrides,   "Game Data Browser edits"),
+        (GameDataSetPart.Discovered,        "discovered items and monsters"),
     };
 
     // Copy the ticked parts of sourceSet into destSet.
@@ -105,6 +106,13 @@ public sealed class GameDataSetManager
             foreach ((GameDataSetPart part, string name) in Parts)
             {
                 if (!parts.HasFlag(part)) continue;
+                if (part == GameDataSetPart.Discovered)
+                {
+                    if (MergeDiscovered(sourceSet, destSet, move) is not { } merged) { empty.Add(name); continue; }
+                    changed |= part;
+                    done.Add($"{name} ({merged.Added} added, {merged.Skipped} already there)");
+                    continue;
+                }
                 int files = Transfer(sourceSet, destSet, part, move);
                 if (files == 0) { empty.Add(name); continue; }
                 changed |= part;
@@ -166,6 +174,21 @@ public sealed class GameDataSetManager
         return count;
     }
 
+    // Merge the source's discovered records into the destination's (user,
+    // 2026-12-19): a record the destination's imported table or its own discovered
+    // file already names is left out, any other is added. A move then removes the
+    // source's files. Null when the source has none.
+    private static (int Added, int Skipped)? MergeDiscovered(string sourceSet, string destSet, bool move)
+    {
+        string[] files = FilesOf(sourceSet, GameDataSetPart.Discovered).ToArray();
+        if (files.Length == 0) return null;
+        (int Added, int Skipped) merged = DiscoveredRecordStore.Merge(
+            AppPaths.GameDataSetDir(sourceSet), AppPaths.GameDataSetDir(destSet));
+        if (move)
+            foreach (string file in files) File.Delete(file);
+        return merged;
+    }
+
     // The files setName holds for one part.
     private static IEnumerable<string> FilesOf(string setName, GameDataSetPart part)
     {
@@ -191,6 +214,9 @@ public sealed class GameDataSetManager
             AppPaths.MonsterMessagesFile(setName),
             AppPaths.FlavorPrefixesFile(setName),
         },
+        GameDataSetPart.Discovered        => DiscoveredRecordStore.Tables
+            .Select(t => DiscoveredRecordStore.FileFor(AppPaths.GameDataSetDir(setName), t)!)
+            .ToArray(),
         _ => Array.Empty<string>(),
     };
 

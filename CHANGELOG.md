@@ -1,5 +1,14 @@
 # Version history
 
+## 3.227.0
+
+- Items and monsters missing from the game data are discovered in play and announced on the terminal
+- Discovered records are kept in discovered_items.json / discovered_monsters.json and edited in the Game Data Browser
+- A discovered monster is only fought back until it is given an alignment
+- With no game data loaded, discoveries go into a new set made for the realm
+- Manage Game Data merges discovered records into another set, skipping what it already has
+- An import that names a discovered record replaces it
+
 ## 3.226.0
 
 - Esc closes any window but the main one, as its Cancel or X would
