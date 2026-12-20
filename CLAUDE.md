@@ -172,6 +172,7 @@ These are workflow rules — short enough to live here. Subsystem-internal invar
 - **Edit windows: the re-press close saves.** A window that edits persisted state with explicit Save / Cancel buttons (Settings) has these close paths:
   - **Save / OK button** → apply pending changes and close (`ApplyAndClose()`).
   - **Cancel button or title-bar X** → discard pending changes and close (`DiscardAndClose()` or the commit-nothing dispose).
+  - **Esc** → close; with pending changes, first ask Save / Discard / Keep editing (user, 2026-12-19). `Controls/EscapeClosesWindow` closes every window but the main one on an Esc nothing in the window answered, as its X would; a window with pending state implements `IClosesOnEscape` to ask instead.
   - **The hotkey / menu / toolbar that opened it, pressed while it's in front** → the same as OK: `RaiseOrClose(existing, vm.ApplyAndClose)` (user, 2026-09-29). Pressed while it's buried, it only raises and leaves pending edits untouched.
   - **The client exiting, or restarting for an update, with the window open** → save the pending changes, as OK would, with no prompt (user, 2026-10-08): `MainWindowViewModel.SavePendingSettingsForExit` → `ApplyPendingForExit()`. A dirty section with a `SaveWarning` is left unsaved and logged, since its "Save anyway?" can't be asked. The window's own `Closing` handler discards only for its own X (`CloseReason == WindowClosing`), never when the client is closing it.
 

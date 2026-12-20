@@ -1,5 +1,10 @@
 # Version history
 
+## 3.226.0
+
+- Esc closes any window but the main one, as its Cancel or X would
+- Settings with unsaved changes asks Save, Discard or Keep editing on Esc
+
 ## 3.225.5
 
 - Monster Intel lists monsters that only cast spells (amazon shaman)

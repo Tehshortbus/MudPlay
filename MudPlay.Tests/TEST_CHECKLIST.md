@@ -4121,10 +4121,10 @@ How to keep it current:
 - Why: Program-log diagnostics of per-set index rebuild time.
 
 ### SettingsExitSaveTests.cs
-- Covers: ViewModels/Settings/SettingsWindowViewModel.ApplyDirty
-- Checks: On exit, changed sections are saved and untouched ones left alone. A changed section with a SaveWarning is held on exit, but applied on an answered OK/Apply.
-- Why: CLAUDE.md "Edit windows": client exit saves pending settings without prompting (user, 2026-10-08).
-- Named seam: the internal SettingsWindowViewModel(profile, log, sections) constructor: the public one builds every section from AppServices.Current.
+- Covers: ViewModels/Settings/SettingsWindowViewModel.ApplyDirty, CloseOnEscapeAsync
+- Checks: On exit, changed sections are saved and untouched ones left alone. A changed section with a SaveWarning is held on exit, but applied on an answered OK/Apply. Esc closes an untouched window without asking; with changes it asks once, and Save saves and closes, Discard drops and closes, Keep editing leaves the window open with the changes.
+- Why: CLAUDE.md "Edit windows": client exit saves pending settings without prompting (user, 2026-10-08); a stray Esc must never lose Settings edits unasked (user, 2026-12-19).
+- Named seam: the internal SettingsWindowViewModel(profile, log, sections, askUnsaved) constructor: the public one builds every section from AppServices.Current, and askUnsaved stands in for the Save / Discard / Keep editing window.
 
 ### SettingsSearchTests.cs
 - Covers: ViewModels/Settings/SettingsWindowViewModel (search)

@@ -1,12 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.225.5**
+> **Version 3.226.0**
 >
-> - Monster Intel lists monsters that only cast spells (amazon shaman)
-> - Hits You % counts a monster's spell attacks: cast chance less your chance to resist, none if your gear negates it
-> - Simulator: monster spells meet your magic resist and worn negates, one between-rounds spell a round
-> - Chat and transaction logs no longer lose their last lines on Windows while another program reads the file
+> - Esc closes any window but the main one, as its Cancel or X would
+> - Settings with unsaved changes asks Save, Discard or Keep editing on Esc
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

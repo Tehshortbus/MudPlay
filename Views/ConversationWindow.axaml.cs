@@ -371,10 +371,10 @@ public partial class ConversationWindow : Window, MudPlay.Services.IShowsNoGameD
 
     // Row-list keys: Escape clears the selection (so a clicked line doesn't stay
     // highlighted until it scrolls off), Ctrl+C / Cmd+C copies the selected line(s)
-    // as text.
+    // as text. With nothing selected, Escape is left to close the window.
     private void OnRowsKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Escape && _rowsList?.SelectedItems?.Count > 0)
         {
             _rowsList?.UnselectAll();
             e.Handled = true;
