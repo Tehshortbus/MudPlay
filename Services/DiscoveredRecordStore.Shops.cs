@@ -226,11 +226,7 @@ public sealed partial class DiscoveredRecordStore
     private static Dictionary<RoomKey, int> ImportedRoomShops(string setDir)
     {
         Dictionary<RoomKey, int> shops = new();
-        string? path = Directory.Exists(setDir)
-            ? Directory.EnumerateFiles(setDir, "*.json").FirstOrDefault(p =>
-                string.Equals(Path.GetFileName(p), RoomsTable + ".json", StringComparison.OrdinalIgnoreCase))
-            : null;
-        if (path is null) return shops;
+        if (ImportedFile(setDir, RoomsTable) is not { } path) return shops;
         try
         {
             using FileStream file = File.OpenRead(path);

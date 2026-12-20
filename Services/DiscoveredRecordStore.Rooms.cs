@@ -409,14 +409,40 @@ public sealed partial class DiscoveredRecordStore
         return (added, skipped);
     }
 
+    // The game data's own row for the room as imported, with no correction laid over
+    // it; null when the active set imports no such room.
+    public JsonObject? ImportedRoomRow(RoomKey key) => ImportedRoomRows(new HashSet<RoomKey> { key }).GetValueOrDefault(key);
+
+    // The game data's own rows for the rooms of keys that it imports, in one read.
+    public IReadOnlyDictionary<RoomKey, JsonObject> ImportedRoomRows(IReadOnlySet<RoomKey> keys)
+    {
+        Dictionary<RoomKey, JsonObject> found = new();
+        if (keys.Count == 0 || _set is null || ImportedFile(_setDirFor(_set), RoomsTable) is not { } path) return found;
+        try
+        {
+            using FileStream file = File.OpenRead(path);
+            foreach (GameRow row in GameTableReader.Read(file).Rows)
+            {
+                if (!row.TryGetProperty("Map Number", out GameValue m) || !m.TryGetInt32(out int map)
+                    || !row.TryGetProperty("Room Number", out GameValue r) || !r.TryGetInt32(out int room)
+                    || !keys.Contains(new RoomKey(map, room)))
+                    continue;
+                JsonObject copy = new();
+                foreach (GameField field in row.Fields) copy[field.Name] = JsonNode.Parse(field.Value.GetRawText());
+                found[new RoomKey(map, room)] = copy;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _log?.Warn(LogCategory, $"'{path}' could not be read for the game data's own rooms: {ex.Message}");
+        }
+        return found;
+    }
+
     // The rooms imported into setDir, by key; null with no imported Rooms file.
     private static Dictionary<RoomKey, KnownRoom>? ImportedRooms(string setDir)
     {
-        string? path = Directory.Exists(setDir)
-            ? Directory.EnumerateFiles(setDir, "*.json").FirstOrDefault(p =>
-                string.Equals(Path.GetFileName(p), RoomsTable + ".json", StringComparison.OrdinalIgnoreCase))
-            : null;
-        if (path is null) return null;
+        if (ImportedFile(setDir, RoomsTable) is not { } path) return null;
         try
         {
             using FileStream file = File.OpenRead(path);

@@ -267,16 +267,19 @@ public sealed partial class DiscoveredRecordStore
         return taken;
     }
 
+    // The imported file of a table in setDir (Rooms.json, matched in any case); null with none.
+    private static string? ImportedFile(string setDir, string table) =>
+        Directory.Exists(setDir)
+            ? Directory.EnumerateFiles(setDir, "*.json").FirstOrDefault(p =>
+                string.Equals(Path.GetFileName(p), table + ".json", StringComparison.OrdinalIgnoreCase))
+            : null;
+
     // The names and numbers of a table as imported into setDir, its discovered
     // records left out; null when the set has no imported file for it, or the file
     // can't be read.
     public static (IReadOnlySet<string> Names, IReadOnlySet<int> Numbers)? ImportedOf(string setDir, string table)
     {
-        string? path = Directory.Exists(setDir)
-            ? Directory.EnumerateFiles(setDir, "*.json").FirstOrDefault(p =>
-                string.Equals(System.IO.Path.GetFileName(p), table + ".json", StringComparison.OrdinalIgnoreCase))
-            : null;
-        if (path is null) return null;
+        if (ImportedFile(setDir, table) is not { } path) return null;
         try
         {
             using FileStream file = File.OpenRead(path);

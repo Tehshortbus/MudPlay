@@ -243,6 +243,9 @@ public sealed partial class GameDataBrowserViewModel : ObservableObject, IDispos
         Sections.Add(new RoomsSectionViewModel(_gameData, _resolver, _dialogs));
         Sections.Add(new LairsSectionViewModel(_gameData, _resolver));
         Sections.Add(new ShopsSectionViewModel(_gameData, _resolver));
+        if (AppServices.CurrentOrNull is { } app)
+            Sections.Add(new CorrectionsSectionViewModel(app.Discovered, app.RoomDiscoverer,
+                () => app.RoomTracker.State.CurrentRoom?.Key, app.Confirm.ConfirmAsync, _dialogs));
         Sections.Add(new RacesSectionViewModel(_gameData, _resolver));
         Sections.Add(new ClassesSectionViewModel(_gameData, _resolver));
         Sections.Add(new TextBlocksSectionViewModel(_gameData, _resolver));

@@ -19,8 +19,10 @@ namespace MudPlay.ViewModels.GameData.Tables;
 // details (exits, illumination, shop, room spell, placed/spawned monsters) show in
 // the map's ROOM INFO panel.
 //
-// Rooms discovered in play (discovered_rooms.json) are listed with the rest, a corrected
-// one beside the imported row it stands in for; "Edit discovered…" and Remove act on them.
+// Rooms discovered in play (discovered_rooms.json) are listed with the rest, and a
+// corrected room in place of the imported row it stands in for: the tab shows the
+// rooms the client reads. "Edit discovered…" and Remove act on them; the Corrections
+// tab corrects the game data's rooms.
 public sealed class RoomsSectionViewModel : JsonTableSectionViewModel, IEditableTableSectionViewModel
 {
     private readonly DialogService? _dialogs;
@@ -64,6 +66,18 @@ public sealed class RoomsSectionViewModel : JsonTableSectionViewModel, IEditable
         _dialogs = dialogs;
         OpenDetailCommand = new RelayCommand<GameDataRow?>(OpenRoomInNavigation);
         if (dialogs is not null) _discovered = new DiscoveredRecordActions(this, "Rooms", AppServices.Current);
+    }
+
+    // The table holds a corrected room twice, the imported row then the correction read
+    // after it; only the correction, the row every lookup finds, is listed.
+    protected override void PopulateRows(IList<GameDataRow> rows)
+    {
+        List<GameDataRow> all = new();
+        base.PopulateRows(all);
+        Dictionary<(string?, string?), int> last = new();
+        for (int i = 0; i < all.Count; i++) last[(all[i].Get("Map Number"), all[i].Get("Room Number"))] = i;
+        for (int i = 0; i < all.Count; i++)
+            if (last[(all[i].Get("Map Number"), all[i].Get("Room Number"))] == i) rows.Add(all[i]);
     }
 
     // A "map,room" coordinate query (e.g. "1,1", "1/1", "1 1") matches the single row

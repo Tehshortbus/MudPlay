@@ -23,7 +23,7 @@ namespace MudPlay.Game.Map;
 // drawn as not yet known on the map), until it is walked: then it is the room it
 // led into, a known one or a new one that takes its place (user, 2026-12-19). An
 // exit is never taken to lead back the way it was walked.
-public sealed class RoomDiscoverer
+public sealed partial class RoomDiscoverer
 {
     private const string LogSource = DiscoveredRecordStore.LogCategory;
 
@@ -571,21 +571,7 @@ public sealed class RoomDiscoverer
         (string.Equals(room.Name, shown.Name, StringComparison.OrdinalIgnoreCase) || _graph.IsUnnamedInData(room.Key))
         && shown.Exits.All(room.Exits.ContainsKey);
 
-    private JsonObject ImportedRow(RoomKey key)
-    {
-        JsonObject row = new();
-        if (_cache.GetTable(DiscoveredRecordStore.RoomsTable) is not { } table) return row;
-        foreach (GameRow r in table.Rows)
-        {
-            if (!r.TryGetProperty("Map Number", out GameValue m) || !m.TryGetInt32(out int map) || map != key.Map
-                || !r.TryGetProperty("Room Number", out GameValue n) || !n.TryGetInt32(out int number) || number != key.Room)
-                continue;
-            row = new JsonObject();
-            foreach (GameField field in r.Fields)
-                row[field.Name] = JsonNode.Parse(field.Value.GetRawText());
-        }
-        return row;
-    }
+    private JsonObject ImportedRow(RoomKey key) => _store.ImportedRoomRow(key) ?? new JsonObject();
 
     private static string ExitsText(IEnumerable<Direction> exits) =>
         "{" + string.Join(",", exits.Order()) + "}";

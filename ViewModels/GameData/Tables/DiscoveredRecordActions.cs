@@ -125,13 +125,18 @@ public sealed class DiscoveredRecordActions
     private async Task RemoveRoomAsync()
     {
         if (SelectedRoom() is not { } key || _app.Discovered.FindRoom(key) is not { } record) return;
-        bool corrected = record["Discovered"]?.ToString() == DiscoveredRecordStore.CorrectedRoom;
+        if (record["Discovered"]?.ToString() == DiscoveredRecordStore.CorrectedRoom)
+        {
+            if (await _app.Confirm.ConfirmAsync("Undo correction",
+                    $"Undo the correction of room {key} '{DiscoveredRecordStore.NameOf(record)}'? "
+                    + "The game data's own room is used again.", "Undo"))
+                _app.RoomDiscoverer.UndoRoomCorrection(key);
+            return;
+        }
         bool ok = await _app.Confirm.ConfirmAsync("Remove discovered room",
             $"Remove room {key} '{DiscoveredRecordStore.NameOf(record)}' from the rooms discovered in play? "
-            + (corrected
-                ? "The game data's own room takes its place when the game data is next loaded."
-                : "It leaves the map when the game data is next loaded, and is found again when walked into, "
-                  + "while discovery is on."), "Remove");
+            + "It leaves the map when the game data is next loaded, and is found again when walked into, "
+            + "while discovery is on.", "Remove");
         if (ok && _app.Discovered.RemoveRoom(key)) _app.RoomGraph.RemoveDiscoveredRoom(key);
     }
 }

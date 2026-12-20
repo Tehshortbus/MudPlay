@@ -47,6 +47,9 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
     private static readonly string[] RoomColumns =
         ["Name", "Light", "Shop", "NPC", "CMD", "Lair", "N", "S", "E", "W", "NE", "NW", "SE", "SW", "U", "D"];
 
+    private static readonly string[] ShopColumns =
+        ["Name", "ShopType", "MinLVL", "MaxLVL", "Markup%", "ClassRest"];
+
     // Kept as text, whatever is typed: an exit names a room as "map/room".
     private static readonly HashSet<string> TextColumns = new(StringComparer.OrdinalIgnoreCase)
         { "Name", "Lair", "N", "S", "E", "W", "NE", "NW", "SE", "SW", "U", "D" };
@@ -54,6 +57,12 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
     // What names the record, which the dialog doesn't edit.
     private static readonly HashSet<string> KeyColumns = new(StringComparer.OrdinalIgnoreCase)
         { "Number", "Map Number", "Room Number", "Discovered", "EnteredBy" };
+
+    // The column a record can't be saved without.
+    private readonly string _required = "Name";
+
+    // Every box is returned, changed or not: the room-picking step needs the whole key.
+    private readonly bool _returnAll;
 
     private readonly Dictionary<string, string> _opened = new(StringComparer.OrdinalIgnoreCase);
 
@@ -69,7 +78,8 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
     {
         bool items = string.Equals(table, DiscoveredRecordStore.ItemsTable, StringComparison.OrdinalIgnoreCase);
         bool rooms = string.Equals(table, DiscoveredRecordStore.RoomsTable, StringComparison.OrdinalIgnoreCase);
-        string kind = items ? "item" : rooms ? "room" : "monster";
+        bool shops = string.Equals(table, DiscoveredRecordStore.ShopsTable, StringComparison.OrdinalIgnoreCase);
+        string kind = items ? "item" : rooms ? "room" : shops ? "shop" : "monster";
         int? number = record is null ? null : DiscoveredRecordStore.NumberOf(record);
         if (rooms)
         {
@@ -78,12 +88,22 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
             Title = record is not null && DiscoveredRecordStore.TryRoomKeyOf(record, out RoomKey key)
                 ? $"{(corrected ? "Corrected" : "Discovered")} room {key}" : "Discovered room";
             Note = (corrected
-                    ? "The game showed this room differently from the game data, and it was updated to match. "
+                    ? "A room of the game data, corrected to what the game shows: used in its place, and kept when the game data is imported again. "
                     : KindOf(record) == DiscoveredRecordStore.UnvisitedRoom
                     ? "A room an exit leads to that hasn't been walked into yet. "
                     : "Found in play: the game data has no such room. ")
                 + "An exit names the room it leads to as map/room, and 0 is no exit; "
                 + $"a room named '{DiscoveredRecordStore.UnvisitedName}' is one not walked into yet.";
+        }
+        else if (shops)
+        {
+            bool corrected = record is not null && DiscoveredRecordStore.IsCorrection(record);
+            Title = $"{(corrected ? "Corrected" : "Discovered")} shop #{number}";
+            Note = (corrected
+                    ? "Found in a room of the game data that has no shop, and kept when the game data is imported again. "
+                    : "Found in a room discovered in play. ")
+                + "ShopType 10 is a merchant and 8 a trainer; MinLVL and MaxLVL are the levels it serves. "
+                + "Item-N and Max-N are its stock slots: an item's number and how many it holds.";
         }
         else
         {
@@ -96,27 +116,41 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
         foreach ((string column, JsonNode? value) in record ?? new JsonObject())
             if (!KeyColumns.Contains(column))
                 _opened[column] = Show(value);
-        string[] offered = items ? ItemColumns : rooms ? RoomColumns : MonsterColumns;
+        string[] offered = items ? ItemColumns : rooms ? RoomColumns : shops ? ShopColumns : MonsterColumns;
         IEnumerable<string> columns = offered
             .Concat(_opened.Keys.Where(k => !offered.Contains(k, StringComparer.OrdinalIgnoreCase)));
         foreach (string column in columns)
             Fields.Add(new DiscoveredFieldRow(column, _opened.GetValueOrDefault(column, ""), HintFor(column)));
     }
 
+    // The step before correcting a room of the game data: which room, by its map and
+    // room number, starting at suggested (the room the character is in).
+    public static DiscoveredRecordDialogViewModel PickRoomToCorrect(RoomKey? suggested) => new(suggested);
+
+    private DiscoveredRecordDialogViewModel(RoomKey? suggested)
+    {
+        Title = "Correct a room of the game data";
+        Note = "The map and room number of the room to correct. Its row in the game data is filled in next, "
+            + "to change to what the game shows. A correction is kept when the game data is imported again.";
+        _required = "Room Number";
+        _returnAll = true;
+        Fields.Add(new DiscoveredFieldRow("Map Number", suggested?.Map.ToString(CultureInfo.InvariantCulture) ?? "", null));
+        Fields.Add(new DiscoveredFieldRow("Room Number", suggested?.Room.ToString(CultureInfo.InvariantCulture) ?? "", null));
+    }
+
     [RelayCommand]
     private void Save()
     {
-        string name = Fields.First(f => f.Column == "Name").Value.Trim();
-        if (name.Length == 0)
+        if (Fields.FirstOrDefault(f => f.Column == _required) is { } required && required.Value.Trim().Length == 0)
         {
-            Error = "A name is needed.";
+            Error = _required == "Name" ? "A name is needed." : $"{_required} is needed.";
             return;
         }
         Dictionary<string, JsonNode?> changed = new(StringComparer.OrdinalIgnoreCase);
         foreach (DiscoveredFieldRow field in Fields)
         {
             string value = field.Value.Trim();
-            if (value == _opened.GetValueOrDefault(field.Column, "")) continue;
+            if (!_returnAll && value == _opened.GetValueOrDefault(field.Column, "")) continue;
             changed[field.Column] = value.Length == 0 ? null
                 : TextColumns.Contains(field.Column) ? JsonValue.Create(value)
                 : long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long whole) ? JsonValue.Create(whole)

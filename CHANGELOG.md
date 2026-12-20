@@ -1,5 +1,12 @@
 # Version history
 
+## 3.229.0
+
+- Game Data Browser: a new Corrections tab adds, edits and undoes room and shop corrections
+- The Rooms tab shows a corrected room in place of the game data's row
+- The Shops tab marks a shop found in play new or corrected
+- Undoing a room correction puts the game data's room back at once
+
 ## 3.228.2
 
 - Monsters are known only from the set's game data and the monsters discovered in play

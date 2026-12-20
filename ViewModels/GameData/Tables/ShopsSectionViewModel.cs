@@ -22,7 +22,8 @@ namespace MudPlay.ViewModels.GameData.Tables;
 // Navigation ROOM INFO panel's shop link opens, showing the shop's stock, exits, and
 // neighbours. A shop that spans several rooms opens on the first and lists the rest as
 // clickable siblings in the popup's title.
-// There's no per-shop edit dialog — the MDB is the source of truth for shops.
+// There's no per-shop edit dialog — the MDB is the source of truth for shops; a shop found
+// in play in a room of the game data is a correction, edited on the Corrections tab.
 public sealed class ShopsSectionViewModel : JsonTableSectionViewModel, IEditableTableSectionViewModel
 {
     private readonly GameDataCache _cache;
@@ -41,6 +42,7 @@ public sealed class ShopsSectionViewModel : JsonTableSectionViewModel, IEditable
         "MaxLVL",
         "Markup%",
         "ClassRest",
+        "Discovered",    // "new" for a shop found in a room found in play, "corrected" for one found in a room of the game data
     };
 
     public override IEnumerable<string> SearchableLabels => new[]
