@@ -85,6 +85,8 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
     // PlusShadowResist total (see GAME_MECHANICS.md's Armour Class section).
     private bool _playerHasShadow;
     private ElementalResists _playerResists;
+    // Magic resist, AntiMagic and worn negates: how a monster's spell slots land.
+    private PlayerSpellDefense _playerSpellDefense = new(0, false, new HashSet<int>());
     private bool _disposed;
     // Guards the initial RoundsToKillCap load (from the resolver) from
     // immediately writing the same value straight back out via
@@ -517,6 +519,7 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
         _playerHasShadow = def.Shadow;
         _playerResists = def.Resists;
         _playerArmourType = def.ArmourType;
+        _playerSpellDefense = PlayerSpellDefense.From(_stats!, worn, _gameData);
         // A qualifying light-armour ParaMUD class floors incoming hits at 1% (not
         // 2%), so its filter dropdown gains a ≤1% band. Rebuild only when that
         // eligibility flips (class change) — never on a gear/loot recompute, which
@@ -650,18 +653,19 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
         (int)SimAc, _playerDodge, SimProtEvil, SimProtGood, SimShadow, SimVileWard, SimEvilLevel,
         _playerArmourType);
 
-    // Refill every entry's Hits-You-% — weighted across every physical attack (each
-    // hit chance blended by its use-chance), not just the majority slot, with the
-    // applied debuffs' accuracy cut folded in like the detail panel's. The evil-only
-    // wards are applied per row against each monster's own alignment.
+    // Refill every entry's Hits-You-% — weighted across every attack, swings and
+    // casts alike (each landing chance blended by its use-chance), not just the
+    // majority slot, with the applied debuffs' accuracy cut folded into the swings like
+    // the detail panel's. The evil-only wards are applied per row against each
+    // monster's own alignment.
     private void RecomputeIncomingHits()
     {
         if (!_hasCharacterContext) return;
         PlayerDefenseProfile def = SimDefense();
         RealmType realm = _gameData.ActiveRealm;
         foreach (MonsterIntelEntry entry in _all)
-            entry.IncomingHitChance = IncomingHitEstimator.WeightedHitChance(
-                entry.Source, def, realm, _monsterDebuff.AccDelta) ?? -1;
+            entry.IncomingHitChance = IncomingHitEstimator.WeightedLandChance(
+                entry.Source, def, _playerSpellDefense, realm, _monsterDebuff.AccDelta) ?? -1;
     }
 
     // A defense-simulator input changed — recompute Hits-You-%, re-filter, and
@@ -1185,11 +1189,11 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
 
         if (HideZeroExpMonsters && e.Exp <= 0) return false;
 
-        // Once a character is loaded, a monster with no computable Hits You %
-        // (no catalogued physical attack — an NPC/caster-only record, e.g. a
-        // trainer or quest-giver) isn't a meaningful "can this thing hurt me"
-        // entry, so it's dropped unconditionally, not just under a checkbox.
-        if (_hasCharacterContext && e.IncomingHitPercent < 0) return false;
+        // Once a character is loaded, a monster with no attack of any kind (a
+        // trainer, a quest-giver, a shopkeeper with no swing) isn't a "can this
+        // thing hurt me" entry, so it's dropped. One that only casts stays, with
+        // no Hits You % to show: the amazon shaman's every attack is a spell.
+        if (_hasCharacterContext && !e.CanAttack) return false;
 
         // The rounds-to-kill cap FILTERS rather than captioning: a monster the
         // selected attack needs more than the cap to drop is removed (it used to
@@ -1283,14 +1287,14 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
         foreach (MonsterAttackSlot a in m.Attacks)
         {
             double? hit = PerAttackHitYou(a, m);
-            AttackRows.Add(BuildAttackRow(a, hit, SpellResistNote(a.SpellMagicRes, a.SpellDmgMin, a.SpellDmgMax)));
+            AttackRows.Add(BuildAttackRow(a, hit, SpellResistNote(a.Accuracy, a.SpellMagicRes, a.SpellDmgMin, a.SpellDmgMax)));
         }
         foreach (MonsterMidSpellSlot mid in m.MidSpells)
             AttackRows.Add(new AttackRowViewModel(
                 $"({mid.Percent}%) Between-rounds spell", $"Spell #{mid.SpellId}"
                 + (mid.Level > 0 ? $" lvl {mid.Level}" : string.Empty),
                 mid.DmgMax > 0 ? $"{FormatDamageRange(mid.DmgMin, mid.DmgMax)} dmg" : string.Empty,
-                string.Empty, SpellResistNote(mid.SpellMagicRes, mid.DmgMin, mid.DmgMax)));
+                string.Empty, SpellResistNote(mid.SpellId, mid.SpellMagicRes, mid.DmgMin, mid.DmgMax)));
     }
 
     // Renders MonsterObservationTracker's per-monster record, if any, as plain
@@ -1430,10 +1434,11 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
             && IncomingHitEstimator.Breakdown(m, SimDefense(), _gameData.ActiveRealm, _monsterDebuff.AccDelta)
                 is { } incoming)
         {
-            // The overall hit chance is the master list's "Hits You %" (the same
-            // blend across all the physical attacks, the same debuff), so the two
-            // agree. dmg/hit + swings stay the primary-slot figures; dmg/round rides
-            // the blended chance. Each physical attack follows on its own line.
+            // The overall hit chance is the master list's "Hits You %" over the
+            // swings alone (the same blend and debuff; the list also counts the
+            // casts, which have their own Attacks rows). dmg/hit + swings stay the
+            // primary-slot figures; dmg/round rides the blended chance. Each
+            // physical attack follows on its own line.
             double dps = incoming.Overall / 100.0 * threat.MonsterDamagePerHit * threat.MonsterSwingsPerRound;
             List<string> lines = new()
             {
@@ -1512,21 +1517,22 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
             $"   – {name} ({a.Weight:0.#}% of its attacks): {IncomingHitEstimator.FormatPercent(a.HitChance)} to hit you · {accText} · {FormatDamageRange(a.Attack.MinDamage, a.Attack.MaxDamage)} dmg");
     }
 
-    // This one attack's own chance to land on the player, given the current
-    // defense sim (and any applied accuracy debuff). Null without a character or
-    // for a non-physical slot — those have no AC-based to-hit.
+    // This one attack's own chance to land on the player: a swing against the
+    // defense sim (and any applied accuracy debuff), a cast past the character's magic
+    // resist and worn negates. Null without a character or for a slot of another kind.
     private double? PerAttackHitYou(MonsterAttackSlot a, MonsterCatalogEntry m)
     {
-        if (!_hasCharacterContext || (a.Type != 1 && a.Type != 3)) return null;
+        if (!_hasCharacterContext || a.Type is not (1 or 2 or 3)) return null;
+        if (a.Type == 2) return IncomingHitEstimator.SpellLandChance(a, _playerSpellDefense, _gameData.ActiveRealm);
         return IncomingHitEstimator.AttackHitChance(
             a, m.Align, SimDefense(), _gameData.ActiveRealm, _monsterDebuff.AccDelta);
     }
 
     // "Majority" resolves a spell-attack slot's Accuracy field back to a spell
     // number for display (same field-reuse MonsterMdbInfoBuilder decodes). hitYou
-    // is this physical attack's own chance to land on the player (null for spell
-    // slots / no character), appended to the damage line so each attack shows its
-    // individual to-hit next to its accuracy.
+    // is this attack's own chance to land on the player (null with no character),
+    // appended to the damage line so each attack shows its own to-hit beside its
+    // accuracy or its cast-success chance.
     private static AttackRowViewModel BuildAttackRow(MonsterAttackSlot a, double? hitYou, string resistNote)
     {
         string header = string.IsNullOrEmpty(a.Name) ? "Attack" : a.Name;
@@ -1540,6 +1546,7 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
             string spellDetail = a.SpellDmgMax > 0
                 ? $"{FormatDamageRange(a.SpellDmgMin, a.SpellDmgMax)} dmg · Success {a.MinDamage}%"
                 : $"Success {a.MinDamage}%";
+            if (hitYou is { } lands) spellDetail += $" → {IncomingHitEstimator.FormatPercent(lands)} to land on you";
             return new AttackRowViewModel(chance, $"Spell #{a.Accuracy} lvl {a.MaxDamage}",
                 spellDetail, a.Energy > 0 ? $"{a.Energy} energy" : string.Empty, resistNote);
         }
@@ -1553,10 +1560,12 @@ public sealed partial class MonsterIntelViewModel : ObservableObject, IDisposabl
     // What the character's resists do to one of the monster's spells: the damage
     // range after the magic-resist and elemental cuts, the chance to resist it
     // outright, and "ignores MR" when magic resist does neither (GAME_MECHANICS
-    // "Magic Resist (M.R.) and `TypeOfResists`"). Without a character it only says
-    // which of the magic-resist effects the spell is open to.
-    private string SpellResistNote(MonsterSpellMagicRes? spell, int dmgMin, int dmgMax)
+    // "Magic Resist (M.R.) and `TypeOfResists`"). A spell the worn gear negates says
+    // that alone. Without a character it only says which of the magic-resist effects
+    // the spell is open to.
+    private string SpellResistNote(int spellNumber, MonsterSpellMagicRes? spell, int dmgMin, int dmgMax)
     {
+        if (_hasCharacterContext && _playerSpellDefense.NegatedSpells.Contains(spellNumber)) return "negated by your worn gear";
         if (spell is not { } sp) return string.Empty;
         int mr = _stats?.MagicRes ?? 0;
         if (!_hasCharacterContext || mr <= 0)

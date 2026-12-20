@@ -34,7 +34,7 @@ public sealed class RecentLogFileTests : IDisposable
         for (int i = 0; i < 54; i++) file.Enqueue(Entry(T0.AddSeconds(i * 10), $"step {i}"));
         await file.WhenWrittenAsync();
 
-        string all = File.ReadAllText(PathA) + File.ReadAllText(PathB);
+        string all = SharedRead.Text(PathA) + SharedRead.Text(PathB);
         // The newest entry is there; the first minutes are gone.
         Assert.Contains("step 53", all);
         Assert.DoesNotContain("step 0\n", all);
@@ -44,8 +44,8 @@ public sealed class RecentLogFileTests : IDisposable
         // What is kept is the newest run, with no hole in it.
         Assert.All(Enumerable.Range(54 - kept, kept), i => Assert.Contains($"step {i}\n", all));
         // Each file stands on its own.
-        Assert.StartsWith("# header\n", File.ReadAllText(PathA));
-        Assert.StartsWith("# header\n", File.ReadAllText(PathB));
+        Assert.StartsWith("# header\n", SharedRead.Text(PathA));
+        Assert.StartsWith("# header\n", SharedRead.Text(PathB));
         Assert.Equal(2, file.CurrentFiles.Count);
     }
 
@@ -92,7 +92,7 @@ public sealed class RecentLogFileTests : IDisposable
         diagnostics.AutoCollectLogs = false;
         file.Enqueue(Entry(T0.AddSeconds(1), "back on"));
         await file.WhenWrittenAsync();
-        Assert.Contains("back on", File.ReadAllText(Assert.Single(file.CurrentFiles)));
+        Assert.Contains("back on", SharedRead.Text(Assert.Single(file.CurrentFiles)));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class RecentLogFileTests : IDisposable
         log.Warn("Telnet", "link dropped");
         await file.WhenWrittenAsync();
 
-        Assert.Contains("[Warn] Telnet: link dropped", File.ReadAllText(Assert.Single(file.CurrentFiles)));
+        Assert.Contains("[Warn] Telnet: link dropped", SharedRead.Text(Assert.Single(file.CurrentFiles)));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public sealed class RecentLogFileTests : IDisposable
         LogEntry notice = Assert.Single(log.Snapshot(), e => e.Source == RecentLogFile.LogSource);
         Assert.Equal(LogSeverity.Warn, notice.Severity);
         Assert.Contains("InvalidOperationException: no writer today", notice.Message);
-        string written = File.ReadAllText(Assert.Single(file.CurrentFiles));
+        string written = SharedRead.Text(Assert.Single(file.CurrentFiles));
         Assert.Contains("Walker: third", written);
         Assert.Contains("# writing failed (InvalidOperationException) and starts again here", written);
         Assert.DoesNotContain(RecentLogFile.LogSource, written);

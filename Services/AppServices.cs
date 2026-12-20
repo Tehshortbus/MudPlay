@@ -12737,6 +12737,15 @@ public sealed partial class AppServices
             profile?.PartyBuffs, Spellbook?.Available, quests);
     }
 
+    // The spell side of the same: magic resist, AntiMagic and the spells worn gear
+    // negates. Null before a `stat` screen, as LiveIncomingHitDefense is.
+    public Game.Calculators.PlayerSpellDefense? LiveSpellDefense()
+    {
+        Game.PlayerStats stats = PlayerStats;
+        if (stats is null || stats.Level <= 0) return null;
+        return Game.Calculators.PlayerSpellDefense.From(stats, Inventory.Snapshot.EquippedItems, GameData);
+    }
+
     // The live character and game data a loop simulation plays, read the same way the
     // combat and casting engines read them (the Combat / Health / Spells sections, the
     // shared monster-overlay resolve, worn gear, obtained spells, the Default-gear rest

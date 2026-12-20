@@ -2815,7 +2815,8 @@ public sealed class RouteChoicePlannerTests
     [Fact]
     public void IsleReachedByATeleportOnLand_IsNeverCrossedTo_ButIsOnceTheTeleportIsGone()
     {
-        string withGatehouse = LakeCrossingJson
+        // A raw string takes this file's line endings, CRLF in a Windows checkout.
+        string withGatehouse = LakeCrossingJson.ReplaceLineEndings("\n")
             .Replace("\"N\": \"1/6\", \"S\": \"0\", \"E\": \"1/2\", \"W\": \"0\"",
                      "\"N\": \"1/6\", \"S\": \"0\", \"E\": \"1/2\", \"W\": \"1/11 (Key: 7)\"")
             .Replace("[\n", """
@@ -2870,7 +2871,7 @@ public sealed class RouteChoicePlannerTests
     [Fact]
     public void PlaceOnlyTheLakeReaches_WithAnotherGateOnTheWay_NamesTheRoomsItCrosses()
     {
-        string gated = LakeCrossingJson
+        string gated = LakeCrossingJson.ReplaceLineEndings("\n")
             .Replace("\"N\": \"1/6\", \"S\": \"0\", \"E\": \"1/2\", \"W\": \"0\"",
                      "\"N\": \"1/6\", \"S\": \"0\", \"E\": \"1/2\", \"W\": \"1/12\"")
             .Replace("[\n", """

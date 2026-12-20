@@ -56,7 +56,7 @@ public static class LoopSimulator
     //   - AreaTours: which lairs make an area and the order its tour takes them in;
     //   - the walk pace (AppServices.LoopSimulationWalkSeconds and the travel models
     //     behind it), which sets how many laps fit in the hour.
-    public const int SimulatorVersion = 3;
+    public const int SimulatorVersion = 4;
 
     public static LoopSimSummary RunMany(
         SimCharacter character, IReadOnlyList<SimRoom> lap, SimWorld world,
@@ -164,6 +164,8 @@ public static class LoopSimulator
         private const int EmergencyOrder = 0, MinorOrder = 4, MajorOrder = 5, BuffOrder = 7, DebuffOrder = 8;
 
         private readonly SimCharacter _ch;
+        // What meets a monster's cast; a character without one takes every cast whole.
+        private readonly PlayerSpellDefense _spellDefense;
         private readonly IReadOnlyList<SimRoom> _lap;
         private readonly SimWorld _world;
         private readonly double _secondsPerStep;
@@ -208,6 +210,7 @@ public static class LoopSimulator
         public Session(SimCharacter ch, IReadOnlyList<SimRoom> lap, SimWorld world, double secondsPerStep, int seed)
         {
             _ch = ch;
+            _spellDefense = ch.SpellDefense ?? new PlayerSpellDefense(0, false, new HashSet<int>());
             _lap = lap;
             _world = world;
             _secondsPerStep = Math.Max(Step, secondsPerStep);
@@ -645,10 +648,11 @@ public static class LoopSimulator
         }
 
         // Each monster fighting us spends its round's energy (plus last round's
-        // leftover) on attacks picked by their use-weight, then rolls its
-        // between-rounds spells (GAME_MECHANICS "Monster swings per round: energy
-        // budget and rollover"). A slowing debuff raises its attack energy ×1.5 and an
-        // accuracy debuff comes off its to-hit.
+        // leftover) on attacks picked by their use-weight, then may cast one of its
+        // between-rounds spells (GAME_MECHANICS "Monster swings per round: energy budget
+        // and rollover"). Every cast at us, slot, between-rounds or on-hit, meets our
+        // worn negates and magic resist. A slowing debuff raises its attack energy ×1.5
+        // and an accuracy debuff comes off its to-hit.
         private void MonstersAttack()
         {
             PlayerDefenseProfile def = _ch.Defense;
@@ -678,18 +682,43 @@ public static class LoopSimulator
                         Hurt(Math.Max(0, Between(a.MinDamage, a.MaxDamage) - _ch.Melee.DamageResist));
                         // A landed attack fires its hit spell (GAME_MECHANICS "Monster
                         // on-hit procs (`AttHitSpell-N`) are physical attacks, not casts").
-                        if (a.HitSpell > 0 && _world.HitSpell?.Invoke(a.HitSpell) is { } proc)
+                        if (a.HitSpell > 0 && _world.HitSpell?.Invoke(a.HitSpell) is { } proc
+                            && Cast(a.HitSpell, proc.MagicRes, 100))
                             LandProc(a.HitSpell, proc);
                     }
-                    else if (a.SpellDmgMax > 0 && Roll(a.MinDamage))
+                    else if (a.SpellDmgMax > 0 && Cast(a.Accuracy, a.SpellMagicRes, a.MinDamage))
                     {
                         // A spell slot's MinDamage field holds its cast-success percent.
-                        Hurt(Between(a.SpellDmgMin, a.SpellDmgMax));
+                        HurtBySpell(Between(a.SpellDmgMin, a.SpellDmgMax), a.SpellMagicRes);
                     }
                 }
-                foreach (MonsterMidSpellSlot m in e.MidSpells)
-                    if (m.DmgMax > 0 && Roll(m.Percent)) Hurt(Between(m.DmgMin, m.DmgMax));
+                if (PickMidSpell(e.MidSpells) is { DmgMax: > 0 } m && Cast(m.SpellId, m.SpellMagicRes, 100))
+                    HurtBySpell(Between(m.DmgMin, m.DmgMax), m.SpellMagicRes);
             }
+        }
+
+        // A monster's cast at us reaching us: its cast roll, then our worn negates and
+        // outright resist (GAME_MECHANICS "Monster spell attacks — cast chance and landing
+        // on you"). Between-rounds and on-hit spells can't fail, so they come in at 100.
+        private bool Cast(int spellNumber, MonsterSpellMagicRes? spell, int castChance) =>
+            Roll(IncomingHitEstimator.CastLandChance(spellNumber, spell, castChance, _spellDefense, _ch.Realm));
+
+        private void HurtBySpell(int damage, MonsterSpellMagicRes? spell) =>
+            Hurt((int)Math.Max(0, _spellDefense.DamageTaken(damage, spell, _ch.Defense.Resists, _ch.Realm)));
+
+        // The engine casts at most one between-rounds spell a round, after the attacks:
+        // a 0-99 roll against the slots' running thresholds picks it, and a roll past the
+        // last one casts nothing (the 1.11p `_attack_monster_user` x42f606 -> 0x429c70).
+        private MonsterMidSpellSlot? PickMidSpell(IReadOnlyList<MonsterMidSpellSlot> slots)
+        {
+            if (slots.Count == 0) return null;
+            int roll = _rng.Next(100), threshold = 0;
+            foreach (MonsterMidSpellSlot m in slots)
+            {
+                threshold += Math.Max(0, m.Percent);
+                if (roll < threshold) return m;
+            }
+            return null;
         }
 
         // One hit spell landing. Without a duration it hits once for a cast's damage.
@@ -701,7 +730,7 @@ public static class LoopSimulator
         private void LandProc(int spell, SimProc proc)
         {
             // One that doesn't burn hits now; its effect (if timed) still takes a slot.
-            if (!proc.DamageOverTime && proc.DamageMax > 0) Hurt(Between(proc.DamageMin, proc.DamageMax));
+            if (!proc.DamageOverTime && proc.DamageMax > 0) HurtBySpell(Between(proc.DamageMin, proc.DamageMax), proc.MagicRes);
             if (proc.DurationSeconds <= 0) return;
             int value = proc.DamageOverTime ? Between(proc.DamageMin, proc.DamageMax) : 0;
             if (_procs.TryGetValue(spell, out var on) && on.Until > Now && value <= on.Value) return;

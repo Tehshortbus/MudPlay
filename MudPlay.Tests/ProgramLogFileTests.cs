@@ -452,7 +452,19 @@ public sealed class ProgramLogFileTests
         finally
         {
             file.Dispose();
-            if (path is not null) File.Delete(path);
+            if (path is not null) await DeleteOnceLetGo(path);
+        }
+    }
+
+    // Dispose leaves the pump to close the file after the queue drains; Windows
+    // refuses to delete a file that is still open, so wait for it to be let go.
+    private static async Task DeleteOnceLetGo(string path)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        while (true)
+        {
+            try { File.Delete(path); return; }
+            catch (IOException) when (waited.Elapsed < Patience) { await Task.Delay(10); }
         }
     }
 

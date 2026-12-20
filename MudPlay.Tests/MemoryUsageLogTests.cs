@@ -54,7 +54,7 @@ public sealed class MemoryUsageLogTests
             Timers.Advance(MemoryUsageLog.SampleInterval);
         }
 
-        public string[] Lines => File.ReadAllLines(Log.CurrentPath!);
+        public string[] Lines => SharedRead.Lines(Log.CurrentPath!);
 
         public async ValueTask DisposeAsync()
         {
@@ -178,14 +178,14 @@ public sealed class MemoryUsageLogTests
         rig.Diagnostics.AutoCollectLogs = true;
         rig.Timers.Advance(TimeSpan.Zero);
         string path = rig.Log.CurrentPath!;
-        int written = File.ReadAllLines(path).Length;
+        int written = SharedRead.Lines(path).Length;
 
         rig.Diagnostics.AutoCollectLogs = false;
         rig.Minute();
 
         Assert.Null(rig.Log.CurrentPath);
         Assert.Null(rig.Log.LatestSummary);
-        Assert.Equal(written, File.ReadAllLines(path).Length);
+        Assert.Equal(written, SharedRead.Lines(path).Length);
         File.Delete(path);
     }
 }

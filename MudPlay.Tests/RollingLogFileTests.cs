@@ -72,8 +72,45 @@ public sealed class RollingLogFileTests
             log.Append("b");
 
             Assert.Equal(new[] { "a", "b" }, log.Snapshot());
+            log.Close();
         }
         finally { File.Delete(path); }
+    }
+
+    // A user reading talk.log in another program while chat comes in: on Windows a
+    // reader that doesn't share write access refuses the rewrite. The line still
+    // reaches the file once the reader lets go, with no further chat to carry it.
+    [Fact]
+    public async Task ALineWrittenWhileAnotherProgramReadsTheFile_ReachesItOnceItLetsGo()
+    {
+        string path = TempPath();
+        using SemaphoreSlim attempted = new(0);
+        void Write(string p, string[] lines)
+        {
+            try { File.WriteAllLines(p, lines); }
+            finally { attempted.Release(); }
+        }
+        RollingLogFile log = new(new LogService(), Write, TimeSpan.FromSeconds(5));
+        try
+        {
+            log.Open(path, maxLines: 5);
+            log.Append("a");
+            log.Flush();
+            Assert.True(await attempted.WaitAsync(TimeSpan.FromSeconds(5)));
+
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                log.Append("b");
+                Assert.True(await attempted.WaitAsync(TimeSpan.FromSeconds(5)), "the rewrite was never tried");
+            }
+
+            Assert.True(await FileBecomes(path, "a", "b"), "the line never reached the file");
+        }
+        finally
+        {
+            log.Close();
+            File.Delete(path);
+        }
     }
 
     [Fact]

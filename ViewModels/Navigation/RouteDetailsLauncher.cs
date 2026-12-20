@@ -27,10 +27,11 @@ public static class RouteDetailsLauncher
         ArgumentNullException.ThrowIfNull(services);
         if (polyline is not { Count: > 1 }) return Array.Empty<RouteDetailRow>();
         PlayerDefenseProfile? def = services.LiveIncomingHitDefense();
+        PlayerSpellDefense? spells = services.LiveSpellDefense();
         return CurrentRouteDetails.Build(
             services.RoomGraph, services.Bfs, services.Movement,
             polyline,
-            key => MonsterLinks(services, key, def),
+            key => MonsterLinks(services, key, def, spells),
             services.HighlightWhereRoom,
             key => RoomHazard(services, key),
             id => ItemLink(services, id),
@@ -117,7 +118,7 @@ public static class RouteDetailsLauncher
     // by alignment by default, and carrying its live Hits-You-% (when a character is
     // loaded) so the window can recolour by danger.
     private static IReadOnlyList<RoomDetailLink> MonsterLinks(
-        AppServices services, RoomKey key, PlayerDefenseProfile? def)
+        AppServices services, RoomKey key, PlayerDefenseProfile? def, PlayerSpellDefense? spells)
     {
         Room? room = services.RoomGraph.GetRoom(key);
         if (room is null) return Array.Empty<RoomDetailLink>();
@@ -131,8 +132,8 @@ public static class RouteDetailsLauncher
             if (!seen.Add(m.Id)) continue;
             MonsterCatalogEntry? entry = services.MonsterCatalog.Get(m.Id);
             IBrush tint = MonsterAlignBrush(entry?.Align);
-            int? hitYou = def is { } profile && entry is not null
-                ? IncomingHitEstimator.WeightedHitPercent(entry, profile, services.GameData.ActiveRealm)
+            int? hitYou = def is { } profile && spells is { } spellDefense && entry is not null
+                ? IncomingHitEstimator.WeightedHitPercent(entry, profile, spellDefense, services.GameData.ActiveRealm)
                 : null;
             // A see-hidden monster (SeeHidden ability) defeats sneak — the template
             // flanks its name with an eyeball marker so you know it'll spot you coming.

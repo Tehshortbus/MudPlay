@@ -2445,8 +2445,8 @@ How to keep it current:
 
 ### LoopSimulatorTests.cs
 - Covers: Game/Simulation/LoopSimulator, SimCharacterBuilder, LoopSimSummary
-- Checks: lair respawn clocks (Stock room clock vs Paradigm slots), deaths end runs, rest/run/hang-up triggers, spells/buffs/debuffs/rerolls, procs and burns, death summons and caps, sneak backstab, alignment sparing, dodge at the floor. A cast-code several classes share (`blaz`) is gated by the character's own learned spell, so a Druid's blaze is cast at a living monster.
-- Why: reports paradigm-20260930-114254, -20261004-024314, -20261014-121847, paradigm-20261024-195420.
+- Checks: lair respawn clocks (Stock room clock vs Paradigm slots), deaths end runs, rest/run/hang-up triggers, spells/buffs/debuffs/rerolls, procs and burns, death summons and caps, sneak backstab, alignment sparing, dodge at the floor. A cast-code several classes share (`blaz`) is gated by the character's own learned spell, so a Druid's blaze is cast at a living monster. A monster's casts at the character, from its attack slot, between rounds and on a hit, never land through worn gear that negates them, are mostly resisted at high magic resist when resistible, and a Damage(-MR) spell's damage takes the partial magic-resist cut.
+- Why: reports paradigm-20260930-114254, -20261004-024314, -20261014-121847, paradigm-20261024-195420; the simulator took every monster cast whole, ignoring magic resist and worn negates.
 
 ### LoopUnpaidCrossingTests.cs
 - Covers: Game/Map/LoopRunner (tolls), Services/MovementFilter, MovementRefusalDetector, OwedPurseRead
@@ -2737,14 +2737,14 @@ How to keep it current:
 - Why: TGT HP readout.
 
 ### MonsterIntelIncomingHitTests.cs
-- Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry
+- Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry, Game/Calculators/IncomingHitEstimator (spell landing), Game/Calculators/PlayerSpellDefense
 - Checks: Hits You % uses the class floor and dodge, matches the matchup panel, moves with applied debuffs.
 - Why: report paradigm-20261014-121847.
 
 ### MonsterIntelViewModelTests.cs
-- Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry
-- Checks: list populated on open, rounds cap persisted and reported, attack basis picker, spells count, defense sim seeds from loadout, hits bands, hide unfightable / 0 exp.
-- Why: empty-list bug; report paradigm-20260928-105509.
+- Covers: ViewModels/MonsterIntelViewModel, Game/Combat/MonsterIntelEntry, Game/Calculators/IncomingHitEstimator (spell landing), Game/Calculators/PlayerSpellDefense
+- Checks: list populated on open, rounds cap persisted and reported, attack basis picker, spells count, defense sim seeds from loadout, hits bands, hide monsters with no attack (a spell-only one stays) / 0 exp; a spell attack's Hits You % is its cast chance (AttMin) less the outright-resist chance on Stock (out of 99) and Paradigm, each cast weighed by how often it is thrown, with per-cast Attacks rows, and zero under a worn negating item.
+- Why: empty-list bug; report paradigm-20260928-105509; spell-only monsters (amazon shaman) were hidden, then showed no Hits You %.
 
 ### MonsterLifeIndexTests.cs
 - Covers: Game/Combat/MonsterLifeIndex
@@ -3765,8 +3765,8 @@ How to keep it current:
 
 ### RollingLogFileTests.cs
 - Covers: Services/RollingLogFile
-- Checks: last-N cap, snapshot immediate, reopen continues, trims on open, SetMaxLines, Truncate, append after close ignored; a background write that throws a non-IO error is logged and Close still returns and writes; a write that never finishes is cut off by the bounded wait (Truncate / SetMaxLines return with a "may be unwritten" warning) and the file catches up once it does; reopening the same file after a timed-out Close keeps the unwritten tail rather than re-reading a file the stuck write emptied; repeated non-IO failures log one Error until a write succeeds, then one recovery line, and re-arm.
-- Why: talk.log and transactions.log persistence; a broken or stuck writer froze the UI thread on profile swap, Clear chatlog and the line-count picker.
+- Checks: last-N cap, snapshot immediate, reopen continues, trims on open, SetMaxLines, Truncate, append after close ignored; a background write that throws a non-IO error is logged and Close still returns and writes; a write that never finishes is cut off by the bounded wait (Truncate / SetMaxLines return with a "may be unwritten" warning) and the file catches up once it does; reopening the same file after a timed-out Close keeps the unwritten tail rather than re-reading a file the stuck write emptied; repeated non-IO failures log one Error until a write succeeds, then one recovery line, and re-arm; a line written while another program reads the file (refusing the rewrite on Windows) reaches the file once it lets go, with no later line to carry it.
+- Why: talk.log and transactions.log persistence; a broken or stuck writer froze the UI thread on profile swap, Clear chatlog and the line-count picker; on Windows a reader holding the file lost the last lines of a quiet chat.
 - Named seam: RollingLogFile's internal constructor taking the file writer and the Flush wait: a failing or stuck disk can't be produced on demand, so the test passes a writer that throws or hangs and a short wait; the public constructor uses File.WriteAllLines and the 3 s default.
 
 ### RoomAwareMonsterResolverTests.cs
@@ -4146,6 +4146,12 @@ How to keep it current:
 - Covers: ViewModels/Guides/GuideViewModel, GuideCatalogue, GuideProbes
 - Checks: Setup-tour steps are built from missing prerequisites, with Prev/Next, finish and dismiss persisted. The demo mode starts at the first missing step and doesn't persist. Action lines tick and move the ring from the Profile Management menu item to the Add button; Refresh auto-advances; the character step ends when the character is loaded.
 - Why: First-run guide; the user, 2026-10-14 (a new player kept playing on the unnamed default profile).
+
+### SharedRead.cs
+- Test infrastructure.
+- Covers: test helper, used by MemoryUsageLogTests and RecentLogFileTests
+- Checks: Reads a log the client still holds open the way an editor or `Get-Content` does, sharing write access, so the tests can read the live file on Windows as a user can.
+- Why: A plain read refuses a file another handle is writing on Windows; the tests read the live log, as a user attaching it to a report would.
 
 ### SharedRealmFilesTests.cs
 - Covers: Services/PlayerDatabase, GhItemLocationStore, LeaderboardSnapshotStore, MessageCandidateStore (realm files)
@@ -4897,7 +4903,7 @@ How to keep it current:
 
 ### UpdatePlanTests.cs
 - Covers: Services/Update/UpdatePlan
-- Checks: an archive file name that is absolute, climbs with `..`, names a subfolder, carries shell or space characters or isn't a plain name is refused (PathGuard), and release names are taken. A plan hands over the release's executable on its own, under the running executable's name (a renamed `MudPlay (1)` included), lists the download's other files and names what it replaces; a download with a subfolder, an odd name, a link, no release executable, a file where the install has a folder or one with the running program's name, or a running program that isn't there, is refused with the install untouched.
+- Checks: an archive file name that is absolute, climbs with `..`, names a subfolder, carries shell or space characters or isn't a plain name is refused (PathGuard), and release names are taken. A plan hands over the release's executable on its own, under the running executable's name (a renamed `MudPlay (1)` included), lists the download's other files and names what it replaces; a download with a subfolder, an odd name, a link, no release executable, a file where the install has a folder or one with the running program's name, or a running program that isn't there, is refused with the install untouched. The executable is the platform's own (`MudPlay.exe` on Windows); the link case runs where the system lets the test make a link.
 - Why: the updater may only put the release's own files beside the program (user report, 2026-10-19: an update wiped a Downloads folder).
 
 ### UpdateServiceTests.cs

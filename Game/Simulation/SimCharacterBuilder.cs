@@ -55,7 +55,8 @@ public static class SimCharacterBuilder
             number => number > 0 ? spellShortByNumber(number) : null,
             alignmentValue,
             BuildBuffs(buffs, obtainedSpells, spellMap, realm),
-            DefaultMaxHp: defaultMaxHp, DefaultMaxMana: defaultMaxMana);
+            DefaultMaxHp: defaultMaxHp, DefaultMaxMana: defaultMaxMana,
+            SpellDefense: PlayerSpellDefense.From(stats, worn, gameData));
     }
 
     // The solo self-buffs of the Buffs list, in the order the casting engine walks

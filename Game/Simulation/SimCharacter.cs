@@ -80,7 +80,8 @@ public sealed record SimRegen(
 // 0 = unknown, the current max stands in. Backstab is the sneak opener's profile
 // (the Backstab set's weapon in hand), null when the character doesn't open with one
 // (Backstab off, Auto-Sneak off, or no Stealth); BackstabHitMagic is that weapon's
-// hit-magic level.
+// hit-magic level. SpellDefense is what meets a monster's casts (magic resist, AntiMagic,
+// worn negates); null takes every cast that succeeds whole.
 public sealed record SimCharacter(
     RealmType Realm,
     int Level,
@@ -102,4 +103,5 @@ public sealed record SimCharacter(
     int DefaultMaxHp = 0,
     int DefaultMaxMana = 0,
     PlayerMatchupProfile? Backstab = null,
-    int BackstabHitMagic = 0);
+    int BackstabHitMagic = 0,
+    PlayerSpellDefense? SpellDefense = null);

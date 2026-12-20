@@ -54,17 +54,17 @@ public sealed class UpdatePlanTests : IDisposable
     [Fact]
     public void Build_InstallsExactlyTheDownloadsFiles_AndNamesWhatItReplaces()
     {
-        Files(Install, "MudPlay", "legacy.dat", "photo.jpg");
-        Files(NewRoot, "MudPlay", "extra.dat");
+        Files(Install, UpdatePlan.ReleaseExeName, "legacy.dat", "photo.jpg");
+        Files(NewRoot, UpdatePlan.ReleaseExeName, "extra.dat");
 
         UpdatePlan plan = Build();
 
         // The executable goes to the helper on its own, never on the list.
-        Assert.Equal("MudPlay", plan.NewExe);
-        Assert.Equal("MudPlay", plan.ExeName);
+        Assert.Equal(UpdatePlan.ReleaseExeName, plan.NewExe);
+        Assert.Equal(UpdatePlan.ReleaseExeName, plan.ExeName);
         Assert.Equal(new[] { "extra.dat" }, plan.Install);
         Assert.Empty(plan.Replaced);
-        Assert.Equal("replacing MudPlay; adding extra.dat; removing nothing", plan.Describe());
+        Assert.Equal($"replacing {UpdatePlan.ReleaseExeName}; adding extra.dat; removing nothing", plan.Describe());
         Assert.Equal(plan.Install, File.ReadAllLines(plan.WriteList(_root)));
     }
 
@@ -105,8 +105,9 @@ public sealed class UpdatePlanTests : IDisposable
     [InlineData("link")]      // a link rather than a file
     public void Build_RefusesADownloadItCantInstallExactly(string fault)
     {
-        Files(Install, "MudPlay");
-        Files(NewRoot, "MudPlay", "extra.dat");
+        string exe = UpdatePlan.ReleaseExeName;
+        Files(Install, exe);
+        Files(NewRoot, exe, "extra.dat");
         switch (fault)
         {
             case "subfolder":
@@ -116,24 +117,26 @@ public sealed class UpdatePlanTests : IDisposable
                 Files(NewRoot, "my photo.jpg");
                 break;
             case "noexe":
-                File.Delete(Path.Combine(NewRoot, "MudPlay"));
+                File.Delete(Path.Combine(NewRoot, exe));
                 break;
             case "folder":
                 Directory.CreateDirectory(Path.Combine(Install, "extra.dat"));
                 break;
             case "link":
-                File.CreateSymbolicLink(Path.Combine(NewRoot, "linked.dat"), Path.Combine(Install, "MudPlay"));
+                try { File.CreateSymbolicLink(Path.Combine(NewRoot, "linked.dat"), Path.Combine(Install, exe)); }
+                // Windows makes links only with Developer Mode or as an administrator.
+                catch (IOException) when (OperatingSystem.IsWindows()) { return; }
                 break;
         }
-        Assert.Null(UpdatePlan.Build(Install, "MudPlay", NewRoot, out string? refusal));
+        Assert.Null(UpdatePlan.Build(Install, exe, NewRoot, out string? refusal));
         Assert.False(string.IsNullOrEmpty(refusal));
         // Refusing touches nothing in the install.
-        Assert.Equal("MudPlay", File.ReadAllText(Path.Combine(Install, "MudPlay")));
+        Assert.Equal(exe, File.ReadAllText(Path.Combine(Install, exe)));
     }
 
     private UpdatePlan Build()
     {
-        UpdatePlan? plan = UpdatePlan.Build(Install, "MudPlay", NewRoot, out string? refusal);
+        UpdatePlan? plan = UpdatePlan.Build(Install, UpdatePlan.ReleaseExeName, NewRoot, out string? refusal);
         Assert.True(plan is not null, refusal);
         return plan!;
     }

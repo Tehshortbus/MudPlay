@@ -1,5 +1,12 @@
 # Version history
 
+## 3.225.5
+
+- Monster Intel lists monsters that only cast spells (amazon shaman)
+- Hits You % counts a monster's spell attacks: cast chance less your chance to resist, none if your gear negates it
+- Simulator: monster spells meet your magic resist and worn negates, one between-rounds spell a round
+- Chat and transaction logs no longer lose their last lines on Windows while another program reads the file
+
 ## 3.225.1
 
 - A realm's spell line that has the spell's name where the target goes still recognises your own cast (Anomaly dragonfire counted as unknown damage)
