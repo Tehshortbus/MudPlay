@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using MudPlay.Game.Combat;
 using MudPlay.Game.Inventory;
+using MudPlay.Models.GameData;
 using MudPlay.Services;
 using MudPlay.Terminal;
 
@@ -11,9 +12,13 @@ namespace MudPlay.Game.GameData;
 // DiscoveredRecordStore:
 //   * an item on the floor (the room's item list) or in the pack that no Items row
 //     names;
-//   * a monster the room lists that nothing places, once a combat line has it
-//     fight us or us hit it. A name that is only listed may be a player the client
-//     has no record of yet, so being listed alone is not enough.
+//   * a monster the room lists that nothing places. A lower-case name is filed as soon
+//     as it is listed; a capitalised one (a named monster's, or a player's) may
+//     be a player the client has no record of yet (PlayerObservation.LooksLikePlayerName),
+//     so it is filed only once a combat line has it fight us or us hit it.
+// A discovered monster reads Neutral until it is described: fought back, never
+// first. The first time one attacks us before we swung at it, markHostile is told,
+// so it can be made an Enemy once (user, 2026-12-20: an evil monster attacks first).
 // Each is filed once, under its bare name: an item without its count and article,
 // a monster without a flavor word the set knows ("large giant rat" is filed as
 // "giant rat", the name the room's other variants share).
@@ -30,11 +35,22 @@ public sealed class DiscoveryWatcher
     private readonly Func<bool> _enabled;
     private readonly Func<bool> _ensureSet;
     private readonly Action<string> _notice;
+    private readonly Action<int> _markHostile;
+    private readonly Action<Action> _defer;
 
     // The names the room listed that no Monsters row places, as last listed: the name
     // shown, and the name it would be filed under.
     private IReadOnlyList<(string Shown, string Name)> _unplaced = [];
 
+    // The discovered monsters the room lists: the name shown, and its number.
+    private IReadOnlyList<(string Shown, int Number)> _discoveredHere = [];
+
+    // The names shown we have swung at while they were listed, so a monster answering
+    // our attack isn't taken for one that attacked first.
+    private readonly HashSet<string> _attackedByUs = new(StringComparer.OrdinalIgnoreCase);
+
+    // defer runs filing after the room's observation has reached every reader: filing
+    // makes the classifier look at the room again, which is an observation of its own.
     public DiscoveryWatcher(
         DiscoveredRecordStore store,
         GameDataCache gameData,
@@ -43,7 +59,9 @@ public sealed class DiscoveryWatcher
         Func<string, bool> isKnownPlayer,
         Func<bool> enabled,
         Func<bool> ensureSet,
-        Action<string> notice)
+        Action<string> notice,
+        Action<int> markHostile,
+        Action<Action> defer)
     {
         _store = store;
         _gameData = gameData;
@@ -53,6 +71,8 @@ public sealed class DiscoveryWatcher
         _enabled = enabled;
         _ensureSet = ensureSet;
         _notice = notice;
+        _markHostile = markHostile;
+        _defer = defer;
     }
 
     // Items seen lying in the room, as the game lists them.
@@ -139,35 +159,82 @@ public sealed class DiscoveryWatcher
 
     // A name nothing recognises is unplaced, and so is a monster the server's roster
     // names under a number no Monsters row holds. A flavor word is dropped from the
-    // name filed.
-    public void NoteRoom(RoomEntitiesObservation observation) =>
+    // name filed. An unplaced lower-case name is filed now.
+    public void NoteRoom(RoomEntitiesObservation observation)
+    {
         _unplaced = observation.Entities
             .Where(e => e.Kind == EntityKind.Unknown || (e.Kind == EntityKind.Monster && e.MonsterNumber is null))
             .Select(e => (Shown: e.RawName.Trim(), Name: e.Kind == EntityKind.Monster ? e.ResolvedName.Trim() : MonsterName(e.RawName.Trim())))
             .Where(n => n.Shown.Length > 0 && n.Name.Length > 0)
             .ToList();
+        _discoveredHere = observation.Entities
+            .Where(e => e.Kind == EntityKind.Monster && e.MonsterNumber is int n
+                && _store.IsDiscovered(DiscoveredRecordStore.MonstersTable, n))
+            .Select(e => (Shown: e.RawName.Trim(), Number: e.MonsterNumber!.Value))
+            .ToList();
+        HashSet<string> listed = observation.Entities.Select(e => e.RawName.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _attackedByUs.RemoveWhere(shown => !listed.Contains(shown));
 
-    // A line the game sent. Only a combat line naming a name the room listed
-    // unplaced is looked at further.
+        if (!_enabled()) return;
+        List<(string Shown, string Name)> onSight = _unplaced
+            .Where(u => !PlayerObservation.LooksLikePlayerName(u.Shown) && !IsKnownPlayer(u.Shown))
+            .ToList();
+        if (onSight.Count > 0)
+            _defer(() =>
+            {
+                foreach ((_, string name) in onSight)
+                    if (_store.Find(DiscoveredRecordStore.MonstersTable, name) is null && FileMonster(name) is null) return;
+            });
+    }
+
+    // A line the game sent. Only a combat line naming a name the room listed unplaced,
+    // or a discovered monster, is looked at further.
     public void NoteLine(LineExtractor.EmittedLine line)
     {
-        if (_unplaced.Count == 0 || !_enabled()) return;
+        if ((_unplaced.Count == 0 && _discoveredHere.Count == 0) || !_enabled()) return;
         CombatLineKind kind = CombatLineClassifier.ClassifyAsCombat(line);
         if (kind is not (CombatLineKind.MonsterHitYou or CombatLineKind.MonsterMissYou or CombatLineKind.PlayerHit
             or CombatLineKind.PlayerMiss or CombatLineKind.DodgeYou or CombatLineKind.ArmorBlockYou))
             return;
         bool theirs = kind is not (CombatLineKind.PlayerHit or CombatLineKind.PlayerMiss);
         string text = line.Text.Trim();
+        foreach ((string shown, int number) in _discoveredHere)
+        {
+            if (!(theirs ? Leads(text, shown) : Names(text, shown))) continue;
+            Attacked(shown, number, theirs);
+            return;
+        }
         foreach ((string shown, string name) in _unplaced)
         {
             if (!(theirs ? Leads(text, shown) : Names(text, shown))) continue;
-            if (_isKnownPlayer(shown) || _isKnownPlayer(shown.Split(' ')[0])) return;
-            if (_store.Find(DiscoveredRecordStore.MonstersTable, name) is not null) return;
-            if (!_ensureSet()) return;
-            if (_store.Add(DiscoveredRecordStore.MonstersTable, name, DiscoveredRecordStore.TakenNumbers(_gameData, DiscoveredRecordStore.MonstersTable)) is not null)
-                _notice($"[NEW MONSTER DISCOVERED: {name}, edit monster properties when able]");
+            if (IsKnownPlayer(shown)) return;
+            int? number = _store.Find(DiscoveredRecordStore.MonstersTable, name) is { } row
+                && row["Number"] is JsonValue v && v.TryGetValue(out int held)
+                ? held
+                : FileMonster(name);
+            if (number is int n) Attacked(shown, n, theirs);
             return;
         }
+    }
+
+    // A swing between us and a discovered monster: ours is remembered, and theirs at
+    // us before any of ours marks it hostile.
+    private void Attacked(string shown, int number, bool theirs)
+    {
+        if (!theirs) { _attackedByUs.Add(shown); return; }
+        if (!_attackedByUs.Contains(shown)) _markHostile(number);
+    }
+
+    private bool IsKnownPlayer(string shown) => _isKnownPlayer(shown) || _isKnownPlayer(shown.Split(' ')[0]);
+
+    // Files a monster under name, with its notice; its number, or null when nothing
+    // was filed.
+    private int? FileMonster(string name)
+    {
+        if (!_ensureSet()) return null;
+        int? number = _store.Add(DiscoveredRecordStore.MonstersTable, name, DiscoveredRecordStore.TakenNumbers(_gameData, DiscoveredRecordStore.MonstersTable));
+        if (number is not null) _notice($"[NEW MONSTER DISCOVERED: {name}, edit monster properties when able]");
+        return number;
     }
 
     // The item's bare name: no count or article, lower case as the game lists it.

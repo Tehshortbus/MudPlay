@@ -239,6 +239,21 @@ public sealed class MonsterOverlaySeedStore
         return now.Skipped.Contains(monsterNumber) ? defaults + "; seed entry skipped (name differs)" : defaults;
     }
 
+    // Whether the monster reads Neutral only because it was discovered in play and
+    // nobody has given it an alignment or a relationship at any tier: the default its
+    // first attack on us replaces, once. A relationship set anywhere, or an alignment,
+    // ends it, so a monster the user set back to Neutral stays Neutral.
+    public bool HoldsDiscoveredNeutral(SettingsResolver resolver, int monsterNumber)
+    {
+        Snapshot now = _current;
+        return monsterNumber >= DiscoveredRecordStore.FirstNumber
+            && !now.Known.Contains(monsterNumber)
+            && !now.FromAlignment.ContainsKey(monsterNumber)
+            && now.ByNumber.TryGetValue(monsterNumber, out MonsterOverlay? overlay)
+            && overlay.Relationship == MonsterRelationship.Neutral
+            && RelationshipTierOf(resolver, monsterNumber) == SettingsTier.Defaults;
+    }
+
     // The tier the Relationship itself comes from: the highest that holds one, or
     // Defaults when none does. Other fields of the record may come from other tiers.
     private static SettingsTier RelationshipTierOf(SettingsResolver resolver, int monsterNumber)

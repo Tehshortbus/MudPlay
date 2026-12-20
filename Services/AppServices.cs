@@ -11257,7 +11257,9 @@ public sealed partial class AppServices
             name => Players.Find(name) is not null,
             enabled: () => DiscoverMissingGameData,
             ensureSet: EnsureSetForDiscoveries,
-            notice: WriteTerminalNotice);
+            notice: WriteTerminalNotice,
+            markHostile: MarkDiscoveredMonsterHostile,
+            defer: action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
         GroundItems.SurveyUpdated += () => DiscoveryWatcher.NoteItems(GroundItems.Items);
         Inventory.FullInventoryParsed += () => DiscoveryWatcher.NoteHeld(Inventory.Snapshot);
         RoomClassifier.EntitiesObserved += DiscoveryWatcher.NoteRoom;
@@ -17334,6 +17336,24 @@ public sealed partial class AppServices
         }
         MonsterOverlaySeed.Load(GameData.ActiveSet);
         RoomClassifier.ReclassifyUnknown();
+    }
+
+    // A discovered monster attacked us before we swung at it: one still on the Neutral
+    // a discovered monster starts with is made an Enemy, once, for all characters, so it
+    // is fought on sight from now on (user, 2026-12-20). The user can set it back in the
+    // Game Data Browser, and a monster given any relationship or alignment is left alone.
+    private void MarkDiscoveredMonsterHostile(int number)
+    {
+        if (!MonsterOverlaySeed.HoldsDiscoveredNeutral(Resolver, number)) return;
+        Models.GameData.MonsterOverlay installed = MonsterOverlaySeed.GetOverlay(number);
+        GameDataOverrideApplier.ApplyFieldsAt(Resolver, DiscoveredRecordStore.MonstersTable,
+            number.ToString(System.Globalization.CultureInfo.InvariantCulture), SettingsTier.Global,
+            installed with { Relationship = Models.GameData.MonsterRelationship.Enemy }, installed, [nameof(Models.GameData.MonsterOverlay.Relationship)]);
+        string name = GameData.FindNameByNumber(DiscoveredRecordStore.MonstersTable, number) ?? $"#{number}";
+        WriteTerminalNotice($"[DISCOVERED MONSTER ATTACKED FIRST: {name} is an Enemy from now on]");
+        Log.Info(DiscoveredRecordStore.LogCategory,
+            $"Discovered monster '{name}' (#{number}) attacked us before we attacked it: its Neutral default is now Enemy "
+            + "at the 'for all characters' tier.");
     }
 
     // With no game data loaded, the realm being played is given a set of its own to

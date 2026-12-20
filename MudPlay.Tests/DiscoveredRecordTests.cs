@@ -205,6 +205,7 @@ public sealed class DiscoveredRecordTests : IDisposable
         public required DiscoveredRecordStore Store { get; init; }
         public required ServerFeed Feed { get; init; }
         public List<string> Notices { get; } = new();
+        public List<int> Hostile { get; } = new();
     }
 
     private Played Play(string set)
@@ -220,9 +221,12 @@ public sealed class DiscoveredRecordTests : IDisposable
         ground.AttachLineExtractor(feed.Lines);
         PlayerDatabase players = new(TestProfiles.Service(), () => null);
         RoomEntityClassifier classifier = new(router, players, roomTracker: null, gameData: cache);
+        // As the client does on a monster filed (AppServices.OnDiscoveredRecordsChanged).
+        store.Changed += table => { if (table == "Monsters") classifier.ReclassifyUnknown(); };
         Played played = new() { Cache = cache, Store = store, Feed = feed };
         DiscoveryWatcher watcher = new(store, cache, itemNames.FindByName, word => word == "large",
-            name => players.Find(name) is not null, () => true, () => true, played.Notices.Add);
+            name => players.Find(name) is not null, () => true, () => true, played.Notices.Add,
+            played.Hostile.Add, defer: action => action());
         ground.SurveyUpdated += () => watcher.NoteItems(ground.Items);
         classifier.EntitiesObserved += watcher.NoteRoom;
         router.LineDispatched += watcher.NoteLine;
@@ -259,7 +263,73 @@ public sealed class DiscoveredRecordTests : IDisposable
     }
 
     [Fact]
-    public void AnUnplacedNameThatOnlyStands_IsNotFiled()
+    public void ALowerCaseNameTheRoomLists_IsFiledOnSight_Once()
+    {
+        SeedSet("s", ("Monsters", """[{"Number":1,"Name":"giant rat"}]"""));
+        Played p = Play("s");
+
+        p.Feed.Line("Also here: large cave thing, giant rat.");
+        p.Feed.Line("Also here: cave thing.");
+
+        Assert.Equal(["[NEW MONSTER DISCOVERED: cave thing, edit monster properties when able]"], p.Notices);
+        Assert.NotNull(p.Cache.FindRowByName("Monsters", "cave thing"));
+        Assert.Empty(p.Hostile);
+    }
+
+    [Fact]
+    public void ADiscoveredMonsterThatAttacksFirst_IsMarkedHostile_ButNotOneAnsweringOurAttack()
+    {
+        SeedSet("s", ("Monsters", """[{"Number":1,"Name":"giant rat"}]"""));
+        Played p = Play("s");
+
+        p.Feed.Line("Also here: cave thing, dust imp.");
+        int thing = (int)p.Store.Find("Monsters", "cave thing")!["Number"]!;
+
+        p.Feed.Line("You whap dust imp for 8 damage!");
+        p.Feed.Line("The dust imp claws you for 3 damage!");
+        p.Feed.Line("The cave thing claws you for 5 damage!");
+
+        Assert.Equal([thing], p.Hostile);
+    }
+
+    [Fact]
+    public void ADiscoveredMonsterIsNeutralUntilItsFirstAttack_WhichOnlyReplacesThatDefault()
+    {
+        string set = "hostile-" + Path.GetRandomFileName();
+        SeedSet(set, ("Monsters", """[{"Number":1,"Name":"giant rat","Align":2}]"""));
+        (GameDataCache cache, DiscoveredRecordStore store) = Open(set);
+        ProfileService profile = TestProfiles.Service();
+        profile.LoadDefaultProfile();
+        SettingsResolver resolver = new(new SettingsService(), new BbsProfileStore(), profile, () => cache.ActiveSet);
+        MonsterOverlaySeedStore seed = new(cache);
+        int attacker = store.Add("Monsters", "cave thing", new HashSet<int> { 1 })!.Value;
+        int described = store.Add("Monsters", "dust imp", new HashSet<int> { 1 })!.Value;
+        store.Update("Monsters", described, new Dictionary<string, JsonNode?> { ["Align"] = 2 });
+        seed.Load(set);
+
+        Assert.True(seed.HoldsDiscoveredNeutral(resolver, attacker));
+        Assert.False(seed.HoldsDiscoveredNeutral(resolver, described));
+        Assert.False(seed.HoldsDiscoveredNeutral(resolver, 1));
+
+        // Made an Enemy once, as the client does (AppServices.MarkDiscoveredMonsterHostile):
+        // a relationship at any tier ends the default, so it isn't changed again.
+        MonsterOverlay installed = seed.GetOverlay(attacker);
+        GameDataOverrideApplier.ApplyFieldsAt(resolver, "Monsters", attacker.ToString(), SettingsTier.Global,
+            installed with { Relationship = MonsterRelationship.Enemy }, installed, [nameof(MonsterOverlay.Relationship)]);
+        try
+        {
+            Assert.Equal(MonsterRelationship.Enemy, seed.Resolve(resolver, attacker).Relationship);
+            Assert.False(seed.HoldsDiscoveredNeutral(resolver, attacker));
+        }
+        finally
+        {
+            GameDataOverrideApplier.ApplyFieldsAt(resolver, "Monsters", attacker.ToString(), SettingsTier.Global,
+                installed, installed, [nameof(MonsterOverlay.Relationship)]);
+        }
+    }
+
+    [Fact]
+    public void ACapitalisedNameThatOnlyStands_IsNotFiled()
     {
         SeedSet("s", ("Monsters", """[{"Number":1,"Name":"giant rat"}]"""));
         Played p = Play("s");

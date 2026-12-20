@@ -159,7 +159,7 @@ public sealed class DiscoveredRoomTests : IDisposable
         itemNames.OnActiveSetChanged("w");
         store.Changed += table => { if (table == DiscoveredRecordStore.ItemsTable) itemNames.OnActiveSetChanged("w"); };
         DiscoveryWatcher items = new(store, cache, itemNames.FindByName, _ => false, _ => false,
-            () => true, () => true, world.Notices.Add);
+            () => true, () => true, world.Notices.Add, markHostile: _ => { }, defer: action => action());
         world.Echoes = new InboundMoveEchoScanner(feed.Lines, tracker);
         world.Discoverer = discoverer;
         world.Buy = new AutoBuyManager(router, resolve: _ => null, countCarried: _ => 0, isEnabled: () => false, log: log);

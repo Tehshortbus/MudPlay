@@ -1,11 +1,13 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.228.1**
+> **Version 3.228.2**
 >
 > - Monsters are known only from the set's game data and the monsters discovered in play
 > - The shipped Stock monster name list is removed
 > - A log's unknown-name row: Add as monster files it as a discovered monster
+> - A monster missing from the data is discovered when the room lists it, a lower-case name at once
+> - A discovered monster that attacks first is made an Enemy, once
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
