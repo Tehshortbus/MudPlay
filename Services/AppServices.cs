@@ -11284,7 +11284,7 @@ public sealed partial class AppServices
             canLocate: () => ParadigmResync.Enabled || SysopLocate.Available,
             requestLocate: reason => !AutoModeController.Blocks("Position fixes")
                 && (ParadigmResync.TryRequestResync(reason) || SysopLocate.TryRequestLocate(reason)),
-            askUpdate: (title, body) => Confirm.ChooseAsync(title, body, "Update", "Ignore"),
+            askUpdate: (title, body) => Confirm.ChooseAsync(title, body, "Use what the game shows", "Use the game data's"),
             notice: WriteTerminalNotice,
             // A room renumbered or folded changes keys the graph is laid out by: read again.
             reloadRooms: () => RoomGraph.OnActiveSetChanged(GameData.ActiveSet),

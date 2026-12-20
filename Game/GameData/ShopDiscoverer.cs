@@ -124,7 +124,14 @@ public sealed class ShopDiscoverer
 
     private void AddShop(Room room, List<(int Item, int Quantity, string Name)> listed)
     {
-        Dictionary<string, JsonNode?> fields = new() { ["ShopType"] = DiscoveredRecordStore.MerchantShopType };
+        // A shop found in a room of the game data corrects it, and is kept when the data is
+        // imported again; one in a room discovered in play is discovered with the room.
+        Dictionary<string, JsonNode?> fields = new()
+        {
+            ["ShopType"] = DiscoveredRecordStore.MerchantShopType,
+            ["Discovered"] = _store.FindRoom(room.Key) is { } row && DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.NewRoom
+                ? DiscoveredRecordStore.NewRoom : DiscoveredRecordStore.CorrectedRoom,
+        };
         int slot = 0;
         foreach ((int item, int quantity, _) in listed.Take(DiscoveredRecordStore.ShopSlots))
         {
@@ -182,6 +189,7 @@ public sealed class ShopDiscoverer
             ["MinLVL"] = min,
             ["MaxLVL"] = max,
             ["ClassRest"] = 0,
+            ["Discovered"] = DiscoveredRecordStore.NewRoom,
         };
         int? shop = _store.FindShop(key) is { } ours ? DiscoveredRecordStore.NumberOf(ours) : null;
         if (shop is int number)

@@ -50,6 +50,9 @@ public sealed class RoomDiscoverer
     private RoomKey? _clientHere;
     private readonly HashSet<RoomKey> _clientAsked = new();
     private readonly HashSet<RoomKey> _asking = new();
+    // Rooms the user chose the game data's version of over what the game shows: not asked
+    // about again while the client runs.
+    private readonly HashSet<RoomKey> _keptAsImported = new();
     // The last command typed that isn't a direction, and the room it was typed in.
     private (string Command, RoomKey From, DateTimeOffset At)? _command;
     // A command answered by a room display comes back at once; one older than this
@@ -230,28 +233,37 @@ public sealed class RoomDiscoverer
 
     private void Ask(Room room, RoomObservation shown, RoomKey? client)
     {
+        if (_keptAsImported.Contains(room.Key))
+        {
+            if (client is { } c) Fold(c, room.Key);
+            return;
+        }
         if (!_asking.Add(room.Key)) return;
         _ = AskUpdateAsync(room, shown, client);
     }
 
     private async Task AskUpdateAsync(Room room, RoomObservation shown, RoomKey? client)
     {
-        string body = $"The game puts you in room {room.Key}.\n\n"
-            + $"The game data has it as '{room.Name}', exits {ExitsText(room.Exits.Keys)}.\n"
-            + $"The game shows '{shown.Name}', exits {ExitsText(shown.Exits)}.\n\n"
-            + "Update saves what the game shows for this room with the rooms discovered in play. "
-            + "Ignore leaves it as it is; you'll be asked again the next time it differs.";
+        string body = $"The game says you are in room {room.Key}"
+            + (client is { } numbered ? $" (MudPlay had numbered it {numbered} itself)" : "") + ".\n\n"
+            + $"The terminal shows:  {room.Key} '{shown.Name}', exits {ExitsText(shown.Exits)}\n"
+            + $"The game data has:  {room.Key} '{room.Name}', exits {ExitsText(room.Exits.Keys)}\n\n"
+            + "Which should MudPlay use? What the game shows is kept as a corrected room, used in place of the game "
+            + "data's from now on, and kept when the game data is imported again. The game data's is used as imported, "
+            + "and you aren't asked about this room again while the client runs.";
         _log?.Info(LogSource, $"{room.Key} differs from the game data ('{room.Name}' {ExitsText(room.Exits.Keys)} "
             + $"vs shown '{shown.Name}' {ExitsText(shown.Exits)}); asking the user");
         try
         {
             if (await _askUpdate("Room differs from the game data", body))
-            {
                 Correct(room, shown);
-                if (client is { } c) Fold(c, room.Key);
-            }
             else
-                _log?.Info(LogSource, $"{room.Key}: the user left the game data as it is, for now");
+            {
+                _keptAsImported.Add(room.Key);
+                _log?.Info(LogSource, $"{room.Key}: the user chose the game data's '{room.Name}' over what the game shows");
+            }
+            // Either way the game named the room: one MudPlay numbered itself is that room.
+            if (client is { } c) Fold(c, room.Key);
         }
         catch (Exception ex)
         {

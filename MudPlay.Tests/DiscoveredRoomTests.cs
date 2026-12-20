@@ -314,29 +314,38 @@ public sealed class DiscoveredRoomTests : IDisposable
     }
 
     [Fact]
-    public void ARoomTheGameNamesThatDiffersFromTheData_IsPutToTheUser_AskedAgainWhenIgnored()
+    public void ARoomTheGameNamesThatDiffersFromTheData_IsPutToTheUser_ShowingBoth_AndTheirPickIsKept()
     {
-        using World w = Open(paradigm: true);
+        using (World w = Open(paradigm: true))
+        {
+            w.Show("Old North Road", Direction.N, Direction.S);
+            w.Feed.Line("Location:      1,2");
 
-        w.Show("Old North Road", Direction.N, Direction.S);
-        w.Feed.Line("Location:      1,2");
+            string asked = Assert.Single(w.Asked);
+            Assert.False(File.Exists(Path.Combine(_root, "w", "discovered_rooms.json")));
+            Assert.Equal("North Road", w.Graph.GetRoom(new RoomKey(1, 2))!.Name);
+            Assert.Contains("The terminal shows:  1/2 'Old North Road'", asked);
+            Assert.Contains("The game data has:  1/2 'North Road'", asked);
 
-        string asked = Assert.Single(w.Asked);
-        Assert.Contains("'North Road'", asked);
-        Assert.Contains("'Old North Road'", asked);
-        Assert.False(File.Exists(Path.Combine(_root, "w", "discovered_rooms.json")));
-        Assert.Equal("North Road", w.Graph.GetRoom(new RoomKey(1, 2))!.Name);
+            // The game data's picked: not asked again while the client runs.
+            w.Rm!.TryRequestResync("again", force: true);
+            w.Show("Old North Road", Direction.N, Direction.S);
+            w.Feed.Line("Location:      1,2");
+            Assert.Single(w.Asked);
+            Assert.True(w.Logged("1/2: the user chose the game data's 'North Road' over what the game shows"));
+        }
 
-        w.Update = true;
-        w.Rm!.TryRequestResync("again", force: true);
-        w.Show("Old North Road", Direction.N, Direction.S);
-        w.Feed.Line("Location:      1,2");
+        // Another run asks again; what the game shows picked is kept as a corrected room.
+        using World again = Open(paradigm: true);
+        again.Update = true;
+        again.Show("Old North Road", Direction.N, Direction.S);
+        again.Feed.Line("Location:      1,2");
 
-        Assert.Equal(2, w.Asked.Count);
-        Room road = w.Graph.GetRoom(new RoomKey(1, 2))!;
+        Assert.Single(again.Asked);
+        Room road = again.Graph.GetRoom(new RoomKey(1, 2))!;
         Assert.Equal("Old North Road", road.Name);
         Assert.Equal(new RoomKey(1, 1), road.Exits[Direction.S].Target);
-        Assert.True(w.Graph.IsUnvisited(road.Exits[Direction.N].Target));
+        Assert.True(again.Graph.IsUnvisited(road.Exits[Direction.N].Target));
         JsonObject row = FileRow(new RoomKey(1, 2));
         Assert.Equal(DiscoveredRecordStore.CorrectedRoom, (string?)row["Discovered"]);
         Assert.Equal("1/1", (string?)row["S"]);
@@ -459,6 +468,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         JsonObject row = ShopRow(shop);
         Assert.Equal("Room 1/2", (string?)row["Assigned To"]);
         Assert.Equal(DiscoveredRecordStore.MerchantShopType, (int?)row["ShopType"]);
+        // North Road is the game data's: the shop corrects it.
+        Assert.Equal(DiscoveredRecordStore.CorrectedRoom, (string?)row["Discovered"]);
         JsonObject club = w.Store.Find(DiscoveredRecordStore.ItemsTable, "club")!;
         Assert.Equal(5, (int?)club["Price"]);
         Assert.Equal(1, (int?)club["Currency"]);
@@ -521,20 +532,33 @@ public sealed class DiscoveredRoomTests : IDisposable
     }
 
     [Fact]
-    public void AnImportThatGivesAShopsRoomAShop_TakesTheDiscoveredShopsPlace()
+    public void AnImportThatGivesAShopsRoomAShop_TakesADiscoveredShopsPlace_ButNotACorrections()
     {
-        using (World w = Open(paradigm: false))
+        using (World w = Open(paradigm: true))
         {
+            // A shop in North Road, of the game data, corrects it; one in the garden, a room
+            // discovered in play (the game numbers it 1/7), is discovered with it.
             w.Tracker.SetLocated(new RoomKey(1, 2));
             w.List(("club", 26, "5 silver nobles"));
+            WalkIntoTheGarden(w);
+            w.Feed.Line("Location:      1,7");
+            w.List(("rope", 3, "1 gold crowns"));
         }
+        Assert.Equal(2, JsonNode.Parse(File.ReadAllText(Path.Combine(_root, "w", "discovered_shops.json")))!.AsArray().Count);
 
         JsonArray rooms = JsonNode.Parse(Rooms)!.AsArray();
         rooms.Single(r => (int?)r!["Room Number"] == 2)!["Shop"] = 7;
+        rooms.Add(JsonNode.Parse("""
+            { "Map Number": 1, "Room Number": 7, "Name": "Hidden Garden", "Light": 0, "Shop": 8, "Lair": "", "Delay": 0,
+              "N": "0", "S": "0", "E": "0", "W": "1/1", "NE": "0", "NW": "0", "SE": "0", "SW": "0", "U": "0", "D": "0" }
+            """));
         File.WriteAllText(Path.Combine(_root, "w", "Rooms.json"), rooms.ToJsonString());
-        using World after = Open(paradigm: false);
+        using World after = Open(paradigm: true);
 
-        Assert.Empty(after.Store.Rows(DiscoveredRecordStore.ShopsTable));
+        JsonObject kept = Assert.Single(after.Store.Rows(DiscoveredRecordStore.ShopsTable));
+        Assert.Equal("Room 1/2", (string?)kept["Assigned To"]);
+        Assert.Equal(DiscoveredRecordStore.NumberOf(kept), after.Graph.GetRoom(new RoomKey(1, 2))!.Shop);
+        Assert.Equal(8, after.Graph.GetRoom(new RoomKey(1, 7))!.Shop);
         Assert.True(after.Logged("imports a shop for the rooms of 1 discovered shop(s)"));
     }
 

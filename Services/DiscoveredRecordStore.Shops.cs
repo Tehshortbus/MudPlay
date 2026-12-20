@@ -107,7 +107,7 @@ public sealed partial class DiscoveredRecordStore
     }
 
     // At a set load: a shop the import gives a discovered shop's room stands in its
-    // place, and a discovered shop whose number the import has come to use is given
+    // place (one that corrects a room of the game data stays, and is used), and a discovered shop whose number the import has come to use is given
     // a free one, its rooms' Shop column with it.
     private void ReconcileShops()
     {
@@ -121,7 +121,7 @@ public sealed partial class DiscoveredRecordStore
             dropped.Clear();
             renumbered.Clear();
             for (int i = rows.Count - 1; i >= 0; i--)
-                if (RoomsOf(rows[i]).Any(roomShops.ContainsKey))
+                if (!IsCorrection(rows[i]) && RoomsOf(rows[i]).Any(roomShops.ContainsKey))
                 {
                     dropped.Add($"#{NumberOf(rows[i])} '{NameOf(rows[i])}'");
                     rows.RemoveAt(i);
@@ -160,6 +160,10 @@ public sealed partial class DiscoveredRecordStore
             return any;
         });
     }
+
+    // A shop found in a room of the game data that had none (user, 2026-12-20).
+    public static bool IsCorrection(JsonObject shop) =>
+        shop["Discovered"] is JsonValue v && v.TryGetValue(out string? kind) && kind == CorrectedRoom;
 
     private static int ShopOf(JsonObject room) => room["Shop"] is JsonValue v && v.TryGetValue(out int n) ? n : 0;
 
