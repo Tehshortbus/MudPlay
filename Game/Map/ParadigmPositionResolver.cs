@@ -64,6 +64,10 @@ public sealed class ParadigmPositionResolver : IDisposable
 
     // ----- bug-report surface ----------------------------------------
     public bool Enabled => _gameData.ActiveRealm == RealmType.ParaMud;
+
+    // Offered a room `rm` reports that the active data lacks, before the tracker is
+    // located there (RoomDiscoverer puts it into the graph). It returns whether it did.
+    public Func<RoomKey, bool>? TakesMissingRoom { get; set; }
     public bool RequestInFlight => _inFlight;
     public DateTimeOffset? LastRequestedAt => _inFlight ? _requestedAtUtc : (DateTimeOffset?)null;
     public RoomKey? LastResolved => _lastResolved;
@@ -214,6 +218,7 @@ public sealed class ParadigmPositionResolver : IDisposable
         {
             // Hard-locate the tracker (refuses + warns if the key isn't in the
             // active graph, leaving state untouched).
+            TakesMissingRoom?.Invoke(key);
             _tracker.SetLocated(key);
         }
 

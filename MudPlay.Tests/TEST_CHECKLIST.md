@@ -1166,6 +1166,12 @@ How to keep it current:
 - Why: a sysop can leave items and monsters out of the database given out, or a realm can be played with none, and what is met has to be usable (user, 2026-12-19).
 - Named seam: DiscoveredRecordStore's setDirFor and GameDataCache's internal root constructor, to keep a test's sets in its own folder.
 
+### DiscoveredRoomTests.cs
+- Covers: Game/Map/RoomDiscoverer, the rooms of Services/DiscoveredRecordStore, Game/Map/RoomGraphManager's discovered rooms, ParadigmPositionResolver.TakesMissingRoom
+- Checks: with no way to ask the game, a room walked into from a known room by an exit the data lacks is numbered in that map from 900001, announced, linked from the room left, and linked back when walked back, and both links survive the set being read again; a display from an unsure spot isn't numbered; on Paradigm the game is asked (`rm`) at once and the room takes the number the `Location:` line gives; an `rm` naming a data room that fits the display (one the data left unnamed) adds nothing; one naming a data room shown differently asks the user, adds nothing on Ignore, asks again the next time, and on Update saves a corrected row with the shown exit; the merge adds a room once and skips it after; an import holding the room under that number drops the discovered one.
+- Why: a sysop can leave rooms out of the database given out, and a room reported by number must be checked against the data rather than taken as missing (user, 2026-12-19).
+- Named seam: DiscoveredRecordStore's setDirFor and GameDataCache's internal root constructor, as in DiscoveredRecordTests.
+
 ### DisplaySectionViewModelTests.cs
 - Covers: ViewModels/Settings/DisplaySectionViewModel
 - Checks: the Conversation channel colours load from the character's Talk record, and saving writes them back into it without touching the Talk tab's other fields.

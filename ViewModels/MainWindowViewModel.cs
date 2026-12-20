@@ -1282,6 +1282,7 @@ public partial class MainWindowViewModel : ObservableObject
         // drops) still reaches the solver.
         _roomDisplayParser.GmcpOwnsRoom = () => AppServices.Current.Gmcp.State.Owns("Anomaly.Room.Info");
         _roomDisplayParser.RoomParsed += AppServices.Current.Gmcp.ObserveRoom;
+        _roomDisplayParser.RoomParsed += AppServices.Current.RoomDiscoverer.NoteDisplay;
         _roomDisplayParser.RoomParsed += AppServices.Current.MazeSolver.OnRoomObserved;
         // Same feed drives the pyramid solver's F3 door-state reads and its scatter
         // (room-name) fail detection.

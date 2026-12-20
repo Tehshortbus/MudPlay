@@ -18,6 +18,9 @@ namespace MudPlay.ViewModels.GameData.Tables;
 // Double-click a row → open the Navigation map on that room and select it, so its
 // details (exits, illumination, shop, room spell, placed/spawned monsters) show in
 // the map's ROOM INFO panel.
+//
+// Rooms discovered in play (discovered_rooms.json) are listed with the rest, a corrected
+// one beside the imported row it stands in for; "Edit discovered…" and Remove act on them.
 public sealed class RoomsSectionViewModel : JsonTableSectionViewModel, IEditableTableSectionViewModel
 {
     private readonly DialogService? _dialogs;
@@ -38,6 +41,7 @@ public sealed class RoomsSectionViewModel : JsonTableSectionViewModel, IEditable
         "CMD",
         "Lair",
         "N", "S", "E", "W",
+        "Discovered",    // "new" for a room found in play, "corrected" for one updated to what the game shows
     };
 
     public override IEnumerable<string> SearchableLabels => new[]
@@ -48,11 +52,18 @@ public sealed class RoomsSectionViewModel : JsonTableSectionViewModel, IEditable
     public IRelayCommand<GameDataRow?> OpenDetailCommand { get; }
     ICommand IEditableTableSectionViewModel.OpenEditCommand => OpenDetailCommand;
 
+    // Edit and remove the rooms discovered in play (null in a bare section). Rooms
+    // are found by walking into them, so none is added here.
+    private readonly DiscoveredRecordActions? _discovered;
+    ICommand? IEditableTableSectionViewModel.RemoveCommand => _discovered?.RemoveCommand;
+    ICommand? IEditableTableSectionViewModel.DiscoveredCommand => _discovered?.EditCommand;
+
     public RoomsSectionViewModel(GameDataCache cache, SettingsResolver? resolver = null, DialogService? dialogs = null)
         : base(cache, resolver)
     {
         _dialogs = dialogs;
         OpenDetailCommand = new RelayCommand<GameDataRow?>(OpenRoomInNavigation);
+        if (dialogs is not null) _discovered = new DiscoveredRecordActions(this, "Rooms", AppServices.Current);
     }
 
     // A "map,room" coordinate query (e.g. "1,1", "1/1", "1 1") matches the single row

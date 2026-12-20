@@ -1,5 +1,13 @@
 # Version history
 
+## 3.228.0
+
+- Rooms missing from the game data are discovered as they are walked into, kept in discovered_rooms.json
+- A new room is checked with the game at once (`rm` / `sys st`) and takes the number it gives
+- A room the game reports that the data has but shows differently asks to Update or Ignore
+- Without a way to ask the game, a room gets a client number clear of its map
+- Walked exits are linked as they are walked; discovered rooms are edited in the Browser Rooms tab
+
 ## 3.227.0
 
 - Items and monsters missing from the game data are discovered in play and announced on the terminal

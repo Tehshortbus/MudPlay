@@ -62,6 +62,10 @@ public sealed partial class RoomTracker
     // reads this so a queued burst (n;e;n) doesn't try to `sea` transit rooms it has
     // already passed; the search fires only in the room movement actually settles in.
     public bool HasQueuedMoves => !_pending.IsEmpty;
+
+    // The move the next room display answers while the tracker is sure where it
+    // was sent from (Pending); null otherwise.
+    public PendingMove? NextAnsweredMove => _pending.TryPeek(out PendingMove move) ? move : null;
     private readonly LinkedList<HistoryEntry> _history = new();
     private readonly List<DirectionDto> _recentSteps = new();
     // The room the buffered replay trail is anchored at — where we stood when the FIRST

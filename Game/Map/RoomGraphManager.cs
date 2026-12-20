@@ -29,7 +29,7 @@ namespace MudPlay.Game.Map;
 // GameDataCache.ActiveSetChanged at construction time — every set swap rebuilds
 // the graph from scratch. Subscribers to GraphReloaded drop any per-set room
 // references they were holding.
-public sealed class RoomGraphManager
+public sealed partial class RoomGraphManager
 {
     private readonly GameDataCache _cache;
     private readonly LogService? _log;
@@ -112,6 +112,7 @@ public sealed class RoomGraphManager
     // in the active set's graph.
     private readonly Dictionary<RoomKey, Room> _gmcpRooms = new();
     public Room? GetRoom(RoomKey key) => _gmcpRooms.TryGetValue(key, out Room? live) ? live
+        : _discoveredLive.TryGetValue(key, out Room? found) ? found
         : _rooms.TryGetValue(key, out Room? room) ? room : null;
     public void SetGmcpRoom(Room room) => _gmcpRooms[room.Key] = room;
     public void ClearGmcpRooms() => _gmcpRooms.Clear();
@@ -690,6 +691,8 @@ public sealed class RoomGraphManager
             if (row.Modifiers is not null) perRoomModifiers[room.Key] = row.Modifiers;
         }
 
+        ApplyEnteredBy(rows);
+
         // Second pass: attach gathered action cells to the right
         // MultiActionHidden exit. "On the X exit of this room" → action
         // belongs to the source room's X exit. "On the X exit of room
@@ -975,6 +978,7 @@ public sealed class RoomGraphManager
     {
         ForgetDerived();
         _rooms = RoomTable<Room>.Empty;
+        _discoveredLive.Clear();
         _unnamedInData.Clear();
         _namedFromStore.Clear();
         _learnedThisSession.Clear();

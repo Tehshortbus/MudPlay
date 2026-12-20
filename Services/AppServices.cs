@@ -735,9 +735,10 @@ public sealed partial class AppServices
     // hang-up death check reads them for the rooms no list covers.
     public LearnedArrivalRoomStore LearnedArrivals { get; private set; } = null!;
 
-    // The active set's discovered items and monsters, and the watcher that finds them.
+    // The active set's discovered items, monsters and rooms, and what finds them.
     public DiscoveredRecordStore Discovered { get; private set; } = null!;
     public Game.GameData.DiscoveryWatcher DiscoveryWatcher { get; private set; } = null!;
+    public Game.Map.RoomDiscoverer RoomDiscoverer { get; private set; } = null!;
     public Game.Recovery.LearnedArrivalLookup LearnedArrivalLands { get; private set; } = null!;
     public Game.Recovery.ArrivalRoomLearner ArrivalLearner { get; private set; } = null!;
 
@@ -11278,6 +11279,26 @@ public sealed partial class AppServices
         };
         RoomClassifier.EntitiesObserved += DiscoveryWatcher.NoteRoom;
         Router.LineDispatched += DiscoveryWatcher.NoteLine;
+        // Rooms: a display that fits no room asks the game where we are, when it can
+        // be asked and the master switch lets position fixes go out; the game's answer
+        // is checked against the data. On a realm whose server owns the room (GMCP)
+        // the client reads nothing from the display, so nothing is discovered there.
+        RoomDiscoverer = new Game.Map.RoomDiscoverer(
+            Discovered, RoomGraph, RoomTracker, GameData,
+            // Gmcp is built later in this constructor; the check runs once it is.
+            enabled: () => DiscoverMissingGameData && Gmcp?.State.Owns("Anomaly.Room.Info") != true && !MazeSolver.Active,
+            ensureSet: EnsureSetForDiscoveries,
+            canLocate: () => ParadigmResync.Enabled || SysopLocate.Available,
+            requestLocate: reason => !AutoModeController.Blocks("Position fixes")
+                && (ParadigmResync.TryRequestResync(reason) || SysopLocate.TryRequestLocate(reason)),
+            askUpdate: (title, body) => Confirm.ChooseAsync(title, body, "Update", "Ignore"),
+            notice: WriteTerminalNotice,
+            log: Log);
+        RoomTracker.RoomDisplayRead += RoomDiscoverer.AfterDisplayRead;
+        ParadigmResync.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;
+        SysopLocate.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;
+        ParadigmResync.PositionResolved += RoomDiscoverer.NoteLocated;
+        SysopLocate.PositionResolved += RoomDiscoverer.NoteLocated;
         // The land a room stands on, for what a death seen in one room says of
         // the rooms around it: a map's lands are worked out the first time one of
         // its rooms is asked about, and kept with the graph.
@@ -17299,6 +17320,9 @@ public sealed partial class AppServices
     private void OnDiscoveredRecordsChanged(string table)
     {
         GameData.DiscoveredRecordsChanged(table);
+        // The graph is given each room as it is found (RoomDiscoverer); rooms another
+        // client finds reach it when the set is next read.
+        if (string.Equals(table, DiscoveredRecordStore.RoomsTable, StringComparison.OrdinalIgnoreCase)) return;
         if (string.Equals(table, DiscoveredRecordStore.ItemsTable, StringComparison.OrdinalIgnoreCase))
         {
             ItemNames.OnActiveSetChanged(GameData.ActiveSet);
