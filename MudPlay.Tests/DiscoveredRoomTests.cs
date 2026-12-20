@@ -698,6 +698,38 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.True(w.Graph.IsUnvisited(ahead));
     }
 
+    [Fact]
+    public void AStepIntoAnUnvisitedRoom_ShowingFewerExitsThanALookAlike_IsANewRoom_NotTheLookAlike()
+    {
+        // Report stock-20261220-134052: west of a crossroads of docks, a docks with
+        // south, east and west; west of that, one with only south and east, which was
+        // taken for the second crossroads (its exits cover the ones shown).
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        RoomKey crossroads = Walked(w, Direction.E, Direction.N, Direction.S, Direction.E, Direction.W);
+        RoomKey other = Walked(w, Direction.E, Direction.N, Direction.S, Direction.E, Direction.W);
+        Assert.Equal(crossroads, Walked(w, Direction.W, Direction.N, Direction.S, Direction.E, Direction.W));
+        RoomKey west = Walked(w, Direction.W, Direction.S, Direction.E, Direction.W);
+        Assert.NotEqual(crossroads, west);
+
+        RoomKey end = Walked(w, Direction.W, Direction.S, Direction.E);
+
+        Assert.NotEqual(other, end);
+        Assert.NotEqual(west, end);
+        Assert.Equal(RoomConfidence.Confirmed, w.Tracker.State.Confidence);
+        Exit(w, west, Direction.W, end, assumed: false);
+        Exit(w, end, Direction.E, west, assumed: true);
+        Assert.Equal(crossroads, w.Graph.GetRoom(other)!.Exits[Direction.W].Target);
+    }
+
+    private static RoomKey Walked(World w, Direction dir, params Direction[] exits)
+    {
+        w.Walk(dir);
+        w.Echo(dir.ToToken());
+        w.Show("Docks", exits);
+        return w.Tracker.State.CurrentRoom!.Key;
+    }
+
     // Steps the row of Docks: each move echoed, then its room shown.
     private static RoomKey Step(World w, Direction dir)
     {

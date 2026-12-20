@@ -138,11 +138,15 @@ public sealed partial class RoomDiscoverer
 
         // A step the game answered into a room not walked yet didn't lead where the exits
         // drawn say it can't (the room left, the room behind it), however alike they look.
+        // An exit not walked yet: into an unvisited room, or a way back only assumed.
         bool intoUnvisited = from is not null && dir is { } ahead && from.Exits.TryGetValue(ahead, out RoomExit into)
-            && _graph.IsUnvisited(into.Target) && _tracker.HeadMoveAnswered;
+            && (_graph.IsUnvisited(into.Target) || into.Assumed) && _tracker.HeadMoveAnswered;
         bool Fit(RoomKey k) => !intoUnvisited || !_graph.StepContradicts(from!, dir!.Value, k);
+        // A room that only covers the exits shown (one behind a closed door) isn't the
+        // room such a step led to: a look-alike with fewer exits is a new room (report
+        // stock-20261220-134052).
         if (_graph.FindCandidates(display.Name, display.Exits).Any(Fit)
-            || _graph.FindByNameCoveringExits(display.Name, display.Exits).Any(Fit)
+            || !intoUnvisited && _graph.FindByNameCoveringExits(display.Name, display.Exits).Any()
             || LeadsIntoUnnamed(from, dir))
         {
             _miss = null;
