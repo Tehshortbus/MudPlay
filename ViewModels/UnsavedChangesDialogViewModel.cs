@@ -15,10 +15,12 @@ public sealed partial class UnsavedChangesDialogViewModel : ObservableObject, ID
     public string Title { get; }
     public string Body { get; }
 
-    public UnsavedChangesDialogViewModel(string what)
+    public UnsavedChangesDialogViewModel(string what, IReadOnlyList<string> changed)
     {
         Title = $"Close {what}";
-        Body = $"{what} has changes that are not saved.";
+        Body = changed.Count == 0
+            ? $"{what} has changes that are not saved."
+            : $"{what} has changes that are not saved in: {string.Join(", ", changed)}.";
     }
 
     [RelayCommand] private void Save() => CloseRequested?.Invoke(UnsavedChangesChoice.Save);

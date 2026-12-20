@@ -38,8 +38,8 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
     // Raised when the shell wants the host window to close.
     public event Action? CloseRequested;
 
-    private Func<Task<UnsavedChangesChoice>> _askUnsaved =
-        () => AppServices.Current.Confirm.AskUnsavedChangesAsync("Settings");
+    private Func<IReadOnlyList<string>, Task<UnsavedChangesChoice>> _askUnsaved =
+        changed => AppServices.Current.Confirm.AskUnsavedChangesAsync("Settings", changed);
     private bool _askingOnEscape;
 
     // Full section catalog, in sidebar order. The search box highlights sections
@@ -90,7 +90,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
     // Testable ctor — takes the sections instead of building the real catalog, and
     // optionally the Save / Discard / Keep editing question Esc asks.
     internal SettingsWindowViewModel(ProfileService profile, LogService log, IEnumerable<SettingsSectionViewModel> sections,
-        Func<Task<UnsavedChangesChoice>>? askUnsaved = null)
+        Func<IReadOnlyList<string>, Task<UnsavedChangesChoice>>? askUnsaved = null)
         : this(profile, log, sendText: null)
     {
         foreach (SettingsSectionViewModel s in sections) Sections.Add(s);
@@ -176,13 +176,14 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         CloseRequested?.Invoke();
     }
 
-    // Esc: an untouched window just closes; with pending edits the user picks Save,
-    // Discard or Keep editing. Save was chosen in the question, so the "Save your
-    // changes?" confirm is not asked again; a section's own warning still is.
+    // Esc: a window the user changed nothing in closes as Cancel would; with their
+    // edits pending they pick Save, Discard or Keep editing. Save was chosen in the
+    // question, so "Save your changes?" is not asked again; a section's own warning
+    // still is.
     public async Task CloseOnEscapeAsync()
     {
         if (_askingOnEscape) return;
-        if (!AnyDirty)
+        if (!Sections.Any(s => s.HasEdits))
         {
             DiscardAndClose();
             return;
@@ -190,8 +191,9 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         _askingOnEscape = true;
         try
         {
-            UnsavedChangesChoice choice = await _askUnsaved();
-            _log.Info("Settings", $"Esc with unsaved changes: {choice}.");
+            List<string> changed = Sections.Where(s => s.HasEdits).Select(s => s.Title).ToList();
+            UnsavedChangesChoice choice = await _askUnsaved(changed);
+            _log.Info("Settings", $"Esc with unsaved changes in {string.Join(", ", changed)}: {choice}.");
             switch (choice)
             {
                 case UnsavedChangesChoice.Save:

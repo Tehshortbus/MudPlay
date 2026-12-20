@@ -52,13 +52,15 @@ public sealed class SettingsExitSaveTests
     {
         public readonly SettingsWindowViewModel Vm;
         public int Asked;
+        public IReadOnlyList<string> NamedChanged = Array.Empty<string>();
         public bool Closed;
 
         public EscWindow(UnsavedChangesChoice answer, params SettingsSectionViewModel[] sections)
         {
-            Vm = new SettingsWindowViewModel(TestProfiles.Service(), new LogService(), sections, () =>
+            Vm = new SettingsWindowViewModel(TestProfiles.Service(), new LogService(), sections, changed =>
             {
                 Asked++;
+                NamedChanged = changed;
                 return Task.FromResult(answer);
             });
             Vm.CloseRequested += () => Closed = true;
@@ -82,11 +84,13 @@ public sealed class SettingsExitSaveTests
     public async Task Esc_WithChanges_AnsweredSave_SavesThemAndCloses()
     {
         var health = new Section("Health", dirty: true);
-        var w = new EscWindow(UnsavedChangesChoice.Save, health);
+        var combat = new Section("Combat", dirty: false);
+        var w = new EscWindow(UnsavedChangesChoice.Save, health, combat);
 
         await w.Vm.CloseOnEscapeAsync();
 
         Assert.Equal(1, w.Asked);
+        Assert.Equal(new[] { "Health" }, w.NamedChanged);
         Assert.Equal(1, health.Applied);
         Assert.True(w.Closed);
         Assert.True(w.Vm.IsCommitted);

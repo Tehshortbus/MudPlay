@@ -33,6 +33,10 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     private string? _pendingPassword;          // null = unchanged; "" = clear; else write
     private bool _suppressDirty = true;
     private bool _dirty;
+    // The user changed something. _dirty alone can also be the pin below: on a
+    // profile not yet tied to a BBS, OK saves the board it opened on, but that is
+    // no edit of theirs for Esc to ask about.
+    private bool _edited;
 
     // Per-BBS staging for the credential block, the counterpart to _loaded. The
     // BBS-profile fields survive a click to another board because PushToCache
@@ -69,6 +73,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     public override string Id => "bbs";
     public override string Title => "BBS + Status Bar";
     public override bool IsDirty => _dirty;
+    public override bool HasEdits => _edited;
 
     // A board's logon steps are walked by every character on it without steps of its
     // own, so a step meant for one of them (its character slot) is sent for the rest
@@ -566,7 +571,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         // the user doesn't touch any field.
         if (!string.Equals(SelectedBbsName, _profile.CurrentBbsName, StringComparison.OrdinalIgnoreCase))
         {
-            Dirty();
+            MarkForSave();
         }
     }
 
@@ -1344,9 +1349,10 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         if (SelectedBbsName is not null)
         {
             // ReloadSelected reloads the credentials and the character's realm.
+            bool prev = _suppressDirty;
             _suppressDirty = true;
             ReloadSelected();
-            _suppressDirty = false;
+            _suppressDirty = prev;
         }
         RefreshSuicidePassword();
     }
@@ -1363,9 +1369,12 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         {
             decrypted = _passwords.Unprotect(blob) ?? string.Empty;
         }
+        // Restored, not cleared: this also runs inside the constructor's load, which
+        // must stay a load to its end.
+        bool prev = _suppressDirty;
         _suppressDirty = true;
         SuicidePassword = decrypted;
-        _suppressDirty = false;
+        _suppressDirty = prev;
     }
 
     private void ResetFields()
@@ -1413,13 +1422,21 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
 
     private void Dirty()
     {
-        if (_suppressDirty || _dirty) return;
+        if (_suppressDirty) return;
+        _edited = true;
+        MarkForSave();
+    }
+
+    private void MarkForSave()
+    {
+        if (_dirty) return;
         _dirty = true;
         OnPropertyChanged(nameof(IsDirty));
     }
 
     private void ClearDirty()
     {
+        _edited = false;
         if (!_dirty) return;
         _dirty = false;
         OnPropertyChanged(nameof(IsDirty));

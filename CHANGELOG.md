@@ -4,6 +4,7 @@
 
 - Esc closes any window but the main one, as its Cancel or X would
 - Settings with unsaved changes asks Save, Discard or Keep editing on Esc
+- Settings BBS tab no longer counts its own loading as a change
 
 ## 3.225.5
 

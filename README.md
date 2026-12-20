@@ -5,6 +5,7 @@
 >
 > - Esc closes any window but the main one, as its Cancel or X would
 > - Settings with unsaved changes asks Save, Discard or Keep editing on Esc
+> - Settings BBS tab no longer counts its own loading as a change
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

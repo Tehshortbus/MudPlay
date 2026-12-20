@@ -73,8 +73,8 @@ public sealed class ConfirmService
 
     // Asked when Esc would close a window with unsaved edits; always asked, since
     // the alternative is losing them silently. Closing the prompt keeps editing.
-    public async Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string what)
-        => await _dialogs.OpenWindowAsync<UnsavedChangesDialogViewModel, UnsavedChangesChoice>(new(what));
+    public async Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string what, IReadOnlyList<string> changed)
+        => await _dialogs.OpenWindowAsync<UnsavedChangesDialogViewModel, UnsavedChangesChoice>(new(what, changed));
 
     private async Task<bool> PromptAsync(string title, string body, string yesLabel)
     {
