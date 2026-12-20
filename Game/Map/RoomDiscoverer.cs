@@ -413,7 +413,17 @@ public sealed partial class RoomDiscoverer
         };
         if (!numbered) row["Numbered"] = "client";
         List<JsonObject> rows = [row];
-        IReadOnlyList<(Direction Dir, RoomKey Key)> unvisited = UnvisitedExits(key, row, miss.Display.Exits, rows);
+        // The exit opposite the one walked in by is taken to lead back, until walked
+        // (user, 2026-12-20).
+        Direction? back = miss.From is not null && miss.Dir is { } walked && walked.IsCardinal()
+            && miss.Display.Exits.Contains(walked.Opposite()) ? walked.Opposite() : null;
+        IReadOnlyList<(Direction Dir, RoomKey Key)> unvisited =
+            UnvisitedExits(key, row, miss.Display.Exits.Where(d => d != back), rows);
+        if (back is { } b)
+        {
+            row[DiscoveredRecordStore.Column(b)] = DiscoveredRecordStore.Cell(miss.From!.Key);
+            DiscoveredRecordStore.SetAssumed(row, b, true);
+        }
 
         // The exit walked in by: on the room left, when its row is ours to change,
         // else noted on this one for the graph to give the room left.
@@ -437,6 +447,8 @@ public sealed partial class RoomDiscoverer
             ? $"unvisited room {was} ({miss.Dir} of {f.Key}) is now known: {key} '{miss.Display.Name}' "
               + $"{ExitsText(miss.Display.Exits)}, {how}"
             : $"new room {key} '{miss.Display.Name}' {ExitsText(miss.Display.Exits)}, {how}");
+        if (back is { } wayBack)
+            _log?.Info(LogSource, $"{key} {wayBack} is taken to lead back to {miss.From!.Key}, until walked");
         if (unvisited.Count > 0)
             _log?.Info(LogSource, $"{key}: exits not walked yet lead to unvisited rooms "
                 + string.Join(", ", unvisited.Select(u => $"{u.Key} ({u.Dir})")));
@@ -526,8 +538,10 @@ public sealed partial class RoomDiscoverer
         return made;
     }
 
-    // A step out of a discovered room by an exit not yet walked, which led to a
-    // known room: the exit leads there, and the unvisited room it led to goes.
+    // A step out of a discovered room by an exit not yet walked (one to an unvisited
+    // room, or one assumed to lead back), which led to a known room: the exit leads
+    // there, walked, and the unvisited room it led to goes. The room reached takes its
+    // own way back the other way to lead back, until walked, where it led nowhere known.
     private void LinkStep(Room from, Direction dir)
     {
         if (_tracker.State is not { Confidence: RoomConfidence.Confirmed or RoomConfidence.Pending, CurrentRoom: { } here }
@@ -535,18 +549,50 @@ public sealed partial class RoomDiscoverer
             || _graph.LeadsToKnownRoom(from, dir) || _store.FindRoom(from.Key) is null)
             return;
         Relink(from, dir, here.Key);
+        if (dir.IsCardinal()) AssumeWayBack(here.Key, dir.Opposite(), from.Key);
         if (!_graph.IsUnvisited(exit.Target)) return;
         _store.RemoveRoom(exit.Target);
         _graph.RemoveDiscoveredRoom(exit.Target);
         _log?.Info(LogSource, $"unvisited room {exit.Target} ({dir} of {from.Key}) is now known: {here.Key} '{here.Name}'");
     }
 
+    // A walk settles the exit: it leads to, walked.
     private void Relink(Room from, Direction dir, RoomKey to)
     {
         string cell = DiscoveredRecordStore.Cell(to);
-        if (!_store.ChangeRoom(from.Key, row => { row[DiscoveredRecordStore.Column(dir)] = cell; return true; })) return;
+        bool wasAssumed = from.Exits.TryGetValue(dir, out RoomExit old) && old.Assumed;
+        if (!_store.ChangeRoom(from.Key, row =>
+            {
+                row[DiscoveredRecordStore.Column(dir)] = cell;
+                DiscoveredRecordStore.SetAssumed(row, dir, false);
+                return true;
+            }))
+            return;
         _graph.SetDiscoveredExit(from.Key, dir, to);
-        _log?.Info(LogSource, $"{from.Key} {dir} leads to {to}");
+        _log?.Info(LogSource, !wasAssumed ? $"{from.Key} {dir} leads to {to}"
+            : old.Target == to ? $"{from.Key} {dir} walked: it leads back to {to}, as assumed"
+            : $"{from.Key} {dir} walked: it leads to {to}, not back to {old.Target} as assumed");
+    }
+
+    // room's exit back, when it leads to an unvisited room nothing else leads to, is
+    // taken to lead to to instead, until walked.
+    private void AssumeWayBack(RoomKey room, Direction back, RoomKey to)
+    {
+        if (_graph.GetRoom(room) is not { } r || !r.Exits.TryGetValue(back, out RoomExit exit)
+            || !_graph.IsUnvisited(exit.Target) || _store.FindRoom(exit.Target) is not { } stub
+            || RoomGraphManager.EnteredBy(stub).Any(e => e.From != room))
+            return;
+        if (!_store.ChangeRoom(room, row =>
+            {
+                row[DiscoveredRecordStore.Column(back)] = DiscoveredRecordStore.Cell(to);
+                DiscoveredRecordStore.SetAssumed(row, back, true);
+                return true;
+            }))
+            return;
+        _store.RemoveRoom(exit.Target);
+        _graph.RemoveDiscoveredRoom(exit.Target);
+        _graph.SetDiscoveredExit(room, back, to, assumed: true);
+        _log?.Info(LogSource, $"{room} {back} is taken to lead back to {to}, until walked");
     }
 
     // The unvisited room the step of the miss was taken into, if it was one.

@@ -196,39 +196,102 @@ public sealed class DiscoveredRoomTests : IDisposable
     }
 
     [Fact]
-    public void WithNoWayToAskTheGame_ARoomWalkedIntoIsNumberedInTheClientsMap_ItsExitsLeadToUnvisitedRooms()
+    public void WithNoWayToAskTheGame_ARoomWalkedIntoIsNumberedInTheClientsMap_ItsWayBackAssumed_ItsOtherExitsUnvisited()
     {
         using World w = Open(paradigm: false);
 
-        WalkIntoTheGarden(w);
+        WalkIntoTheGarden(w, Direction.N, Direction.W);
 
-        RoomKey garden = Client(0), west = Client(1);
+        RoomKey garden = Client(0), north = Client(1), square = new(1, 1);
         Assert.Equal(garden, w.Tracker.State.CurrentRoom?.Key);
-        Assert.Equal(garden, w.Graph.GetRoom(new RoomKey(1, 1))!.Exits[Direction.E].Target);
+        Assert.Equal(garden, w.Graph.GetRoom(square)!.Exits[Direction.E].Target);
         Assert.Contains(w.Notices, n => n.Contains("NEW ROOM DISCOVERED: Hidden Garden (500/1, numbered by the client)"));
         JsonObject row = FileRow(garden);
         Assert.Equal("1/1 e", (string?)row["EnteredBy"]);
         Assert.Equal("client", (string?)row["Numbered"]);
-        Assert.Equal("500/2", (string?)row["W"]);
-        Assert.True(w.Graph.IsUnvisited(west));
-        Assert.Equal("?", w.Graph.GetRoom(west)!.Name);
-        Assert.True(w.Logged("exits not walked yet lead to unvisited rooms 500/2 (W)"));
+        // Walked in going east: west is taken to lead back, until walked.
+        Assert.Equal("1/1", (string?)row["W"]);
+        Assert.Equal("w", (string?)row[DiscoveredRecordStore.AssumedColumn]);
+        Assert.True(w.Graph.GetRoom(garden)!.Exits[Direction.W].Assumed);
+        Assert.True(w.Logged("500/1 W is taken to lead back to 1/1, until walked"));
+        Assert.Equal("500/2", (string?)row["N"]);
+        Assert.True(w.Graph.IsUnvisited(north));
+        Assert.Equal("?", w.Graph.GetRoom(north)!.Name);
+        Assert.True(w.Logged("exits not walked yet lead to unvisited rooms 500/2 (N)"));
 
-        // Walked back, the unvisited room is the square, and goes.
+        // Walked back, it led back as assumed, and is walked now.
         w.Walk(Direction.W);
         w.Show("Town Square", Direction.N, Direction.E, Direction.D);
 
-        Assert.Equal(new RoomKey(1, 1), w.Tracker.State.CurrentRoom?.Key);
+        Assert.Equal(square, w.Tracker.State.CurrentRoom?.Key);
         Assert.Equal("1/1", (string?)FileRow(garden)["W"]);
-        Assert.Null(w.Graph.GetRoom(west));
-        Assert.True(w.Logged("unvisited room 500/2 (W of 500/1) is now known: 1/1 'Town Square'"));
+        Assert.Null(FileRow(garden)[DiscoveredRecordStore.AssumedColumn]);
+        Assert.False(w.Graph.GetRoom(garden)!.Exits[Direction.W].Assumed);
+        Assert.True(w.Logged("500/1 W walked: it leads back to 1/1, as assumed"));
 
         // Read again from the files, the walked exits are there both ways.
         using World again = Open(paradigm: false);
-        Assert.Equal(garden, again.Graph.GetRoom(new RoomKey(1, 1))!.Exits[Direction.E].Target);
-        Assert.Equal(new RoomKey(1, 1), again.Graph.GetRoom(garden)!.Exits[Direction.W].Target);
+        Assert.Equal(garden, again.Graph.GetRoom(square)!.Exits[Direction.E].Target);
+        Assert.Equal(square, again.Graph.GetRoom(garden)!.Exits[Direction.W].Target);
+        Assert.False(again.Graph.GetRoom(garden)!.Exits[Direction.W].Assumed);
         Assert.Equal("Hidden Garden", again.Graph.GetRoom(garden)!.Name);
-        Assert.Null(again.Graph.GetRoom(west));
+        Assert.True(again.Graph.IsDiscoveredRoom(garden));
+        Assert.False(again.Graph.IsDiscoveredRoom(square));
+        Assert.True(again.Graph.IsUnvisited(north));
+    }
+
+    [Fact]
+    public void AnAssumedWayBack_ThatLeadsSomewhereElse_IsSetToWhereItLed()
+    {
+        using World w = Open(paradigm: false);
+        WalkIntoTheGarden(w, Direction.W);
+        RoomKey garden = Client(0);
+        Assert.True(w.Graph.GetRoom(garden)!.Exits[Direction.W].Assumed);
+
+        w.Walk(Direction.W);
+        w.Show("Thorny Maze", Direction.E);
+
+        RoomKey maze = Client(1);
+        Assert.Equal(maze, w.Tracker.State.CurrentRoom?.Key);
+        Exit(w, garden, Direction.W, maze, assumed: false);
+        Assert.Equal("500/2", (string?)FileRow(garden)["W"]);
+        Assert.True(w.Logged("500/1 W walked: it leads to 500/2, not back to 1/1 as assumed"));
+        // The maze, walked into going west, takes its east to lead back to the garden.
+        Exit(w, maze, Direction.E, garden, assumed: true);
+    }
+
+    [Fact]
+    public void RoomsSavedBeforeWaysBackWereAssumed_TakeThemAtLoad_FromTheExitWalkedIn()
+    {
+        // As an earlier client saved them: the garden walked into east from the square
+        // and the bower north from the garden, each way back an unvisited room.
+        Directory.CreateDirectory(Path.Combine(_root, "w"));
+        File.WriteAllText(Path.Combine(_root, "w", "discovered_rooms.json"), """
+            [
+              { "Map Number": 500, "Room Number": 1, "Name": "Hidden Garden", "Discovered": "new", "Numbered": "client",
+                "EnteredBy": "1/1 e", "W": "500/2", "N": "500/3" },
+              { "Map Number": 500, "Room Number": 2, "Name": "?", "Discovered": "unvisited", "Numbered": "client", "EnteredBy": "500/1 w" },
+              { "Map Number": 500, "Room Number": 3, "Name": "Rose Bower", "Discovered": "new", "Numbered": "client", "S": "500/4" },
+              { "Map Number": 500, "Room Number": 4, "Name": "?", "Discovered": "unvisited", "Numbered": "client", "EnteredBy": "500/3 s" }
+            ]
+            """);
+
+        using World w = Open(paradigm: false);
+
+        Exit(w, Client(0), Direction.W, new RoomKey(1, 1), assumed: true);
+        Exit(w, Client(2), Direction.S, Client(0), assumed: true);
+        Exit(w, Client(0), Direction.N, Client(2), assumed: false);
+        Assert.Null(w.Graph.GetRoom(Client(1)));
+        Assert.Null(w.Graph.GetRoom(Client(3)));
+        Assert.Equal(2, FileRows().Count);
+        Assert.True(w.Logged("2 exit(s) of rooms discovered in 'w' taken to lead back the way they were walked into, until walked."));
+    }
+
+    private static void Exit(World w, RoomKey from, Direction dir, RoomKey to, bool assumed)
+    {
+        RoomExit exit = w.Graph.GetRoom(from)!.Exits[dir];
+        Assert.Equal(to, exit.Target);
+        Assert.Equal(assumed, exit.Assumed);
     }
 
     [Fact]
@@ -246,7 +309,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.False(w.Graph.IsUnvisited(north));
         Assert.Equal("Rose Bower", w.Graph.GetRoom(north)!.Name);
         Assert.Equal(DiscoveredRecordStore.NewRoom, (string?)FileRow(north)["Discovered"]);
-        Assert.True(w.Graph.IsUnvisited(w.Graph.GetRoom(north)!.Exits[Direction.S].Target));
+        // Walked into going north: its south is taken to lead back to the garden.
+        Exit(w, north, Direction.S, Client(0), assumed: true);
         Assert.True(w.Logged("unvisited room 500/2 (N of 500/1) is now known: 500/2 'Rose Bower'"));
     }
 
@@ -274,7 +338,7 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.Equal(garden, w.Tracker.State.CurrentRoom?.Key);
         Assert.Equal("Hidden Garden", w.Graph.GetRoom(garden)!.Name);
         Assert.Equal(garden, w.Graph.GetRoom(new RoomKey(1, 1))!.Exits[Direction.E].Target);
-        Assert.True(w.Graph.IsUnvisited(w.Graph.GetRoom(garden)!.Exits[Direction.W].Target));
+        Exit(w, garden, Direction.W, new RoomKey(1, 1), assumed: true);
         Assert.Null(FileRow(garden)["Numbered"]);
         Assert.Contains(w.Notices, n => n.Contains("NEW ROOM DISCOVERED: Hidden Garden (1/7)"));
         Assert.Empty(w.Asked);
@@ -283,11 +347,11 @@ public sealed class DiscoveredRoomTests : IDisposable
     [Fact]
     public void AClientNumberedRoom_TakesTheGamesNumber_OnceTheGameCanBeAsked()
     {
-        using (World w = Open(paradigm: false)) WalkIntoTheGarden(w);
+        using (World w = Open(paradigm: false)) WalkIntoTheGarden(w, Direction.N, Direction.W);
 
         using World later = Open(paradigm: true);
         later.Tracker.SetLocated(Client(0));
-        later.Show("Hidden Garden", Direction.W);
+        later.Show("Hidden Garden", Direction.N, Direction.W);
         Assert.Contains("rm", later.Sent);
         later.Feed.Line("Location:      1,9");
 
@@ -296,7 +360,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.Null(later.Graph.GetRoom(Client(0)));
         Assert.Equal("Hidden Garden", later.Graph.GetRoom(garden)!.Name);
         Assert.Equal(garden, later.Graph.GetRoom(new RoomKey(1, 1))!.Exits[Direction.E].Target);
-        Assert.Equal("1/9 w", (string?)FileRow(Client(1))["EnteredBy"]);
+        Assert.Equal("1/9 n", (string?)FileRow(Client(1))["EnteredBy"]);
+        Exit(later, garden, Direction.W, new RoomKey(1, 1), assumed: true);
         Assert.True(later.Logged("room 500/1, numbered by the client, is the game's 1/9."));
     }
 
@@ -360,8 +425,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         string other = Path.Combine(_root, "other");
         Directory.CreateDirectory(other);
         File.WriteAllText(Path.Combine(other, "Rooms.json"), Rooms);
-        Assert.Equal((3, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
-        Assert.Equal((0, 3), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        Assert.Equal((2, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        Assert.Equal((0, 2), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
 
         // The import now has the garden as 1/4, east of the square, with a west exit.
         string imported = Rooms.TrimEnd().TrimEnd(']').Replace(
@@ -374,8 +439,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "w", "Rooms.json"), imported);
         using World after = Open(paradigm: false);
 
-        // The west placeholder goes (the import has that exit); the north one, which
-        // the import lacks, now hangs off the real room.
+        // The garden goes (the import has it, with the west exit assumed); the north
+        // placeholder, which the import lacks, now hangs off the real room.
         JsonObject north = Assert.Single(after.Store.Rows(DiscoveredRecordStore.RoomsTable));
         Assert.Equal(DiscoveredRecordStore.UnvisitedRoom, (string?)north["Discovered"]);
         Assert.Contains("1/4 n", (string?)north["EnteredBy"]);

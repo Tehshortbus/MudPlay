@@ -91,7 +91,11 @@ public sealed partial class DiscoveredRecordStore
         foreach (string table in Tables)
             if (Rows(table).Count > 0 && ImportedOf(_setDirFor(_set), table) is { } imported)
                 Reconcile(table, imported.Names, imported.Numbers);
-        if (Rows(RoomsTable).Count > 0) ReconcileRooms();
+        if (Rows(RoomsTable).Count > 0)
+        {
+            ReconcileRooms();
+            AssumeWaysBack();
+        }
         if (Rows(ShopsTable).Count > 0) ReconcileShops();
         int items = Rows(ItemsTable).Count, monsters = Rows(MonstersTable).Count, rooms = Rows(RoomsTable).Count,
             shops = Rows(ShopsTable).Count;

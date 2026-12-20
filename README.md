@@ -1,15 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.229.3**
+> **Version 3.229.7**
 >
-> - Game Data Browser: a new Corrections tab adds, edits and undoes room and shop corrections
-> - The Rooms tab shows a corrected room in place of the game data's row
-> - The Shops tab marks a shop found in play new or corrected
-> - Undoing a room correction puts the game data's room back at once
-> - A room marked as a trainer gets its map chevron at once
-> - A trainer marked by the player shows its fee as unknown, not priced
-> - Unrecognized Lines no longer catches room names, a swing glancing off armour, or the shop and who lists
+> - A discovered room's way back is assumed until walked, so the map no longer shrinks to one room after a restart
+> - Rooms discovered in play get a cyan ring on the map
+> - Exits not walked yet are drawn dashed orange, per direction, like traps
+> - Game Data Browser: the editors and imported tables share one scroll bar
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

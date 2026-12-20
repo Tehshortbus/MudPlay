@@ -1091,6 +1091,23 @@
                         </Grid>
                         <TextBlock Text="Walk-to destination" FontSize="11" Foreground="{StaticResource ChromeFgSecBrush}"/>
                     </StackPanel>
+                    <!-- A room discovered in play: its usual fill with a cyan ring around
+                         it (MapControl's DiscoveredRingPen). -->
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="14" Height="14" BorderBrush="#4FD6E8" BorderThickness="1.5" Padding="2">
+                            <Border Background="#9B9B9B" BorderBrush="#D0D0D0" BorderThickness="1"/>
+                        </Border>
+                        <TextBlock Text="Discovered in play" FontSize="11" Foreground="{StaticResource ChromeFgSecBrush}"/>
+                    </StackPanel>
+                    <!-- A room an exit leads to that nobody has walked into yet
+                         (UnvisitedFill / UnvisitedBorderPen / the "?" mark). -->
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="14" Height="14" Background="#2F3B48" BorderBrush="#8FA3B8" BorderThickness="1">
+                            <TextBlock Text="?" FontSize="10" FontWeight="Bold" Foreground="#E6EEF6"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Not visited yet" FontSize="11" Foreground="{StaticResource ChromeFgSecBrush}"/>
+                    </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <Border Width="14" Height="14" Background="#8E4F7B"/>
                         <TextBlock Text="Lair" FontSize="11" Foreground="{StaticResource ChromeFgSecBrush}"/>
@@ -1275,6 +1292,17 @@
                             <Line StartPoint="0,7" EndPoint="14,7" Stroke="#008B8B" StrokeThickness="2"/>
                         </Grid>
                         <TextBlock Text="Searchable hidden" FontSize="11" Foreground="{StaticResource ChromeFgSecBrush}"/>
+                    </StackPanel>
+                    <!-- An exit nobody has walked yet: a way back only assumed, or one
+                         into a room not visited (MapControl's UnwalkedPen). Coloured per
+                         half, like a trap: orange at one end only = walked the other way. -->
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Grid Width="14" Height="14">
+                            <Border Background="#3A3A3A"/>
+                            <Line StartPoint="0,7" EndPoint="14,7" Stroke="#E8913A" StrokeThickness="2"
+                                  StrokeDashArray="1,0.75"/>
+                        </Grid>
+                        <TextBlock Text="Not walked yet (that way)" FontSize="11" Foreground="{StaticResource ChromeFgSecBrush}"/>
                     </StackPanel>
                     <!-- Gap-bridge: dashed dim line drawn when two rooms
                          connect but the map couldn't place them on

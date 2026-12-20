@@ -980,6 +980,7 @@ public sealed partial class RoomGraphManager
         _rooms = RoomTable<Room>.Empty;
         _discoveredLive.Clear();
         _unvisited.Clear();
+        _discoveredNew.Clear();
         _unnamedInData.Clear();
         _namedFromStore.Clear();
         _learnedThisSession.Clear();

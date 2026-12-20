@@ -98,6 +98,9 @@ namespace MudPlay.Game.Map;
 //     really gets. When the first landing takes an item, the exit is an item gate
 //     for routing (CastGateItemId). Everyone crosses on their own, so a party is
 //     split on the way through.
+//   - Assumed — an exit of a room discovered in play that nobody has walked yet, taken
+//     to lead back to the room the room was first walked into from (user, 2026-12-20).
+//     Routes take it; the map draws it as not walked; the first walk through settles it.
 //   - AbilityGate — the ability and the window of its value an "(Ability: N w/value
 //     LO to HI)" exit lets through (the Small Pyramid's entrance: the Sunstone quest's
 //     flag at 2 or more). The exit stays a plain cardinal; MovementFilter closes it to
@@ -127,7 +130,8 @@ public readonly partial record struct RoomExit(
     long FareCopper = 0,
     int RaceGate = 0,
     IReadOnlyList<(int ItemId, RoomKey Room)>? CastLandings = null,
-    AbilityGate? AbilityGate = null)
+    AbilityGate? AbilityGate = null,
+    bool Assumed = false)
 {
     // Where a step through this exit is expected to end: its target, or for a
     // cast-on-walk teleport the first landing, which is the one the route beyond
