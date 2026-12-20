@@ -83,10 +83,16 @@ public sealed partial class RoomGraphManager
     // exits drawn: from itself (the step left it), a room whose exit dir leads into
     // from, or the room from's way back leads to. In a row of rooms that look alike
     // (a run of docks) the room two back looks just like the one ahead.
+    // Nor a room whose way back, walked, leads to another known room: a way back is
+    // taken to lead back (user, 2026-12-20), so of two River Streets each walked north
+    // to its own docks, neither is the one south of a third docks (report
+    // stock-20261220-135000).
     public bool StepContradicts(Room from, Direction dir, RoomKey into) =>
         into == from.Key
         || GetRoom(into) is { } room && room.Exits.TryGetValue(dir, out RoomExit back) && back.Target == from.Key
-        || from.Exits.TryGetValue(dir.Opposite(), out RoomExit behind) && behind.Target == into;
+        || from.Exits.TryGetValue(dir.Opposite(), out RoomExit behind) && behind.Target == into
+        || dir.IsCardinal() && GetRoom(into) is { } arrived && arrived.Exits.TryGetValue(dir.Opposite(), out RoomExit wayBack)
+            && !wayBack.Assumed && wayBack.Target != from.Key && !IsUnvisited(wayBack.Target) && GetRoom(wayBack.Target) is not null;
 
     // Of the rooms a step dir out of from could have led into, the one whose way back
     // leads into from: in rooms that look alike, the room the step returns to. Null

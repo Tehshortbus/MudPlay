@@ -722,11 +722,60 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.Equal(crossroads, w.Graph.GetRoom(other)!.Exits[Direction.W].Target);
     }
 
-    private static RoomKey Walked(World w, Direction dir, params Direction[] exits)
+    [Fact]
+    public void AStepIntoAnUnvisitedRoom_IsNotALookAlikeWhoseWalkedWayBackLeadsElsewhere()
+    {
+        // Report stock-20261220-135000: south of a docks, a River Street just like the
+        // one south of the docks beside it, whose north was walked to that other docks.
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        RoomKey docks = Walked(w, Direction.E, Direction.S, Direction.E, Direction.W);
+        RoomKey street = Went(w, Direction.S, "River Street", Direction.N, Direction.E, Direction.W);
+        Assert.Equal(docks, Walked(w, Direction.N, Direction.S, Direction.E, Direction.W));
+        Exit(w, street, Direction.N, docks, assumed: false);
+        RoomKey next = Walked(w, Direction.E, Direction.S, Direction.E, Direction.W);
+
+        RoomKey south = Went(w, Direction.S, "River Street", Direction.N, Direction.E, Direction.W);
+
+        Assert.NotEqual(street, south);
+        Assert.Equal(RoomConfidence.Confirmed, w.Tracker.State.Confidence);
+        Exit(w, next, Direction.S, south, assumed: false);
+        Exit(w, south, Direction.N, next, assumed: true);
+    }
+
+    [Fact]
+    public void AStepIntoAnUnvisitedRoom_ThatFitsMoreThanOneKnownRoom_IsANewRoomThatWay()
+    {
+        // A step that way moved us there (user, 2026-12-20): two River Streets, neither
+        // ruled out nor the one the step returns to, leave a new room, not a map unsure
+        // where we are.
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        RoomKey docks = Walked(w, Direction.E, Direction.S, Direction.E, Direction.W);
+        RoomKey first = Went(w, Direction.S, "River Street", Direction.N, Direction.E, Direction.W);
+        RoomKey second = Went(w, Direction.E, "River Street", Direction.N, Direction.E, Direction.W);
+        Assert.NotEqual(first, second);
+        // Back at the docks (found there again), with neither street's north walked.
+        w.Tracker.SetLocated(docks);
+        RoomKey east = Walked(w, Direction.E, Direction.S, Direction.E, Direction.W);
+        Assert.NotEqual(docks, east);
+
+        RoomKey south = Went(w, Direction.S, "River Street", Direction.N, Direction.E, Direction.W);
+
+        Assert.NotEqual(first, south);
+        Assert.NotEqual(second, south);
+        Assert.Equal(RoomConfidence.Confirmed, w.Tracker.State.Confidence);
+        Exit(w, east, Direction.S, south, assumed: false);
+        Exit(w, south, Direction.N, east, assumed: true);
+    }
+
+    private static RoomKey Walked(World w, Direction dir, params Direction[] exits) => Went(w, dir, "Docks", exits);
+
+    private static RoomKey Went(World w, Direction dir, string name, params Direction[] exits)
     {
         w.Walk(dir);
         w.Echo(dir.ToToken());
-        w.Show("Docks", exits);
+        w.Show(name, exits);
         return w.Tracker.State.CurrentRoom!.Key;
     }
 

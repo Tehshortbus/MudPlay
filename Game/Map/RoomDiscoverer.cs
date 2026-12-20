@@ -145,7 +145,13 @@ public sealed partial class RoomDiscoverer
         // A room that only covers the exits shown (one behind a closed door) isn't the
         // room such a step led to: a look-alike with fewer exits is a new room (report
         // stock-20261220-134052).
-        if (_graph.FindCandidates(display.Name, display.Exits).Any(Fit)
+        // Such a step moved us that way (user, 2026-12-20): a display that fits more than
+        // one known room, none the step returns to, is a new room there, not a guess
+        // that leaves the map unsure where we are.
+        List<RoomKey> fits = _graph.FindCandidates(display.Name, display.Exits).Where(Fit).ToList();
+        if (intoUnvisited && fits.Count > 1)
+            fits = _graph.ReciprocalOf(from!, dir!.Value, fits) is { } back ? [back] : [];
+        if (fits.Count > 0
             || !intoUnvisited && _graph.FindByNameCoveringExits(display.Name, display.Exits).Any()
             || LeadsIntoUnnamed(from, dir))
         {

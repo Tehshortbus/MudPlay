@@ -1,9 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.229.8**
+> **Version 3.229.10**
 >
 > - A step into an unknown room showing fewer exits than a look-alike is a new room, not the look-alike
+> - A step into an unknown room isn't taken for a look-alike whose walked way back leads elsewhere
+> - A step into an unknown room that fits several known rooms is a new room that way, not a lost position
 > - A discovered room's way back is assumed until walked, so the map no longer shrinks to one room after a restart
 > - Rooms discovered in play get a cyan ring on the map
 > - Exits not walked yet are drawn dashed orange, per direction, like traps
