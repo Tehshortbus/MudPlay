@@ -1,6 +1,9 @@
 using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
+using MudPlay.Game.Cash;
+using MudPlay.Game.GameData;
+using MudPlay.Game.Inventory;
 using MudPlay.Game.Map;
 using MudPlay.Services;
 using MudPlay.Services.Patterns;
@@ -61,6 +64,20 @@ public sealed class DiscoveredRoomTests : IDisposable
         public Direction? Draw { get; set; }
         public List<string> DirectionAsked { get; } = new();
         public required OutboundMovementObserver Outbound { get; init; }
+        public AutoBuyManager Buy { get; set; } = null!;
+        public ShopDiscoverer Shops { get; set; } = null!;
+
+        // A shop's `list` readout, as the game prints it, closed by the prompt.
+        public void List(params (string Item, int Quantity, string Price)[] rows)
+        {
+            Feed.Line("The following items are for sale here:");
+            Feed.Line("");
+            Feed.Line("Item" + new string(' ', 26) + "Quantity" + new string(' ', 4) + "Price");
+            Feed.Line(new string('-', 54));
+            foreach ((string item, int quantity, string price) in rows)
+                Feed.Line(item.PadRight(30) + quantity.ToString(System.Globalization.CultureInfo.InvariantCulture).PadRight(12) + price);
+            Buy.NotePromptSeen();
+        }
 
         // A command typed at the terminal, as the wire sends it.
         public void Type(string command) => Outbound.ObserveOutbound(Encoding.Latin1.GetBytes(command + "\r\n"));
@@ -128,6 +145,16 @@ public sealed class DiscoveredRoomTests : IDisposable
             log: log);
         world.Outbound.CommandSent += discoverer.NoteCommandSent;
         world.Outbound.DirectionalMoveSent += discoverer.NoteDirectionSent;
+        ItemNameStore itemNames = new(cache);
+        itemNames.OnActiveSetChanged("w");
+        store.Changed += table => { if (table == DiscoveredRecordStore.ItemsTable) itemNames.OnActiveSetChanged("w"); };
+        DiscoveryWatcher items = new(store, cache, itemNames.FindByName, _ => false, _ => false,
+            () => true, () => true, world.Notices.Add);
+        world.Buy = new AutoBuyManager(router, resolve: _ => null, countCarried: _ => 0, isEnabled: () => false, log: log);
+        world.Buy.AttachLineExtractor(feed.Lines);
+        world.Shops = new ShopDiscoverer(store, cache, tracker, graph, items, new CurrencyNaming().Canonicalize,
+            markRoomShop: discoverer.MarkShop, enabled: () => true, ensureSet: () => true, notice: world.Notices.Add, log: log);
+        world.Buy.StockListed += world.Shops.NoteStock;
         RoomDisplayParser display = new(feed.Lines, tracker);
         display.RoomParsed += discoverer.NoteDisplay;
         tracker.RoomDisplayRead += discoverer.AfterDisplayRead;
@@ -374,5 +401,117 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.Single(w.DirectionAsked);
         Assert.False(w.Graph.GetRoom(new RoomKey(1, 2))!.Exits.ContainsKey(Direction.N));
         Assert.True(w.Logged("'cast teleport' from 1/2: the user drew no exit"));
+    }
+
+    private JsonObject ShopRow(int number) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(_root, "w", "discovered_shops.json")))!.AsArray()
+            .Select(r => r!.AsObject()).Single(r => (int?)r["Number"] == number);
+
+    [Fact]
+    public void AShopsList_InARoomWithNoShop_MakesTheRoomAShop_AndFilesWhatItSells()
+    {
+        using World w = Open(paradigm: false);
+        RoomKey road = new(1, 2);
+        w.Tracker.SetLocated(road);
+
+        w.List(("quarterstaff", 31, "Free"), ("club", 26, "5 silver nobles"));
+
+        int shop = w.Graph.GetRoom(road)!.Shop;
+        Assert.True(shop >= DiscoveredRecordStore.FirstNumber);
+        JsonObject row = ShopRow(shop);
+        Assert.Equal("Room 1/2", (string?)row["Assigned To"]);
+        Assert.Equal(DiscoveredRecordStore.MerchantShopType, (int?)row["ShopType"]);
+        JsonObject club = w.Store.Find(DiscoveredRecordStore.ItemsTable, "club")!;
+        Assert.Equal(5, (int?)club["Price"]);
+        Assert.Equal(1, (int?)club["Currency"]);
+        Assert.Equal(0, (int?)w.Store.Find(DiscoveredRecordStore.ItemsTable, "quarterstaff")!["Price"]);
+        Assert.Equal(DiscoveredRecordStore.NumberOf(club), (int?)row["Item-1"]);
+        Assert.Equal(26, (int?)row["Max-1"]);
+        Assert.Equal(shop, (int?)FileRow(road)["Shop"]);
+        Assert.Contains(w.Notices, n => n.Contains("NEW SHOP DISCOVERED: North Road"));
+
+        // A later list with more stock and a new ware: the shop takes them in.
+        w.List(("quarterstaff", 40, "Free"), ("club", 26, "5 silver nobles"), ("dagger", 3, "2 gold crowns"));
+
+        row = ShopRow(shop);
+        Assert.Equal(40, (int?)row["Max-0"]);
+        Assert.Equal(DiscoveredRecordStore.NumberOf(w.Store.Find(DiscoveredRecordStore.ItemsTable, "dagger")!), (int?)row["Item-2"]);
+        Assert.Contains(w.Notices, n => n.Contains("NOW SELLS: dagger"));
+
+        // Read again from the files, the room is still the shop's.
+        using World again = Open(paradigm: false);
+        Assert.Equal(shop, again.Graph.GetRoom(road)!.Shop);
+    }
+
+    [Fact]
+    public void ANameListedAtTheFullWidth_ThatNoItemStartsAs_IsNotFiled()
+    {
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 2));
+
+        w.List(("scroll of resist lightning ar", 2, "40 gold crowns"));
+
+        Assert.Empty(w.Store.Rows(DiscoveredRecordStore.ItemsTable));
+        Assert.Empty(w.Store.Rows(DiscoveredRecordStore.ShopsTable));
+    }
+
+    [Fact]
+    public void ARoomMarkedAsATrainer_IsATrainerOfItsLevels_UntilTheMarkIsTakenOff()
+    {
+        using World w = Open(paradigm: false);
+        RoomKey square = new(1, 1);
+
+        (bool done, _) = w.Shops.MarkTrainer(square, 1, 10);
+
+        Assert.True(done);
+        TrainerShop trainer = Assert.Single(TrainerCatalog.Enumerate(w.Cache));
+        Assert.Equal((1, 1, 1, 10), (trainer.Map, trainer.Room, trainer.MinLevel, trainer.MaxLevel));
+        Assert.Equal(trainer.Number, w.Graph.GetRoom(square)!.Shop);
+        Assert.Equal((1, 10), w.Shops.TrainerLevels(square));
+
+        w.Shops.MarkTrainer(square, 5, 15);
+        Assert.Equal(15, Assert.Single(TrainerCatalog.Enumerate(w.Cache)).MaxLevel);
+
+        Assert.True(w.Shops.UnmarkTrainer(square).Done);
+        Assert.Empty(TrainerCatalog.Enumerate(w.Cache));
+        Assert.Equal(0, w.Graph.GetRoom(square)!.Shop);
+        Assert.Empty(w.Store.Rows(DiscoveredRecordStore.ShopsTable));
+    }
+
+    [Fact]
+    public void AnImportThatGivesAShopsRoomAShop_TakesTheDiscoveredShopsPlace()
+    {
+        using (World w = Open(paradigm: false)) w.Shops.MarkTrainer(new RoomKey(1, 2), 1, 10);
+
+        JsonArray rooms = JsonNode.Parse(Rooms)!.AsArray();
+        rooms.Single(r => (int?)r!["Room Number"] == 2)!["Shop"] = 7;
+        File.WriteAllText(Path.Combine(_root, "w", "Rooms.json"), rooms.ToJsonString());
+        using World after = Open(paradigm: false);
+
+        Assert.Empty(after.Store.Rows(DiscoveredRecordStore.ShopsTable));
+        Assert.True(after.Logged("imports a shop for the rooms of 1 discovered shop(s)"));
+    }
+
+    [Fact]
+    public void AShopCarriedToAnotherSet_GoesWithItsRoom_OnceAndRenumberedWhereItsNumberIsTaken()
+    {
+        int shop;
+        using (World w = Open(paradigm: false))
+        {
+            w.Shops.MarkTrainer(new RoomKey(1, 2), 1, 10);
+            shop = w.Graph.GetRoom(new RoomKey(1, 2))!.Shop;
+        }
+        string other = Path.Combine(_root, "other");
+        Directory.CreateDirectory(other);
+        File.WriteAllText(Path.Combine(other, "Shops.json"), $$"""[{"Number":{{shop}},"Name":"Some Shop"}]""");
+
+        Assert.Equal((2, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        Assert.Equal((0, 2), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+
+        JsonObject carried = JsonNode.Parse(File.ReadAllText(Path.Combine(other, "discovered_shops.json")))!.AsArray().Single()!.AsObject();
+        int renumbered = (int)carried["Number"]!;
+        Assert.NotEqual(shop, renumbered);
+        JsonObject room = JsonNode.Parse(File.ReadAllText(Path.Combine(other, "discovered_rooms.json")))!.AsArray().Single()!.AsObject();
+        Assert.Equal(renumbered, (int?)room["Shop"]);
     }
 }

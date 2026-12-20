@@ -94,6 +94,16 @@ public sealed class DiscoveryWatcher
             : NoFields;
     }
 
+    // An item a shop lists, with what its listing says of it: its number, the
+    // record discovered for it if the data has none; null when it can't be filed.
+    public int? FileItem(string entry, Dictionary<string, JsonNode?> fields)
+    {
+        if (!NoteItem(entry, fields)) return null;
+        return _store.Find(DiscoveredRecordStore.ItemsTable, ItemName(entry)) is { } row
+            ? DiscoveredRecordStore.NumberOf(row)
+            : _findItem(entry);
+    }
+
     // False when nothing more can be filed (no set to file it in).
     private bool NoteItem(string entry, Dictionary<string, JsonNode?> fields)
     {

@@ -13,6 +13,8 @@
 - Discovered items take their worn slot, weapon or key type from the inventory
 - Monsters the shipped name list knows but no record holds are discovered
 - A room reached by a typed command asks which way to draw the exit
+- A shop's list files what it sells, its prices, and makes the room a shop
+- Map right-click: Mark as trainer, with the levels it trains
 
 ## 3.227.0
 

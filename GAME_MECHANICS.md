@@ -1307,6 +1307,7 @@ How a character is named, how it earns and spends character points (CP), how exp
 
 - **Trainers carry a level band.** A training room is `Shops.ShopType == 8`; its `MinLVL` / `MaxLVL` fields are the **level range it can train** and `ClassRest` the single class it serves (a `Classes` row, `0` = any class).
 - **The range is one contiguous band per shop** — the schema has no way to express a gap, so a trainer never splits into multiple bands.
+- **Client use:** `ShopDiscoverer.MarkTrainer` (the map's **Mark as trainer…**) saves a room the user marks as a discovered shop of `ShopType` 8 with the `MinLVL` / `MaxLVL` given and `ClassRest` 0, so `TrainerCatalog` lists it like an imported trainer (user, 2026-12-19).
 - **Earning a level's exp prints nothing of its own; the level waits for `train`** *([OBSERVED] 2026-10-29, export `gmcp-20261029-152755`; Realm: Anomaly)*. At 1842 of the 1850 needed, a kill printed its death line, `You gain 15 experience.` and `*Combat Off*`, and nothing more; the server's `Anomaly.Char.Vitals` then read `"level":1,"exp":1857,"expNeeded":1850`. **Client use:** `LevelUpAnnouncer` says `I can now train to level: N` off `StatParser.ExperienceGained`, raised by the gain line, or with the server's vitals owned by a rise in their exp within a session (`StatParser.ApplyGmcpVitals`). `ExperienceQueryHandler` answers `@exp` / `@level` with `expNeeded` less `exp` as the exp still needed while the vitals are owned (`StatParser.ServerOwnsExp`), with no `exp` line (report `paradigm-20261030-221217`: the text line is skipped then, and the replies said "type exp" however often it was typed).
 - **The `MinLVL` / `MaxLVL` band gates `train` (level up) ONLY — NOT `train stats` (CP allocation).** Applying stat points works at **any** trainer that isn't class-restricted against you (a universal Training Room `ClassRest == 0`, or your own class's trainer), regardless of the trainer's level band. The `train` level-up path stays band-gated.
 - **The train success line differs by realm** (also listed in *Wire, prompt & command output → Message catalogue (lines the client parses)*):
@@ -9419,6 +9420,7 @@ glass jug               5               2 gold crowns
 - The `(You can't use)` suffix does **not** gate auto-buy. If the user flagged the item AutoBuy, buy it
   regardless; the player may want it for a mule, a party member, resale, or a quest. User intent (the
   AutoBuy flag) always wins over the usability hint.
+- `ShopDiscoverer.NoteStock` (off `AutoBuyManager.StockListed`) files a listed item no record names with its listed price as `Price` / `Currency`, skips an unknown name listed at the full 29 characters (it may be cut short), and makes a room with no shop a discovered shop (`ShopType` 10, `Markup%` 0, so the listed price is the item's), tied to the room by `Assigned To` and the room's Shop column. **Client policy** (user, 2026-12-19).
 - `ShopListParser` reads the quantity as the first number after the item column and the price after it,
   and sets `StockRow.CantUse` / `TooPowerful` from the suffix. `ShopSpellErrand.OnShopListed` buys
   neither kind of scroll.

@@ -140,6 +140,7 @@ public sealed partial class DiscoveredRecordStore
             return true;
         });
         if (wrote) _log?.Info(LogCategory, $"room {from}, numbered by the client, is the game's {to}.");
+        if (wrote) RepointShops(from, to);
         return wrote;
     }
 
@@ -179,7 +180,10 @@ public sealed partial class DiscoveredRecordStore
             return matched.Count > 0;
         });
         foreach ((RoomKey client, RoomKey target) in matched)
+        {
             _log?.Info(LogCategory, $"room {client}, numbered by the client, is {target} of the game data; folded into it.");
+            RepointShops(client, target);
+        }
         return matched;
     }
 
@@ -196,6 +200,7 @@ public sealed partial class DiscoveredRecordStore
         });
         if (!wrote) return false;
         _log?.Info(LogCategory, $"room {client}, numbered by the client, is the game's {real}; folded into it.");
+        RepointShops(client, real);
         MatchClientNumbered(known);
         return true;
     }

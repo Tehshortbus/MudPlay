@@ -1,0 +1,41 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MudPlay.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="220"
+        x:Class="MudPlay.Views.TrainerMarkDialog"
+        x:DataType="vm:TrainerMarkDialogViewModel"
+        Title="{Binding Title}"
+        Width="420" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Border Padding="22" Background="{StaticResource ChromeBgBrush}">
+        <StackPanel Spacing="16">
+            <TextBlock Text="{Binding Body}"
+                       Foreground="{StaticResource ChromeFgBrush}"
+                       FontSize="{StaticResource FontSizeMd}"
+                       TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Lowest level" VerticalAlignment="Center"
+                           Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                <NumericUpDown Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left" Width="120"
+                               Value="{Binding MinLevel, Mode=TwoWay}" Minimum="1" Maximum="999"
+                               Increment="1" FormatString="0"/>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Highest level" VerticalAlignment="Center"
+                           Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                <NumericUpDown Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Width="120"
+                               Value="{Binding MaxLevel, Mode=TwoWay}" Minimum="1" Maximum="999"
+                               Increment="1" FormatString="0"/>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Content="Not a trainer" Command="{Binding RemoveCommand}" MinWidth="80"
+                        IsVisible="{Binding IsMarked}"/>
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="80" IsCancel="True"/>
+                <Button Content="Save" Command="{Binding SaveCommand}" MinWidth="80" IsDefault="True"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

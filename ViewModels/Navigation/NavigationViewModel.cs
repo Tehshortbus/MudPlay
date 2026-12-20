@@ -3167,6 +3167,27 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ContextIsAvoided));
     }
 
+    // Right-click → Mark as trainer…: the levels the room's trainer trains, saved as
+    // a trainer shop of the rooms discovered in play.
+    [RelayCommand]
+    private async Task MarkContextRoomTrainerAsync()
+    {
+        if (ContextRoomKey is not { } k || Graph?.GetRoom(k) is not { } room) return;
+        Game.GameData.ShopDiscoverer shops = _services.ShopDiscoverer;
+        if (shops.HasImportedShop(k))
+        {
+            await _services.Confirm.ConfirmAsync("Mark as trainer",
+                $"The game data has shop #{room.Shop} in {room.Name}. Change it in Game Data → Shops.", "OK");
+            return;
+        }
+        TrainerMark? mark = await _services.Dialogs.OpenWindowAsync<TrainerMarkDialogViewModel, TrainerMark>(
+            new TrainerMarkDialogViewModel(room.Name, shops.TrainerLevels(k)));
+        if (mark is null) return;
+        (bool done, string message) = mark.Remove ? shops.UnmarkTrainer(k) : shops.MarkTrainer(k, mark.MinLevel, mark.MaxLevel);
+        _services.Log?.Info("Navigation", $"trainer mark for {k}: {message}");
+        if (!done) await _services.Confirm.ConfirmAsync("Mark as trainer", message, "OK");
+    }
+
     [RelayCommand]
     private void ToggleContextRoomStash()
     {

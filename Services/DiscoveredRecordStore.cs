@@ -37,9 +37,10 @@ public sealed partial class DiscoveredRecordStore
     public const string ItemsTable = "Items";
     public const string MonstersTable = "Monsters";
     public static readonly IReadOnlyList<string> Tables = [ItemsTable, MonstersTable];
-    // Every table a file is kept for: the two above, named records, and the rooms,
-    // keyed by map and room number (DiscoveredRecordStore.Rooms.cs).
-    public static readonly IReadOnlyList<string> FiledTables = [ItemsTable, MonstersTable, RoomsTable];
+    // Every table a file is kept for: the two above, named records; the rooms, keyed
+    // by map and room number (DiscoveredRecordStore.Rooms.cs); and the shops, told
+    // apart by their room (DiscoveredRecordStore.Shops.cs).
+    public static readonly IReadOnlyList<string> FiledTables = [ItemsTable, MonstersTable, RoomsTable, ShopsTable];
 
     private static readonly TimeSpan SlowHold = TimeSpan.FromMilliseconds(50);
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
@@ -70,6 +71,7 @@ public sealed partial class DiscoveredRecordStore
         string.Equals(table, ItemsTable, StringComparison.OrdinalIgnoreCase) ? "discovered_items.json"
         : string.Equals(table, MonstersTable, StringComparison.OrdinalIgnoreCase) ? "discovered_monsters.json"
         : string.Equals(table, RoomsTable, StringComparison.OrdinalIgnoreCase) ? "discovered_rooms.json"
+        : string.Equals(table, ShopsTable, StringComparison.OrdinalIgnoreCase) ? "discovered_shops.json"
         : null;
 
     public void OnActiveSetChanged(string? setName)
@@ -90,9 +92,12 @@ public sealed partial class DiscoveredRecordStore
             if (Rows(table).Count > 0 && ImportedOf(_setDirFor(_set), table) is { } imported)
                 Reconcile(table, imported.Names, imported.Numbers);
         if (Rows(RoomsTable).Count > 0) ReconcileRooms();
-        int items = Rows(ItemsTable).Count, monsters = Rows(MonstersTable).Count, rooms = Rows(RoomsTable).Count;
-        if (items + monsters + rooms > 0)
-            _log?.Info(LogCategory, $"'{_set}' has {items} discovered item(s), {monsters} discovered monster(s) and {rooms} discovered or corrected room(s).");
+        if (Rows(ShopsTable).Count > 0) ReconcileShops();
+        int items = Rows(ItemsTable).Count, monsters = Rows(MonstersTable).Count, rooms = Rows(RoomsTable).Count,
+            shops = Rows(ShopsTable).Count;
+        if (items + monsters + rooms + shops > 0)
+            _log?.Info(LogCategory, $"'{_set}' has {items} discovered item(s), {monsters} discovered monster(s), "
+                + $"{rooms} discovered or corrected room(s) and {shops} discovered shop(s) and trainer(s).");
     }
 
     // The discovered rows of a table, as on file.
@@ -246,7 +251,8 @@ public sealed partial class DiscoveredRecordStore
             WriteRows(to, rows);
         }
         (int roomsAdded, int roomsSkipped) = MergeRooms(sourceDir, destDir);
-        return (added + roomsAdded, skipped + roomsSkipped);
+        (int shopsAdded, int shopsSkipped) = MergeShops(sourceDir, destDir);
+        return (added + roomsAdded + shopsAdded, skipped + roomsSkipped + shopsSkipped);
     }
 
     // Every number the active set's table uses, its discovered records' among them:

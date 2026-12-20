@@ -351,6 +351,10 @@ public partial class App : Application
             AppServices.Current.Dialogs.RegisterWindow<
                 MudPlay.ViewModels.ConfirmDialogViewModel,
                 MudPlay.Views.ConfirmDialog>();
+            // The levels a room marked as a trainer trains.
+            AppServices.Current.Dialogs.RegisterWindow<
+                MudPlay.ViewModels.TrainerMarkDialogViewModel,
+                MudPlay.Views.TrainerMarkDialog>();
             // Which way the map draws an exit taken by a typed command.
             AppServices.Current.Dialogs.RegisterWindow<
                 MudPlay.ViewModels.DirectionPickDialogViewModel,

@@ -296,6 +296,24 @@ public sealed class RoomDiscoverer
         if (_tracker.State.CurrentRoom?.Key == room.Key) _tracker.SetLocated(room.Key, reason: "room updated");
     }
 
+    // Give a room the shop numbered shop (0 for none), as the game data ties a room
+    // to its shop: the room's own discovered row, or the imported room saved as a
+    // corrected one.
+    public bool MarkShop(RoomKey key, int shop)
+    {
+        if (_graph.GetRoom(key) is not { } room || room.Shop == shop || !_ensureSet()) return false;
+        JsonObject row = _store.FindRoom(key) is { } held ? (JsonObject)held.DeepClone() : ImportedRow(key);
+        row["Map Number"] = key.Map;
+        row["Room Number"] = key.Room;
+        row["Name"] ??= room.Name;
+        row["Discovered"] ??= DiscoveredRecordStore.CorrectedRoom;
+        row["Shop"] = shop;
+        if (!_store.PutRooms([row])) return false;
+        _graph.PutDiscoveredRooms([row]);
+        _log?.Info(LogSource, shop == 0 ? $"{key} '{room.Name}' has no shop now" : $"{key} '{room.Name}' is shop #{shop}'s room");
+        return true;
+    }
+
     private bool AddRoom(RoomKey key, Miss miss, bool numbered)
     {
         RoomKey? ahead = UnvisitedAhead(miss);

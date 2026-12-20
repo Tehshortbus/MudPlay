@@ -736,10 +736,14 @@ public static class BugReportBuilder
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> items = svc.Discovered.Rows(DiscoveredRecordStore.ItemsTable);
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> monsters = svc.Discovered.Rows(DiscoveredRecordStore.MonstersTable);
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> rooms = svc.Discovered.Rows(DiscoveredRecordStore.RoomsTable);
+        IReadOnlyList<System.Text.Json.Nodes.JsonObject> shops = svc.Discovered.Rows(DiscoveredRecordStore.ShopsTable);
+        string lastShops = shops.Count == 0 ? "" : " (last: " + string.Join(", ", shops.TakeLast(3).Select(s =>
+            $"#{DiscoveredRecordStore.NumberOf(s)} {DiscoveredRecordStore.NameOf(s)} type {s["ShopType"]} {s["Assigned To"]}"
+            + (s["MinLVL"] is null ? "" : $" levels {s["MinLVL"]}-{s["MaxLVL"]}"))) + ")";
         string lastRooms = rooms.Count == 0 ? "" : " (last: " + string.Join(", ", rooms.TakeLast(3).Select(r =>
             $"{r["Map Number"]}/{r["Room Number"]} {DiscoveredRecordStore.NameOf(r)} ({r["Discovered"]})")) + ")";
         return $"discovery {(svc.DiscoverMissingGameData ? "on" : "off")}; {items.Count} item(s){Last(items)}; "
-            + $"{monsters.Count} monster(s){Last(monsters)}; {rooms.Count} room(s){lastRooms}; "
+            + $"{monsters.Count} monster(s){Last(monsters)}; {rooms.Count} room(s){lastRooms}; {shops.Count} shop(s) and trainer(s){lastShops}; "
             + $"display fitting no room: {svc.RoomDiscoverer.PendingMiss ?? "(none)"}";
     }
 

@@ -738,6 +738,7 @@ public sealed partial class AppServices
     // The active set's discovered items, monsters and rooms, and what finds them.
     public DiscoveredRecordStore Discovered { get; private set; } = null!;
     public Game.GameData.DiscoveryWatcher DiscoveryWatcher { get; private set; } = null!;
+    public Game.GameData.ShopDiscoverer ShopDiscoverer { get; private set; } = null!;
     public Game.Map.RoomDiscoverer RoomDiscoverer { get; private set; } = null!;
     public Game.Recovery.LearnedArrivalLookup LearnedArrivalLands { get; private set; } = null!;
     public Game.Recovery.ArrivalRoomLearner ArrivalLearner { get; private set; } = null!;
@@ -11291,6 +11292,16 @@ public sealed partial class AppServices
             log: Log);
         RoomTracker.RoomDisplayRead += RoomDiscoverer.AfterDisplayRead;
         OutboundMovement.CommandSent += RoomDiscoverer.NoteCommandSent;
+        // Shops: a `list` readout fills in the room's shop and what it sells; trainers are
+        // marked from the map.
+        ShopDiscoverer = new Game.GameData.ShopDiscoverer(
+            Discovered, GameData, RoomTracker, RoomGraph, DiscoveryWatcher, Currency.Canonicalize,
+            markRoomShop: RoomDiscoverer.MarkShop,
+            enabled: () => DiscoverMissingGameData && !MazeSolver.Active,
+            ensureSet: EnsureSetForDiscoveries,
+            notice: WriteTerminalNotice,
+            log: Log);
+        AutoBuy.StockListed += ShopDiscoverer.NoteStock;
         OutboundMovement.DirectionalMoveSent += RoomDiscoverer.NoteDirectionSent;
         RoomGraph.DiscoveredRoomsChanged += Bfs.InvalidateCache;
         ParadigmResync.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;
@@ -17324,6 +17335,11 @@ public sealed partial class AppServices
         if (string.Equals(table, DiscoveredRecordStore.ItemsTable, StringComparison.OrdinalIgnoreCase))
         {
             ItemNames.OnActiveSetChanged(GameData.ActiveSet);
+            return;
+        }
+        if (string.Equals(table, DiscoveredRecordStore.ShopsTable, StringComparison.OrdinalIgnoreCase))
+        {
+            ShopStock.OnActiveSetChanged(GameData.ActiveSet);
             return;
         }
         MonsterOverlaySeed.Load(GameData.ActiveSet);

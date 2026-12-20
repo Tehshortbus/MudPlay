@@ -14,6 +14,8 @@
 > - Discovered items take their worn slot, weapon or key type from the inventory
 > - Monsters the shipped name list knows but no record holds are discovered
 > - A room reached by a typed command asks which way to draw the exit
+> - A shop's list files what it sells, its prices, and makes the room a shop
+> - Map right-click: Mark as trainer, with the levels it trains
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
