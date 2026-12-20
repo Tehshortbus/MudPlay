@@ -59,7 +59,7 @@ public sealed class GameDataSetManager
         (GameDataSetPart.Loops,             "loops and lair setups"),
         (GameDataSetPart.Messages,          "message edits"),
         (GameDataSetPart.RecordOverrides,   "Game Data Browser edits"),
-        (GameDataSetPart.Discovered,        "discovered items and monsters"),
+        (GameDataSetPart.Discovered,        "discovered items, monsters and rooms"),
     };
 
     // Copy the ticked parts of sourceSet into destSet.
@@ -214,7 +214,7 @@ public sealed class GameDataSetManager
             AppPaths.MonsterMessagesFile(setName),
             AppPaths.FlavorPrefixesFile(setName),
         },
-        GameDataSetPart.Discovered        => DiscoveredRecordStore.Tables
+        GameDataSetPart.Discovered        => DiscoveredRecordStore.FiledTables
             .Select(t => DiscoveredRecordStore.FileFor(AppPaths.GameDataSetDir(setName), t)!)
             .ToArray(),
         _ => Array.Empty<string>(),

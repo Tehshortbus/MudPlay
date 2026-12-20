@@ -439,7 +439,7 @@ public static class BugReportBuilder
             + (svc.Alignment.SelfEvilPoints(svc.GameData.ActiveRealm) is { } range
                 ? $" · evil points {range} (evil-only gear gate)" : ""));
         Kv(sb, "BBS realm", svc.ResolveActiveRealm() is { } bbsRealm
-            ? $"{bbsRealm.Realm.Name} (game data {bbsRealm.Realm.ActiveGameDataSet ?? "global default"}; "
+            ? $"{bbsRealm.Realm.Name} (game data {(bbsRealm.Realm.NoGameData ? "none, discovered as played" : bbsRealm.Realm.ActiveGameDataSet ?? "global default")}; "
               + $"{bbsRealm.Bbs.Realms.Count} realm(s) on the BBS)"
             : "(none)");
         // PvP: whether the realm is marked for it, and how many players carry a
@@ -725,8 +725,9 @@ public static class BugReportBuilder
     // again), which rooms' own reading is at odds with their land's, the pair the
     // last hang-up death check went by, and whether this board's deaths have
     // shown its rooms to differ from the standard data set.
-    // How many items and monsters the active set has had filed from play, the last
-    // few of each by number and name, and whether discovery is on.
+    // How many items, monsters and rooms the active set has had filed from play, the
+    // last few of each, whether discovery is on, and a room display that fit no room
+    // of the data and is still waiting on the game to say where it is.
     private static string DiscoveredText(AppServices svc)
     {
         static string Last(IReadOnlyList<System.Text.Json.Nodes.JsonObject> rows) =>
@@ -734,8 +735,16 @@ public static class BugReportBuilder
                 $"#{DiscoveredRecordStore.NumberOf(r)} {DiscoveredRecordStore.NameOf(r)}")) + ")";
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> items = svc.Discovered.Rows(DiscoveredRecordStore.ItemsTable);
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> monsters = svc.Discovered.Rows(DiscoveredRecordStore.MonstersTable);
+        IReadOnlyList<System.Text.Json.Nodes.JsonObject> rooms = svc.Discovered.Rows(DiscoveredRecordStore.RoomsTable);
+        IReadOnlyList<System.Text.Json.Nodes.JsonObject> shops = svc.Discovered.Rows(DiscoveredRecordStore.ShopsTable);
+        string lastShops = shops.Count == 0 ? "" : " (last: " + string.Join(", ", shops.TakeLast(3).Select(s =>
+            $"#{DiscoveredRecordStore.NumberOf(s)} {DiscoveredRecordStore.NameOf(s)} type {s["ShopType"]} {s["Assigned To"]}"
+            + (s["MinLVL"] is null ? "" : $" levels {s["MinLVL"]}-{s["MaxLVL"]}"))) + ")";
+        string lastRooms = rooms.Count == 0 ? "" : " (last: " + string.Join(", ", rooms.TakeLast(3).Select(r =>
+            $"{r["Map Number"]}/{r["Room Number"]} {DiscoveredRecordStore.NameOf(r)} ({r["Discovered"]})")) + ")";
         return $"discovery {(svc.DiscoverMissingGameData ? "on" : "off")}; {items.Count} item(s){Last(items)}; "
-            + $"{monsters.Count} monster(s){Last(monsters)}";
+            + $"{monsters.Count} monster(s){Last(monsters)}; {rooms.Count} room(s){lastRooms}; {shops.Count} shop(s) and trainer(s){lastShops}; "
+            + $"display fitting no room: {svc.RoomDiscoverer.PendingMiss ?? "(none)"}";
     }
 
     private static string LearnedArrivalsText(AppServices svc)

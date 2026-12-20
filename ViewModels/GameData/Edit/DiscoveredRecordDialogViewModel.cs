@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game.GameData;
+using MudPlay.Game.Map;
 using MudPlay.Services;
 
 namespace MudPlay.ViewModels.GameData.Edit;
@@ -43,6 +44,17 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
         ["Name", "Align", "HP", "HPRegen", "EXP", "ExpMulti", "ArmourClass", "DamageResist", "MagicRes",
          "AvgDmg", "Type", "Undead", "Follow%", "BSDefense"];
 
+    private static readonly string[] RoomColumns =
+        ["Name", "Light", "Shop", "NPC", "CMD", "Lair", "N", "S", "E", "W", "NE", "NW", "SE", "SW", "U", "D"];
+
+    // Kept as text, whatever is typed: an exit names a room as "map/room".
+    private static readonly HashSet<string> TextColumns = new(StringComparer.OrdinalIgnoreCase)
+        { "Name", "Lair", "N", "S", "E", "W", "NE", "NW", "SE", "SW", "U", "D" };
+
+    // What names the record, which the dialog doesn't edit.
+    private static readonly HashSet<string> KeyColumns = new(StringComparer.OrdinalIgnoreCase)
+        { "Number", "Map Number", "Room Number", "Discovered", "EnteredBy" };
+
     private readonly Dictionary<string, string> _opened = new(StringComparer.OrdinalIgnoreCase);
 
     public event Action<IReadOnlyDictionary<string, JsonNode?>?>? CloseRequested;
@@ -56,18 +68,37 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
     public DiscoveredRecordDialogViewModel(string table, JsonObject? record)
     {
         bool items = string.Equals(table, DiscoveredRecordStore.ItemsTable, StringComparison.OrdinalIgnoreCase);
-        string kind = items ? "item" : "monster";
+        bool rooms = string.Equals(table, DiscoveredRecordStore.RoomsTable, StringComparison.OrdinalIgnoreCase);
+        string kind = items ? "item" : rooms ? "room" : "monster";
         int? number = record is null ? null : DiscoveredRecordStore.NumberOf(record);
-        Title = number is int n ? $"Discovered {kind} #{n}" : $"New discovered {kind}";
-        Note = $"Found in play: the game data has no record of this {kind}. Fill in what you learn of it. "
-            + "Its number is a placeholder until a game data import names it, which then takes its place."
-            + (items ? "" : " Until it has an alignment it is only fought when it attacks.");
+        if (rooms)
+        {
+            bool corrected = record?["Discovered"]?.ToString() == DiscoveredRecordStore.CorrectedRoom;
+            static string? KindOf(JsonObject? r) => r is null ? null : DiscoveredRecordStore.KindOf(r);
+            Title = record is not null && DiscoveredRecordStore.TryRoomKeyOf(record, out RoomKey key)
+                ? $"{(corrected ? "Corrected" : "Discovered")} room {key}" : "Discovered room";
+            Note = (corrected
+                    ? "The game showed this room differently from the game data, and it was updated to match. "
+                    : KindOf(record) == DiscoveredRecordStore.UnvisitedRoom
+                    ? "A room an exit leads to that hasn't been walked into yet. "
+                    : "Found in play: the game data has no such room. ")
+                + "An exit names the room it leads to as map/room, and 0 is no exit; "
+                + $"a room named '{DiscoveredRecordStore.UnvisitedName}' is one not walked into yet.";
+        }
+        else
+        {
+            Title = number is int n ? $"Discovered {kind} #{n}" : $"New discovered {kind}";
+            Note = $"Found in play: the game data has no record of this {kind}. Fill in what you learn of it. "
+                + "Its number is a placeholder until a game data import names it, which then takes its place."
+                + (items ? "" : " Until it has an alignment it is only fought when it attacks.");
+        }
 
         foreach ((string column, JsonNode? value) in record ?? new JsonObject())
-            if (!string.Equals(column, "Number", StringComparison.OrdinalIgnoreCase))
+            if (!KeyColumns.Contains(column))
                 _opened[column] = Show(value);
-        IEnumerable<string> columns = (items ? ItemColumns : MonsterColumns)
-            .Concat(_opened.Keys.Where(k => !(items ? ItemColumns : MonsterColumns).Contains(k, StringComparer.OrdinalIgnoreCase)));
+        string[] offered = items ? ItemColumns : rooms ? RoomColumns : MonsterColumns;
+        IEnumerable<string> columns = offered
+            .Concat(_opened.Keys.Where(k => !offered.Contains(k, StringComparer.OrdinalIgnoreCase)));
         foreach (string column in columns)
             Fields.Add(new DiscoveredFieldRow(column, _opened.GetValueOrDefault(column, ""), HintFor(column)));
     }
@@ -87,7 +118,7 @@ public sealed partial class DiscoveredRecordDialogViewModel : ObservableObject,
             string value = field.Value.Trim();
             if (value == _opened.GetValueOrDefault(field.Column, "")) continue;
             changed[field.Column] = value.Length == 0 ? null
-                : field.Column == "Name" ? JsonValue.Create(value)
+                : TextColumns.Contains(field.Column) ? JsonValue.Create(value)
                 : long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long whole) ? JsonValue.Create(whole)
                 : double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double real) ? JsonValue.Create(real)
                 : JsonValue.Create(value);

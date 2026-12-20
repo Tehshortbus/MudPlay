@@ -207,7 +207,7 @@ public sealed class DiscoveredRecordTests : IDisposable
         public List<string> Notices { get; } = new();
     }
 
-    private Played Play(string set)
+    private Played Play(string set, MonsterMessageStore? catalogue = null)
     {
         (GameDataCache cache, DiscoveredRecordStore store) = Open(set);
         MessageRouter router = new();
@@ -219,13 +219,16 @@ public sealed class DiscoveredRecordTests : IDisposable
         GroundItemTracker ground = new(router, new CurrencyNaming(), e => itemNames.FindByName(e) is not null);
         ground.AttachLineExtractor(feed.Lines);
         PlayerDatabase players = new(TestProfiles.Service(), () => null);
-        RoomEntityClassifier classifier = new(router, new MonsterMessageStore(), players, roomTracker: null, gameData: cache);
+        RoomEntityClassifier classifier = new(router, catalogue ?? new MonsterMessageStore(), players, roomTracker: null, gameData: cache);
         Played played = new() { Cache = cache, Store = store, Feed = feed };
         DiscoveryWatcher watcher = new(store, cache, itemNames.FindByName, word => word == "large",
             name => players.Find(name) is not null, () => true, () => true, played.Notices.Add);
         ground.SurveyUpdated += () => watcher.NoteItems(ground.Items);
         classifier.EntitiesObserved += watcher.NoteRoom;
         router.LineDispatched += watcher.NoteLine;
+        InventoryManager inventory = new();
+        inventory.AttachLineExtractor(feed.Lines);
+        inventory.FullInventoryParsed += () => watcher.NoteHeld(inventory.Snapshot);
         return played;
     }
 
@@ -266,5 +269,46 @@ public sealed class DiscoveredRecordTests : IDisposable
 
         Assert.Empty(p.Notices);
         Assert.Empty(p.Store.Rows("Monsters"));
+    }
+
+    [Fact]
+    public void AMonsterTheShippedCatalogueNamesButNoRowHolds_IsFiled_UnderTheCataloguesName()
+    {
+        // With no Monsters table at all, as on a realm played with no game data.
+        SeedSet("s");
+        MonsterMessageStore catalogue = new();
+        catalogue.Messages.Add(new MonsterMessageRecord("giant-rat", "giant rat"));
+        Played p = Play("s", catalogue);
+
+        p.Feed.Line("Also here: big giant rat.");
+        p.Feed.Line("You whap big giant rat for 8 damage!");
+
+        Assert.Equal(["[NEW MONSTER DISCOVERED: giant rat, edit monster properties when able]"], p.Notices);
+        Assert.NotNull(p.Cache.FindRowByName("Monsters", "giant rat"));
+    }
+
+    [Fact]
+    public void WhatTheInventoryShows_IsFiledWithTheItem_TheSlotWornOnAndAKeyAsAKey()
+    {
+        SeedSet("s", ("Items", Items));
+        (GameDataCache cache, DiscoveredRecordStore store) = Open("s");
+        // Found on the floor first, so it is filed with a name alone.
+        store.Add("Items", "padded helm", DiscoveredRecordStore.TakenNumbers(cache, "Items"));
+        Played p = Play("s");
+
+        p.Feed.Line("You are carrying padded helm (Head), cudgel (Weapon Hand), torch");
+        p.Feed.Line("You have the following keys: bone key.");
+        p.Feed.Line("Wealth: 4 copper farthings");
+        p.Feed.Line("Encumbrance: 1251/7068 - Light [17%]");
+        p.Feed.Prompt();
+
+        JsonObject helm = p.Store.Find("Items", "padded helm")!;
+        Assert.Equal(2, (int?)helm["Worn"]);
+        Assert.Equal(0, (int?)helm["ItemType"]);
+        Assert.Equal(1, (int?)p.Store.Find("Items", "cudgel")!["ItemType"]);
+        Assert.Equal(InventoryManager.KeyItemType, (int?)p.Store.Find("Items", "bone key")!["ItemType"]);
+        Assert.Contains("[NEW ITEM DISCOVERED: bone key (key), edit item properties when able]", p.Notices);
+        Assert.Contains("[NEW ITEM DISCOVERED: cudgel (weapon), edit item properties when able]", p.Notices);
+        Assert.DoesNotContain(p.Notices, n => n.Contains("padded helm"));
     }
 }

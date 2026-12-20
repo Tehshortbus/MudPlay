@@ -1,0 +1,199 @@
+using System.Collections.Concurrent;
+using System.IO;
+using System.Text;
+using System.Text.Json.Nodes;
+using MudPlay.Services;
+
+namespace MudPlay.Game.Map;
+
+// Rooms met in play (DiscoveredRecordStore's discovered_rooms.json), put into the
+// graph as they are found. The table the graph is built on is laid out once per
+// set, so a room with a new key waits here, beside it, until the set is next read,
+// when the Rooms table holds it; a room the graph has (one corrected, or one given
+// an exit walked out of it) is replaced in place. Either way the name index takes
+// it at once, so the tracker can place the character in it.
+//
+// The map and the route search read the graph off the UI thread while a room is
+// put in on it, so the rooms waiting beside the table, and the set of rooms not yet
+// visited, are concurrent.
+public sealed partial class RoomGraphManager
+{
+    private readonly ConcurrentDictionary<RoomKey, Room> _discoveredLive = new();
+    private readonly ConcurrentDictionary<RoomKey, byte> _unvisited = new();
+
+    // A room was put into the graph, changed or taken out of it while playing: the
+    // map lays itself out again.
+    public event Action? DiscoveredRoomsChanged;
+
+    // Whether the graph holds any room, those found this session included.
+    public bool HoldsAnyRoom => _rooms.Count > 0 || !_discoveredLive.IsEmpty;
+
+    // A room an exit of a discovered room leads to that hasn't been walked into yet:
+    // drawn on the map as not yet known.
+    public bool IsUnvisited(RoomKey key) => _unvisited.ContainsKey(key);
+
+    // An exit dir out of room that leads to a room that is known: in the graph, and
+    // not one only seen as an exit (IsUnvisited).
+    public bool LeadsToKnownRoom(Room room, Direction dir) =>
+        room.Exits.TryGetValue(dir, out RoomExit exit) && GetRoom(exit.Target) is not null && !IsUnvisited(exit.Target);
+
+    // Put the rooms discovered rows describe into the graph, with the exits their
+    // EnteredBy lists given to the rooms they leave. The rooms put in.
+    public IReadOnlyList<Room> PutDiscoveredRooms(IEnumerable<JsonObject> rows)
+    {
+        List<Room> put = new();
+        foreach (JsonObject row in rows)
+        {
+            if (RoomFromRow(row) is not { } room) continue;
+            Replace(room);
+            if (DiscoveredRecordStore.KindOf(row) == DiscoveredRecordStore.UnvisitedRoom) _unvisited[room.Key] = 0;
+            else _unvisited.TryRemove(room.Key, out _);
+            foreach ((RoomKey from, Direction dir, string? command) in EnteredBy(row))
+                if (GetRoom(from) is { } source && !LeadsToKnownRoom(source, dir))
+                    Replace(WithExit(source, dir, room.Key, command));
+            put.Add(room);
+        }
+        Changed();
+        return put;
+    }
+
+    public Room? PutDiscoveredRoom(JsonObject row) => PutDiscoveredRooms([row]) is [var room] ? room : null;
+
+    // Take a discovered room out of the graph (a placeholder walked into a known
+    // room, or numbered by the game).
+    public void RemoveDiscoveredRoom(RoomKey key)
+    {
+        _unvisited.TryRemove(key, out _);
+        if (_discoveredLive.TryRemove(key, out Room? live)) DropFromIndexes(live);
+        else if (_rooms.TryGetValue(key, out Room? held) && _rooms.Remove(key)) DropFromIndexes(held);
+        else return;
+        Changed();
+    }
+
+    // A step dir out of from that the game answered can't have led into into by the
+    // exits drawn: from itself (the step left it), a room whose exit dir leads into
+    // from, or the room from's way back leads to. In a row of rooms that look alike
+    // (a run of docks) the room two back looks just like the one ahead.
+    public bool StepContradicts(Room from, Direction dir, RoomKey into) =>
+        into == from.Key
+        || GetRoom(into) is { } room && room.Exits.TryGetValue(dir, out RoomExit back) && back.Target == from.Key
+        || from.Exits.TryGetValue(dir.Opposite(), out RoomExit behind) && behind.Target == into;
+
+    // Of the rooms a step dir out of from could have led into, the one whose way back
+    // leads into from: in rooms that look alike, the room the step returns to. Null
+    // when not exactly one does.
+    public RoomKey? ReciprocalOf(Room from, Direction dir, IReadOnlyList<RoomKey> candidates)
+    {
+        List<RoomKey> back = candidates.Where(k => GetRoom(k) is { } room
+            && room.Exits.TryGetValue(dir.Opposite(), out RoomExit exit) && exit.Target == from.Key).ToList();
+        return back.Count == 1 ? back[0] : null;
+    }
+
+    // Give from an exit dir into to.
+    public void SetDiscoveredExit(RoomKey from, Direction dir, RoomKey to, string? command = null)
+    {
+        if (GetRoom(from) is not { } source) return;
+        Replace(WithExit(source, dir, to, command));
+        Changed();
+    }
+
+    private void Changed()
+    {
+        ForgetDerived();
+        DiscoveredRoomsChanged?.Invoke();
+    }
+
+    private void Replace(Room room)
+    {
+        if (_rooms.TryGetValue(room.Key, out Room? held))
+        {
+            DropFromIndexes(held);
+            _rooms[room.Key] = room;
+        }
+        else
+        {
+            if (_discoveredLive.TryRemove(room.Key, out Room? prior)) DropFromIndexes(prior);
+            _discoveredLive[room.Key] = room;
+        }
+        AddToIndexes(room);
+    }
+
+    // With a command, the exit is a command exit the way the game data writes one
+    // ("1/7 (Text: borrow skiff)"), so the walker sends the command to take it.
+    // A teleport is filed as the graph files one for a teleport the data has: routable
+    // by its command, drawn as no line, and outside the cardinal exit mask.
+    private static Room WithExit(Room room, Direction dir, RoomKey to, string? command = null)
+    {
+        Dictionary<Direction, RoomExit> exits = new(room.Exits);
+        if (dir == Direction.Teleport)
+        {
+            exits[dir] = new RoomExit(to, RoomExitHint.Teleport, RawHint: "discovered teleport",
+                TextCommands: command is null ? null : [command]);
+            return room with { Exits = RoomExitSet.From(exits) };
+        }
+        exits[dir] = command is not null && RoomExit.TryParseWire(DiscoveredRecordStore.Cell(to, command), out RoomExit typed)
+            ? typed
+            : room.Exits.TryGetValue(dir, out RoomExit old)
+            ? old with { Target = to }
+            : new RoomExit(to, RoomExitHint.None, null);
+        return room with { Exits = RoomExitSet.From(exits), ExitMask = room.ExitMask | 1u << (int)dir };
+    }
+
+    // The row read the way the graph reads a row of the Rooms table.
+    private Room? RoomFromRow(JsonObject row)
+    {
+        using MemoryStream stream = new(Encoding.UTF8.GetBytes(new JsonArray(row.DeepClone()).ToJsonString()));
+        GameTable table = GameTableReader.Read(stream);
+        if (table.Rows.Count == 0) return null;
+        return ReadRow(table.Rows[0], new RoomExitSet.Builder(), _cache.Strings).Room;
+    }
+
+    // At a build: the exits other rooms were walked out of into a discovered room,
+    // given to those rooms when their own rows lack them.
+    private void ApplyEnteredBy(GameRow[] rows)
+    {
+        foreach (GameRow row in rows)
+        {
+            if (row.TryGetProperty("Discovered", out GameValue kind) && kind.GetString() == DiscoveredRecordStore.UnvisitedRoom
+                && row.TryGetProperty("Map Number", out GameValue um) && um.TryGetInt32(out int uMap)
+                && row.TryGetProperty("Room Number", out GameValue ur) && ur.TryGetInt32(out int uRoom))
+                _unvisited[new RoomKey(uMap, uRoom)] = 0;
+            if (!row.TryGetProperty("EnteredBy", out GameValue value) || value.GetString() is not { } enteredBy
+                || !row.TryGetProperty("Map Number", out GameValue m) || !m.TryGetInt32(out int map)
+                || !row.TryGetProperty("Room Number", out GameValue r) || !r.TryGetInt32(out int number))
+                continue;
+            RoomKey into = new(map, number);
+            foreach ((RoomKey from, Direction dir, string? command) in ParseEnteredBy(enteredBy))
+                if (_rooms.TryGetValue(from, out Room? source) && !LeadsToKnownRoom(source, dir))
+                    _rooms[from] = WithExit(source, dir, into, command);
+        }
+    }
+
+    // A row's EnteredBy: "<map>/<room> <dir>" entries, split by semicolons, with the
+    // command typed after the direction when the room was entered by one ("1/3 s
+    // borrow skiff").
+    internal static IEnumerable<(RoomKey From, Direction Dir, string? Command)> EnteredBy(JsonObject row) =>
+        row["EnteredBy"] is JsonValue v && v.TryGetValue(out string? text) ? ParseEnteredBy(text) : [];
+
+    // An entry names a direction as a move is typed, or "teleport".
+    private static bool TryFromEntryToken(string token, out Direction dir)
+    {
+        if (string.Equals(token, Direction.Teleport.ToToken(), StringComparison.OrdinalIgnoreCase))
+        {
+            dir = Direction.Teleport;
+            return true;
+        }
+        return DirectionExtensions.TryFromToken(token, out dir);
+    }
+
+    private static IEnumerable<(RoomKey From, Direction Dir, string? Command)> ParseEnteredBy(string text)
+    {
+        foreach (string entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] parts = entry.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2 && RoomKey.TryParseWire(parts[0], out RoomKey from)
+                && TryFromEntryToken(parts[1], out Direction dir))
+                yield return (from, dir, parts.Length > 2 ? string.Join(' ', parts[2..]) : null);
+        }
+    }
+}

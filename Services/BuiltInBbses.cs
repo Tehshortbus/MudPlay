@@ -106,7 +106,7 @@ public static class BuiltInBbses
         ArgumentNullException.ThrowIfNull(board);
         if (login?.LogonSteps is { } own)
             return (own, "the character's own logon steps, not the board's");
-        string? set = realm?.ActiveGameDataSet ?? globalDefaultSet;
+        string? set = realm is null ? globalDefaultSet : realm.GameDataSetOr(globalDefaultSet);
         if (board.LogonSteps is not { } saved)
         {
             Preset setup = ForBoard(board.Host, board.Port, set);

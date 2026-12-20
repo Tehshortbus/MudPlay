@@ -29,7 +29,7 @@ namespace MudPlay.Game.Map;
 // GameDataCache.ActiveSetChanged at construction time — every set swap rebuilds
 // the graph from scratch. Subscribers to GraphReloaded drop any per-set room
 // references they were holding.
-public sealed class RoomGraphManager
+public sealed partial class RoomGraphManager
 {
     private readonly GameDataCache _cache;
     private readonly LogService? _log;
@@ -89,7 +89,7 @@ public sealed class RoomGraphManager
     public GameDataCache.Load LoadedFor { get; private set; }
 
     // Number of rooms in the active graph (0 when no set is active or load failed).
-    public int RoomCount => _rooms.Count;
+    public int RoomCount => _rooms.Count + _discoveredLive.Count;
 
     // Fires after every successful (re)load, including the transition to
     // no-set-active (empty graph). Subscribers should drop any cached room
@@ -112,6 +112,7 @@ public sealed class RoomGraphManager
     // in the active set's graph.
     private readonly Dictionary<RoomKey, Room> _gmcpRooms = new();
     public Room? GetRoom(RoomKey key) => _gmcpRooms.TryGetValue(key, out Room? live) ? live
+        : _discoveredLive.TryGetValue(key, out Room? found) ? found
         : _rooms.TryGetValue(key, out Room? room) ? room : null;
     public void SetGmcpRoom(Room room) => _gmcpRooms[room.Key] = room;
     public void ClearGmcpRooms() => _gmcpRooms.Clear();
@@ -528,12 +529,12 @@ public sealed class RoomGraphManager
     // Navigation search iterates this for substring matches; the room tree /
     // favourites populators reuse the same enumeration. Empty when no set is
     // active.
-    public IEnumerable<Room> Rooms => _rooms.Values;
+    public IEnumerable<Room> Rooms => _discoveredLive.IsEmpty ? _rooms.Values : _rooms.Values.Concat(_discoveredLive.Values);
 
     // Every room's key, for a pass that only sorts rooms by number: the keys
     // lie side by side, where reading each Room to get its key is a jump apiece
     // through tens of thousands of them.
-    public IEnumerable<RoomKey> RoomKeys => _rooms.Keys;
+    public IEnumerable<RoomKey> RoomKeys => _discoveredLive.IsEmpty ? _rooms.Keys : _rooms.Keys.Concat(_discoveredLive.Keys);
 
     // Per-monster lair-size aggregate: for each monster named in a room's lair
     // tag, how many such rooms name it (Count), the sum / biggest of those
@@ -689,6 +690,8 @@ public sealed class RoomGraphManager
                     actionCells.Add((room.Key, action));
             if (row.Modifiers is not null) perRoomModifiers[room.Key] = row.Modifiers;
         }
+
+        ApplyEnteredBy(rows);
 
         // Second pass: attach gathered action cells to the right
         // MultiActionHidden exit. "On the X exit of this room" → action
@@ -885,7 +888,7 @@ public sealed class RoomGraphManager
     // each pocket entrance over up to a few thousand rooms. Null when the key
     // isn't in the graph.
     internal RoomExitSet? ExitsAt(RoomKey key) =>
-        _rooms.TryGetValue(key, out Room? room) ? ExitsOf(room) : null;
+        _rooms.TryGetValue(key, out Room? room) || _discoveredLive.TryGetValue(key, out room) ? ExitsOf(room) : null;
 
     private static bool HasExitTo(RoomExitSet exits, RoomKey target) => exits.Targets.Contains(target);
 
@@ -975,6 +978,8 @@ public sealed class RoomGraphManager
     {
         ForgetDerived();
         _rooms = RoomTable<Room>.Empty;
+        _discoveredLive.Clear();
+        _unvisited.Clear();
         _unnamedInData.Clear();
         _namedFromStore.Clear();
         _learnedThisSession.Clear();

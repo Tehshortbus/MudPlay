@@ -942,7 +942,7 @@ public sealed partial class GameDataCache
     // The records discovered for tableName changed: its next lookup reads it again,
     // with them. Not a reload of the set: nothing walking by room numbers is stopped,
     // and the room graph and the results worked out from the tables stand, none of
-    // which can name a discovered record's placeholder number.
+    // which can name a discovered record's placeholder number, but for the shops.
     // A table's records changed within the active set (DiscoveredRecordsChanged).
     // What caches a table's rows until the set changes drops them on this as well.
     public event Action<string>? TableRecordsChanged;
@@ -954,6 +954,13 @@ public sealed partial class GameDataCache
         {
             DropTable(tableName);
             _stamps.Remove(tableName);
+            // What is worked out from the shops (the trainers, each named by its shop's
+            // number) can name a discovered shop.
+            if (string.Equals(tableName, DiscoveredRecordStore.ShopsTable, StringComparison.OrdinalIgnoreCase))
+            {
+                _derived.Clear();
+                _derivedForgets++;
+            }
         }
         TableRecordsChanged?.Invoke(tableName);
     }

@@ -1282,6 +1282,7 @@ public partial class MainWindowViewModel : ObservableObject
         // drops) still reaches the solver.
         _roomDisplayParser.GmcpOwnsRoom = () => AppServices.Current.Gmcp.State.Owns("Anomaly.Room.Info");
         _roomDisplayParser.RoomParsed += AppServices.Current.Gmcp.ObserveRoom;
+        _roomDisplayParser.RoomParsed += AppServices.Current.RoomDiscoverer.NoteDisplay;
         _roomDisplayParser.RoomParsed += AppServices.Current.MazeSolver.OnRoomObserved;
         // Same feed drives the pyramid solver's F3 door-state reads and its scatter
         // (room-name) fail detection.
@@ -6022,6 +6023,35 @@ public partial class MainWindowViewModel : ObservableObject
             AppServices.Current.Settings.Save();
         }
 
+        RebuildGameDataSetsMenu();
+    }
+
+    // Game Data → No game data: the realm is played with none, so the world is
+    // discovered as it is played; the first discovery makes the realm a set of its
+    // own (AppServices.EnsureSetForDiscoveries). Held on the realm (NoGameData), so
+    // the global default set doesn't come back in its place; with no realm, the
+    // global default is cleared.
+    public bool PlaysWithNoGameData => AppServices.Current.GameData.ActiveSet is null;
+
+    [RelayCommand]
+    private void PlayWithNoGameData()
+    {
+        AppServices app = AppServices.Current;
+        app.GameData.SwitchSet(null);
+        if (app.ResolveActiveRealm() is { } active)
+        {
+            active.Realm.ActiveGameDataSet = null;
+            active.Realm.NoGameData = true;
+            app.Bbs.Save(active.Bbs);
+            app.Log.Info("GameData", $"Realm '{active.Realm.Name}' on '{active.Bbs.Name}' is played with no game data; "
+                + "the world is discovered as it is played.");
+        }
+        else
+        {
+            app.Settings.Current.DefaultGameDataSet = null;
+            app.Settings.Save();
+            app.Log.Info("GameData", "No game data set is active; the world is discovered as it is played.");
+        }
         RebuildGameDataSetsMenu();
     }
 

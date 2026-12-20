@@ -165,6 +165,12 @@ public static class EquipmentSlotMap
         return null;
     }
 
+    // The reverse: the Items.Worn code of the slot an `i` listing names ("Head" → 2),
+    // or null for the weapon hand and anything unrecognised. The paired Finger /
+    // Wrist slots have two codes each that read alike; the first is given.
+    public static int? WornCodeForInventorySlot(string? slot) =>
+        FromWornString(slot) is { } s && s != EquipmentSlot.Weapon && WornCodes.TryGetValue(s, out int[]? codes) ? codes[0] : null;
+
     // The game-data item names that can occupy slot and that a character of the
     // given level / classProfile / alignment can equip — sorted, de-duplicated;
     // the suggestion list for the slot's item field. Weapon slots list every

@@ -47,6 +47,11 @@ public sealed partial class OutboundMovementObserver
     // what that command does on being accepted can't be assumed of one.
     public event Action? DirectionalMoveSent;
 
+    // A command typed that isn't a direction or a look: a text exit, or anything
+    // else (a command the game may move the character by that no exit of the data
+    // names, "borrow skiff").
+    public event Action<string>? CommandSent;
+
     public OutboundMovementObserver(RoomTracker tracker, LogService? log = null)
     {
         ArgumentNullException.ThrowIfNull(tracker);
@@ -113,6 +118,7 @@ public sealed partial class OutboundMovementObserver
             _tracker.NoteMoveSentByObserver(cmd);
             _log?.Info("OutboundMovement", $"Text-exit move announced: '{cmd}'.");
             MoveSent?.Invoke();
+            CommandSent?.Invoke(cmd);
             return;
         }
 
@@ -132,6 +138,7 @@ public sealed partial class OutboundMovementObserver
             DirectionalMoveSent?.Invoke();
             MoveSent?.Invoke();
         }
+        else CommandSent?.Invoke(cmd);
     }
 
     // Peek-direction commands. Accepts every prefix of "look" the game honours

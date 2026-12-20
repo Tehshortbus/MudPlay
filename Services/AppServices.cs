@@ -735,9 +735,11 @@ public sealed partial class AppServices
     // hang-up death check reads them for the rooms no list covers.
     public LearnedArrivalRoomStore LearnedArrivals { get; private set; } = null!;
 
-    // The active set's discovered items and monsters, and the watcher that finds them.
+    // The active set's discovered items, monsters and rooms, and what finds them.
     public DiscoveredRecordStore Discovered { get; private set; } = null!;
     public Game.GameData.DiscoveryWatcher DiscoveryWatcher { get; private set; } = null!;
+    public Game.GameData.ShopDiscoverer ShopDiscoverer { get; private set; } = null!;
+    public Game.Map.RoomDiscoverer RoomDiscoverer { get; private set; } = null!;
     public Game.Recovery.LearnedArrivalLookup LearnedArrivalLands { get; private set; } = null!;
     public Game.Recovery.ArrivalRoomLearner ArrivalLearner { get; private set; } = null!;
 
@@ -11267,17 +11269,45 @@ public sealed partial class AppServices
             ensureSet: EnsureSetForDiscoveries,
             notice: WriteTerminalNotice);
         GroundItems.SurveyUpdated += () => DiscoveryWatcher.NoteItems(GroundItems.Items);
-        Inventory.FullInventoryParsed += () =>
-        {
-            Game.Inventory.InventorySnapshot held = Inventory.Snapshot;
-            // A stack ("2 torches") may be listed under a plural no record holds, so only
-            // single items are taken from the pack; the floor list names a stack singly.
-            DiscoveryWatcher.NoteItems(held.CarriedItems
-                .Where(e => !char.IsAsciiDigit(e.TrimStart().FirstOrDefault()))
-                .Concat(held.EquippedItems.Select(e => e.Name)));
-        };
+        Inventory.FullInventoryParsed += () => DiscoveryWatcher.NoteHeld(Inventory.Snapshot);
         RoomClassifier.EntitiesObserved += DiscoveryWatcher.NoteRoom;
         Router.LineDispatched += DiscoveryWatcher.NoteLine;
+        // Rooms: a display that fits no room asks the game where we are, when it can
+        // be asked and the master switch lets position fixes go out; the game's answer
+        // is checked against the data. On a realm whose server owns the room (GMCP)
+        // the client reads nothing from the display, so nothing is discovered there.
+        RoomDiscoverer = new Game.Map.RoomDiscoverer(
+            Discovered, RoomGraph, RoomTracker, GameData,
+            // Gmcp is built later in this constructor; the check runs once it is.
+            enabled: () => DiscoverMissingGameData && Gmcp?.State.Owns("Anomaly.Room.Info") != true && !MazeSolver.Active,
+            ensureSet: EnsureSetForDiscoveries,
+            canLocate: () => ParadigmResync.Enabled || SysopLocate.Available,
+            requestLocate: reason => !AutoModeController.Blocks("Position fixes")
+                && (ParadigmResync.TryRequestResync(reason) || SysopLocate.TryRequestLocate(reason)),
+            askUpdate: (title, body) => Confirm.ChooseAsync(title, body, "Use what the game shows", "Use the game data's"),
+            notice: WriteTerminalNotice,
+            // A room renumbered or folded changes keys the graph is laid out by: read again.
+            reloadRooms: () => RoomGraph.OnActiveSetChanged(GameData.ActiveSet),
+            askDirection: (title, body) => Dialogs.OpenWindowAsync<ViewModels.DirectionPickDialogViewModel, Game.Map.Direction?>(new(title, body)),
+            log: Log);
+        RoomTracker.RoomDisplayRead += RoomDiscoverer.AfterDisplayRead;
+        OutboundMovement.CommandSent += RoomDiscoverer.NoteCommandSent;
+        // Shops: a `list` readout fills in the room's shop and what it sells; trainers are
+        // marked from the map.
+        ShopDiscoverer = new Game.GameData.ShopDiscoverer(
+            Discovered, GameData, RoomTracker, RoomGraph, DiscoveryWatcher, Currency.Canonicalize,
+            markRoomShop: RoomDiscoverer.MarkShop,
+            enabled: () => DiscoverMissingGameData && !MazeSolver.Active,
+            ensureSet: EnsureSetForDiscoveries,
+            notice: WriteTerminalNotice,
+            log: Log);
+        AutoBuy.StockListed += ShopDiscoverer.NoteStock;
+        OutboundMovement.DirectionalMoveSent += RoomDiscoverer.NoteDirectionSent;
+        RoomGraph.DiscoveredRoomsChanged += Bfs.InvalidateCache;
+        ParadigmResync.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;
+        SysopLocate.TakesMissingRoom = RoomDiscoverer.TakeMissingRoom;
+        ParadigmResync.PositionResolved += RoomDiscoverer.NoteLocated;
+        SysopLocate.PositionResolved += RoomDiscoverer.NoteLocated;
         // The land a room stands on, for what a death seen in one room says of
         // the rooms around it: a map's lands are worked out the first time one of
         // its rooms is asked about, and kept with the graph.
@@ -17299,9 +17329,17 @@ public sealed partial class AppServices
     private void OnDiscoveredRecordsChanged(string table)
     {
         GameData.DiscoveredRecordsChanged(table);
+        // The graph is given each room as it is found (RoomDiscoverer); rooms another
+        // client finds reach it when the set is next read.
+        if (string.Equals(table, DiscoveredRecordStore.RoomsTable, StringComparison.OrdinalIgnoreCase)) return;
         if (string.Equals(table, DiscoveredRecordStore.ItemsTable, StringComparison.OrdinalIgnoreCase))
         {
             ItemNames.OnActiveSetChanged(GameData.ActiveSet);
+            return;
+        }
+        if (string.Equals(table, DiscoveredRecordStore.ShopsTable, StringComparison.OrdinalIgnoreCase))
+        {
+            ShopStock.OnActiveSetChanged(GameData.ActiveSet);
             return;
         }
         MonsterOverlaySeed.Load(GameData.ActiveSet);
@@ -17616,7 +17654,9 @@ public sealed partial class AppServices
     // a name every store keyed on the set would be handed.
     private string? ProfileGameDataSet()
     {
-        string? set = PeekActiveRealm()?.Realm.ActiveGameDataSet ?? Settings.Current.DefaultGameDataSet;
+        string? set = PeekActiveRealm() is { } active
+            ? active.Realm.GameDataSetOr(Settings.Current.DefaultGameDataSet)
+            : Settings.Current.DefaultGameDataSet;
         string? usable = GameData.UsableSet(set, out string? whyNot);
         if (whyNot is null)
         {
@@ -17770,8 +17810,9 @@ public sealed partial class AppServices
     // The game-data set a profile loads onto: its realm's set, else the default one.
     public string? GameDataSetOf(Models.Profile.ProfileRef target)
     {
-        string? set = Bbs.Get(target.Bbs)?.RealmFor(Profile.RealmOf(target))?.ActiveGameDataSet
-            ?? Settings.Current.DefaultGameDataSet;
+        string? set = Bbs.Get(target.Bbs)?.RealmFor(Profile.RealmOf(target)) is { } realm
+            ? realm.GameDataSetOr(Settings.Current.DefaultGameDataSet)
+            : Settings.Current.DefaultGameDataSet;
         return string.IsNullOrWhiteSpace(set) ? null : set;
     }
 

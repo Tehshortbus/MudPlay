@@ -71,14 +71,18 @@ public sealed class ConfirmService
     public Task<bool> ConfirmAsync(string title, string body, string yesLabel = "Yes")
         => PromptAsync(title, body, yesLabel);
 
+    // The same, with both buttons named for what they do.
+    public Task<bool> ChooseAsync(string title, string body, string yesLabel, string noLabel)
+        => PromptAsync(title, body, yesLabel, noLabel);
+
     // Asked when Esc would close a window with unsaved edits; always asked, since
     // the alternative is losing them silently. Closing the prompt keeps editing.
     public async Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string what, IReadOnlyList<string> changed)
         => await _dialogs.OpenWindowAsync<UnsavedChangesDialogViewModel, UnsavedChangesChoice>(new(what, changed));
 
-    private async Task<bool> PromptAsync(string title, string body, string yesLabel)
+    private async Task<bool> PromptAsync(string title, string body, string yesLabel, string noLabel = "No")
     {
-        ConfirmDialogViewModel vm = new(title, body, yesLabel: yesLabel);
+        ConfirmDialogViewModel vm = new(title, body, yesLabel: yesLabel, noLabel: noLabel);
         return await _dialogs.OpenWindowAsync<ConfirmDialogViewModel, bool>(vm);
     }
 }

@@ -959,6 +959,12 @@
                                   Command="{Binding ToggleContextRoomStashCommand}"/>
                         <MenuItem Header="Toggle: Roomba Room"
                                   Command="{Binding ToggleContextGhRoomCommand}"/>
+                        <MenuItem Header="Mark as trainer…"
+                                  Command="{Binding MarkContextRoomTrainerCommand}"
+                                  IsVisible="{Binding ContextCanMarkTrainer}"/>
+                        <MenuItem Header="Forget this room…"
+                                  Command="{Binding ForgetContextRoomCommand}"
+                                  IsVisible="{Binding ContextIsDiscovered}"/>
                         <!-- Auto-lair marking lives in the top-right
                              "Lair mode" toggle: enter the mode, click
                              rooms on the map to add / remove markers,

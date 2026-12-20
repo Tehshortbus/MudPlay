@@ -69,6 +69,13 @@ public sealed class SysopPositionResolver : IDisposable
     // ----- bug-report surface ----------------------------------------
     public bool RequestInFlight => _inFlight;
     public bool LocateDeferred => _deferredReason is not null;
+
+    // Whether the character can ask `sys st` where it is.
+    public bool Available => _probe.Available;
+
+    // Offered a room the game reports that the active data lacks, before the locate
+    // gives up on it: true when it was put into the graph (RoomDiscoverer).
+    public Func<RoomKey, bool>? TakesMissingRoom { get; set; }
     public string LastOutcome { get; private set; } = "(never asked)";
 
     public SysopPositionResolver(
@@ -246,7 +253,7 @@ public sealed class SysopPositionResolver : IDisposable
         }
 
         RoomKey key = status.Room;
-        if (_graph.GetRoom(key) is null)
+        if (_graph.GetRoom(key) is null && (TakesMissingRoom?.Invoke(key) != true || _graph.GetRoom(key) is null))
         {
             // The game is right and our map is wrong — almost always the active
             // game-data set doesn't cover this room. Locating anyway would put

@@ -64,7 +64,7 @@ public interface IEditableTableSectionViewModel
     ICommand? SeedCompareCommand => null;
 
     // Optional button beside Add / Remove for the selected row's own record when it
-    // was discovered in play: the Items and Monsters tabs' "Edit discovered…".
+    // was discovered in play: the Items, Monsters and Rooms tabs' "Edit discovered…".
     ICommand? DiscoveredCommand => null;
     string? DiscoveredLabel => null;
 }

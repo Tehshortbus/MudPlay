@@ -16,8 +16,9 @@ internal sealed class RoomTable<T>
     private readonly T[] _values;
     private readonly ulong[] _held;
 
-    // Keys in the order they were first put in, Count of them in use. Kept side by
-    // side so a pass over the keys alone never reads the values.
+    // Keys in the order they were first put in (but for a removal, which moves the
+    // last into its place), Count of them in use. Kept side by side so a pass over
+    // the keys alone never reads the values.
     private readonly RoomKey[] _keys;
 
     public RoomTable(RoomSlots slots)
@@ -84,6 +85,20 @@ internal sealed class RoomTable<T>
             _held[slot >> 6] |= 1UL << slot;
             _keys[Count++] = key;
         }
+        return true;
+    }
+
+    // Take key out. False when it isn't held. The key list stays packed: the last
+    // key takes the place of the one removed.
+    public bool Remove(RoomKey key)
+    {
+        int slot = _slots.SlotOf(key);
+        if (!Held(slot)) return false;
+        _held[slot >> 6] &= ~(1UL << slot);
+        _values[slot] = default!;
+        int at = Array.IndexOf(_keys, key, 0, Count);
+        _keys[at] = _keys[Count - 1];
+        Count--;
         return true;
     }
 

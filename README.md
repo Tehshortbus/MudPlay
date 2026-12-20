@@ -1,14 +1,23 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.227.0**
+> **Version 3.228.0**
 >
-> - Items and monsters missing from the game data are discovered in play and announced on the terminal
-> - Discovered records are kept in discovered_items.json / discovered_monsters.json and edited in the Game Data Browser
-> - A discovered monster is only fought back until it is given an alignment
-> - With no game data loaded, discoveries go into a new set made for the realm
-> - Manage Game Data merges discovered records into another set, skipping what it already has
-> - An import that names a discovered record replaces it
+> - Rooms missing from the game data are discovered as they are walked into, kept in discovered_rooms.json
+> - A new room is checked with the game at once (`rm` / `sys st`) and takes the number it gives
+> - A room the game reports that the data has but shows differently asks which to use, showing both
+> - Without a way to ask the game, a room gets a client number in map 500, from room 1
+> - A client number takes the game's once it can be asked, or folds into an imported room
+> - Exits not walked yet show on the map as unvisited rooms, a slate box with a ?
+> - Discovered rooms are edited in the Browser Rooms tab
+> - Game Data menu: No game data, to play a realm with none and discover it as you go
+> - Discovered items take their worn slot, weapon or key type from the inventory
+> - Monsters the shipped name list knows but no record holds are discovered
+> - A room reached by a typed command asks which way to draw the exit, or to draw it as a teleport
+> - Rooms that look alike are told apart by the move's echo; an unanswered step draws no exit
+> - Map right-click: Forget this room, on discovered rooms, with the rooms it orphans
+> - A shop's list files what it sells, its prices, and makes the room a shop (a correction, in a room of the game data)
+> - Map right-click on a discovered room: Mark as trainer, with the levels it trains
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

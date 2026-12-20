@@ -26,7 +26,7 @@ namespace MudPlay.Services;
 // copy, and another client's change is taken in when the file's stamp moves
 // (SharedFileStamp, on the heartbeat). A file that can't be read is set aside under
 // another name before anything is written in its place.
-public sealed class DiscoveredRecordStore
+public sealed partial class DiscoveredRecordStore
 {
     public const string LogCategory = "Discovered";
 
@@ -37,6 +37,10 @@ public sealed class DiscoveredRecordStore
     public const string ItemsTable = "Items";
     public const string MonstersTable = "Monsters";
     public static readonly IReadOnlyList<string> Tables = [ItemsTable, MonstersTable];
+    // Every table a file is kept for: the two above, named records; the rooms, keyed
+    // by map and room number (DiscoveredRecordStore.Rooms.cs); and the shops, told
+    // apart by their room (DiscoveredRecordStore.Shops.cs).
+    public static readonly IReadOnlyList<string> FiledTables = [ItemsTable, MonstersTable, RoomsTable, ShopsTable];
 
     private static readonly TimeSpan SlowHold = TimeSpan.FromMilliseconds(50);
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
@@ -66,6 +70,8 @@ public sealed class DiscoveredRecordStore
     public static string? FileName(string table) =>
         string.Equals(table, ItemsTable, StringComparison.OrdinalIgnoreCase) ? "discovered_items.json"
         : string.Equals(table, MonstersTable, StringComparison.OrdinalIgnoreCase) ? "discovered_monsters.json"
+        : string.Equals(table, RoomsTable, StringComparison.OrdinalIgnoreCase) ? "discovered_rooms.json"
+        : string.Equals(table, ShopsTable, StringComparison.OrdinalIgnoreCase) ? "discovered_shops.json"
         : null;
 
     public void OnActiveSetChanged(string? setName)
@@ -73,7 +79,7 @@ public sealed class DiscoveredRecordStore
         _set = string.IsNullOrWhiteSpace(setName) ? null : setName;
         _files.Clear();
         if (_set is null) return;
-        foreach (string table in Tables)
+        foreach (string table in FiledTables)
         {
             TableFile file = new(table, FileFor(_setDirFor(_set), table)!);
             _files[table] = file;
@@ -85,9 +91,13 @@ public sealed class DiscoveredRecordStore
         foreach (string table in Tables)
             if (Rows(table).Count > 0 && ImportedOf(_setDirFor(_set), table) is { } imported)
                 Reconcile(table, imported.Names, imported.Numbers);
-        int items = Rows(ItemsTable).Count, monsters = Rows(MonstersTable).Count;
-        if (items + monsters > 0)
-            _log?.Info(LogCategory, $"'{_set}' has {items} discovered item(s) and {monsters} discovered monster(s).");
+        if (Rows(RoomsTable).Count > 0) ReconcileRooms();
+        if (Rows(ShopsTable).Count > 0) ReconcileShops();
+        int items = Rows(ItemsTable).Count, monsters = Rows(MonstersTable).Count, rooms = Rows(RoomsTable).Count,
+            shops = Rows(ShopsTable).Count;
+        if (items + monsters + rooms + shops > 0)
+            _log?.Info(LogCategory, $"'{_set}' has {items} discovered item(s), {monsters} discovered monster(s), "
+                + $"{rooms} discovered or corrected room(s) and {shops} discovered shop(s) and trainer(s).");
     }
 
     // The discovered rows of a table, as on file.
@@ -134,7 +144,7 @@ public sealed class DiscoveredRecordStore
 
     // Set fields of a discovered record. A null value takes the field off. The
     // Number can't be changed here.
-    public bool Update(string table, int number, IReadOnlyDictionary<string, JsonNode?> fields)
+    public bool Update(string table, int number, IReadOnlyDictionary<string, JsonNode?> fields, string why = "edited")
     {
         if (!_files.TryGetValue(table, out TableFile? file)) return false;
         bool wrote = Change(file, rows =>
@@ -151,7 +161,7 @@ public sealed class DiscoveredRecordStore
             }
             return any;
         });
-        if (wrote) _log?.Info(LogCategory, $"discovered {Singular(table)} #{number} edited: {string.Join(", ", fields.Keys)}.");
+        if (wrote) _log?.Info(LogCategory, $"discovered {Singular(table)} #{number} {why}: {string.Join(", ", fields.Select(f => $"{f.Key} = {f.Value?.ToJsonString() ?? "(cleared)"}"))}.");
         return wrote;
     }
 
@@ -240,7 +250,9 @@ public sealed class DiscoveredRecordStore
             }
             WriteRows(to, rows);
         }
-        return (added, skipped);
+        (int roomsAdded, int roomsSkipped) = MergeRooms(sourceDir, destDir);
+        (int shopsAdded, int shopsSkipped) = MergeShops(sourceDir, destDir);
+        return (added + roomsAdded + shopsAdded, skipped + roomsSkipped + shopsSkipped);
     }
 
     // Every number the active set's table uses, its discovered records' among them:

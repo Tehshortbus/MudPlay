@@ -253,8 +253,8 @@
                           ToolTip.Tip="Copy the existing profile JSON to {name}.json.bak before each save."/>
 
                 <CheckBox IsChecked="{Binding DiscoverMissingGameData, Mode=TwoWay}"
-                          Content="Discover items and monsters missing from the game data"
-                          ToolTip.Tip="When checked, an item on the floor or in your pack, or a monster that fights you, that the game data has no record of is added to the set's discovered files (discovered_items.json / discovered_monsters.json) and announced in the terminal. Edit it in the Game Data browser. With no game data loaded, the realm is given a set of its own for what you discover. A discovered monster is only fought back until you give it an alignment."/>
+                          Content="Discover items, monsters and rooms missing from the game data"
+                          ToolTip.Tip="When checked, an item on the floor or in your pack, a monster that fights you, or a room you walk into that the game data has no record of is added to the set's discovered files (discovered_items.json / discovered_monsters.json / discovered_rooms.json) and announced in the terminal. Where the game can say which room you are in (rm, sys st), a room the game data has but shows differently is put to you to update or ignore. Edit it in the Game Data browser. With no game data loaded, the realm is given a set of its own for what you discover. A discovered monster is only fought back until you give it an alignment."/>
 
                 <!-- Player auto-delete window moved to Settings → Other per user direction. -->
 

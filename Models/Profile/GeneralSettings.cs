@@ -73,7 +73,7 @@ public sealed class GeneralSettings
     // General.
     public bool InventoryTabCompleteEnabled { get; set; } = true;
 
-    // When on (the default), items and monsters the game data lacks are filed in the
+    // When on (the default), items, monsters and rooms the game data lacks are filed in the
     // set's discovered files as they are met, with a notice in the terminal; with
     // no game data at all, the realm is given a set for them. Off, nothing is added.
     // Surfaced in Settings → General.
