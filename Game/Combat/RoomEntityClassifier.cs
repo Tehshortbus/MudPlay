@@ -916,6 +916,10 @@ public sealed class RoomEntityClassifier : IDisposable
     // Look again at the names the roster couldn't place. A player we had no record
     // of reads as unknown until `who` (or the top list, or a look) supplies one;
     // once it has, they are a player here and now, not at the next room display.
+    // So is an arrival taken for a monster by its colour alone, with no record: the
+    // record discovered for it a moment later is what says whether it is fought on
+    // sight, and without it a recordless monster reads as an Enemy (report
+    // stock-20261220-164840).
     // Fires EntitiesObserved only when something changed.
     public void ReclassifyUnknown()
     {
@@ -924,9 +928,10 @@ public sealed class RoomEntityClassifier : IDisposable
         for (int i = 0; i < cur.Entities.Count; i++)
         {
             RoomEntity e = cur.Entities[i];
-            if (e.Kind != EntityKind.Unknown) continue;
+            bool guessed = e.Kind == EntityKind.Monster && e.MonsterNumber is null;
+            if (e.Kind != EntityKind.Unknown && !guessed) continue;
             RoomEntity again = Classify(e.RawName);
-            if (again.Kind == EntityKind.Unknown) continue;
+            if (again.Kind == EntityKind.Unknown || guessed && again.Kind == EntityKind.Monster && again.MonsterNumber is null) continue;
             updated ??= new List<RoomEntity>(cur.Entities);
             updated[i] = again;
         }

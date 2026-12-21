@@ -747,13 +747,13 @@ public sealed class DiscoveredRoomTests : IDisposable
     public void AStepIntoAnUnvisitedRoom_ThatFitsMoreThanOneKnownRoom_IsANewRoomThatWay()
     {
         // A step that way moved us there (user, 2026-12-20): two River Streets, neither
-        // ruled out nor the one the step returns to, leave a new room, not a map unsure
-        // where we are.
+        // ruled out, the one the step returns to, nor placed where it leads, leave a new
+        // room, not a map unsure where we are.
         using World w = Open(paradigm: false);
         w.Tracker.SetLocated(new RoomKey(1, 1));
         RoomKey docks = Walked(w, Direction.E, Direction.S, Direction.E, Direction.W);
         RoomKey first = Went(w, Direction.S, "River Street", Direction.N, Direction.E, Direction.W);
-        RoomKey second = Went(w, Direction.E, "River Street", Direction.N, Direction.E, Direction.W);
+        RoomKey second = Went(w, Direction.W, "River Street", Direction.N, Direction.E, Direction.W);
         Assert.NotEqual(first, second);
         // Back at the docks (found there again), with neither street's north walked.
         w.Tracker.SetLocated(docks);
@@ -767,6 +767,48 @@ public sealed class DiscoveredRoomTests : IDisposable
         Assert.Equal(RoomConfidence.Confirmed, w.Tracker.State.Confidence);
         Exit(w, east, Direction.S, south, assumed: false);
         Exit(w, south, Direction.N, east, assumed: true);
+    }
+
+    [Fact]
+    public void AStepIntoAnUnvisitedRoom_IsNotALookAlikeTheMapPlacesElsewhere()
+    {
+        // Report stock-20261220-164840: a row of docks, a River Street south of the
+        // second, another south of the fourth. West of the second street is the cell
+        // south of the third docks, not the first street two cells over, though only
+        // that street shows the same exits.
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        Walked(w, Direction.E, Direction.E, Direction.W);
+        RoomKey second = Walked(w, Direction.E, Direction.S, Direction.E, Direction.W);
+        RoomKey first = Went(w, Direction.S, "River Street", Direction.N, Direction.E, Direction.W);
+        Assert.Equal(second, Walked(w, Direction.N, Direction.S, Direction.E, Direction.W));
+        Walked(w, Direction.E, Direction.S, Direction.E, Direction.W);
+        Walked(w, Direction.E, Direction.S, Direction.E, Direction.W);
+        RoomKey street = Went(w, Direction.S, "River Street", Direction.N, Direction.S, Direction.E, Direction.W);
+
+        RoomKey west = Went(w, Direction.W, "River Street", Direction.N, Direction.E, Direction.W);
+
+        Assert.NotEqual(first, west);
+        Assert.NotEqual(street, west);
+        Assert.Equal(RoomConfidence.Confirmed, w.Tracker.State.Confidence);
+        Exit(w, street, Direction.W, west, assumed: false);
+    }
+
+    [Fact]
+    public void AStepByAnExitNotWalkedYet_IntoTheRoomTheMapPlacesThere_ClosesTheLoop()
+    {
+        // Around a block: the fourth step's exit hasn't been walked, but the room it
+        // shows is the one the map draws that way, so it is that room, not a copy.
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        RoomKey square = Went(w, Direction.E, "Square", Direction.N, Direction.E, Direction.W);
+        Went(w, Direction.N, "Lane", Direction.S, Direction.E);
+        Went(w, Direction.E, "Lane", Direction.W, Direction.S);
+        RoomKey corner = Went(w, Direction.S, "Lane", Direction.N, Direction.W);
+
+        Assert.Equal(square, Went(w, Direction.W, "Square", Direction.N, Direction.E, Direction.W));
+        Assert.Equal(RoomConfidence.Confirmed, w.Tracker.State.Confidence);
+        Exit(w, corner, Direction.W, square, assumed: false);
     }
 
     private static RoomKey Walked(World w, Direction dir, params Direction[] exits) => Went(w, dir, "Docks", exits);

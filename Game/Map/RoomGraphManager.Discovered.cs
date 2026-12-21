@@ -92,7 +92,46 @@ public sealed partial class RoomGraphManager
         || GetRoom(into) is { } room && room.Exits.TryGetValue(dir, out RoomExit back) && back.Target == from.Key
         || from.Exits.TryGetValue(dir.Opposite(), out RoomExit behind) && behind.Target == into
         || dir.IsCardinal() && GetRoom(into) is { } arrived && arrived.Exits.TryGetValue(dir.Opposite(), out RoomExit wayBack)
-            && !wayBack.Assumed && wayBack.Target != from.Key && !IsUnvisited(wayBack.Target) && GetRoom(wayBack.Target) is not null;
+            && !wayBack.Assumed && wayBack.Target != from.Key && !IsUnvisited(wayBack.Target) && GetRoom(wayBack.Target) is not null
+        || NotWhereStepLeads(from, dir, into);
+
+    // A step goes to the cell that way on the map (user, 2026-12-20), so a look-alike
+    // the walked exits place elsewhere, or don't reach, isn't where it led: west of a
+    // River Street is the cell south of the docks above it, not a River Street two
+    // cells over (report stock-20261220-164840). A room whose way back leads into from
+    // is placed by that exit and isn't judged here, nor is a step up or down, which the
+    // map doesn't place.
+    private bool NotWhereStepLeads(Room from, Direction dir, RoomKey into)
+    {
+        if (!BfsMapper.TryPlanarOffset(dir, out int dx, out int dy)) return false;
+        if (GetRoom(into) is { } room && room.Exits.TryGetValue(dir.Opposite(), out RoomExit back) && back.Target == from.Key)
+            return false;
+        return !(PlacedByWalkedExits(from, (from.Key, dir)).TryGetValue(into, out (int X, int Y) at) && at == (dx, dy));
+    }
+
+    // Where the exits walked from origin place each room, origin at (0, 0); a way back
+    // assumed places as the step walked into it. Exits given by a command or into rooms
+    // not visited are left out, and so is the step being judged, which is in question.
+    private Dictionary<RoomKey, (int X, int Y)> PlacedByWalkedExits(Room origin, (RoomKey Room, Direction Dir) skip)
+    {
+        const int MaxRooms = 400;
+        Dictionary<RoomKey, (int X, int Y)> placed = new() { [origin.Key] = (0, 0) };
+        Queue<Room> next = new([origin]);
+        while (next.Count > 0 && placed.Count < MaxRooms)
+        {
+            Room room = next.Dequeue();
+            (int x, int y) = placed[room.Key];
+            foreach ((Direction d, RoomExit exit) in room.Exits)
+            {
+                if ((room.Key, d) == skip || exit.TextCommands is { Count: > 0 }) continue;
+                if (!BfsMapper.TryPlanarOffset(d, out int dx, out int dy)) continue;
+                if (placed.ContainsKey(exit.Target) || IsUnvisited(exit.Target) || GetRoom(exit.Target) is not { } to) continue;
+                placed[to.Key] = (x + dx, y + dy);
+                next.Enqueue(to);
+            }
+        }
+        return placed;
+    }
 
     // Of the rooms a step dir out of from could have led into, the one whose way back
     // leads into from: in rooms that look alike, the room the step returns to. Null
