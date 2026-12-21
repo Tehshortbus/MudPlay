@@ -1,5 +1,10 @@
 # Version history
 
+## 3.229.13
+
+- The map redraws around you when a refresh leaves your room off it, so a room found in play no longer loses you
+- bug reports addressed: stock-20261220-185003, stock-20261220-185055
+
 ## 3.229.11
 
 - A step into an unknown room isn't taken for a look-alike the map draws elsewhere
