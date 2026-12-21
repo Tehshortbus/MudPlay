@@ -2140,7 +2140,7 @@ public sealed class BfsMapper
         return score;
     }
 
-    private static bool TryPlanarOffset(Direction dir, out int dx, out int dy)
+    internal static bool TryPlanarOffset(Direction dir, out int dx, out int dy)
     {
         switch (dir)
         {

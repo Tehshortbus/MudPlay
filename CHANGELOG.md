@@ -1,5 +1,11 @@
 # Version history
 
+## 3.229.11
+
+- A step into an unknown room isn't taken for a look-alike the map draws elsewhere
+- A monster that walks in unknown to the data is filed and read as Neutral, not attacked first
+- bug reports addressed: stock-20261220-164840
+
 ## 3.229.10
 
 - A step into an unknown room showing fewer exits than a look-alike is a new room, not the look-alike

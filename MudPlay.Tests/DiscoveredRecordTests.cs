@@ -204,6 +204,7 @@ public sealed class DiscoveredRecordTests : IDisposable
         public required GameDataCache Cache { get; init; }
         public required DiscoveredRecordStore Store { get; init; }
         public required ServerFeed Feed { get; init; }
+        public required RoomEntityClassifier Classifier { get; init; }
         public List<string> Notices { get; } = new();
         public List<int> Hostile { get; } = new();
     }
@@ -221,9 +222,10 @@ public sealed class DiscoveredRecordTests : IDisposable
         ground.AttachLineExtractor(feed.Lines);
         PlayerDatabase players = new(TestProfiles.Service(), () => null);
         RoomEntityClassifier classifier = new(router, players, roomTracker: null, gameData: cache);
+        _ = new RoomEntryWatcher(router, classifier);
         // As the client does on a monster filed (AppServices.OnDiscoveredRecordsChanged).
         store.Changed += table => { if (table == "Monsters") classifier.ReclassifyUnknown(); };
-        Played played = new() { Cache = cache, Store = store, Feed = feed };
+        Played played = new() { Cache = cache, Store = store, Feed = feed, Classifier = classifier };
         DiscoveryWatcher watcher = new(store, cache, itemNames.FindByName, word => word == "large",
             name => players.Find(name) is not null, () => true, () => true, played.Notices.Add,
             played.Hostile.Add, defer: action => action());
@@ -260,6 +262,23 @@ public sealed class DiscoveredRecordTests : IDisposable
 
         Assert.Equal(["[NEW MONSTER DISCOVERED: cave thing, edit monster properties when able]"], p.Notices);
         Assert.NotNull(p.Cache.FindRowByName("Monsters", "cave thing"));
+    }
+
+    [Fact]
+    public void AMonsterThatWalksIn_UnknownToTheData_IsFiled_AndThenReadByItsRecord()
+    {
+        // Taken for a monster as it walked in, with no record behind it, it read as an
+        // Enemy and was attacked first (report stock-20261220-164840).
+        SeedSet("s", ("Monsters", """[{"Number":1,"Name":"giant rat"}]"""));
+        Played p = Play("s");
+
+        p.Feed.Line("A burly guardsman walks into the room from the east.");
+
+        Assert.Equal(["[NEW MONSTER DISCOVERED: burly guardsman, edit monster properties when able]"], p.Notices);
+        int filed = DiscoveredRecordStore.NumberOf(p.Store.Find("Monsters", "burly guardsman")!)!.Value;
+        RoomEntity here = Assert.Single(p.Classifier.Current!.Value.Entities);
+        Assert.Equal(filed, here.MonsterNumber);
+        Assert.Empty(p.Hostile);
     }
 
     [Fact]

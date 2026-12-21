@@ -1,15 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.229.10**
+> **Version 3.229.11**
 >
-> - A step into an unknown room showing fewer exits than a look-alike is a new room, not the look-alike
-> - A step into an unknown room isn't taken for a look-alike whose walked way back leads elsewhere
-> - A step into an unknown room that fits several known rooms is a new room that way, not a lost position
-> - A discovered room's way back is assumed until walked, so the map no longer shrinks to one room after a restart
-> - Rooms discovered in play get a cyan ring on the map
-> - Exits not walked yet are drawn dashed orange, per direction, like traps
-> - Game Data Browser: the editors and imported tables share one scroll bar
+> - A step into an unknown room isn't taken for a look-alike the map draws elsewhere
+> - A monster that walks in unknown to the data is filed and read as Neutral, not attacked first
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
