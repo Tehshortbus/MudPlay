@@ -811,6 +811,35 @@ public sealed class DiscoveredRoomTests : IDisposable
         Exit(w, corner, Direction.W, square, assumed: false);
     }
 
+    [Fact]
+    public void ARoomFound_FacingAKnownRoomAcrossOneUnvisitedCell_IsLinkedToIt_UntilWalked()
+    {
+        // The user's case (2026-12-20): a room north of a ? and one west of it. Walked
+        // east into it, its north and the room north's south are taken to lead to each
+        // other, drawn not walked yet; a walk north settles that way only.
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        RoomKey west = Went(w, Direction.E, "Lane", Direction.N, Direction.E, Direction.W);
+        Went(w, Direction.N, "Corner", Direction.S, Direction.E);
+        RoomKey north = Went(w, Direction.E, "Yard", Direction.W, Direction.S);
+        RoomKey northsUnvisited = w.Graph.GetRoom(north)!.Exits[Direction.S].Target;
+        Assert.True(w.Graph.IsUnvisited(northsUnvisited));
+        Went(w, Direction.W, "Corner", Direction.S, Direction.E);
+        Assert.Equal(west, Went(w, Direction.S, "Lane", Direction.N, Direction.E, Direction.W));
+
+        RoomKey court = Went(w, Direction.E, "Court", Direction.N, Direction.W);
+
+        Exit(w, court, Direction.N, north, assumed: true);
+        Exit(w, north, Direction.S, court, assumed: true);
+        Assert.Null(w.Graph.GetRoom(northsUnvisited));
+        Assert.StartsWith("not walked yet", RoomTooltipBuilder.FormatExitHint(w.Graph.GetRoom(north)!.Exits[Direction.S], null));
+
+        Assert.Equal(north, Went(w, Direction.N, "Yard", Direction.W, Direction.S));
+        Assert.Equal(RoomConfidence.Confirmed, w.Tracker.State.Confidence);
+        Exit(w, court, Direction.N, north, assumed: false);
+        Exit(w, north, Direction.S, court, assumed: true);
+    }
+
     private static RoomKey Walked(World w, Direction dir, params Direction[] exits) => Went(w, dir, "Docks", exits);
 
     private static RoomKey Went(World w, Direction dir, string name, params Direction[] exits)

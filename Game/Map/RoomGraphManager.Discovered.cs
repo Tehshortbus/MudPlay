@@ -109,6 +109,26 @@ public sealed partial class RoomGraphManager
         return !(PlacedByWalkedExits(from, (from.Key, dir)).TryGetValue(into, out (int X, int Y) at) && at == (dx, dy));
     }
 
+    // The rooms room faces on the map by an exit of its into an unvisited room: a known
+    // room the walked exits place on the next cell that way, whose own exit back toward
+    // room leads into an unvisited room too. Both unvisited rooms are likely the one
+    // between them, so the two exits are likely linked.
+    public IReadOnlyList<(Direction Dir, Room Facing)> FacingAcrossUnvisited(Room room)
+    {
+        List<(Direction, Room)> facing = [];
+        Dictionary<RoomKey, (int X, int Y)>? placed = null;
+        foreach ((Direction d, RoomExit exit) in room.Exits)
+        {
+            if (!IsUnvisited(exit.Target) || !BfsMapper.TryPlanarOffset(d, out int dx, out int dy)) continue;
+            placed ??= PlacedByWalkedExits(room, (room.Key, d));
+            foreach ((RoomKey key, (int x, int y)) in placed)
+                if (x == dx && y == dy && GetRoom(key) is { } there
+                    && there.Exits.TryGetValue(d.Opposite(), out RoomExit back) && IsUnvisited(back.Target))
+                    facing.Add((d, there));
+        }
+        return facing;
+    }
+
     // Where the exits walked from origin place each room, origin at (0, 0); a way back
     // assumed places as the step walked into it. Exits given by a command or into rooms
     // not visited are left out, and so is the step being judged, which is in question.
