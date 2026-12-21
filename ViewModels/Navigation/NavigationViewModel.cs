@@ -3737,10 +3737,13 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
     // step, or an earlier jump) is dropped when it lands rather than drawn over this
     // one: opening the map on a room while walking showed that room for an instant
     // and then the player's own area again.
+    // An unvisited room is drawn from a room leading into it: it has no exits of its
+    // own, and a map laid out from it showed a lone ? with nothing it joins.
     private void JumpTo(RoomKey key)
     {
         _reRootRequest++;
-        Layout = _services.Bfs.BuildLayout(key);
+        RoomKey root = _services.RoomGraph.IsUnvisited(key) && _services.RoomGraph.RoomLeadingInto(key) is { } from ? from : key;
+        Layout = _services.Bfs.BuildLayout(root);
     }
 
     private async Task ReRootAsync(RoomKey origin, RoomKey? keepVisible = null, bool followPlayer = false)
