@@ -1,5 +1,9 @@
 # Version history
 
+## 3.229.15
+
+- Opening a ? room on the map shows the room it joins, not a lone ?
+
 ## 3.229.14
 
 - The map redraws around you when a refresh leaves your room off it, so a room found in play no longer loses you

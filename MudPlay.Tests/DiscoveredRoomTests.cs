@@ -840,6 +840,20 @@ public sealed class DiscoveredRoomTests : IDisposable
         Exit(w, north, Direction.S, court, assumed: true);
     }
 
+    [Fact]
+    public void AnUnvisitedRoom_IsDrawnFromTheRoomLeadingIntoIt()
+    {
+        // Opened from the Rooms table, a ? was drawn alone: it has no exits of its own,
+        // so the map is laid out from the room whose exit leads into it.
+        using World w = Open(paradigm: false);
+        w.Tracker.SetLocated(new RoomKey(1, 1));
+        RoomKey lane = Went(w, Direction.E, "Lane", Direction.N, Direction.W);
+        RoomKey ahead = w.Graph.GetRoom(lane)!.Exits[Direction.N].Target;
+        Assert.True(w.Graph.IsUnvisited(ahead));
+
+        Assert.Equal(lane, w.Graph.RoomLeadingInto(ahead));
+    }
+
     private static RoomKey Walked(World w, Direction dir, params Direction[] exits) => Went(w, dir, "Docks", exits);
 
     private static RoomKey Went(World w, Direction dir, string name, params Direction[] exits)

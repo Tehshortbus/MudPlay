@@ -109,6 +109,20 @@ public sealed partial class RoomGraphManager
         return !(PlacedByWalkedExits(from, (from.Key, dir)).TryGetValue(into, out (int X, int Y) at) && at == (dx, dy));
     }
 
+    // A room with an exit into key, a visited one if any. An unvisited room has no
+    // exits of its own, so the map is laid out from here to show where it joins.
+    public RoomKey? RoomLeadingInto(RoomKey key)
+    {
+        RoomKey? any = null;
+        foreach (Room room in Rooms)
+        {
+            if (room.Key == key || !room.Exits.Any(e => e.Value.Target == key)) continue;
+            if (!IsUnvisited(room.Key)) return room.Key;
+            any ??= room.Key;
+        }
+        return any;
+    }
+
     // The rooms room faces on the map by an exit of its into an unvisited room: a known
     // room the walked exits place on the next cell that way, whose own exit back toward
     // room leads into an unvisited room too. Both unvisited rooms are likely the one
