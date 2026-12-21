@@ -646,9 +646,19 @@ public static class RoomTooltipBuilder
     // KeyLocked → Items table (the key is itself an Item record per MDB
     // convention). Falls back to the raw hint string for unclassified modifiers
     // so diagnostic info still shows. A trap carries our disarm odds when we have the
-    // Traps skill.
+    // Traps skill. An exit of a room found in play that nobody has walked says so: where it
+    // leads is the map's guess until walked.
     public static string FormatExitHint(RoomExit exit, GameDataCache? data, TrapDisarmOdds? disarmOdds = null,
         int picklocks = 0)
+    {
+        string gate = FormatGateHint(exit, data, disarmOdds, picklocks);
+        if (!exit.Assumed) return gate;
+        return gate.Length == 0 ? NotWalkedYet : $"{NotWalkedYet}; {gate}";
+    }
+
+    private const string NotWalkedYet = "not walked yet, so where it leads isn't confirmed";
+
+    private static string FormatGateHint(RoomExit exit, GameDataCache? data, TrapDisarmOdds? disarmOdds, int picklocks)
     {
         switch (exit.Hint)
         {

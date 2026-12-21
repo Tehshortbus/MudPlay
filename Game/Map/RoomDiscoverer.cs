@@ -451,6 +451,7 @@ public sealed partial class RoomDiscoverer
         if (!_store.PutRooms(rows) || _graph.PutDiscoveredRooms(rows).Count == 0) return false;
         if (linkOnSource) Relink(miss.From!, miss.Dir!.Value, key);
         _miss = null;
+        LinkFacing(key);
 
         string how = numbered ? "numbered by the game" : "numbered by the client";
         _log?.Info(LogSource, ahead is { } was && miss.From is { } f
@@ -589,20 +590,54 @@ public sealed partial class RoomDiscoverer
     private void AssumeWayBack(RoomKey room, Direction back, RoomKey to)
     {
         if (_graph.GetRoom(room) is not { } r || !r.Exits.TryGetValue(back, out RoomExit exit)
-            || !_graph.IsUnvisited(exit.Target) || _store.FindRoom(exit.Target) is not { } stub
-            || RoomGraphManager.EnteredBy(stub).Any(e => e.From != room))
+            || !_graph.IsUnvisited(exit.Target) || !OnlyEnteredBy(exit.Target, room))
             return;
-        if (!_store.ChangeRoom(room, row =>
-            {
-                row[DiscoveredRecordStore.Column(back)] = DiscoveredRecordStore.Cell(to);
-                DiscoveredRecordStore.SetAssumed(row, back, true);
-                return true;
-            }))
-            return;
+        if (!AssumeExit(room, back, to)) return;
         _store.RemoveRoom(exit.Target);
         _graph.RemoveDiscoveredRoom(exit.Target);
-        _graph.SetDiscoveredExit(room, back, to, assumed: true);
         _log?.Info(LogSource, $"{room} {back} is taken to lead back to {to}, until walked");
+    }
+
+    // A room just found that faces a known room on the map, each with an exit toward
+    // the other into an unvisited room only it enters: the two unvisited rooms are one
+    // cell, so the exits are taken to lead to each other, until walked (user,
+    // 2026-12-20). Two unvisited rooms on one cell pushed the room found off the map
+    // (report stock-20261220-185003). Drawn and listed as not walked yet; a walk that
+    // leads elsewhere relinks it.
+    private void LinkFacing(RoomKey key)
+    {
+        if (_graph.GetRoom(key) is not { } room) return;
+        foreach ((Direction dir, Room facing) in _graph.FacingAcrossUnvisited(room))
+        {
+            if (_graph.GetRoom(key) is not { } here || !here.Exits.TryGetValue(dir, out RoomExit ours)
+                || !facing.Exits.TryGetValue(dir.Opposite(), out RoomExit theirs)
+                || !OnlyEnteredBy(ours.Target, key) || !OnlyEnteredBy(theirs.Target, facing.Key))
+                continue;
+            if (!AssumeExit(key, dir, facing.Key) || !AssumeExit(facing.Key, dir.Opposite(), key)) continue;
+            foreach (RoomKey stub in new[] { ours.Target, theirs.Target })
+            {
+                _store.RemoveRoom(stub);
+                _graph.RemoveDiscoveredRoom(stub);
+            }
+            _log?.Info(LogSource, $"{key} {dir} and {facing.Key} {dir.Opposite()} face each other across one unvisited cell: "
+                + "each is taken to lead to the other, until walked");
+        }
+    }
+
+    private bool OnlyEnteredBy(RoomKey stub, RoomKey room) =>
+        _store.FindRoom(stub) is { } row && RoomGraphManager.EnteredBy(row).All(e => e.From == room);
+
+    private bool AssumeExit(RoomKey room, Direction dir, RoomKey to)
+    {
+        if (!_store.ChangeRoom(room, row =>
+            {
+                row[DiscoveredRecordStore.Column(dir)] = DiscoveredRecordStore.Cell(to);
+                DiscoveredRecordStore.SetAssumed(row, dir, true);
+                return true;
+            }))
+            return false;
+        _graph.SetDiscoveredExit(room, dir, to, assumed: true);
+        return true;
     }
 
     // The unvisited room the step of the miss was taken into, if it was one.

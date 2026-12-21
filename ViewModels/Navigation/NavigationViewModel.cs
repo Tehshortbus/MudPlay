@@ -3743,7 +3743,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         Layout = _services.Bfs.BuildLayout(key);
     }
 
-    private async Task ReRootAsync(RoomKey origin, RoomKey? keepVisible = null)
+    private async Task ReRootAsync(RoomKey origin, RoomKey? keepVisible = null, bool followPlayer = false)
     {
         int request = ++_reRootRequest;
         Game.Map.BfsMapper bfs = _services.Bfs;
@@ -3759,6 +3759,14 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
         }
         if (request != _reRootRequest) return;
         Layout = layout;
+        // A refresh keeps the root already shown, and the rooms it redraws can leave
+        // the player's out: a room found in play on the cell another room's unvisited
+        // exit already holds isn't placed from that root, and the map lost the player
+        // until the next step (report stock-20261220-185003). Followed as a step off
+        // the drawn map is, unless the map is being browsed.
+        if (!followPlayer || CurrentRoomKey is not { } here || layout.Positions.ContainsKey(here)) return;
+        if (IsMapBrowsing?.Invoke() ?? false) OweFollow();
+        else RebuildAroundPlayer(here);
     }
 
     // Open-and-inspect entry for a room picked outside the map: centre the
@@ -4453,7 +4461,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
             && _services.RoomBlacklist.IsBlacklisted(sel) ? sel : null;
         // Off the UI thread like a re-root: the window's first layout of a big area
         // (35,000 rooms) held the window opening for 2.7 s (Hang-20261101-201809).
-        if (key is { } k) _ = ReRootAsync(k, keepVisible);
+        if (key is { } k) _ = ReRootAsync(k, keepVisible, followPlayer: true);
         else
         {
             _reRootRequest++;
