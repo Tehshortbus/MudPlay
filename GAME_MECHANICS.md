@@ -174,7 +174,10 @@ how many swings or spell fires a player or monster gets inside one round.
   seconds, so it must time off ~3.04s or it recasts ~1-2s early.
 - **If a specific duration's unit is ever ambiguous, ask the user** — they can give the correct
   value rather than us guessing.
-- **The wail's hold doesn't last `Dur × 3`** `[NEEDS CONFIRMATION]` *([OBSERVED] 2026-12-20, Paradigm, death logs `death-20261220-175605-14` and `death-20261220-175620-1`)*. Wail #5601 has `Dur` 4, about 12 s, yet one shriek at 17:55:34 held Ermias for 10 s and Saimre for 19 s. Single wails in the 2026-12-15 to 2026-12-22 program logs ran 8–19 s. Question: is a monster spell's duration on a player rolled per target, or counted some other way? `AilmentDuration.LongestSeconds` takes `Dur × 3.04` as the longest, so when the wear-off line is late, the client ends the wail's hold at about 12 s (*Spells, buffs & conditions → Ailment identification — which spells cause disease / poison / blind / hold*).
+- **The wail's hold is 4 spell rounds, about 12 s, by the data** *([OBSERVED] 2026-12-22, data-Paradigm-1.9.1; the user said the duration comes from the MDB)*. Wail #5601 has `Dur` 4, with `DurInc`, `DurIncLVLs` and `Cap` all 0, so the caster's level (70 for the weeping horror) doesn't change it (*Spells, buffs & conditions → Ailment identification — which spells cause disease / poison / blind / hold*).
+  - Most captured wails wore off within that: 9.1–12.1 s in the 2026-12-15 to 2026-12-22 program logs.
+  - Some ran longer, which the data doesn't explain. One shriek at 17:55:34 on 2026-12-20 held Ermias for 10 s and Saimre for 19 s (death logs `death-20261220-175605-14` and `death-20261220-175620-1`).
+  - **Client use:** `AilmentDuration.LongestSeconds` gives the wail `Dur × 3.04` = 12.16 s. The wear-off line ends the hold; the timer only ends one whose wear-off never came.
 - **Client use:**
   - Spell-data displays keep the nominal 3s; the live recast clock + Buff Watchdog use
     `SpellCalculator.SpellRoundSecondsWallClock` (3.04).
@@ -3970,7 +3973,7 @@ How one damage spell cast against a monster is worked out.
     - Its abilities are 74 (HoldPerson) 100, 22 (accuracy) −25 and 70 (spellcasting) −50, with no Fear and no Confusion. So it holds, and doesn't run you the way *Fear* does.
     - Attacks still land while it is up: `You critically hack weeping horror for 383 damage!` came between the two lines (2026-12-22).
     - One shriek holds everyone in the room: on 2026-12-20 at 17:55:34 it held both party members.
-    - Whether a held character can cast through it is `[NEEDS CONFIRMATION]`: does a spell cast while `You are paralyzed with fear!` is up go out, or is it refused?
+    - **A held character can still cast; only movement is stopped** *([CONFIRMED] 2026-12-22, user: "you can cast, you just cant move")*.
     - Until the record carried these lines, its applied line was read as *paralyzed*'s `You are paralyzed` (#327, #5110 and yellow fungus #249). Those also prevent attacks, so the priest's between-round casts, heals included, were held for the whole fear.
   - CurePoison is code 20; a cure poison spell also lists 794/798 explicitly via RemovesSpell as special
     cases.
