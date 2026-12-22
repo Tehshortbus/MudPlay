@@ -1,5 +1,10 @@
 # Version history
 
+## 3.229.16
+
+- The weeping horror's wail is recognized: "You are paralyzed with fear!" holds you until the fear passes
+- That fear no longer reads as paralysis, which stopped a priest's heals for as long as it lasted
+
 ## 3.229.15
 
 - Opening a ? room on the map shows the room it joins, not a lone ?

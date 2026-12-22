@@ -174,6 +174,7 @@ how many swings or spell fires a player or monster gets inside one round.
   seconds, so it must time off ~3.04s or it recasts ~1-2s early.
 - **If a specific duration's unit is ever ambiguous, ask the user** — they can give the correct
   value rather than us guessing.
+- **The wail's hold doesn't last `Dur × 3`** `[NEEDS CONFIRMATION]` *([OBSERVED] 2026-12-20, Paradigm, death logs `death-20261220-175605-14` and `death-20261220-175620-1`)*. Wail #5601 has `Dur` 4, about 12 s, yet one shriek at 17:55:34 held Ermias for 10 s and Saimre for 19 s. Single wails in the 2026-12-15 to 2026-12-22 program logs ran 8–19 s. Question: is a monster spell's duration on a player rolled per target, or counted some other way? `AilmentDuration.LongestSeconds` takes `Dur × 3.04` as the longest, so when the wear-off line is late, the client ends the wail's hold at about 12 s (*Spells, buffs & conditions → Ailment identification — which spells cause disease / poison / blind / hold*).
 - **Client use:**
   - Spell-data displays keep the nominal 3s; the live recast clock + Buff Watchdog use
     `SpellCalculator.SpellRoundSecondsWallClock` (3.04).
@@ -3932,6 +3933,7 @@ How one damage spell cast against a monster is worked out.
   - So the *direction* of each fear-move is unknown from the wire, but the *feared state itself is
     known* (onset → wear-off window).
 - **Fear is rare**, so this is an edge case, not the common path.
+- **The weeping horror's `You are paralyzed with fear!` is a hold, not this fear**: see *Ailment identification — which spells cause disease / poison / blind / hold*.
 - **Client use:**
   - A nav client can therefore recognise it's being fear-moved and stop treating the echo-less
     redisplays as re-looks — dropping to localisation instead of holding/guessing — rather than being
@@ -3964,6 +3966,12 @@ How one damage spell cast against a monster is worked out.
     #939 and earthquake hold #927 all carry **74 (HoldPerson)**. The *paralyzed* condition spells
     (#327, and Paradigm's #5110) carry **71 (Confusion) at +100** instead. Code 75 exists in the
     ability list but no spell in either data set uses it.
+  - **The weeping horror's wail (Paradigm #5601) is a hold, though its line says fear** *([OBSERVED] 2026-12-15 to 2026-12-22, Paradigm: death logs `death-20261220-175605-14` and `death-20261220-175620-1`, the program logs, and data-Paradigm-1.9.1)*. Onset: `The <monster> shrieks mournfully!` then **`You are paralyzed with fear!`**. End: **`You don't feel quite so afraid anymore.`**, the same line the banshee's wail #202 ends on.
+    - Its abilities are 74 (HoldPerson) 100, 22 (accuracy) −25 and 70 (spellcasting) −50, with no Fear and no Confusion. So it holds, and doesn't run you the way *Fear* does.
+    - Attacks still land while it is up: `You critically hack weeping horror for 383 damage!` came between the two lines (2026-12-22).
+    - One shriek holds everyone in the room: on 2026-12-20 at 17:55:34 it held both party members.
+    - Whether a held character can cast through it is `[NEEDS CONFIRMATION]`: does a spell cast while `You are paralyzed with fear!` is up go out, or is it refused?
+    - Until the record carried these lines, its applied line was read as *paralyzed*'s `You are paralyzed` (#327, #5110 and yellow fungus #249). Those also prevent attacks, so the priest's between-round casts, heals included, were held for the whole fear.
   - CurePoison is code 20; a cure poison spell also lists 794/798 explicitly via RemovesSpell as special
     cases.
   - Ability 19 is the lingering-poison DoT. `poison bolt`'s own record has no 19, but it EndCasts poison
@@ -3978,6 +3986,7 @@ How one damage spell cast against a monster is worked out.
 - **Client use:**
   - Both realm seeds are flagged from their own realm MDB (Euphoria-Stock-ish for stock, Paradigm-1.9.1
     for paradigm).
+  - The Paradigm seed's `wail` record (#5601) carries the wail's lines with Movement prevented alone. Its longer applied line keeps the paralysis records from latching on it (`ConditionTracker.IsPartOfALongerMessage`); `WailSeedTests`.
 
 ### Cure-spell identification — which spells REMOVE each ailment
 *Status: CONFIRMED 2026-09-13 (user + real stock/paradigm Spells data) · Realm: both*

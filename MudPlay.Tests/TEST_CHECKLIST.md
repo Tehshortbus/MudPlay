@@ -4949,6 +4949,11 @@ How to keep it current:
 - Checks: how guide lines tick (action key, probe, Next), saved progress and finishing, the picker's rows, the picker's search keeping only the guides that hold every word typed (title, description, area or step text, any case) and listing them all again when cleared, and that every catalogue action key is one the code actually raises. Which controls are ringed: the next line to do with the explanation lines leading up to it, every target on a step with nothing to tick, none once closed; every target a guide names is declared in GuideTargets and tagged on a control; every action line names what to click.
 - Why: a key nothing raises would strand a guide on that step for good; a step with no ring left the user hunting for the button it names (user, 2026-12-03); finding a guide by typing instead of scrolling (user, 2026-12-04).
 
+### WailSeedTests.cs
+- Covers: Game/Conditions/ConditionTracker with the shipped Paradigm Messages seed
+- Checks: the weeping horror's `You are paralyzed with fear!` latches only the wail record (#5601): held, attacks not prevented, ended by `You don't feel quite so afraid anymore.`; the plain `You are paralyzed!` still holds and stops attacks.
+- Why: with no lines on the wail record, its fear line latched the paralysis records, which stop attacks, so the priest's heals were held through every wail and the party died (death logs 2026-12-20).
+
 ### WalkReachTests.cs
 - Covers: Game/Map/WalkReach, RoomGraphManager.IsExitCommandSomewhere
 - Checks: outward reach through every exit type; following room commands only when they stay on the same map; the land of a map and its knots; a 6,400-room case without recursion; exit-command lookup.
