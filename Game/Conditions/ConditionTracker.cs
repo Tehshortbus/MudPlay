@@ -54,19 +54,30 @@ public sealed partial class ConditionTracker : ObservableObject, IDisposable
     // anew stays. The seconds are the record's spell duration from the game data,
     // or PartyAilmentTracker.FallbackDurationSeconds when none resolves (the cap the
     // party's chips use). Unset, nothing expires. Swept on each line, prompts
-    // included, by the line's own time.
-    public Func<MessageRecord, double?>? AilmentSeconds { get; set; }
+    // included, by the line's own time. The second argument is the caster the spell's
+    // cast line named just before, as the line shows it, null when none did: the
+    // spell that monster casts, at its level, is the duration (user, 2026-12-23).
+    public Func<MessageRecord, string?, double?>? AilmentSeconds { get; set; }
 
     private const MessageFlags AilmentFlags = MessageFlags.Blinded | MessageFlags.Confused | MessageFlags.Poisoned
         | MessageFlags.Fear | MessageFlags.MovementPrevented | MessageFlags.AttackPrevented | MessageFlags.Diseased;
 
     private readonly Dictionary<string, DateTimeOffset> _expiresAt = new(StringComparer.Ordinal);
 
-    private void ArmExpiry(MessageRecord r, DateTimeOffset at)
+    // fresh: the record has just latched, not been cast again while up; only then is
+    // the time it was given logged.
+    private void ArmExpiry(MessageRecord r, DateTimeOffset at, bool fresh)
     {
         if (AilmentSeconds is not { } seconds || (r.Flags & AilmentFlags) == MessageFlags.None) return;
-        double secs = seconds(r) is > 0 and double s ? s : PartyAilmentTracker.FallbackDurationSeconds;
+        string? caster = _namedCaster is { } named && at - named.At <= CastLineWindow ? named.Name : null;
+        double? given = seconds(r, caster);
+        double secs = given is > 0 and double s ? s : PartyAilmentTracker.FallbackDurationSeconds;
         _expiresAt[r.Id] = at + TimeSpan.FromSeconds(secs);
+        if (fresh)
+            _log?.Info(LogCategory,
+                $"condition timer name='{r.Name}' {secs:0.##}s"
+                + (given is > 0 ? "" : " (no duration in the data)")
+                + (caster is null ? ", no caster named" : $", cast line named '{caster}'"));
     }
 
     private void SweepExpired(DateTimeOffset now)
@@ -753,11 +764,11 @@ public sealed partial class ConditionTracker : ObservableObject, IDisposable
                     actionFailed = r;
                 if (!_active.Add(r.Id))
                 {
-                    ArmExpiry(r, line.Timestamp);
+                    ArmExpiry(r, line.Timestamp, fresh: false);
                     continue;
                 }
                 _latchedBy[r.Id] = (line.Timestamp, text);
-                ArmExpiry(r, line.Timestamp);
+                ArmExpiry(r, line.Timestamp, fresh: true);
                 appliedThisLine.Add(r);
             }
         }

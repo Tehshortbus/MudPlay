@@ -35,8 +35,8 @@ How to keep it current:
 
 ### AilmentDurationTests.cs
 - Covers: Game/Conditions/AilmentDuration over the shipped Paradigm records and Spells rows read through GameDataCache and SpellFormulaReader (data-Paradigm-1.9.1 values for banish #435 and hypnotic hands #300)
-- Checks: a spell that doesn't grow lasts its base duration; a capped one what it reaches at its cap; an uncapped one what its highest-level monster caster makes it; a record with no spell in the data has none.
-- Why: an ailment with no wear-off is ended on this time, and ending it early would drop a real one (review of report `paradigm-20261022-164244`).
+- Checks: a spell that doesn't grow lasts its base duration; a capped one what it reaches at its cap; an uncapped one what its highest-level monster caster makes it; a record with no spell in the data has none.; with the caster the cast line named: an uncapped spell lasts what that monster's own level makes it, the weeping horror's wail (#5601) its 4 rounds, a named monster that casts none of the record's spells gives no duration.
+- Why: an ailment with no wear-off is ended on this time, and ending it early would drop a real one (review of report `paradigm-20261022-164244`). The named caster's own spell and level are the duration when the cast line names it (user, 2026-12-23).
 
 ### AilmentSyncEngineTests.cs
 - Covers: Game/Conditions/AilmentSyncEngine (with ConditionTracker, PartyRestSync)
@@ -899,8 +899,8 @@ How to keep it current:
 
 ### ConditionExpiryTests.cs
 - Covers: Game/Conditions/ConditionTracker.AilmentSeconds, over the shipped Paradigm message seed
-- Checks: an ailment with no wear-off ends when its spell's time is up and the log says so; its applied line again starts the time over; with no duration in the data the party chips' 180 s cap applies; a wear-off that comes leaves nothing to expire; a buff is never ended this way.
-- Why: report `paradigm-20261022-164244` (Confused held 23 minutes, the walk paused on it); Client policy, user 2026-10-23.
+- Checks: an ailment with no wear-off ends when its spell's time is up and the log says so; its applied line again starts the time over; with no duration in the data the party chips' 180 s cap applies; a wear-off that comes leaves nothing to expire; a buff is never ended this way.; the caster the wail's cast line names (flavor word and all) is what the time is asked with, the log names it, and the applied line with no cast line before it is asked with none.
+- Why: report `paradigm-20261022-164244` (Confused held 23 minutes, the walk paused on it); Client policy, user 2026-10-23. The time follows the monster the cast line named (user, 2026-12-23).
 
 ### ConditionTrackerTests.cs
 - Covers: Game/Conditions/ConditionTracker.
@@ -4948,6 +4948,11 @@ How to keep it current:
 - Covers: ViewModels/Guides (GuideViewModel, GuidePickerViewModel, GuidePageActions, GuideCatalogue)
 - Checks: how guide lines tick (action key, probe, Next), saved progress and finishing, the picker's rows, the picker's search keeping only the guides that hold every word typed (title, description, area or step text, any case) and listing them all again when cleared, and that every catalogue action key is one the code actually raises. Which controls are ringed: the next line to do with the explanation lines leading up to it, every target on a step with nothing to tick, none once closed; every target a guide names is declared in GuideTargets and tagged on a control; every action line names what to click.
 - Why: a key nothing raises would strand a guide on that step for good; a step with no ring left the user hunting for the button it names (user, 2026-12-03); finding a guide by typing instead of scrolling (user, 2026-12-04).
+
+### WailSeedTests.cs
+- Covers: Game/Conditions/ConditionTracker with the shipped Paradigm Messages seed
+- Checks: the weeping horror's `You are paralyzed with fear!` latches only the wail record (#5601): held, attacks not prevented, ended by `You don't feel quite so afraid anymore.`; the plain `You are paralyzed!` still holds and stops attacks.
+- Why: with no lines on the wail record, its fear line latched the paralysis records, which stop attacks, so the priest's heals were held through every wail and the party died (death logs 2026-12-20).
 
 ### WalkReachTests.cs
 - Covers: Game/Map/WalkReach, RoomGraphManager.IsExitCommandSomewhere

@@ -30,8 +30,9 @@ public sealed class AilmentDurationTests : IDisposable
         try { Directory.Delete(_dir, recursive: true); } catch { /* temp cleanup */ }
     }
 
-    // Banish (#435) and hypnotic hands (#300) as data-Paradigm-1.9.1 has them, and
-    // the same hypnotic hands with no cap, for the uncapped case.
+    // Banish (#435), hypnotic hands (#300) and the weeping horror's wail (#5601) as
+    // data-Paradigm-1.9.1 has them, and the same hypnotic hands with no cap, for the
+    // uncapped case.
     private Func<int, SpellFormulaInput?> Spells(bool hypnoticHandsCapped = true)
     {
         string set = Path.Combine(_dir, "data");
@@ -40,7 +41,8 @@ public sealed class AilmentDurationTests : IDisposable
         File.WriteAllText(Path.Combine(set, "para", "Spells.json"), $$"""
             [
               { "Number": 435, "Name": "banish", "Dur": 20, "DurInc": 0, "DurIncLVLs": 0, "Cap": 0, "ReqLevel": 40 },
-              { "Number": 300, "Name": "hypnotic hands", "Dur": 7, "DurInc": 1, "DurIncLVLs": 10, "Cap": {{cap}}, "ReqLevel": 21 }
+              { "Number": 300, "Name": "hypnotic hands", "Dur": 7, "DurInc": 1, "DurIncLVLs": 10, "Cap": {{cap}}, "ReqLevel": 21 },
+              { "Number": 5601, "Name": "wail", "Dur": 4, "DurInc": 0, "DurIncLVLs": 0, "Cap": 0, "ReqLevel": 0 }
             ]
             """);
         GameDataCache cache = new(set);
@@ -88,5 +90,38 @@ public sealed class AilmentDurationTests : IDisposable
     public void ARecordWithNoSpellInTheData_HasNoDuration()
     {
         Assert.Null(AilmentDuration.LongestSeconds(Record("stinking cloud"), Spells(), _ => 0));
+    }
+
+    // ----- When the cast line named the caster ---------------------------
+
+    // An uncapped spell cast by a monster the line named lasts what that monster's
+    // level makes it: hypnotic hands at 20 is 7 + 2 rounds, though another monster
+    // casting it at 40 would make it 11.
+    [Fact]
+    public void ANamedCastersSpell_LastsWhatItsOwnLevelMakesIt()
+    {
+        double? secs = AilmentDuration.SecondsCastBy(Record("hypnotic hands"), "fierce kobold shaman",
+            Spells(hypnoticHandsCapped: false), (number, caster) => number == 300 && caster == "fierce kobold shaman" ? 20 : 0);
+
+        Assert.Equal(9 * SpellCalculator.SpellRoundSecondsWallClock, secs);
+    }
+
+    // The weeping horror casts its wail at level 70; the spell doesn't grow, so the
+    // hold is its 4 rounds.
+    [Fact]
+    public void TheWeepingHorrorsWail_LastsItsFourRounds()
+    {
+        double? secs = AilmentDuration.SecondsCastBy(Record("wail"), "big weeping horror",
+            Spells(), (number, _) => number == 5601 ? 70 : 0);
+
+        Assert.Equal(4 * SpellCalculator.SpellRoundSecondsWallClock, secs);
+    }
+
+    // A named monster that casts none of the record's spells says nothing of how long
+    // it lasts.
+    [Fact]
+    public void ANamedMonsterThatCastsNoneOfItsSpells_GivesNoDuration()
+    {
+        Assert.Null(AilmentDuration.SecondsCastBy(Record("banish"), "kobold", Spells(), (_, _) => 0));
     }
 }

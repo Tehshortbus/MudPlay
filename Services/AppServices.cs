@@ -13674,8 +13674,25 @@ public sealed partial class AppServices
     // How long an ailment on us can last at most (AilmentDuration); null when no
     // spell of it has a duration, and ConditionTracker falls back on the party
     // chips' cap.
-    private double? SelfAilmentSeconds(Models.GameData.MessageRecord record) =>
-        Game.Conditions.AilmentDuration.LongestSeconds(record, SpellFormulaFor, HighestMonsterCastLevel);
+    private double? SelfAilmentSeconds(Models.GameData.MessageRecord record, string? caster) =>
+        (caster is null ? null : Game.Conditions.AilmentDuration.SecondsCastBy(record, caster, SpellFormulaFor, NamedMonsterCastLevel))
+        ?? Game.Conditions.AilmentDuration.LongestSeconds(record, SpellFormulaFor, HighestMonsterCastLevel);
+
+    // The level the monster a cast line shows casts the spell at, 0 when no monster
+    // of the set by that name casts it. Several monsters can share a name; the
+    // highest of their levels is taken, since ending an ailment late is safe.
+    private int NamedMonsterCastLevel(int spellNumber, string shownName)
+    {
+        List<Game.Combat.MonsterCatalogEntry> casters = new();
+        foreach (Game.Combat.MonsterCatalogEntry entry in MonsterCatalog.All)
+            if (entry.CastLevelFor(spellNumber) > 0) casters.Add(entry);
+        if (Game.Conditions.CastReach.MonsterNamed(casters.Select(e => e.Name), shownName) is not { } name) return 0;
+        int level = 0;
+        foreach (Game.Combat.MonsterCatalogEntry entry in casters)
+            if (entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                level = Math.Max(level, entry.CastLevelFor(spellNumber));
+        return level;
+    }
 
     // The highest level a monster of the set casts the spell at, 0 for none.
     private int HighestMonsterCastLevel(int spellNumber)

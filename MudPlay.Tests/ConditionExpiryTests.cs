@@ -47,7 +47,7 @@ public sealed class ConditionExpiryTests : IDisposable
     [Fact]
     public void AnAilmentWithNoWearOff_EndsWhenItsSpellsTimeIsUp_AndSaysSo()
     {
-        _tracker.AilmentSeconds = r => r.Name == "banish" ? 61 : null;
+        _tracker.AilmentSeconds = (r, _) => r.Name == "banish" ? 61 : null;
 
         At(0, "You are afflicted by teleportation sickness!");
         Assert.True(_tracker.IsConfused);
@@ -68,7 +68,7 @@ public sealed class ConditionExpiryTests : IDisposable
     [Fact]
     public void TheAppliedLineAgain_StartsItsTimeOver()
     {
-        _tracker.AilmentSeconds = _ => 61;
+        _tracker.AilmentSeconds = (_, _) => 61;
 
         At(0, "You are afflicted by teleportation sickness!");
         At(50, "You are afflicted by teleportation sickness!");
@@ -83,7 +83,7 @@ public sealed class ConditionExpiryTests : IDisposable
     [Fact]
     public void WithNoDurationInTheData_ThePartyChipsCapApplies()
     {
-        _tracker.AilmentSeconds = _ => null;
+        _tracker.AilmentSeconds = (_, _) => null;
 
         At(0, "You are afflicted by teleportation sickness!");
         At(PartyAilmentTracker.FallbackDurationSeconds - 1);
@@ -99,7 +99,7 @@ public sealed class ConditionExpiryTests : IDisposable
     [Fact]
     public void AWearOffThatComes_LeavesNothingToExpire()
     {
-        _tracker.AilmentSeconds = _ => 61;
+        _tracker.AilmentSeconds = (_, _) => 61;
 
         At(0, "You are afflicted by teleportation sickness!");
         At(30, "The teleportation sickness wears off.");
@@ -113,12 +113,42 @@ public sealed class ConditionExpiryTests : IDisposable
     [Fact]
     public void ABuff_IsNeverExpiredHere()
     {
-        _tracker.AilmentSeconds = _ => 1;
+        _tracker.AilmentSeconds = (_, _) => 1;
 
         At(0, "You feel protected!");
         Assert.NotEmpty(_tracker.ActiveRecords());
         At(600);
 
         Assert.NotEmpty(_tracker.ActiveRecords());
+    }
+
+    // The wail's cast line names the weeping horror; the time the hold is given is
+    // asked with that caster as the line shows it, flavor word and all, and the log
+    // says which. A hold with no such line before it is asked with none.
+    [Fact]
+    public void TheCasterACastLineNames_IsWhoseSpellTheTimeIsAskedOf()
+    {
+        List<string?> askedWith = new();
+        _tracker.AilmentSeconds = (r, caster) =>
+        {
+            if (r.Name == "wail") askedWith.Add(caster);
+            return caster is null ? 180 : 12.16;
+        };
+
+        At(0, "The big weeping horror shrieks mournfully!");
+        At(0.5, "You are paralyzed with fear!");
+        At(12);
+        Assert.True(_tracker.IsMovementPrevented);
+        At(13);
+
+        Assert.False(_tracker.IsMovementPrevented);
+        Assert.Equal(new string?[] { "big weeping horror" }, askedWith);
+        Assert.Contains(_log.Snapshot(), e => e.Source == ConditionTracker.LogCategory
+            && e.Message == "condition timer name='wail' 12.16s, cast line named 'big weeping horror'");
+
+        At(20, "You are paralyzed with fear!");
+        Assert.Equal(new string?[] { "big weeping horror", null }, askedWith);
+        At(40);
+        Assert.True(_tracker.IsMovementPrevented);
     }
 }

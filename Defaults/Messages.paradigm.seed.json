@@ -26022,11 +26022,11 @@
     "Name": "wail",
     "Flags": "MovementPrevented",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
-    "TargetMessage": "",
-    "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "CasterMessage": "{null}",
+    "TargetMessage": "The {source} shrieks mournfully!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are paralyzed with fear",
+    "AppliedEndsWith": "You don't feel quite so afraid anymore",
     "Links": [
       {
         "Table": "Spells",

@@ -1,10 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.229.17**
+> **Version 3.229.18**
 >
-> - A Messages-table line linked to no spell is used when it is one shipped message's own, so Anomaly's bola wears off on its own line
-> - Manage Game Data copies or moves all of a set's data or single picked items: loops, message edits, record edits, discoveries
+> - The weeping horror's wail is recognized: "You are paralyzed with fear!" holds you until the fear passes
+> - That fear no longer reads as paralysis, which stopped a priest's heals for as long as it lasted
+> - An ailment whose cast line names its monster times out on that monster's spell, at its level
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

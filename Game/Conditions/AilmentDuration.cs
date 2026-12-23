@@ -33,4 +33,28 @@ public static class AilmentDuration
         }
         return longest > 0 ? longest * SpellCalculator.SpellRoundSecondsWallClock : null;
     }
+
+    // How long the ailment lasts when the cast line named the monster that cast it:
+    // the record's spell that monster casts, at the level it casts it (user,
+    // 2026-12-23). castLevelOf: the level the monster the line shows casts a spell
+    // at, 0 when no monster of the set by that name casts it. Null when it casts
+    // none of the record's spells, and the longest any caster makes it stands.
+    public static double? SecondsCastBy(
+        MessageRecord record, string caster, Func<int, SpellFormulaInput?> formulaOf, Func<int, string, int> castLevelOf)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(formulaOf);
+        ArgumentNullException.ThrowIfNull(castLevelOf);
+        if (record.Links is not { } links || string.IsNullOrWhiteSpace(caster)) return null;
+        long longest = 0;
+        foreach (GameDataLink link in links)
+        {
+            if (!string.Equals(link.Table, "Spells", StringComparison.OrdinalIgnoreCase)) continue;
+            int level = castLevelOf(link.Number, caster);
+            if (level <= 0 || formulaOf(link.Number) is not { } spell) continue;
+            long rounds = Math.Max(spell.Dur, SpellCalculator.Duration(spell, level));
+            if (rounds > longest) longest = rounds;
+        }
+        return longest > 0 ? longest * SpellCalculator.SpellRoundSecondsWallClock : null;
+    }
 }

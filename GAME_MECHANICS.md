@@ -174,6 +174,10 @@ how many swings or spell fires a player or monster gets inside one round.
   seconds, so it must time off ~3.04s or it recasts ~1-2s early.
 - **If a specific duration's unit is ever ambiguous, ask the user** — they can give the correct
   value rather than us guessing.
+- **The wail's hold is 4 spell rounds, about 12 s, by the data** *([OBSERVED] 2026-12-22, data-Paradigm-1.9.1; the user said the duration comes from the MDB)*. Wail #5601 has `Dur` 4, with `DurInc`, `DurIncLVLs` and `Cap` all 0, so the caster's level (70 for the weeping horror) doesn't change it (*Spells, buffs & conditions → Ailment identification — which spells cause disease / poison / blind / hold*).
+  - Most captured wails wore off within that: 9.1–12.1 s in the 2026-12-15 to 2026-12-22 program logs.
+  - Some ran longer, which the data doesn't explain. One shriek at 17:55:34 on 2026-12-20 held Ermias for 10 s and Saimre for 19 s (death logs `death-20261220-175605-14` and `death-20261220-175620-1`).
+  - **Client use:** the wail's cast line names the weeping horror, so `AilmentDuration.SecondsCastBy` gives the hold `Dur` 4 × 3.04 = 12.16 s at its cast level 70 (*Spells, buffs & conditions → Ailments with no wear-off line*). The wear-off line ends it sooner; one still up at 12.16 s is ended by the timer, so a hold that runs long like the 19 s one is let go about 7 s early. **Client policy:** no grace is added past the spell's duration (user, 2026-12-23).
 - **Client use:**
   - Spell-data displays keep the nominal 3s; the live recast clock + Buff Watchdog use
     `SpellCalculator.SpellRoundSecondsWallClock` (3.04).
@@ -3932,6 +3936,7 @@ How one damage spell cast against a monster is worked out.
   - So the *direction* of each fear-move is unknown from the wire, but the *feared state itself is
     known* (onset → wear-off window).
 - **Fear is rare**, so this is an edge case, not the common path.
+- **The weeping horror's `You are paralyzed with fear!` is a hold, not this fear**: see *Ailment identification — which spells cause disease / poison / blind / hold*.
 - **Client use:**
   - A nav client can therefore recognise it's being fear-moved and stop treating the echo-less
     redisplays as re-looks — dropping to localisation instead of holding/guessing — rather than being
@@ -3964,6 +3969,12 @@ How one damage spell cast against a monster is worked out.
     #939 and earthquake hold #927 all carry **74 (HoldPerson)**. The *paralyzed* condition spells
     (#327, and Paradigm's #5110) carry **71 (Confusion) at +100** instead. Code 75 exists in the
     ability list but no spell in either data set uses it.
+  - **The weeping horror's wail (Paradigm #5601) is a hold, though its line says fear** *([OBSERVED] 2026-12-15 to 2026-12-22, Paradigm: death logs `death-20261220-175605-14` and `death-20261220-175620-1`, the program logs, and data-Paradigm-1.9.1)*. Onset: `The <monster> shrieks mournfully!` then **`You are paralyzed with fear!`**. End: **`You don't feel quite so afraid anymore.`**, the same line the banshee's wail #202 ends on.
+    - Its abilities are 74 (HoldPerson) 100, 22 (accuracy) −25 and 70 (spellcasting) −50, with no Fear and no Confusion. So it holds, and doesn't run you the way *Fear* does.
+    - Attacks still land while it is up: `You critically hack weeping horror for 383 damage!` came between the two lines (2026-12-22).
+    - One shriek holds everyone in the room: on 2026-12-20 at 17:55:34 it held both party members.
+    - **A held character can still cast; only movement is stopped** *([CONFIRMED] 2026-12-22, user: "you can cast, you just cant move")*.
+    - Until the record carried these lines, its applied line was read as *paralyzed*'s `You are paralyzed` (#327, #5110 and yellow fungus #249). Those also prevent attacks, so the priest's between-round casts, heals included, were held for the whole fear.
   - CurePoison is code 20; a cure poison spell also lists 794/798 explicitly via RemovesSpell as special
     cases.
   - Ability 19 is the lingering-poison DoT. `poison bolt`'s own record has no 19, but it EndCasts poison
@@ -3978,6 +3989,7 @@ How one damage spell cast against a monster is worked out.
 - **Client use:**
   - Both realm seeds are flagged from their own realm MDB (Euphoria-Stock-ish for stock, Paradigm-1.9.1
     for paradigm).
+  - The Paradigm seed's `wail` record (#5601) carries the wail's lines with Movement prevented alone. Its longer applied line keeps the paralysis records from latching on it (`ConditionTracker.IsPartOfALongerMessage`); `WailSeedTests`.
 
 ### Cure-spell identification — which spells REMOVE each ailment
 *Status: CONFIRMED 2026-09-13 (user + real stock/paradigm Spells data) · Realm: both*
@@ -4387,8 +4399,8 @@ How one damage spell cast against a monster is worked out.
 ### Ailments with no wear-off line
 *Status: Client policy 2026-10-23 (user: "yes") · Realm: both*
 
-- **Client policy:** an ailment of ours (Blinded, Confused, Poisoned, Fear, Diseased, Movement- or Attack-prevented) whose wear-off line never comes ends on the client once its spell's time is up. The time is the longest any caster could give it: each of its record's spells at the level its duration stops growing (`Dur` + `DurInc` every `DurIncLVLs` levels, up to `Cap`), or, for a spell with no `Cap`, at the highest level a monster of the set casts it at, never under its base `Dur`; in spell rounds (*Timing & rounds*). Paradigm 1.9.1 has 149 spells whose `DurInc` is above 0 *([OBSERVED], review 2026-10-23)*. With no duration in the data it is 180 s, the cap the party's ailment chips use. Its applied line seen again starts the time over. A buff is never ended this way: its own timers do that. Asked whether a self condition with no wear-off seen should expire after its spell's duration, as the party chips do: "yes" (user, 2026-10-23).
-- **Client use:** `ConditionTracker.AilmentSeconds` (wired to `AppServices.SelfAilmentSeconds`, which asks `AilmentDuration.LongestSeconds`), swept on every line by the line's time; an expiry is logged at Info with the record's name, and the bug report's *Active condition records (self)* line gives each one's expiry. Report `paradigm-20261022-164244` (Confused held 23 minutes; the walk to Volum's sat paused on it).
+- **Client policy:** an ailment of ours (Blinded, Confused, Poisoned, Fear, Diseased, Movement- or Attack-prevented) whose wear-off line never comes ends on the client once its spell's time is up. **When the spell's cast line named the monster that cast it** (`The {source} shrieks mournfully!`), the time is that monster's spell at the level it casts it (user, 2026-12-23): of the record's spells, the one the named monster casts, `Dur` grown by its cast level the same way. Otherwise the time is the longest any caster could give it: each of its record's spells at the level its duration stops growing (`Dur` + `DurInc` every `DurIncLVLs` levels, up to `Cap`), or, for a spell with no `Cap`, at the highest level a monster of the set casts it at, never under its base `Dur`; in spell rounds (*Timing & rounds*). Paradigm 1.9.1 has 149 spells whose `DurInc` is above 0 *([OBSERVED], review 2026-10-23)*. With no duration in the data it is 180 s, the cap the party's ailment chips use. Its applied line seen again starts the time over. A buff is never ended this way: its own timers do that. Asked whether a self condition with no wear-off seen should expire after its spell's duration, as the party chips do: "yes" (user, 2026-10-23).
+- **Client use:** `ConditionTracker.AilmentSeconds` (wired to `AppServices.SelfAilmentSeconds`, which asks `AilmentDuration.SecondsCastBy` for the caster the cast line named within 3 s, the name matched to a monster of the set that casts the spell by `CastReach.MonsterNamed`, and otherwise `AilmentDuration.LongestSeconds`), swept on every line by the line's time; the time given is logged at Info when the ailment latches (`condition timer name='…' 12.16s, cast line named '…'`), an expiry is logged at Info with the record's name, and the bug report's *Active condition records (self)* line gives each one's expiry. Report `paradigm-20261022-164244` (Confused held 23 minutes; the walk to Volum's sat paused on it).
 
 ### Negate magic (#310) — ends every buff and ailment
 *Status: buffs CONFIRMED 2026-10-23 (user); ailments OBSERVED (game data) · Realm: Paradigm (the tokens are Paradigm's)*

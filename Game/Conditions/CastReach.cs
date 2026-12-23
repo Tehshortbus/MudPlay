@@ -106,9 +106,13 @@ public sealed class CastReach
     // The monster on a roster that can be vouched for whom a cast line names, as the
     // line shows it: "fierce dark priest" for the listed dark priest. Null when the
     // roster can't be vouched for or doesn't list it.
-    public static string? MonsterNamed(Here here, string shownName)
+    public static string? MonsterNamed(Here here, string shownName) =>
+        here.Monsters is { } present ? MonsterNamed(present, shownName) : null;
+
+    // Which of these monster names a cast line shows, a flavor word before it or not:
+    // the longest that fits, null for none.
+    public static string? MonsterNamed(IEnumerable<string> present, string shownName)
     {
-        if (here.Monsters is not { } present) return null;
         string name = shownName.Trim();
         string? found = null;
         foreach (string monster in present)
