@@ -35,8 +35,8 @@ How to keep it current:
 
 ### AilmentDurationTests.cs
 - Covers: Game/Conditions/AilmentDuration over the shipped Paradigm records and Spells rows read through GameDataCache and SpellFormulaReader (data-Paradigm-1.9.1 values for banish #435 and hypnotic hands #300)
-- Checks: a spell that doesn't grow lasts its base duration; a capped one what it reaches at its cap; an uncapped one what its highest-level monster caster makes it; a record with no spell in the data has none.
-- Why: an ailment with no wear-off is ended on this time, and ending it early would drop a real one (review of report `paradigm-20261022-164244`).
+- Checks: a spell that doesn't grow lasts its base duration; a capped one what it reaches at its cap; an uncapped one what its highest-level monster caster makes it; a record with no spell in the data has none.; with the caster the cast line named: an uncapped spell lasts what that monster's own level makes it, the weeping horror's wail (#5601) its 4 rounds, a named monster that casts none of the record's spells gives no duration.
+- Why: an ailment with no wear-off is ended on this time, and ending it early would drop a real one (review of report `paradigm-20261022-164244`). The named caster's own spell and level are the duration when the cast line names it (user, 2026-12-23).
 
 ### AilmentSyncEngineTests.cs
 - Covers: Game/Conditions/AilmentSyncEngine (with ConditionTracker, PartyRestSync)
@@ -899,8 +899,8 @@ How to keep it current:
 
 ### ConditionExpiryTests.cs
 - Covers: Game/Conditions/ConditionTracker.AilmentSeconds, over the shipped Paradigm message seed
-- Checks: an ailment with no wear-off ends when its spell's time is up and the log says so; its applied line again starts the time over; with no duration in the data the party chips' 180 s cap applies; a wear-off that comes leaves nothing to expire; a buff is never ended this way.
-- Why: report `paradigm-20261022-164244` (Confused held 23 minutes, the walk paused on it); Client policy, user 2026-10-23.
+- Checks: an ailment with no wear-off ends when its spell's time is up and the log says so; its applied line again starts the time over; with no duration in the data the party chips' 180 s cap applies; a wear-off that comes leaves nothing to expire; a buff is never ended this way.; the caster the wail's cast line names (flavor word and all) is what the time is asked with, the log names it, and the applied line with no cast line before it is asked with none.
+- Why: report `paradigm-20261022-164244` (Confused held 23 minutes, the walk paused on it); Client policy, user 2026-10-23. The time follows the monster the cast line named (user, 2026-12-23).
 
 ### ConditionTrackerTests.cs
 - Covers: Game/Conditions/ConditionTracker.
