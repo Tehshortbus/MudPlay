@@ -40,10 +40,25 @@
                     IsCancel="True" Click="OnClose"/>
         </Grid>
 
+        <!-- A source build's two ways to update: bring the source forward and rebuild
+             it, or switch to the published build. A published build never shows them. -->
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0"
+                    HorizontalAlignment="Right" IsVisible="{Binding IsSourceBuild}">
+            <Button Content="Update source &amp; Restart" MinWidth="150" Classes="accent"
+                    Command="{Binding UpdateSourceCommand}"
+                    IsVisible="{Binding CanUpdateSource}" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Fetch this release into your git checkout, fast-forward to it, build it, and restart on the new build. A build that fails puts the checkout back."/>
+            <Button Content="Switch to the published build" MinWidth="150"
+                    Command="{Binding SwitchToPublishedCommand}"
+                    IsVisible="{Binding CanSwitchToPublished}" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Download the published build, verify it, install it in your programs folder and start it in place of this source build. Your profiles and settings are shared."/>
+        </StackPanel>
+
         <!-- Download progress (above buttons, only while downloading) -->
         <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,10,0,0"
                     IsVisible="{Binding IsDownloading}">
-            <ProgressBar Minimum="0" Maximum="1" Value="{Binding DownloadProgress}" Height="8"/>
+            <ProgressBar Minimum="0" Maximum="1" Value="{Binding DownloadProgress}" Height="8"
+                         IsIndeterminate="{Binding IsIndeterminate}"/>
             <TextBlock Text="{Binding ProgressText}" FontSize="12" Opacity="0.75"
                        HorizontalAlignment="Right"/>
         </StackPanel>
@@ -52,6 +67,8 @@
         <StackPanel Spacing="10">
             <SelectableTextBlock Text="{Binding Detail}" TextWrapping="Wrap"
                                  FontSize="13" Opacity="0.92"/>
+            <SelectableTextBlock Text="{Binding SourceNote}" IsVisible="{Binding HasSourceNote}" TextWrapping="Wrap"
+                                 FontSize="12" Opacity="0.8"/>
             <Border IsVisible="{Binding HasReleaseNotes}"
                     BorderThickness="1" CornerRadius="4"
                     BorderBrush="{DynamicResource ThemeControlMidBrush}"

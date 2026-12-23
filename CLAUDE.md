@@ -152,6 +152,7 @@ All app data lives directly under the app folder, resolved per-platform by `AppP
 - `BBS/{bbs}/Realms/{realm}/` — the BBS tier's game-data overrides (they follow the active realm) and the realm's shared files: players seen, bosses and boss timers, learned room names, staged message candidates, Roomba data.
 - `BBS/{bbs}/profiles/{char}/profile.json` — character workspace + Char-tier deltas (auth, macros / triggers / events, equipment sets, favorites, quest state, death history, statline); the character's side files (e.g. `DeathLogs/`) sit in the same folder.
 - `Logs/` — debug logs.
+- `Clients/` — one file per running client (its process and the folder it runs from), so an update closes and reopens them all; the update leaves `reopen.list` there for the new build.
 
 Merge order, first hit wins: `BBS/{bbs}/profiles/{char}` → `BBS/{bbs}` (settings) / `Realms/{realm}` (game data) → `Global/global` → app Defaults → game-data Defaults.
 

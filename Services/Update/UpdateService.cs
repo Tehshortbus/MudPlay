@@ -76,12 +76,12 @@ public sealed class UpdateService : IDisposable
             UpdateAsset? asset = rel.Assets.FirstOrDefault(a => UpdatePlatform.MatchesCurrentPlatform(a.Name));
             if (asset is null)
                 return Store(new(UpdateAvailability.NoAssetForPlatform, current, rel.Version,
-                    null, null, rel.HtmlUrl, notes, null));
+                    null, null, rel.HtmlUrl, notes, null, rel.RawTag));
 
             string? sha = await TryResolveChecksumAsync(rel, asset.Name, ct).ConfigureAwait(false);
             _log?.Info("Update", $"update available: {current} → {rel.Version} ({asset.Name}, {asset.Size / (1024 * 1024)} MB)");
             return Store(new(UpdateAvailability.UpdateAvailable, current, rel.Version,
-                asset, sha, rel.HtmlUrl, notes, null));
+                asset, sha, rel.HtmlUrl, notes, null, rel.RawTag));
         }
         catch (OperationCanceledException)
         {
@@ -111,6 +111,67 @@ public sealed class UpdateService : IDisposable
 
         var installer = new UpdateInstaller(_http, _log);
         return await installer.ApplyAsync(result, progress, prepareExit, onExit, ct).ConfigureAwait(false);
+    }
+
+    // The checkout this client was built from, when it runs from a source build rather
+    // than a published one: its update brings the source forward or switches to the
+    // published build (user, 2026-12-23). Null for a published build, which updates
+    // itself as ever.
+    public SourceCheckout? Source { get; } = UpdatePlatform.IsSelfContainedInstall() ? null : SourceCheckout.Find();
+
+    // Why the source build can't be brought forward here, or null when it can.
+    public Task<string?> WhyNotUpdateSourceAsync(CancellationToken ct) =>
+        Source is { } source ? new SourceUpdater(source, _log).WhyNotAsync(ct) : Task.FromResult<string?>("this isn't a source build");
+
+    // Brings the source build's checkout forward to the release and rebuilds it: a test
+    // build first, the checkout put back if it fails, then the client exits for the
+    // helper to rebuild in place and start the new build. stage reports each step.
+    public async Task<UpdateApplyResult> UpdateSourceAsync(UpdateCheckResult result, IProgress<string>? stage,
+        Func<Task<UpdateRelaunch>> prepareExit, Action onExit, CancellationToken ct = default)
+    {
+        if (Source is not { } source) return UpdateApplyResult.Fail("this isn't a source build");
+        if (result.Tag is not { Length: > 0 } tag) return UpdateApplyResult.Fail("no newer release to bring the source to");
+        var updater = new SourceUpdater(source, _log);
+        try
+        {
+            stage?.Report($"Fetching {tag} and bringing the source forward…");
+            (string? from, string? error) = await updater.BringForwardAsync(tag, ct).ConfigureAwait(false);
+            if (from is null) return UpdateApplyResult.Fail(error ?? "the source couldn't be brought forward");
+            stage?.Report("Building the new source (this can take a minute or two)…");
+            if (await updater.TestBuildAsync(ct).ConfigureAwait(false) is { } failed)
+            {
+                await updater.RollBackAsync(from, CancellationToken.None).ConfigureAwait(false);
+                return UpdateApplyResult.Fail($"the new source didn't build, so the checkout was put back as it was:\n{failed}");
+            }
+            stage?.Report("Built. Restarting to put the new build in place…");
+            UpdateRelaunch relaunch = await prepareExit().ConfigureAwait(false);
+            updater.StartRebuild(relaunch);
+            onExit();
+            return UpdateApplyResult.Started();
+        }
+        catch (OperationCanceledException)
+        {
+            return UpdateApplyResult.Fail("update cancelled");
+        }
+        catch (Exception ex)
+        {
+            _log?.Warn("Update", $"source update failed: {ex.GetType().Name}: {ex.Message}");
+            return UpdateApplyResult.Fail(ex.Message);
+        }
+    }
+
+    // Installs the published build into a folder of its own and starts it in place of
+    // this source build (the profiles and settings are shared, in the app folder).
+    public async Task<UpdateApplyResult> SwitchToPublishedAsync(
+        UpdateCheckResult result, IProgress<double>? progress,
+        Func<Task<UpdateRelaunch>> prepareExit, Action onExit, CancellationToken ct = default)
+    {
+        if (Source is null) return UpdateApplyResult.Fail("this isn't a source build");
+        if (!result.UpdateAvailable || result.Asset is null) return UpdateApplyResult.Fail("no published build for this platform");
+        string folder = UpdatePlatform.PublishedInstallDirectory();
+        _log?.Info("Update", $"switching from the source build to the published {result.LatestVersion} in {folder}");
+        var installer = new UpdateInstaller(_http, _log);
+        return await installer.ApplyAsync(result, progress, prepareExit, onExit, ct, installInto: folder).ConfigureAwait(false);
     }
 
     // Fetch CHANGELOG.md at the release's tag — never main, which already carries

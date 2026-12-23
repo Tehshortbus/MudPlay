@@ -24,7 +24,8 @@ public enum UpdateAvailability
 }
 
 // The result of an update check — everything the UI + the apply flow need. Asset /
-// Sha256 are populated only when State == UpdateAvailable.
+// Sha256 are populated only when State == UpdateAvailable; Tag (the release's git tag,
+// which a source build is brought forward to) whenever the release is newer.
 public sealed record UpdateCheckResult(
     UpdateAvailability State,
     string CurrentVersion,
@@ -33,7 +34,8 @@ public sealed record UpdateCheckResult(
     string? Sha256,
     string? HtmlUrl,
     string? Notes,
-    string? Error)
+    string? Error,
+    string? Tag = null)
 {
     public bool UpdateAvailable => State == UpdateAvailability.UpdateAvailable;
 

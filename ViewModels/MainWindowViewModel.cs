@@ -1965,6 +1965,11 @@ public partial class MainWindowViewModel : ObservableObject
             });
         }
 
+        // Another client's update asks this one to close (ClientRoster); an update that
+        // closed the others left their sessions for this build, which opens each again.
+        AppServices.Current.Tick.HeartbeatElapsed += AnswerUpdateCloseRequest;
+        ReopenClientsClosedForUpdate();
+
         // Startup auto-connect. The profile the app launched with — a --profile
         // argument (how Profile Management's "Load" spawns an instance) or the
         // auto-load-last profile — is loaded by AppServices BEFORE this ctor
@@ -4649,14 +4654,52 @@ public partial class MainWindowViewModel : ObservableObject
     // Stand the live session down for the self-updater's restart, and report what the
     // relaunched build has to restore. Called once the new build is staged and
     // verified, so by the time we drop the connection the update is going to happen.
+    // The other clients running this build close too, and the new build reopens them
+    // (ClientRoster).
     //
     // The socket is closed through the normal user-initiated path, which stamps the
     // cause and stops the carrier-lost auto-reconnect from racing the shutdown. The
     // profile itself is saved by the window's Closing handler on the way out.
     // The installer awaits this from wherever its download continuation landed, so it
     // hops to the UI thread before touching connection state.
-    public Task<Services.Update.UpdateRelaunch> PrepareForUpdateRestartAsync() =>
-        Dispatcher.UIThread.InvokeAsync(StandDownForUpdateAsync);
+    public async Task<Services.Update.UpdateRelaunch> PrepareForUpdateRestartAsync()
+    {
+        Services.Update.UpdateRelaunch own = await Dispatcher.UIThread.InvokeAsync(StandDownForUpdateAsync);
+        await AppServices.Current.Clients.CloseOthersAsync(Environment.ProcessId, Services.Update.ClientRoster.ThisInstall,
+            Services.Update.ClientRoster.StandDownTimeout, CancellationToken.None).ConfigureAwait(false);
+        return own;
+    }
+
+    // Another client is updating the program this one runs: stand down as for our own
+    // update, tell it what to reopen, and exit. Checked on the heartbeat.
+    private void AnswerUpdateCloseRequest()
+    {
+        if (_closingForOtherUpdate || !AppServices.Current.Clients.CloseRequested(Environment.ProcessId)) return;
+        _closingForOtherUpdate = true;
+        _ = CloseForOtherUpdateAsync();
+    }
+
+    private bool _closingForOtherUpdate;
+
+    // Opens again the clients an update closed: at startup on the new build, or here
+    // when the update failed after closing them.
+    private static void ReopenClientsClosedForUpdate()
+    {
+        IReadOnlyList<Services.Update.UpdateRelaunch> reopen =
+            AppServices.Current.Clients.TakeReopenList(Environment.ProcessId, DateTime.UtcNow);
+        if (reopen.Count == 0) return;
+        int reopened = reopen.Count(session => Services.Update.ClientRoster.Launch(session, AppServices.Current.Log));
+        AppServices.Current.Log.Info("Update", $"reopened {reopened} of the {reopen.Count} client(s) the update closed");
+    }
+
+    private async Task CloseForOtherUpdateAsync()
+    {
+        AppServices.Current.Log.Info("Update", "another client is updating MudPlay: closing, to be reopened on the new build");
+        WriteTerminalStatus("[Another MudPlay client is updating: closing, to reopen on the new version.]", TerminalStatusKind.Notice);
+        Services.Update.UpdateRelaunch relaunch = await StandDownForUpdateAsync();
+        AppServices.Current.Clients.AnswerClose(Environment.ProcessId, relaunch);
+        ShutdownNow();
+    }
 
     private async Task<Services.Update.UpdateRelaunch> StandDownForUpdateAsync()
     {
@@ -6836,7 +6879,7 @@ public partial class MainWindowViewModel : ObservableObject
         MudPlay.Views.UpdateWindow window = new()
         {
             DataContext = new UpdateWindowViewModel(
-                AppServices.Current.Update, PrepareForUpdateRestartAsync, ShutdownNow),
+                AppServices.Current.Update, PrepareForUpdateRestartAsync, ShutdownNow, ReopenClientsClosedForUpdate),
         };
         window.Closed += (_, _) => _updateWindow = null;
         _updateWindow = window;
