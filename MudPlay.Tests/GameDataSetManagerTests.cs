@@ -454,4 +454,56 @@ public sealed class GameDataSetManagerTests : IDisposable
 
         Assert.Equal(new[] { doomed }, replaced);
     }
+
+    // A Paradigm-realm set with bola and the export's Messages table, its bola row
+    // linked to no spell, as Anomaly's export has it.
+    private string CreateBolaSet()
+    {
+        string set = CreateSet();
+        string dir = AppPaths.GameDataSetDir(set);
+        File.WriteAllText(Path.Combine(dir, "Info.json"), """[{"Legit":2}]""");
+        File.WriteAllText(Path.Combine(dir, "Spells.json"),
+            """[{"Number":5408,"Name":"bola","Abil-0":74,"AbilVal-0":0}]""");
+        File.WriteAllText(Path.Combine(dir, MudPlay.Game.GameData.MdbMessageOverlay.TableName + ".json"),
+            """[{"ID":893,"Name":"Your legs are entangled by a bola!","Kind":"Self","Msg":"Your legs are entangled by a bola!","EndMsg":"You free yourself from the bola.","Effects":"Held","Spell":0}]""");
+        return set;
+    }
+
+    private static MessageStore LoadMessages(string set)
+    {
+        GameDataCache cache = new();
+        cache.SwitchSet(set);
+        MessageStore store = new(new LogService(), cache);
+        store.Load(set);
+        return store;
+    }
+
+    private static MudPlay.Models.GameData.MessageRecord Bola(MessageStore store) =>
+        store.Messages.First(m => m.Links?.Any(l => l.Table == "Spells" && l.Number == 5408) == true);
+
+    // A message edit copied to the set a newer export was imported into is there when
+    // that set loads, and wins over the export's own line.
+    [Fact]
+    public void AMessageEdit_CopiedToANewSet_IsThereWhenTheNewSetLoads()
+    {
+        AppPaths.ExtractEmbeddedSeeds(AppPaths.BundledSeedsDir);
+        string oldSet = CreateBolaSet();
+        string newSet = CreateBolaSet();
+        MessageStore before = LoadMessages(oldSet);
+        MudPlay.Models.GameData.MessageRecord bola = Bola(before);
+        // The message editor gives a record whose text changed a new Id.
+        const string ends = "You wriggle free of the bola.";
+        before.Messages[before.Messages.IndexOf(bola)] = bola with
+        {
+            AppliedEndsWith = ends,
+            Id = MudPlay.Models.GameData.MessageRecord.ComputeId(
+                bola.Name, bola.CasterMessage, bola.TargetMessage, bola.WitnessMessage, bola.AppliedMessage, ends),
+        };
+        before.Save();
+
+        GameDataSetManager.OpResult result = NewManager(new GameDataCache()).Copy(oldSet, newSet, GameDataSetPart.Messages);
+
+        Assert.True(result.Ok, result.Message);
+        Assert.Equal(ends, Bola(LoadMessages(newSet)).AppliedEndsWith);
+    }
 }

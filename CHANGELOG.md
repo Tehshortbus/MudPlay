@@ -1,5 +1,9 @@
 # Version history
 
+## 3.229.16
+
+- A Messages-table line linked to no spell is used when it is one shipped message's own, so Anomaly's bola wears off on its own line
+
 ## 3.229.15
 
 - Opening a ? room on the map shows the room it joins, not a lone ?

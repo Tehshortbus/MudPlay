@@ -1541,7 +1541,7 @@ How to keep it current:
 
 ### GameDataSetManagerTests.cs
 - Covers: Services/GameDataSetManager
-- Checks: copy/move of loops, messages and record overrides across tiers; validation; active-set reload with what changed; delete set; replaced-set reporting.
+- Checks: copy/move of loops, messages and record overrides across tiers; a message edit copied into a set imported from a newer export (Paradigm realm, bola's row of no spell in its Messages table) loads there and wins over the export's line; validation; active-set reload with what changed; delete set; replaced-set reporting.
 - Why: Manage Sets operations.
 
 ### GameDataStringPoolTests.cs
@@ -2560,7 +2560,7 @@ How to keep it current:
 
 ### MdbMessageOverlayTests.cs
 - Covers: Game/GameData/MdbMessageOverlay, Services/MessageStore.Load, Game/GameData/SpellAilmentIndex.ConditionFlags
-- Checks: a set's `MdbMessages.json` (written into a scratch set beside its Spells table, loaded through GameDataCache and MessageStore over the shipped Stock seed) replaces a spell record's lines where it words them differently, keeping the bystander's line and the record's Id; a line that reads the same (spell name written out, closing `!`) keeps the built-in form; a differing cast line pins the spell as `{spellname}`; every time a line names its spell is a `{spellname}` slot, so Anomaly's dragonfire line (the spell's name where the target goes) is kept and still matches the game's line and its damage; the user's saved edit to a record still applies over the table's line; a spell no record is linked to gets one, flagged by its ability codes (a hold, not a confusion); a spell named like a built-in record starts from it; a second cast line gets a record after the first, which keeps the line it reads as; rows of no spell and near-empty lines are left out; a table of another shape is passed over and said so.
+- Checks: a set's `MdbMessages.json` (written into a scratch set beside its Spells table, loaded through GameDataCache and MessageStore over the shipped Stock seed) replaces a spell record's lines where it words them differently, keeping the bystander's line and the record's Id; a line that reads the same (spell name written out, closing `!`) keeps the built-in form; a differing cast line pins the spell as `{spellname}`; every time a line names its spell is a `{spellname}` slot, so Anomaly's dragonfire line (the spell's name where the target goes) is kept and still matches the game's line and its damage; the user's saved edit to a record still applies over the table's line; a spell no record is linked to gets one, flagged by its ability codes (a hold, not a confusion); a spell named like a built-in record starts from it; a second cast line gets a record after the first, which keeps the line it reads as; a condition row of no spell takes over the wear-off line of the built-in record with its start line (Anomaly's bola, in a Paradigm-realm scratch set), unless two such rows share the line; rows of no spell and near-empty lines are left out; a table of another shape is passed over and said so.
 - Why: the realm's own lines from an NMR 1.8.4 export win over the built-in catalogue per field (user, 2026-11-14), without losing the user's edits or setting flags the spell's codes don't prove.
 
 ### MegaMudBbsIniTests.cs
