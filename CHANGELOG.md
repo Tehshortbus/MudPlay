@@ -6,6 +6,8 @@
 - A task hunt that starts far from its lairs loops through them from the nearest, not the nearest rooms (Enemy Intelligence)
 - A task hunt reaches lairs behind a door whose key a shop sells, buying the key on the way
 - A task's monsters that share a name keep to the place its directions say they gather (Temple Intelligence's Shadow Fist Temple)
+- An empty pack ("You are carrying Nothing!") no longer reads as an item called "nothing!", which was discovered as one
+- Quest and task detail panes give the name its own line above the buttons, so a long name isn't squeezed
 
 ## 3.229.18
 

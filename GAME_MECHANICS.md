@@ -8533,7 +8533,7 @@ There is no room to drop amethyst pendant here.
 *Status: [OBSERVED] 2026-10-09 (Stock 1.11p `wccmmud.dll`) · Realm: Stock*
 
 - **`i` prints its parts in a fixed order** *([OBSERVED] 2026-10-09, Stock 1.11p `wccmmud.dll` `_display_inventory_items` @0x43987d and `_display_users_keys` @0x43a910; Realm: Stock, Paradigm not recorded)*:
-  - `You are carrying ` and then the entries joined by `, `, with no full stop at the end of the line. With nothing at all it is `You are carrying Nothing!`
+  - `You are carrying ` and then the entries joined by `, `, with no full stop at the end of the line. With nothing at all it is `You are carrying Nothing!`. **Client use:** `InventoryManager` reads that form, in any case, as an empty pack (an empty pack had been read as an item `Nothing!` and discovered as one; user's screenshot, 2026-12-23).
   - The coins come first, largest denomination first, each as `<count> <coin name>`.
   - Then the worn pieces in worn-slot order, each as `<name> (<slot>)`.
   - Then the lit light, `<name> (Readied/<N>)` (*Movement & navigation → Light sources*).

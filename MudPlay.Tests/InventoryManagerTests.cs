@@ -291,12 +291,15 @@ public sealed class InventoryManagerTests
         Assert.Contains("padded helm", carried);
     }
 
-    [Fact]
-    public void CarryingNothing_StillReadsWealthAndEncumbrance()
+    // The game prints `You are carrying Nothing!`; the lower-case form is kept too.
+    [Theory]
+    [InlineData("You are carrying Nothing!")]
+    [InlineData("You are carrying nothing.")]
+    public void CarryingNothing_StillReadsWealthAndEncumbrance(string carrying)
     {
         using Harness h = new();
 
-        h.Feed("You are carrying nothing.");
+        h.Feed(carrying);
         h.Feed("You have no keys.");
         h.Feed("Wealth:    0 copper farthings");
         h.Feed("Encumbrance:    0/2880  -  None  [0%]");

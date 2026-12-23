@@ -384,4 +384,22 @@ public sealed class DiscoveredRecordTests : IDisposable
         Assert.Contains("[NEW ITEM DISCOVERED: cudgel (weapon), edit item properties when able]", p.Notices);
         Assert.DoesNotContain(p.Notices, n => n.Contains("padded helm"));
     }
+
+    // A character carrying nothing is told `You are carrying Nothing!`: no item, so
+    // nothing is discovered.
+    [Fact]
+    public void AnEmptyPack_DiscoversNothing()
+    {
+        SeedSet("s", ("Items", Items));
+        Played p = Play("s");
+
+        p.Feed.Line("You are carrying Nothing!");
+        p.Feed.Line("You have no keys.");
+        p.Feed.Line("Wealth: 0 copper farthings");
+        p.Feed.Line("Encumbrance: 0/3840 - None [0%]");
+        p.Feed.Prompt();
+
+        Assert.Empty(p.Store.Rows("Items"));
+        Assert.Empty(p.Notices);
+    }
 }
