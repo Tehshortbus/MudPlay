@@ -1,8 +1,9 @@
 # Version history
 
-## 3.229.16
+## 3.229.17
 
 - A Messages-table line linked to no spell is used when it is one shipped message's own, so Anomaly's bola wears off on its own line
+- Manage Game Data copies or moves all of a set's data or single picked items: loops, message edits, record edits, discoveries
 
 ## 3.229.15
 

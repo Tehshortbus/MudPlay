@@ -6,8 +6,8 @@ using MudPlay.Services;
 namespace MudPlay.ViewModels;
 
 // Game Data → "Manage Sets…". Two immediate-action sections over
-// GameDataSetManager: copy / move the ticked kinds of a set's data to another
-// set, and delete a set (tables + loops). No staged Save — each button performs
+// GameDataSetManager: copy / move the ticked items of a set's data (all of it, a
+// kind, a group or single items) to another set, and delete a set (tables + loops). No staged Save — each button performs
 // its op and reports via Status.
 //
 // All-windows-modeless rule: the destructive delete can't pop a confirm
@@ -25,18 +25,22 @@ public sealed partial class GameDataManagerViewModel
     // Imported sets on disk, snapshotted on open and after each delete.
     public ObservableCollection<string> Sets { get; } = new();
 
-    // What can go across, each with how much of it the source set holds.
-    public IReadOnlyList<GameDataSetPartOption> Parts { get; } = new GameDataSetPartOption[]
+    // What each kind of data holds and does on arrival, for its line's tooltip.
+    private static readonly IReadOnlyDictionary<GameDataSetPart, string> Hints = new Dictionary<GameDataSetPart, string>
     {
-        new(GameDataSetPart.Loops, "Loops and lair setups",
-            "Loops, Auto-Lair setups and the nav folders they sit in. Added to the destination's; a loop of the same name is replaced."),
-        new(GameDataSetPart.Messages, "Message edits",
-            "Your changes to spell and condition messages, monster messages and flavor prefixes. Replaces the destination's."),
-        new(GameDataSetPart.RecordOverrides, "Game Data Browser edits",
-            "Your changes to items, monsters, spells, rooms and the other tables, at every level: all characters, each realm and each character. Replaces the destination's."),
-        new(GameDataSetPart.Discovered, "Discovered items, monsters, rooms and shops",
-            "Items, monsters, rooms, shops and trainers found in play that the game data lacked, and rooms updated to what the game shows. Added to the destination's one by one: a record the destination's game data or its own discovered list already has is skipped."),
+        [GameDataSetPart.Loops] =
+            "Loops, Auto-Lair setups and the nav folders they sit in. Added to the destination's; a loop of the same name is replaced.",
+        [GameDataSetPart.Messages] =
+            "Your changes to spell and condition messages and monster messages, one by one, and the flavor prefixes. Each joins the destination's edits, replacing its edit of the same message.",
+        [GameDataSetPart.RecordOverrides] =
+            "Your changes to items, monsters, spells, rooms and the other tables, one record at a time, at every level: all characters, each realm and each character. Each replaces the destination's edit of the same record at the same level.",
+        [GameDataSetPart.Discovered] =
+            "Items and monsters found in play that the game data lacked, one by one, and the set's discovered rooms (with its corrections) and shops, each as a whole. A record the destination's game data or its own discovered list already has is skipped.",
     };
+
+    // The pick list: a line per kind of data, then its groups and items, built from
+    // the source set.
+    public ObservableCollection<GameDataSetPickNode> Parts { get; } = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCopyOrMove))]
@@ -86,39 +90,58 @@ public sealed partial class GameDataManagerViewModel
     // "click again" never deletes the wrong set.
     partial void OnDeleteSetChanged(string? value) => ConfirmingDelete = false;
 
-    // Show how much of each kind the picked source holds.
-    partial void OnSourceSetChanged(string? value) => RefreshPartCounts();
+    // List what the picked source holds, everything ticked.
+    partial void OnSourceSetChanged(string? value) => RefreshItems();
 
-    private void RefreshPartCounts()
+    private void RefreshItems()
     {
-        bool known = !string.IsNullOrWhiteSpace(SourceSet);
-        foreach (GameDataSetPartOption option in Parts)
+        Parts.Clear();
+        List<GameDataSetItem> items = string.IsNullOrWhiteSpace(SourceSet) ? []
+            : GameDataSetManager.ItemsOf(SourceSet!, GameDataSetPart.Loops | GameDataSetPart.Messages
+                                                     | GameDataSetPart.RecordOverrides | GameDataSetPart.Discovered);
+        foreach ((GameDataSetPart part, string name) in GameDataSetManager.Parts)
         {
-            option.FileCount = known ? _manager.FileCount(SourceSet!, option.Part) : 0;
-            option.SourceKnown = known;
+            GameDataSetPickNode node = new(char.ToUpperInvariant(name[0]) + name[1..], Hints[part]);
+            foreach (IGrouping<string, GameDataSetItem> group in items.Where(i => i.Part == part).GroupBy(i => i.Group))
+            {
+                GameDataSetPickNode parent = node;
+                if (group.Key.Length > 0)
+                {
+                    parent = new GameDataSetPickNode(group.Key);
+                    node.Add(parent);
+                }
+                foreach (GameDataSetItem item in group) parent.Add(new GameDataSetPickNode(item.Label, item: item));
+            }
+            Parts.Add(node);
         }
     }
 
-    private GameDataSetPart TickedParts()
+    private List<GameDataSetItem> TickedItems() => Parts.SelectMany(p => p.TickedItems()).ToList();
+
+    [RelayCommand]
+    private void SelectAll()
     {
-        GameDataSetPart parts = GameDataSetPart.None;
-        foreach (GameDataSetPartOption option in Parts)
-            if (option.IsChecked && option.IsAvailable) parts |= option.Part;
-        return parts;
+        foreach (GameDataSetPickNode part in Parts) part.IsChecked = true;
+    }
+
+    [RelayCommand]
+    private void SelectNone()
+    {
+        foreach (GameDataSetPickNode part in Parts) part.IsChecked = false;
     }
 
     [RelayCommand]
     private void CopyParts()
     {
-        Status = _manager.Copy(SourceSet ?? string.Empty, DestSet ?? string.Empty, TickedParts()).Message;
-        RefreshPartCounts();
+        Status = _manager.Copy(SourceSet ?? string.Empty, DestSet ?? string.Empty, TickedItems()).Message;
+        RefreshItems();
     }
 
     [RelayCommand]
     private void MoveParts()
     {
-        Status = _manager.Move(SourceSet ?? string.Empty, DestSet ?? string.Empty, TickedParts()).Message;
-        RefreshPartCounts();
+        Status = _manager.Move(SourceSet ?? string.Empty, DestSet ?? string.Empty, TickedItems()).Message;
+        RefreshItems();
     }
 
     [RelayCommand]

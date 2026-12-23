@@ -425,8 +425,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         string other = Path.Combine(_root, "other");
         Directory.CreateDirectory(other);
         File.WriteAllText(Path.Combine(other, "Rooms.json"), Rooms);
-        Assert.Equal((2, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
-        Assert.Equal((0, 2), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        Assert.Equal((2, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other, (_, _) => true));
+        Assert.Equal((0, 2), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other, (_, _) => true));
 
         // The import now has the garden as 1/4, east of the square, with a west exit.
         string imported = Rooms.TrimEnd().TrimEnd(']').Replace(
@@ -643,8 +643,8 @@ public sealed class DiscoveredRoomTests : IDisposable
         File.WriteAllText(Path.Combine(other, "Shops.json"), $$"""[{"Number":{{shop}},"Name":"Some Shop"}]""");
 
         // The club, the room and its shop.
-        Assert.Equal((3, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
-        Assert.Equal((0, 3), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other));
+        Assert.Equal((3, 0), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other, (_, _) => true));
+        Assert.Equal((0, 3), DiscoveredRecordStore.Merge(Path.Combine(_root, "w"), other, (_, _) => true));
 
         JsonObject carried = JsonNode.Parse(File.ReadAllText(Path.Combine(other, "discovered_shops.json")))!.AsArray().Single()!.AsObject();
         int renumbered = (int)carried["Number"]!;

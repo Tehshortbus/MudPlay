@@ -4,12 +4,11 @@ using System.Linq;
 namespace MudPlay.Services;
 
 // Game-data set lifecycle operations exposed by the Game Data → "Manage Game
-// Data…" dialog: copy or move the data the user made for one set into another (the parts
-// they tick: GameDataSetPart), and delete a set outright. "Loops" means the whole
-// shared AppPaths.GameDataSetLoopsFolder tree — loop circuits, Auto-Lair setups,
-// and the nav-folder subdirectories all live in it — so it goes as one library,
-// merged into the destination's. Every other part is a file (or a few) and
-// replaces the destination's.
+// Data…" dialog: copy or move the data the user made for one set into another, the
+// whole of it or the items they pick (GameDataSetItem, listed by ItemsOf: each loop
+// file, message edit, record edit at one tier, discovered record), and delete a set
+// outright. Each item is merged into what the destination has: the picked one
+// replaces the destination's own for the same thing, everything else there stays.
 //
 // Reload + reference hygiene are folded into each op so the call site only has to
 // render a result:
@@ -25,7 +24,7 @@ namespace MudPlay.Services;
 //     replaces none of a set's data and names nothing.
 // The manager itself only touches the filesystem + GameDataCache;
 // settings/profile writes are the caller's job via the injected callbacks.
-public sealed class GameDataSetManager
+public sealed partial class GameDataSetManager
 {
     private readonly GameDataCache _cache;
     private readonly Action<GameDataSetPart> _reloadActive;
@@ -59,32 +58,20 @@ public sealed class GameDataSetManager
         (GameDataSetPart.Loops,             "loops and lair setups"),
         (GameDataSetPart.Messages,          "message edits"),
         (GameDataSetPart.RecordOverrides,   "Game Data Browser edits"),
-        (GameDataSetPart.Discovered,        "discovered items, monsters and rooms"),
+        (GameDataSetPart.Discovered,        "discovered items, monsters, rooms and shops"),
     };
 
-    // Copy the ticked parts of sourceSet into destSet.
-    public OpResult Copy(string sourceSet, string destSet, GameDataSetPart parts) =>
-        CopyOrMove(sourceSet, destSet, parts, move: false);
+    // Copy the picked items (from ItemsOf) of sourceSet into destSet.
+    public OpResult Copy(string sourceSet, string destSet, IReadOnlyCollection<GameDataSetItem> items) =>
+        CopyOrMove(sourceSet, destSet, items, move: false);
 
-    // Move the ticked parts of sourceSet into destSet (removed from the source).
-    public OpResult Move(string sourceSet, string destSet, GameDataSetPart parts) =>
-        CopyOrMove(sourceSet, destSet, parts, move: true);
+    // Move the picked items of sourceSet into destSet: each leaves the source.
+    public OpResult Move(string sourceSet, string destSet, IReadOnlyCollection<GameDataSetItem> items) =>
+        CopyOrMove(sourceSet, destSet, items, move: true);
 
-    // How many files setName holds for one part: what the dialog shows beside each
-    // tick box, and zero means there is nothing of it to take.
-    public int FileCount(string setName, GameDataSetPart part)
+    private OpResult CopyOrMove(string sourceSet, string destSet, IReadOnlyCollection<GameDataSetItem> items, bool move)
     {
-        if (string.IsNullOrWhiteSpace(setName) || !IsASet("Counting a set's files", setName)) return 0;
-        try { return FilesOf(setName, part).Count(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _log?.Debug("GameData", $"counting {part} of '{setName}' failed: {ex.Message}");
-            return 0;
-        }
-    }
-
-    private OpResult CopyOrMove(string sourceSet, string destSet, GameDataSetPart parts, bool move)
-    {
+        ArgumentNullException.ThrowIfNull(items);
         string verb = move ? "move" : "copy";
         if (string.IsNullOrWhiteSpace(sourceSet) || string.IsNullOrWhiteSpace(destSet))
             return new OpResult(false, $"Pick a source and a destination set to {verb} between.");
@@ -95,28 +82,21 @@ public sealed class GameDataSetManager
         if (!IsASet(operation, destSet)) return new OpResult(false, $"'{destSet}' is not a game-data set.");
         if (!Directory.Exists(AppPaths.GameDataSetDir(destSet)))
             return new OpResult(false, $"Destination set '{destSet}' does not exist.");
-        if (parts == GameDataSetPart.None)
+        if (items.Count == 0)
             return new OpResult(false, $"Tick what to {verb}.");
 
         List<string> done = new();
-        List<string> empty = new();
         GameDataSetPart changed = GameDataSetPart.None;
         try
         {
             foreach ((GameDataSetPart part, string name) in Parts)
             {
-                if (!parts.HasFlag(part)) continue;
-                if (part == GameDataSetPart.Discovered)
-                {
-                    if (MergeDiscovered(sourceSet, destSet, move) is not { } merged) { empty.Add(name); continue; }
-                    changed |= part;
-                    done.Add($"{name} ({merged.Added} added, {merged.Skipped} already there)");
-                    continue;
-                }
-                int files = Transfer(sourceSet, destSet, part, move);
-                if (files == 0) { empty.Add(name); continue; }
+                List<GameDataSetItem> picked = items.Where(i => i.Part == part).ToList();
+                if (picked.Count == 0) continue;
+                string? outcome = Transfer(sourceSet, destSet, part, picked, move);
+                if (outcome is null) continue;
                 changed |= part;
-                done.Add($"{name} ({files} {(files == 1 ? "file" : "files")})");
+                done.Add($"{name} ({outcome})");
             }
         }
         catch (Exception ex)
@@ -128,14 +108,13 @@ public sealed class GameDataSetManager
         }
 
         if (changed == GameDataSetPart.None)
-            return new OpResult(false, $"'{sourceSet}' has none of that to {verb}.");
+            return new OpResult(false, $"'{sourceSet}' no longer has any of that to {verb}.");
 
         Changed(sourceSet, destSet, changed, move);
         string past = move ? "Moved" : "Copied";
         string summary = $"{past} {string.Join(", ", done)} from '{sourceSet}' to '{destSet}'.";
         _log?.Info("GameData", summary);
-        return new OpResult(true,
-            empty.Count == 0 ? summary : $"{summary} Nothing there for: {string.Join(", ", empty)}.");
+        return new OpResult(true, summary);
     }
 
     // A set's name is its folder's under the game-data folder, and the operations
@@ -148,76 +127,6 @@ public sealed class GameDataSetManager
         PathGuard.Refuse(operation, "game-data set name", setName);
         return false;
     }
-
-    // Take one part across; returns the files written.
-    private static int Transfer(string sourceSet, string destSet, GameDataSetPart part, bool move)
-    {
-        if (part == GameDataSetPart.Loops)
-        {
-            string srcLoops = AppPaths.GameDataSetLoopsFolder(sourceSet);
-            if (!Directory.Exists(srcLoops) || !ContainsAnyFile(srcLoops)) return 0;
-            int copied = CopyTree(srcLoops, AppPaths.GameDataSetLoopsFolder(destSet));
-            if (move) Directory.Delete(srcLoops, recursive: true);
-            return copied;
-        }
-
-        int count = 0;
-        foreach (string file in FilesOf(sourceSet, part).ToList())
-        {
-            string target = part == GameDataSetPart.RecordOverrides
-                ? OverrideFileFor(file, sourceSet, destSet)
-                : Path.Combine(AppPaths.GameDataSetDir(destSet), Path.GetFileName(file));
-            File.Copy(file, target, overwrite: true);
-            if (move) File.Delete(file);
-            count++;
-        }
-        return count;
-    }
-
-    // Merge the source's discovered records into the destination's (user,
-    // 2026-12-19): a record the destination's imported table or its own discovered
-    // file already names is left out, any other is added. A move then removes the
-    // source's files. Null when the source has none.
-    private static (int Added, int Skipped)? MergeDiscovered(string sourceSet, string destSet, bool move)
-    {
-        string[] files = FilesOf(sourceSet, GameDataSetPart.Discovered).ToArray();
-        if (files.Length == 0) return null;
-        (int Added, int Skipped) merged = DiscoveredRecordStore.Merge(
-            AppPaths.GameDataSetDir(sourceSet), AppPaths.GameDataSetDir(destSet));
-        if (move)
-            foreach (string file in files) File.Delete(file);
-        return merged;
-    }
-
-    // The files setName holds for one part.
-    private static IEnumerable<string> FilesOf(string setName, GameDataSetPart part)
-    {
-        switch (part)
-        {
-            case GameDataSetPart.Loops:
-                string loops = AppPaths.GameDataSetLoopsFolder(setName);
-                return Directory.Exists(loops)
-                    ? Directory.EnumerateFiles(loops, "*", SearchOption.AllDirectories)
-                    : Enumerable.Empty<string>();
-            case GameDataSetPart.RecordOverrides:
-                return OverrideFilesOf(setName);
-            default:
-                return SetFilesOf(setName, part).Where(File.Exists);
-        }
-    }
-
-    private static string[] SetFilesOf(string setName, GameDataSetPart part) => part switch
-    {
-        GameDataSetPart.Messages          => new[]
-        {
-            AppPaths.MessagesFile(setName),
-            AppPaths.FlavorPrefixesFile(setName),
-        },
-        GameDataSetPart.Discovered        => DiscoveredRecordStore.FiledTables
-            .Select(t => DiscoveredRecordStore.FileFor(AppPaths.GameDataSetDir(setName), t)!)
-            .ToArray(),
-        _ => Array.Empty<string>(),
-    };
 
     // Record overrides sit beside the tier they belong to, not in the set's folder:
     // Global/, each realm's folder and each character's, all named
@@ -303,25 +212,5 @@ public sealed class GameDataSetManager
         if (string.Equals(active, sourceSet, StringComparison.OrdinalIgnoreCase)
          || string.Equals(active, destSet, StringComparison.OrdinalIgnoreCase))
             _reloadActive(changed);
-    }
-
-    private static bool ContainsAnyFile(string dir) =>
-        Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Any();
-
-    // Recursively copy src into dst, creating dst and any sub-directories.
-    // Existing destination files are overwritten — the user explicitly chose to
-    // push these loops over. Returns the number of files copied.
-    private static int CopyTree(string src, string dst)
-    {
-        Directory.CreateDirectory(dst);
-        int count = 0;
-        foreach (string file in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
-        {
-            string target = Path.Combine(dst, Path.GetRelativePath(src, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, overwrite: true);
-            count++;
-        }
-        return count;
     }
 }

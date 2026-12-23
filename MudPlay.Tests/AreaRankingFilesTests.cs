@@ -310,8 +310,8 @@ public sealed class AreaRankingFilesTests : IDisposable
         File.WriteAllText(Path.Combine(AppPaths.GameDataSetLoopsFolder(source), "a.loop"), "x");
         var manager = new GameDataSetManager(new GameDataCache(), _ => { }, _ => { });
 
-        Assert.True(manager.Copy(source, dest, GameDataSetPart.Loops | GameDataSetPart.Messages | GameDataSetPart.RecordOverrides).Ok);
-        Assert.True(manager.Move(source, dest, GameDataSetPart.Loops | GameDataSetPart.Messages).Ok);
+        Assert.True(manager.Copy(source, dest, GameDataSetManager.ItemsOf(source, GameDataSetPart.Loops | GameDataSetPart.Messages | GameDataSetPart.RecordOverrides)).Ok);
+        Assert.True(manager.Move(source, dest, GameDataSetManager.ItemsOf(source, GameDataSetPart.Loops | GameDataSetPart.Messages)).Ok);
 
         Assert.False(Directory.Exists(AppPaths.SimulatorRankingsFolder(dest)));
         Assert.True(File.Exists(AreaRankingFiles.FileFor(new SimulatorOwner(source, One))));

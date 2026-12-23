@@ -121,9 +121,9 @@ public sealed class NameEntryTests : IDisposable
 
         Assert.False(sets.DeleteSet(bad).Ok);
         Assert.False(sets.DeleteSet("..").Ok);
-        Assert.False(sets.Copy(bad, Set, GameDataSetPart.Loops).Ok);
-        Assert.False(sets.Move(Set, bad, GameDataSetPart.Loops).Ok);
-        Assert.Equal(0, sets.FileCount(bad, GameDataSetPart.Loops));
+        Assert.False(sets.Copy(bad, Set, GameDataSetManager.ItemsOf(Set, GameDataSetPart.Loops)).Ok);
+        Assert.False(sets.Move(Set, bad, GameDataSetManager.ItemsOf(Set, GameDataSetPart.Loops)).Ok);
+        Assert.Empty(GameDataSetManager.ItemsOf(bad, GameDataSetPart.Loops));
 
         cache.SwitchSet(bad);
         Assert.Null(cache.ActiveSet);

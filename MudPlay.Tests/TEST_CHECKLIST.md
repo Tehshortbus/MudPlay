@@ -1540,9 +1540,9 @@ How to keep it current:
 - Why: grid display and search.
 
 ### GameDataSetManagerTests.cs
-- Covers: Services/GameDataSetManager
-- Checks: copy/move of loops, messages and record overrides across tiers; a message edit copied into a set imported from a newer export (Paradigm realm, bola's row of no spell in its Messages table) loads there and wins over the export's line; validation; active-set reload with what changed; delete set; replaced-set reporting.
-- Why: Manage Sets operations.
+- Covers: Services/GameDataSetManager, Services/GameDataSetManager.Items, Services/SeedDelta.Entries and Take, Services/DiscoveredRecordStore.Merge and RemoveFrom
+- Checks: copy/move of loops, messages and record overrides across tiers; single items picked from ItemsOf: two loops of three moved, the folder they empty gone with them; one message edit of two copied (through MessageStore, Paradigm realm) beside the destination's own edit, the other left; one record's edit of a tier file moved beside the destination's, the rest of the file kept, labelled by the record's name in the set's table; one discovered item of two moved; a message edit copied into a set imported from a newer export (Paradigm realm, bola's row of no spell in its Messages table) loads there and wins over the export's line; validation; active-set reload with what changed; delete set; replaced-set reporting.
+- Why: Manage Sets operations; the user picks all of a set's data or single items to carry into a set imported from a newer export (user, 2026-12-22).
 
 ### GameDataStringPoolTests.cs
 - Covers: Services/StringPool through GameDataCache.Strings, with Game/Map/RoomGraphManager, Game/GameData/RoomNameIndex and Game/Combat/MonsterCatalog on a fixture set read by the real loader
