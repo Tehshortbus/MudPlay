@@ -1,9 +1,15 @@
 # Version history
 
-## 3.229.16
+## 3.229.18
 
 - The weeping horror's wail is recognized: "You are paralyzed with fear!" holds you until the fear passes
 - That fear no longer reads as paralysis, which stopped a priest's heals for as long as it lasted
+- An ailment whose cast line names its monster times out on that monster's spell, at its level
+
+## 3.229.17
+
+- A Messages-table line linked to no spell is used when it is one shipped message's own, so Anomaly's bola wears off on its own line
+- Manage Game Data copies or moves all of a set's data or single picked items: loops, message edits, record edits, discoveries
 
 ## 3.229.15
 

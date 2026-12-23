@@ -189,11 +189,11 @@ public sealed class HostileNameTests : IDisposable
 
         // A game-data set's name.
         new("Sets.DeleteSet(H)", Under.Sets, (t, h) => t.Sets().DeleteSet(h)),
-        new("Sets.Copy(H, set2, everything)", Under.Sets, (t, h) => t.Sets().Copy(h, t.Set2, Everything)),
-        new("Sets.Copy(set, H, everything)", Under.Sets, (t, h) => t.Sets().Copy(t.Set, h, Everything)),
-        new("Sets.Move(H, set2, everything)", Under.Sets, (t, h) => t.Sets().Move(h, t.Set2, Everything)),
-        new("Sets.Move(set, H, everything)", Under.Sets, (t, h) => t.Sets().Move(t.Set, h, Everything)),
-        new("Sets.FileCount(H)", Under.Sets, (t, h) => t.Sets().FileCount(h, GameDataSetPart.Loops)),
+        new("Sets.Copy(H, set2, everything)", Under.Sets, (t, h) => t.Sets().Copy(h, t.Set2, GameDataSetManager.ItemsOf(t.Set, Everything))),
+        new("Sets.Copy(set, H, everything)", Under.Sets, (t, h) => t.Sets().Copy(t.Set, h, GameDataSetManager.ItemsOf(t.Set, Everything))),
+        new("Sets.Move(H, set2, everything)", Under.Sets, (t, h) => t.Sets().Move(h, t.Set2, GameDataSetManager.ItemsOf(t.Set, Everything))),
+        new("Sets.Move(set, H, everything)", Under.Sets, (t, h) => t.Sets().Move(t.Set, h, GameDataSetManager.ItemsOf(t.Set, Everything))),
+        new("Sets.ItemsOf(H)", Under.Sets, (_, h) => GameDataSetManager.ItemsOf(h, Everything)),
         new("Importer.ImportAsync(file, H)", Under.Sets, (t, h) => t.Import(h)),
         new("Cache.SwitchSet(H) and a table read", Under.Sets, (t, h) => { var cache = new GameDataCache(AppPaths.GameDataRoot); cache.SwitchSet(h); cache.GetTable("Rooms"); }),
         new("Loops.LoadAll(H) and a loop saved", Under.Sets, (t, h) => t.SaveALoopOn(h)),

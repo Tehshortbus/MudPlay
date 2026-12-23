@@ -144,7 +144,7 @@ public sealed class DiscoveredRecordTests : IDisposable
         string dest = SeedSet("to", ("Items", Items));
         File.WriteAllText(Path.Combine(dest, "discovered_items.json"), """[{"Number":900003,"Name":"blue gem"}]""");
 
-        (int added, int skipped) = DiscoveredRecordStore.Merge(source, dest);
+        (int added, int skipped) = DiscoveredRecordStore.Merge(source, dest, (_, _) => true);
 
         Assert.Equal((1, 2), (added, skipped));
         JsonArray rows = JsonNode.Parse(File.ReadAllText(Path.Combine(dest, "discovered_items.json")))!.AsArray();
@@ -167,7 +167,7 @@ public sealed class DiscoveredRecordTests : IDisposable
                 """[{"Number":900001,"Name":"cave thing"}]""");
             GameDataSetManager manager = new(new GameDataCache(), _ => { }, _ => { });
 
-            GameDataSetManager.OpResult result = manager.Move(src, dst, GameDataSetPart.Discovered);
+            GameDataSetManager.OpResult result = manager.Move(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Discovered));
 
             Assert.True(result.Ok, result.Message);
             Assert.Contains("1 added", result.Message);

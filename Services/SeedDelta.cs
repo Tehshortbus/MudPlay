@@ -429,6 +429,63 @@ public sealed class SeedDelta<T> where T : class
         => EqualityComparer<T>.Default.Equals(_withoutLinks(a), _withoutLinks(b))
            && LinkKey(_links(a), sorted: false) == LinkKey(_links(b), sorted: false);
 
+    // ----- Single edits, as Manage Game Data Sets takes them across ---------
+
+    public enum EntryKind { Override, Record, Removed }
+
+    // One edit of a delta file that can go to another set on its own: an override,
+    // one of the user's records with the seed records sharing its links (the ones it
+    // was edited from, which must stay removed beside it), or a seed record removed
+    // alone.
+    public sealed record Entry(EntryKind Kind, string Key, T? Record, IReadOnlyList<string> Removed);
+
+    public List<Entry> Entries(DeltaFile delta)
+    {
+        ArgumentNullException.ThrowIfNull(delta);
+        List<Entry> entries = [];
+        HashSet<string> paired = new(StringComparer.Ordinal);
+        foreach (T o in delta.Overrides) entries.Add(new Entry(EntryKind.Override, "o:" + KeyOf(o), o, []));
+        foreach (T r in delta.Records)
+        {
+            string links = LinkKey(_links(r));
+            List<string> removed = links.Length == 0 ? []
+                : delta.Removed.Where(k => !paired.Contains(k) && LinksOfKey(k) == links).ToList();
+            paired.UnionWith(removed);
+            entries.Add(new Entry(EntryKind.Record, "r:" + KeyOf(r), r, removed));
+        }
+        foreach (string k in delta.Removed.Where(k => !paired.Contains(k)))
+            entries.Add(new Entry(EntryKind.Removed, "x:" + k, null, [k]));
+        return entries;
+    }
+
+    // The links a removed seed record's key names, as LinkKey writes them.
+    private static string LinksOfKey(string removedKey) => removedKey[(removedKey.IndexOf('|') + 1)..];
+
+    // Put entries into `into`, each replacing what `into` holds for the same record (the
+    // picked edit wins), and for a move take them out of `from`.
+    public void Take(DeltaFile from, DeltaFile into, IEnumerable<Entry> entries, bool move)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(into);
+        ArgumentNullException.ThrowIfNull(entries);
+        foreach (Entry e in entries)
+        {
+            if (e.Record is { } record)
+            {
+                string key = KeyOf(record), nameLinks = NameLinkKey(record);
+                List<T> list = e.Kind == EntryKind.Override ? into.Overrides : into.Records;
+                list.RemoveAll(x => KeyOf(x) == key || (e.Kind == EntryKind.Record && NameLinkKey(x) == nameLinks));
+                list.Add(record);
+                if (move) (e.Kind == EntryKind.Override ? from.Overrides : from.Records).RemoveAll(x => KeyOf(x) == key);
+            }
+            foreach (string k in e.Removed)
+            {
+                if (!into.Removed.Contains(k)) into.Removed.Add(k);
+                if (move) from.Removed.Remove(k);
+            }
+        }
+    }
+
     private string KeyOf(T r) => _id(r) + "|" + LinkKey(_links(r));
 
     private string NameLinkKey(T r) => _name(r).Trim().ToLowerInvariant() + "|" + LinkKey(_links(r));
