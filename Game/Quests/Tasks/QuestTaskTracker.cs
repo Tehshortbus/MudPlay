@@ -84,6 +84,39 @@ public sealed class QuestTaskTracker
         return ledger;
     }
 
+    // The loop this character runs for a task in place of the run's own steps
+    // (CharacterProfile.QuestTaskLoops), null for the run's own.
+    public string? LoopFor(QuestTask task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        return _profile.Current?.QuestTaskLoops is { } loops && loops.TryGetValue(LoopKey(task), out string? loop)
+            && !string.IsNullOrWhiteSpace(loop) ? loop : null;
+    }
+
+    // Sets it; null or blank puts the run's own steps back.
+    public void SetLoop(QuestTask task, string? loop)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        if (_profile.Current is not { } character) return;
+        string key = LoopKey(task);
+        if (string.IsNullOrWhiteSpace(loop))
+        {
+            if (character.QuestTaskLoops?.Remove(key) != true) return;
+            if (character.QuestTaskLoops.Count == 0) character.QuestTaskLoops = null;
+            _log?.Info(LogCategory, $"{task.Name} ({task.Giver}) runs on the run's own steps again.");
+        }
+        else
+        {
+            loop = loop.Trim();
+            (character.QuestTaskLoops ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase))[key] = loop;
+            _log?.Info(LogCategory, $"{task.Name} ({task.Giver}) runs on the loop '{loop}' in place of the run's own steps.");
+        }
+        Save();
+    }
+
+    // The giver with the task: two givers' tasks may share a name.
+    private static string LoopKey(QuestTask task) => $"{task.Giver}|{task.Name}";
+
     // Asks the server for the ledger now. Nothing outside the game or on data with no tasks.
     public void Refresh(string why)
     {
@@ -279,7 +312,10 @@ public sealed class QuestTaskTracker
     public string Describe()
     {
         if (!HasTasks) return "no task givers in this game data";
-        return Ledger() is { } ledger ? Summary(ledger) : "not read yet";
+        string loops = _profile.Current?.QuestTaskLoops is { Count: > 0 } picked
+            ? "; your loops: " + string.Join(", ", picked.Select(kv => $"{kv.Key} → {kv.Value}"))
+            : string.Empty;
+        return (Ledger() is { } ledger ? Summary(ledger) : "not read yet") + loops;
     }
 
     private static string Summary(QuestTaskLedger ledger)

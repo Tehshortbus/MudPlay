@@ -1,5 +1,12 @@
 # Version history
 
+## 3.230.0
+
+- Daily and weekly tasks can run a loop of yours in place of their own steps (Quest Status → STEPS)
+- A task hunt that starts far from its lairs loops through them from the nearest, not the nearest rooms (Enemy Intelligence)
+- A task hunt reaches lairs behind a door whose key a shop sells, buying the key on the way
+- A task's monsters that share a name keep to the place its directions say they gather (Temple Intelligence's Shadow Fist Temple)
+
 ## 3.229.18
 
 - The weeping horror's wail is recognized: "You are paralyzed with fear!" holds you until the fear passes

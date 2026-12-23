@@ -109,6 +109,14 @@ internal sealed class QuestTaskWorld : IDisposable
     public static readonly RoomKey Quarters = new(9, 218);
     public static readonly RoomKey Orchard = new(1, 2448);
     public static readonly RoomKey OrchardEdge = new(1, 2449);
+    // A path on from the orchard whose far end is more than QuestKillLoop.LairReach steps
+    // from the sewer's lairs.
+    public const int FarPathRooms = 30;
+    public static RoomKey FarPath(int i) => new(1, 3000 + i);
+    public static readonly RoomKey FarEnd = FarPath(FarPathRooms - 1);
+    // A cellar whose one way out is a door into the sewer locked with the skeleton key.
+    public static readonly RoomKey Cellar = new(1, 760);
+    public const int SkeletonKey = 976;
     public const int Apple = 2038;
     public const int BruisedApple = 2039;
     public const int Ladder = 2040;
@@ -123,6 +131,7 @@ internal sealed class QuestTaskWorld : IDisposable
     public const int Wolfman = 5;
 
     private static readonly (RoomKey Key, string Name, (string Dir, RoomKey To)[] Exits)[] Map =
+    new (RoomKey Key, string Name, (string Dir, RoomKey To)[] Exits)[]
     {
         (Giver, "Silver Street, Western End", new[] { ("D", Sewer), ("E", Road), ("S", Den), ("N", Orchard) }),
         (Sewer, "Sewer Tunnel", new[] { ("U", Giver), ("E", SewerBend) }),
@@ -136,8 +145,13 @@ internal sealed class QuestTaskWorld : IDisposable
         (Office, "Large Office", new[] { ("W", Den) }),
         (Quarters, "Sleeping Quarters", new[] { ("E", Den) }),
         (Orchard, "Woodard's Orchards", new[] { ("S", Giver), ("E", OrchardEdge) }),
-        (OrchardEdge, "Woodard's Orchards, Fenced Edge", new[] { ("W", Orchard) }),
-    };
+        (OrchardEdge, "Woodard's Orchards, Fenced Edge", new[] { ("W", Orchard), ("E", FarPath(0)) }),
+        (Cellar, "Damp Cellar", new[] { ("E", Sewer) }),
+    }.Concat(Enumerable.Range(0, FarPathRooms).Select(i => (Key: FarPath(i), Name: "Long Path", Exits: PathExits(i)))).ToArray();
+
+    private static (string Dir, RoomKey To)[] PathExits(int i) => i + 1 < FarPathRooms
+        ? new[] { ("W", i == 0 ? OrchardEdge : FarPath(i - 1)), ("E", FarPath(i + 1)) }
+        : new[] { ("W", FarPath(i - 1)) };
 
     // The apple trees' gives as v1.0.4's Items table writes them, cut to the two orchard
     // rooms, and the ladder the climb asks for.
@@ -167,6 +181,7 @@ internal sealed class QuestTaskWorld : IDisposable
         };
         foreach (string dir in new[] { "N", "S", "E", "W", "NE", "NW", "SE", "SW", "U", "D" })
             row[dir] = r.Exits.FirstOrDefault(e => e.Dir == dir) is { Dir: not null } exit ? exit.To.ToString() : "0";
+        if (r.Key == Cellar) row["E"] = $"{Sewer} (Key: {SkeletonKey} [or 201 picklocks/strength])";
         return row;
     }));
 
@@ -208,9 +223,17 @@ internal sealed class QuestTaskWorld : IDisposable
         Graph.OnActiveSetChanged("alpha");
         Bfs = new BfsMapper(Graph);
         Rooms = new RoomTracker(Graph);
-        Walker = new AutoWalkManager(Graph, Bfs, Rooms, new MovementCoordinator(), new MovementFilter(Profile));
+        MovementFilter movement = new(Profile);
+        // The pack is read, as a walk on a logged-in character has it: a gate whose item it
+        // lacks is shut to the plain search.
+        movement.InventoryReadyProbe = () => true;
+        movement.ItemCarriedProbe = id => Carried.GetValueOrDefault(id) > 0;
+        // A build too weak to pick or bash the cellar door.
+        movement.StrengthProvider = () => 40;
+        movement.PicklocksProvider = () => 10;
+        Walker = new AutoWalkManager(Graph, Bfs, Rooms, new MovementCoordinator(), movement);
         Walker.SetWireSender(_ => { });
-        RoomSearchService search = new(Graph, Cache, Bfs, new RoomBlacklistStore());
+        RoomSearchService search = Search = new(Graph, Cache, Bfs, new RoomBlacklistStore());
         Runner = new QuestTaskRunner(new QuestRunPorts
         {
             GameData = Cache,
@@ -225,6 +248,13 @@ internal sealed class QuestTaskWorld : IDisposable
             Distance = (a, b) => Bfs.DistanceBetween(a, b, Walker.AutomaticWalkFilter()),
             Distances = (from, rooms) =>
             {
+                IReadOnlyDictionary<RoomKey, int> found = Bfs.ComputeDistancesTo(from, rooms, Walker.AutomaticWalkFilter());
+                return rooms.Where(found.ContainsKey).Distinct().ToDictionary(r => r, r => found[r]);
+            },
+            // As AppServices plans through the gates the walk opens by fetching their item.
+            DistancesThroughGates = (from, rooms) =>
+            {
+                using IDisposable gates = movement.SuspendAcquirableGatesButUncounteredHazards();
                 IReadOnlyDictionary<RoomKey, int> found = Bfs.ComputeDistancesTo(from, rooms, Walker.AutomaticWalkFilter());
                 return rooms.Where(found.ContainsKey).Distinct().ToDictionary(r => r, r => found[r]);
             },
@@ -282,6 +312,7 @@ internal sealed class QuestTaskWorld : IDisposable
 
     public RoomGraphManager Graph { get; }
     public BfsMapper Bfs { get; }
+    public RoomSearchService Search { get; }
     public RoomTracker Rooms { get; }
     public AutoWalkManager Walker { get; }
     public QuestTaskRunner Runner { get; }

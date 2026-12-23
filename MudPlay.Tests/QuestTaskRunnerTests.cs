@@ -313,6 +313,41 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Assert.Equal(new[] { GiantRat }, hunt.Monsters);
     }
 
+
+    // A run that starts farther from the lairs than a lap reaches still loops through the
+    // lairs, laid from the one nearest it, not through the nearest rooms the kills count in
+    // (the sewer's drain, which has no lair): Enemy Intelligence's hill giants lie farther
+    // from Orthodox's room, and its run passed lairs beside its loop (user, 2026-12-23).
+    [Fact]
+    public void AHuntFarFromTheLairs_LoopsThroughThem_FromTheNearest()
+    {
+        _w.Rooms.SetLocated(FarEnd);
+        _w.Answers(Ledger("Vermin Control", 4, ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1)));
+
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
+        _w.Wait(Poll);
+        _w.Wait(Poll);
+
+        AssertHunting(Sewer, DeadEnd, SewerBend);
+    }
+
+
+    // Lairs the ways as things stand don't reach, behind a door the walk opens with a key
+    // it fetches, are looped through all the same: the Shadow Fist Temple's, behind the
+    // sewer door Rhudaur's skeleton key opens (user, 2026-12-23).
+    [Fact]
+    public void AHuntBehindAKeyedDoor_LoopsThroughItsLairs()
+    {
+        _w.Rooms.SetLocated(Cellar);
+        _w.Answers(Ledger("Vermin Control", 4, ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1)));
+
+        Assert.Null(_w.Runner.Start(Daily("Vermin Control")));
+        _w.Wait(Poll);
+        _w.Wait(Poll);
+
+        AssertHunting(Sewer, DeadEnd, SewerBend);
+    }
+
     // A daily done earlier today and taken again (all five slots may go to one) is done
     // only when a read after this turn-in no longer shows it.
     [Fact]
@@ -599,5 +634,84 @@ public sealed class QuestTaskRunnerTests : IDisposable
         Assert.Equal("Vermin Control is for levels 1 to 14", _w.Runner.Start(Daily("Vermin Control")));
         Assert.Empty(_w.Sent);
         Assert.Equal(QuestTaskRunState.Idle, _w.Status.State);
+    }
+
+    // ----- A loop the player picked -------------------------------------------------
+
+    // Vermin Control on the player's own loop (user, 2026-12-23): taken as ever, then the
+    // loop runs in place of the hunt, the Greater Rat's walk and its call, on from one goal
+    // to the next, until the ledger shows every goal done; then it is ended and the task
+    // turned in.
+    [Fact]
+    public void APickedLoop_RunsInPlaceOfTheSteps_UntilEveryGoalIsDone()
+    {
+        QuestTask vermin = Daily("Vermin Control");
+        _w.Tracker.SetLoop(vermin, "rat lap");
+        _w.Rooms.SetLocated(Road);
+        _w.Answers(Ledger(null, 5));
+
+        Assert.Null(_w.Runner.Start(vermin));
+        _w.Wait(Poll);
+        _w.WalkThere();
+        _w.Wait(Poll);
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1)));
+        _w.Wait(TimeSpan.FromSeconds(4));
+        _w.Wait(Poll);
+
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Equal("rat lap", hunt.Loop);
+        Assert.Null(hunt.Circuit);
+        Assert.Contains(GiantRat, hunt.Monsters);
+        Assert.Contains("your loop rat lap", _w.Status.Doing, StringComparison.Ordinal);
+
+        // The loop takes the character on through the sewer.
+        _w.Rooms.SetLocated(SewerBend);
+        _w.Feed.Line("giant rats killed: 25 of 25.");
+        _w.Wait(Poll);
+        _w.Wait(Poll);
+        Assert.Empty(_w.HuntsStopped);
+        Assert.Null(_w.Walker.Destination);
+        Assert.Single(_w.Hunts);
+
+        _w.Feed.Line("Greater Rat defeated: 1 of 1.");
+        _w.Wait(Poll);
+        Assert.Single(_w.HuntsStopped);
+        Assert.Equal(Giver, _w.Walker.Destination);
+        _w.WalkThere();
+        _w.Answers(Ledger(null, 4));
+        _w.Wait(Poll);
+        _w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Done, _w.Status.State);
+        Assert.DoesNotContain("call rat", _w.Sent);
+        Assert.Contains("turn in", _w.Sent);
+    }
+
+    // A picked loop the loop engine won't start pauses the run with why; unpicked, the run's
+    // own steps are back.
+    [Fact]
+    public void APickedLoopThatWontStart_PausesTheRun_AndUnpickedTheOwnStepsAreBack()
+    {
+        QuestTask vermin = Daily("Vermin Control");
+        _w.Tracker.SetLoop(vermin, "rat lap");
+        _w.HuntRefusal = "no loop named 'rat lap' is loaded";
+        _w.Answers(Ledger("Vermin Control", 5, ("giant rats killed", 0, 25), ("Greater Rat defeated", 0, 1)));
+
+        Assert.Null(_w.Runner.Start(vermin));
+        _w.Wait(Poll);
+        _w.Wait(Poll);
+
+        Assert.Equal(QuestTaskRunState.Paused, _w.Status.State);
+        Assert.Contains("couldn't start your loop rat lap: no loop named 'rat lap' is loaded", Reason, StringComparison.Ordinal);
+
+        _w.Tracker.SetLoop(vermin, null);
+        Assert.Null(_w.Tracker.LoopFor(vermin));
+        _w.HuntRefusal = null;
+        _w.Runner.Resume();
+        _w.Wait(Poll);
+        _w.Wait(Poll);
+        QuestRunHunt hunt = Assert.Single(_w.Hunts);
+        Assert.Null(hunt.Loop);
+        Assert.NotNull(hunt.Circuit);
     }
 }

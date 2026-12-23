@@ -8,6 +8,7 @@ namespace MudPlay.Game.Quests.Tasks;
 // Reads a task goal's directions, as its note writes them, into what a run does
 // (GAME_MECHANICS "Anomaly daily and weekly tasks"):
 //   kill:     "Kill giant rats anywhere in the sewers under Silvermere; every Sewer Tunnel room counts."
+//             "Kill dark apprentices, dark monks or dark mystics anywhere; they gather in the Shadow Fist Temple …"
 //             "Kill any monsters on the main road …; every Darkwood Forest, Main Road room counts."
 //   boss:     "<boss> defeated" — "Go to Sewer Tunnel, Dead End (1/756); if it is not there, type CALL RAT. …"
 //             or "Find it at Elemental Plane Of Earth (12/2251); it cannot be called."
@@ -19,7 +20,10 @@ namespace MudPlay.Game.Quests.Tasks;
 public static partial class QuestTaskGoalPlanner
 {
     // rooms: the rooms whose name begins with an area's words (QuestRunPorts.RoomsNamed).
-    public static QuestTaskGoalPlan Plan(QuestTaskGoalNote goal, GameDataCache gameData, Func<string, IReadOnlyList<RoomKey>> rooms)
+    // monsterRooms: the rooms a monster record's lairs and placements put it in; with
+    // none, a name several records share keeps them all.
+    public static QuestTaskGoalPlan Plan(QuestTaskGoalNote goal, GameDataCache gameData, Func<string, IReadOnlyList<RoomKey>> rooms,
+        Func<int, IEnumerable<RoomKey>>? monsterRooms = null)
     {
         ArgumentNullException.ThrowIfNull(goal);
         ArgumentNullException.ThrowIfNull(gameData);
@@ -46,7 +50,7 @@ public static partial class QuestTaskGoalPlanner
             string names = kill.Groups["names"].Value;
             bool any = names.StartsWith("any ", StringComparison.OrdinalIgnoreCase);
             List<int> monsters = any ? new List<int>()
-                : NamesIn(names).SelectMany(n => MonstersNamed(gameData, n)).Distinct().ToList();
+                : NamesIn(names).SelectMany(n => Gathered(MonstersNamed(gameData, n), how, rooms, monsterRooms)).Distinct().ToList();
             if (!any && monsters.Count == 0) return Unsupported();
             if (any && area.Count == 0) return Unsupported();
             return new QuestTaskGoalPlan(goal, QuestTaskGoalKind.Kill, monsters, area, null, null);
@@ -71,6 +75,25 @@ public static partial class QuestTaskGoalPlanner
                 type.Groups["verb"].Value.ToLowerInvariant());
         }
         return Unsupported();
+    }
+
+    // Of the records a name stands for, those found where the note says they are: three
+    // records are named dark monk, and the giver of Temple Intelligence stands in
+    // Rhudaur, where one of them walks the streets, while the note's are "in the Shadow
+    // Fist Temple" (user, 2026-12-23). The place is the first one the note names after
+    // its directions' ';', the rooms of that name and those it heads; a record kept is
+    // one with a lair or a placement in them. When none is, or the note names no place,
+    // every record of the name is kept.
+    private static IReadOnlyList<int> Gathered(List<int> records, string how,
+        Func<string, IReadOnlyList<RoomKey>> rooms, Func<int, IEnumerable<RoomKey>>? monsterRooms)
+    {
+        if (records.Count < 2 || monsterRooms is null) return records;
+        int semi = how.IndexOf(';', StringComparison.Ordinal);
+        if (semi < 0 || PlaceOf().Match(how, semi) is not { Success: true } place) return records;
+        HashSet<RoomKey> there = rooms(place.Groups["place"].Value).ToHashSet();
+        if (there.Count == 0) return records;
+        List<int> found = records.Where(r => monsterRooms(r).Any(there.Contains)).ToList();
+        return found.Count > 0 ? found : records;
     }
 
     // "giant rats", "brigands, bandits, warlock bandits or bandit leaders" → each name.
@@ -152,6 +175,10 @@ public static partial class QuestTaskGoalPlanner
 
     [GeneratedRegex(@"every (?<area>.+?) room counts")]
     private static partial Regex AreaOf();
+
+    // "they gather in the Shadow Fist Temple under Rhudaur" → Shadow Fist Temple.
+    [GeneratedRegex(@"\bthe (?<place>[A-Z][\w'-]*(?: [A-Z][\w'-]*)*)")]
+    private static partial Regex PlaceOf();
 
     [GeneratedRegex(@"type CALL (?<call>[A-Z][A-Z' -]*[A-Z])")]
     private static partial Regex CallOf();

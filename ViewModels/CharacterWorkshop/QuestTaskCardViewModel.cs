@@ -14,17 +14,28 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // way with its counts, or open). Run is its Auto-run Solo and PartyRun its Auto-run Party,
 // null while one can't be offered (no runner, a run under way, or no slot of its kind
 // left); Walk takes the character to its giver. spent: no slot of its kind is left (five
-// dailies today, this week's weekly).
+// dailies today, this week's weekly). loop: the loop this character runs for it in place
+// of the run's own steps, null for those; loops: the game data's library to pick from;
+// setLoop: saves a pick, null for the run's own steps.
 public sealed partial class QuestTaskCardViewModel : ObservableObject
 {
     public QuestTaskCardViewModel(QuestTask task, QuestTaskGiver giver, bool yourBand, QuestTaskLedger? ledger,
-        IRelayCommand? run, IRelayCommand? partyRun, IRelayCommand? walk, bool spent = false)
+        IRelayCommand? run, IRelayCommand? partyRun, IRelayCommand? walk, bool spent = false,
+        string? loop = null, IReadOnlyList<string>? loops = null, Action<QuestTask, string?>? setLoop = null)
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(giver);
         Task = task;
         IsYourBand = yourBand;
         RunCommand = run;
+        _setLoop = setLoop;
+        List<string> choices = new() { OwnSteps };
+        foreach (string name in loops ?? Array.Empty<string>())
+            if (!choices.Contains(name, StringComparer.OrdinalIgnoreCase)) choices.Add(name);
+        // A pick whose loop is gone from the library still shows: the run says it can't start it.
+        if (loop is not null && !choices.Contains(loop, StringComparer.OrdinalIgnoreCase)) choices.Add(loop);
+        StepChoices = choices;
+        _stepChoice = loop is null ? OwnSteps : choices.First(c => c.Equals(loop, StringComparison.OrdinalIgnoreCase));
         PartyRunCommand = partyRun;
         WalkCommand = walk;
         Room = giver.Room ?? task.TurnIn;
@@ -162,4 +173,20 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
     public IRelayCommand? PartyRunCommand { get; }
 
     [ObservableProperty] private bool _isSelected;
+
+    // ----- How it is run ---------------------------------------------------------------
+    // The run's own steps, or a loop of the library the player picked in their place
+    // (user, 2026-12-23): taking the task, its progress and the turn-in stay the run's.
+    public const string OwnSteps = "The run's own steps";
+
+    private readonly Action<QuestTask, string?>? _setLoop;
+
+    public IReadOnlyList<string> StepChoices { get; }
+
+    public bool CanPickSteps => _setLoop is not null;
+
+    [ObservableProperty] private string _stepChoice;
+
+    partial void OnStepChoiceChanged(string value) =>
+        _setLoop?.Invoke(Task, string.IsNullOrEmpty(value) || value == OwnSteps ? null : value);
 }

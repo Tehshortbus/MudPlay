@@ -474,6 +474,10 @@ public sealed class CharacterProfile
     // turned in since the resets (QuestTaskTracker). Null until a read.
     public QuestTaskLedger? QuestTasks { get; set; }
 
+    // The loop a daily or weekly task runs in place of the task run's own steps, by
+    // "<giver>|<task>" (QuestTaskTracker.LoopFor). Null while none is picked.
+    public Dictionary<string, string>? QuestTaskLoops { get; set; }
+
     // Announce "[<quest> Quest is Now Available]" to the terminal when training crosses a
     // quest's minimum level, and dump the currently-available list once at login. Toggled
     // from the top of the Quest Status tab. Defaults on.

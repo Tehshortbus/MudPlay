@@ -165,6 +165,7 @@ public sealed partial class AppServices
         CurrentRoom = () => RoomTracker.State.CurrentRoom?.Key,
         Distance = (a, b) => Bfs.DistanceBetween(a, b, Walker.AutomaticWalkFilter()),
         Distances = QuestRunDistances,
+        DistancesThroughGates = QuestRunDistancesThroughGates,
         RoomsNamed = QuestRunRoomsNamed,
         LairRooms = RoomSearch.LairRooms,
         HasLair = QuestRunHasLair,
@@ -427,6 +428,12 @@ public sealed partial class AppServices
     }
 
     private const int GatewayDistanceChecks = 4;
+
+    private IReadOnlyDictionary<RoomKey, int> QuestRunDistancesThroughGates(RoomKey from, IReadOnlyCollection<RoomKey> rooms)
+    {
+        using (Movement.SuspendAcquirableGatesButUncounteredHazards())
+            return QuestRunDistances(from, rooms);
+    }
 
     // The ways from one room to another with none open as things stand (QuestRunGates
     // .Ways): the route search's own, and the shorter one it set aside when there is

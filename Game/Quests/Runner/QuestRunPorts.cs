@@ -56,6 +56,11 @@ public sealed class QuestRunPorts
     // with no way to it is left out.
     public Func<RoomKey, IReadOnlyCollection<RoomKey>, IReadOnlyDictionary<RoomKey, int>> Distances { get; init; } =
         static (_, _) => new Dictionary<RoomKey, int>();
+    // The same, with the gates the walker opens on its way by fetching their item (a key a
+    // shop sells) counted open: a task hunt's lairs behind such a door are walked to, the
+    // walk getting the item (the skeleton key into the Shadow Fist Temple).
+    public Func<RoomKey, IReadOnlyCollection<RoomKey>, IReadOnlyDictionary<RoomKey, int>> DistancesThroughGates { get; init; } =
+        static (_, _) => new Dictionary<RoomKey, int>();
     // The rooms whose lair spawns a monster (RoomSearchService.LairRooms), and whether a
     // room has a lair of any monster: a task hunt loops through lairs.
     public Func<int, IReadOnlyList<RoomKey>> LairRooms { get; init; } = static _ => Array.Empty<RoomKey>();
