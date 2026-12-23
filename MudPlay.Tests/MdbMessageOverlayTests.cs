@@ -30,7 +30,8 @@ public sealed class MdbMessageOverlayTests : IDisposable
 
     // Stock's bless (14) and resist cold (6), a hold of a realm of its own (5000), a
     // monster's spell whose cast line is nearly all placeholders (5001), and a second
-    // bless under a number the built-in catalogue links nothing to (5002).
+    // bless under a number the built-in catalogue links nothing to (5002), and
+    // Paradigm's bola (5408).
     private const string Spells =
         """
         [{"Number":14,"Name":"bless","Abil-0":0},
@@ -38,7 +39,8 @@ public sealed class MdbMessageOverlayTests : IDisposable
          {"Number":5000,"Name":"frost chains","Abil-0":74,"AbilVal-0":0,"Abil-1":71,"AbilVal-1":100},
          {"Number":5001,"Name":"evil random","Abil-0":1},
          {"Number":5002,"Name":"bless","Abil-0":0},
-         {"Number":288,"Name":"dragonfire","Abil-0":17}]
+         {"Number":288,"Name":"dragonfire","Abil-0":17},
+         {"Number":5408,"Name":"bola","Abil-0":74,"AbilVal-0":0}]
         """;
 
     private static string Row(string name, string kind, string msg, string endMsg, int spell, string effects = None) =>
@@ -204,6 +206,38 @@ public sealed class MdbMessageOverlayTests : IDisposable
 
         Assert.Equal(builtIn, store.Messages.Count);
         Assert.EndsWith("0 records added", store.RealmLines, StringComparison.Ordinal);
+    }
+
+    // Anomaly's export carries bola's condition row with no spell, and its own wear-off
+    // line. The built-in Paradigm record has the same "lands" line, and the hold would
+    // never end on the built-in wear-off line, so the row's line is taken.
+    [Fact]
+    public void AConditionRowOfNoSpell_WithABuiltInRecordsLine_GivesThatRecordTheRealmsWearOffLine()
+    {
+        File.WriteAllText(Path.Combine(_dir, "Info.json"), """[{"Legit":2}]""");
+
+        MessageRecord bola = Linked(Load(
+            Row("Your legs are entangled by a bola!", "Self", "Your legs are entangled by a bola!",
+                "You free yourself from the bola.", 0, "Held")), 5408);
+
+        Assert.Equal("You free yourself from the bola.", bola.AppliedEndsWith);
+        Assert.True(bola.Flags.HasFlag(MessageFlags.MovementPrevented));
+    }
+
+    // Two rows of no spell with one line could each be any spell printing it, so
+    // neither is taken.
+    [Fact]
+    public void AConditionLineTwoRowsOfNoSpellShare_IsLeftOut()
+    {
+        File.WriteAllText(Path.Combine(_dir, "Info.json"), """[{"Legit":2}]""");
+
+        MessageRecord bola = Linked(Load(
+            Row("Your legs are entangled by a bola!", "Self", "Your legs are entangled by a bola!",
+                "You free yourself from the bola.", 0, "Held"),
+            Row("Your legs are entangled by a bola!", "Self", "Your legs are entangled by a bola!",
+                "The bola falls away.", 0, "Held")), 5408);
+
+        Assert.Equal("You work yourself free.", bola.AppliedEndsWith);
     }
 
     // Another exporter's table of that name, with other columns, is passed over.

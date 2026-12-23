@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 using MudPlay.Services;
 using Xunit;
 
@@ -80,7 +81,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         SeedLoop(src, "a.loop");
         SeedLoop(src, "b.lair");
 
-        GameDataSetManager.OpResult result = NewManager(cache).Copy(src, dst, GameDataSetPart.Loops);
+        GameDataSetManager.OpResult result = NewManager(cache).Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops));
 
         Assert.True(result.Ok);
         Assert.True(File.Exists(Path.Combine(AppPaths.GameDataSetLoopsFolder(dst), "a.loop")));
@@ -99,7 +100,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         Directory.CreateDirectory(nested);
         File.WriteAllText(Path.Combine(nested, "deep.loop"), "x");
 
-        GameDataSetManager.OpResult result = NewManager(cache).Copy(src, dst, GameDataSetPart.Loops);
+        GameDataSetManager.OpResult result = NewManager(cache).Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops));
 
         Assert.True(result.Ok);
         Assert.True(File.Exists(Path.Combine(
@@ -116,7 +117,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         string dst = CreateSet();
         SeedLoop(src, "a.loop");
 
-        GameDataSetManager.OpResult result = NewManager(cache).Move(src, dst, GameDataSetPart.Loops);
+        GameDataSetManager.OpResult result = NewManager(cache).Move(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops));
 
         Assert.True(result.Ok);
         Assert.True(File.Exists(Path.Combine(AppPaths.GameDataSetLoopsFolder(dst), "a.loop")));
@@ -133,7 +134,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         string s = CreateSet();
         SeedLoop(s, "a.loop");
 
-        GameDataSetManager.OpResult result = NewManager(cache).Copy(s, s, GameDataSetPart.Loops);
+        GameDataSetManager.OpResult result = NewManager(cache).Copy(s, s, GameDataSetManager.ItemsOf(s, GameDataSetPart.Loops));
 
         Assert.False(result.Ok);
     }
@@ -144,7 +145,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         GameDataCache cache = new();
         string dst = CreateSet();
 
-        GameDataSetManager.OpResult result = NewManager(cache).Copy("", dst, GameDataSetPart.Loops);
+        GameDataSetManager.OpResult result = NewManager(cache).Copy("", dst, GameDataSetManager.ItemsOf("", GameDataSetPart.Loops));
 
         Assert.False(result.Ok);
     }
@@ -157,7 +158,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         SeedLoop(src, "a.loop");
         string ghost = NewSetName(); // never created on disk
 
-        GameDataSetManager.OpResult result = NewManager(cache).Copy(src, ghost, GameDataSetPart.Loops);
+        GameDataSetManager.OpResult result = NewManager(cache).Copy(src, ghost, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops));
 
         Assert.False(result.Ok);
     }
@@ -169,7 +170,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         string src = CreateSet(); // exists but empty Loops/
         string dst = CreateSet();
 
-        GameDataSetManager.OpResult result = NewManager(cache).Copy(src, dst, GameDataSetPart.Loops);
+        GameDataSetManager.OpResult result = NewManager(cache).Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops));
 
         Assert.False(result.Ok);
     }
@@ -186,7 +187,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         cache.SwitchSet(dst);
 
         int reloads = 0;
-        NewManager(cache, reload: () => reloads++).Copy(src, dst, GameDataSetPart.Loops);
+        NewManager(cache, reload: () => reloads++).Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops));
 
         Assert.Equal(1, reloads);
     }
@@ -202,7 +203,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         cache.SwitchSet(other);
 
         int reloads = 0;
-        NewManager(cache, reload: () => reloads++).Copy(src, dst, GameDataSetPart.Loops);
+        NewManager(cache, reload: () => reloads++).Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops));
 
         Assert.Equal(0, reloads);
     }
@@ -223,8 +224,9 @@ public sealed class GameDataSetManagerTests : IDisposable
 
     private static string GlobalFolder => Path.Combine(AppPaths.DataRoot, "Global");
 
+    // A message file from before edits were kept one by one is one item, taken whole.
     [Fact]
-    public void Copy_OnlyTheTickedParts_GoAcross_AndReplaceTheDestinations()
+    public void Copy_OnlyTheTickedParts_GoAcross_AndAnOlderMessageFileReplacesTheDestinations()
     {
         GameDataCache cache = new();
         string src = CreateSet();
@@ -235,7 +237,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         File.WriteAllText(AppPaths.MessagesFile(dst), "the new set's messages");
 
         GameDataSetManager.OpResult result = NewManager(cache)
-            .Copy(src, dst, GameDataSetPart.Messages | GameDataSetPart.RecordOverrides);
+            .Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Messages | GameDataSetPart.RecordOverrides));
 
         Assert.True(result.Ok, result.Message);
         Assert.Equal("old messages", File.ReadAllText(AppPaths.MessagesFile(dst)));
@@ -253,7 +255,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         File.WriteAllText(AppPaths.MessagesFile(src), "m");
         File.WriteAllText(AppPaths.FlavorPrefixesFile(src), "fp");
 
-        GameDataSetManager.OpResult result = NewManager(cache).Move(src, dst, GameDataSetPart.Messages);
+        GameDataSetManager.OpResult result = NewManager(cache).Move(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Messages));
 
         Assert.True(result.Ok, result.Message);
         Assert.Equal("m", File.ReadAllText(AppPaths.MessagesFile(dst)));
@@ -272,24 +274,24 @@ public sealed class GameDataSetManagerTests : IDisposable
         string dst = CreateSet();
         string realmFolder = Path.Combine(AppPaths.BbsDir, "test-bbs-" + src, "realm");
         string profileFolder = Path.Combine(realmFolder, "profiles", "char");
-        SeedOverride(GlobalFolder, "items", src, "global items");
-        SeedOverride(realmFolder, "monsters", src, "realm monsters");
-        SeedOverride(profileFolder, "items", src, "char items");
-        string other = SeedOverride(GlobalFolder, "items", src + " (room commands)", "another set");
+        SeedOverride(GlobalFolder, "items", src, """{"1":{"Price":5}}""");
+        SeedOverride(realmFolder, "monsters", src, """{"2":{"Align":1}}""");
+        SeedOverride(profileFolder, "items", src, """{"3":{"Price":7}}""");
+        string other = SeedOverride(GlobalFolder, "items", src + " (room commands)", """{"9":{"Price":1}}""");
 
         GameDataSetManager manager = NewManager(cache);
-        Assert.Equal(3, manager.FileCount(src, GameDataSetPart.RecordOverrides));
-        GameDataSetManager.OpResult result = manager.Copy(src, dst, GameDataSetPart.RecordOverrides);
+        Assert.Equal(3, GameDataSetManager.ItemsOf(src, GameDataSetPart.RecordOverrides).Count);
+        GameDataSetManager.OpResult result = manager.Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.RecordOverrides));
 
         Assert.True(result.Ok, result.Message);
         string global = Path.Combine(GlobalFolder, $"items_overrides.{dst}.json");
         string realm = Path.Combine(realmFolder, $"monsters_overrides.{dst}.json");
         string character = Path.Combine(profileFolder, $"items_overrides.{dst}.json");
         _createdFiles.AddRange(new[] { global, realm, character });
-        Assert.Equal("global items", File.ReadAllText(global));
-        Assert.Equal("realm monsters", File.ReadAllText(realm));
-        Assert.Equal("char items", File.ReadAllText(character));
-        Assert.Equal("another set", File.ReadAllText(other));
+        Assert.Equal(5, Edit(global, "1", "Price"));
+        Assert.Equal(1, Edit(realm, "2", "Align"));
+        Assert.Equal(7, Edit(character, "3", "Price"));
+        Assert.Equal(1, Edit(other, "9", "Price"));
         Assert.False(File.Exists(Path.Combine(GlobalFolder, $"items_overrides.{dst} (room commands).json")));
     }
 
@@ -301,13 +303,12 @@ public sealed class GameDataSetManagerTests : IDisposable
         string dst = CreateSet();
         SeedLoop(src, "a.loop");
 
-        Assert.False(NewManager(cache).Copy(src, dst, GameDataSetPart.None).Ok);
+        Assert.False(NewManager(cache).Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.None)).Ok);
     }
 
-    // The reload is told what changed, and a ticked part the source has none of is
-    // named in the result rather than failing the rest.
+    // The reload is told which kinds of data changed.
     [Fact]
-    public void Copy_IntoActiveSet_ReloadsWhatChanged_AndNamesWhatWasMissing()
+    public void Copy_IntoActiveSet_ReloadsWhatChanged()
     {
         GameDataCache cache = new();
         string src = CreateSet();
@@ -318,11 +319,10 @@ public sealed class GameDataSetManagerTests : IDisposable
         GameDataSetPart changed = GameDataSetPart.None;
         GameDataSetManager manager = new(cache, c => changed = c, _ => { });
         GameDataSetManager.OpResult result =
-            manager.Copy(src, dst, GameDataSetPart.Messages | GameDataSetPart.RecordOverrides);
+            manager.Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Messages | GameDataSetPart.RecordOverrides));
 
         Assert.True(result.Ok, result.Message);
         Assert.Equal(GameDataSetPart.Messages, changed);
-        Assert.Contains("Nothing there for: Game Data Browser edits", result.Message);
     }
 
     // ----- Delete ----------------------------------------------------
@@ -406,7 +406,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         var replaced = new List<string>();
 
         NewManager(cache, onReplaced: replaced.Add)
-            .Copy(src, dst, GameDataSetPart.Messages | GameDataSetPart.RecordOverrides);
+            .Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Messages | GameDataSetPart.RecordOverrides));
 
         Assert.Equal(new[] { dst }, replaced);
     }
@@ -420,7 +420,7 @@ public sealed class GameDataSetManagerTests : IDisposable
         File.WriteAllText(AppPaths.MessagesFile(src), "m");
         var replaced = new List<string>();
 
-        NewManager(cache, onReplaced: replaced.Add).Move(src, dst, GameDataSetPart.Messages);
+        NewManager(cache, onReplaced: replaced.Add).Move(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Messages));
 
         Assert.Equal(new[] { dst, src }, replaced);
     }
@@ -435,8 +435,8 @@ public sealed class GameDataSetManagerTests : IDisposable
         var replaced = new List<string>();
         GameDataSetManager manager = NewManager(cache, onReplaced: replaced.Add);
 
-        Assert.True(manager.Copy(src, dst, GameDataSetPart.Loops).Ok);
-        Assert.True(manager.Move(src, dst, GameDataSetPart.Loops).Ok);
+        Assert.True(manager.Copy(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops)).Ok);
+        Assert.True(manager.Move(src, dst, GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops)).Ok);
 
         Assert.Empty(replaced);
     }
@@ -453,5 +453,173 @@ public sealed class GameDataSetManagerTests : IDisposable
         NewManager(cache, onReplaced: replaced.Add).DeleteSet(doomed);
 
         Assert.Equal(new[] { doomed }, replaced);
+    }
+
+    // A Paradigm-realm set with bola and the export's Messages table, its bola row
+    // linked to no spell, as Anomaly's export has it.
+    private string CreateBolaSet()
+    {
+        string set = CreateSet();
+        string dir = AppPaths.GameDataSetDir(set);
+        File.WriteAllText(Path.Combine(dir, "Info.json"), """[{"Legit":2}]""");
+        File.WriteAllText(Path.Combine(dir, "Spells.json"),
+            """[{"Number":5408,"Name":"bola","Abil-0":74,"AbilVal-0":0}]""");
+        File.WriteAllText(Path.Combine(dir, MudPlay.Game.GameData.MdbMessageOverlay.TableName + ".json"),
+            """[{"ID":893,"Name":"Your legs are entangled by a bola!","Kind":"Self","Msg":"Your legs are entangled by a bola!","EndMsg":"You free yourself from the bola.","Effects":"Held","Spell":0}]""");
+        return set;
+    }
+
+    private static MessageStore LoadMessages(string set)
+    {
+        GameDataCache cache = new();
+        cache.SwitchSet(set);
+        MessageStore store = new(new LogService(), cache);
+        store.Load(set);
+        return store;
+    }
+
+    private static MudPlay.Models.GameData.MessageRecord Bola(MessageStore store) =>
+        store.Messages.First(m => m.Links?.Any(l => l.Table == "Spells" && l.Number == 5408) == true);
+
+    // A message edit copied to the set a newer export was imported into is there when
+    // that set loads, and wins over the export's own line.
+    [Fact]
+    public void AMessageEdit_CopiedToANewSet_IsThereWhenTheNewSetLoads()
+    {
+        AppPaths.ExtractEmbeddedSeeds(AppPaths.BundledSeedsDir);
+        string oldSet = CreateBolaSet();
+        string newSet = CreateBolaSet();
+        MessageStore before = LoadMessages(oldSet);
+        MudPlay.Models.GameData.MessageRecord bola = Bola(before);
+        // The message editor gives a record whose text changed a new Id.
+        const string ends = "You wriggle free of the bola.";
+        before.Messages[before.Messages.IndexOf(bola)] = bola with
+        {
+            AppliedEndsWith = ends,
+            Id = MudPlay.Models.GameData.MessageRecord.ComputeId(
+                bola.Name, bola.CasterMessage, bola.TargetMessage, bola.WitnessMessage, bola.AppliedMessage, ends),
+        };
+        before.Save();
+
+        GameDataSetManager.OpResult result = NewManager(new GameDataCache()).Copy(oldSet, newSet, GameDataSetManager.ItemsOf(oldSet, GameDataSetPart.Messages));
+
+        Assert.True(result.Ok, result.Message);
+        Assert.Equal(ends, Bola(LoadMessages(newSet)).AppliedEndsWith);
+    }
+
+    // ----- Picking single items --------------------------------------
+
+    private static int Edit(string path, string id, string field) =>
+        JsonNode.Parse(File.ReadAllText(path))![id]![field]!.GetValue<int>();
+
+    private static void SeedLoopAt(string setName, string relPath)
+    {
+        string path = Path.Combine(AppPaths.GameDataSetLoopsFolder(setName), relPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "x");
+    }
+
+    [Fact]
+    public void Move_PickedLoops_TakesOnlyThem_AndAFolderItEmptiesGoes()
+    {
+        string src = CreateSet();
+        string dst = CreateSet();
+        SeedLoopAt(src, "Town/a.loop");
+        SeedLoopAt(src, "Town/b.loop");
+        SeedLoopAt(src, "Fields/c.lair");
+        List<GameDataSetItem> items = GameDataSetManager.ItemsOf(src, GameDataSetPart.Loops);
+        Assert.Equal(new[] { "Fields", "Town", "Town" }, items.Select(i => i.Group));
+        Assert.Contains(items, i => i.Label == "c (lair setup)");
+
+        GameDataSetManager.OpResult result = NewManager(new GameDataCache())
+            .Move(src, dst, items.Where(i => i.Label is "a" or "c (lair setup)").ToList());
+
+        Assert.True(result.Ok, result.Message);
+        string from = AppPaths.GameDataSetLoopsFolder(src), to = AppPaths.GameDataSetLoopsFolder(dst);
+        Assert.True(File.Exists(Path.Combine(to, "Town", "a.loop")));
+        Assert.True(File.Exists(Path.Combine(to, "Fields", "c.lair")));
+        Assert.False(File.Exists(Path.Combine(to, "Town", "b.loop")));
+        Assert.True(File.Exists(Path.Combine(from, "Town", "b.loop")));
+        Assert.False(File.Exists(Path.Combine(from, "Town", "a.loop")));
+        Assert.False(Directory.Exists(Path.Combine(from, "Fields")));
+    }
+
+    // One message edit picked from two goes into the destination beside the edit the
+    // destination already had; the one not picked stays behind.
+    [Fact]
+    public void Copy_OnePickedMessageEdit_JoinsTheDestinationsOwnEdits()
+    {
+        AppPaths.ExtractEmbeddedSeeds(AppPaths.BundledSeedsDir);
+        string oldSet = CreateBolaSet();
+        string newSet = CreateBolaSet();
+        const string ends = "You wriggle free of the bola.";
+        MessageStore before = LoadMessages(oldSet);
+        MudPlay.Models.GameData.MessageRecord bola = Bola(before);
+        before.Messages[before.Messages.IndexOf(bola)] = bola with
+        {
+            AppliedEndsWith = ends,
+            Id = MudPlay.Models.GameData.MessageRecord.ComputeId(
+                bola.Name, bola.CasterMessage, bola.TargetMessage, bola.WitnessMessage, bola.AppliedMessage, ends),
+        };
+        MudPlay.Models.GameData.MessageRecord notPicked = before.Messages.First(m => m.Name != "bola");
+        before.Messages[before.Messages.IndexOf(notPicked)] = notPicked with { Flags = MudPlay.Models.GameData.MessageFlags.Disabled };
+        before.Save();
+        MessageStore dest = LoadMessages(newSet);
+        MudPlay.Models.GameData.MessageRecord theirs = dest.Messages.Last(m => m.Name != "bola" && m.Id != notPicked.Id);
+        dest.Messages[dest.Messages.IndexOf(theirs)] = theirs with { Flags = MudPlay.Models.GameData.MessageFlags.Disabled };
+        dest.Save();
+
+        List<GameDataSetItem> items = GameDataSetManager.ItemsOf(oldSet, GameDataSetPart.Messages);
+        Assert.Equal(2, items.Count);
+        GameDataSetManager.OpResult result = NewManager(new GameDataCache())
+            .Copy(oldSet, newSet, items.Where(i => i.Label.StartsWith("bola", StringComparison.Ordinal)).ToList());
+
+        Assert.True(result.Ok, result.Message);
+        MessageStore after = LoadMessages(newSet);
+        Assert.Equal(ends, Bola(after).AppliedEndsWith);
+        Assert.Equal(MudPlay.Models.GameData.MessageFlags.Disabled, after.Messages.First(m => m.Id == theirs.Id).Flags);
+        Assert.NotEqual(MudPlay.Models.GameData.MessageFlags.Disabled, after.Messages.First(m => m.Id == notPicked.Id).Flags);
+    }
+
+    // One record's edit moves into the destination's file for the same tier beside
+    // the destination's own; the rest of the source's file stays.
+    [Fact]
+    public void Move_OneRecordsEdit_LeavesTheRestOfItsFile()
+    {
+        string src = CreateSet();
+        string dst = CreateSet();
+        File.WriteAllText(Path.Combine(AppPaths.GameDataSetDir(src), "Items.json"),
+            """[{"Number":1,"Name":"torch"},{"Number":2,"Name":"rope"}]""");
+        string from = SeedOverride(GlobalFolder, "Items", src, """{"1":{"Price":5},"2":{"Price":6}}""");
+        string to = SeedOverride(GlobalFolder, "Items", dst, """{"3":{"Price":9}}""");
+        List<GameDataSetItem> items = GameDataSetManager.ItemsOf(src, GameDataSetPart.RecordOverrides);
+        Assert.Equal(new[] { "#1 torch — all characters", "#2 rope — all characters" }, items.Select(i => i.Label));
+
+        GameDataSetManager.OpResult result = NewManager(new GameDataCache()).Move(src, dst, items.Take(1).ToList());
+
+        Assert.True(result.Ok, result.Message);
+        Assert.Equal(5, Edit(to, "1", "Price"));
+        Assert.Equal(9, Edit(to, "3", "Price"));
+        Assert.Null(JsonNode.Parse(File.ReadAllText(from))!["1"]);
+        Assert.Equal(6, Edit(from, "2", "Price"));
+    }
+
+    [Fact]
+    public void Move_OneDiscoveredItem_LeavesTheOthers()
+    {
+        string src = CreateSet();
+        string dst = CreateSet();
+        File.WriteAllText(Path.Combine(AppPaths.GameDataSetDir(src), "discovered_items.json"),
+            """[{"Number":900001,"Name":"torch"},{"Number":900002,"Name":"blue gem"}]""");
+        List<GameDataSetItem> items = GameDataSetManager.ItemsOf(src, GameDataSetPart.Discovered);
+
+        GameDataSetManager.OpResult result = NewManager(new GameDataCache())
+            .Move(src, dst, items.Where(i => i.Label == "torch").ToList());
+
+        Assert.True(result.Ok, result.Message);
+        JsonArray moved = JsonNode.Parse(File.ReadAllText(Path.Combine(AppPaths.GameDataSetDir(dst), "discovered_items.json")))!.AsArray();
+        JsonArray left = JsonNode.Parse(File.ReadAllText(Path.Combine(AppPaths.GameDataSetDir(src), "discovered_items.json")))!.AsArray();
+        Assert.Equal("torch", Assert.Single(moved)!["Name"]!.GetValue<string>());
+        Assert.Equal("blue gem", Assert.Single(left)!["Name"]!.GetValue<string>());
     }
 }

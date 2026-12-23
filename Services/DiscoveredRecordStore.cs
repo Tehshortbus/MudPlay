@@ -220,18 +220,20 @@ public sealed partial class DiscoveredRecordStore
         return dropped;
     }
 
-    // Copy the discovered records of every table from one set's folder into
-    // another's, record by record: one the destination's imported table or its
-    // discovered file already names is skipped, any other is added, given a free
-    // number when its own is taken there.
-    public static (int Added, int Skipped) Merge(string sourceDir, string destDir)
+    // Copy discovered records from one set's folder into another's, record by
+    // record: one the destination's imported table or its discovered file already
+    // names is skipped, any other is added, given a free number when its own is
+    // taken there. pick names the records to take: an item or monster by its table
+    // and name; rooms and shops, whose records lead to each other, as a whole table
+    // (a null name).
+    public static (int Added, int Skipped) Merge(string sourceDir, string destDir, Func<string, string?, bool> pick)
     {
         int added = 0, skipped = 0;
         foreach (string table in Tables)
         {
             string from = FileFor(sourceDir, table)!, to = FileFor(destDir, table)!;
             if (!File.Exists(from)) continue;
-            List<JsonObject> incoming = ReadRows(from);
+            List<JsonObject> incoming = ReadRows(from).Where(r => pick(table, NameOf(r)?.Trim())).ToList();
             if (incoming.Count == 0) continue;
             (IReadOnlySet<string> names, IReadOnlySet<int> numbers) =
                 ImportedOf(destDir, table) ?? (new HashSet<string>(), new HashSet<int>());
@@ -254,9 +256,48 @@ public sealed partial class DiscoveredRecordStore
             }
             WriteRows(to, rows);
         }
-        (int roomsAdded, int roomsSkipped) = MergeRooms(sourceDir, destDir);
-        (int shopsAdded, int shopsSkipped) = MergeShops(sourceDir, destDir);
+        (int roomsAdded, int roomsSkipped) = pick(RoomsTable, null) ? MergeRooms(sourceDir, destDir) : (0, 0);
+        (int shopsAdded, int shopsSkipped) = pick(ShopsTable, null) ? MergeShops(sourceDir, destDir) : (0, 0);
         return (added + roomsAdded + shopsAdded, skipped + roomsSkipped + shopsSkipped);
+    }
+
+    // The discovered records a set's folder holds, as Merge's pick names them: each
+    // item and monster by name, rooms and shops by table with how many there are.
+    public static List<(string Table, string? Name, int Count)> RecordsIn(string setDir)
+    {
+        List<(string, string?, int)> records = new();
+        foreach (string table in FiledTables)
+        {
+            string path = FileFor(setDir, table)!;
+            if (!File.Exists(path)) continue;
+            List<JsonObject> rows;
+            try { rows = ReadRows(path); }
+            catch (JsonException) { continue; }
+            if (rows.Count == 0) continue;
+            if (!Tables.Contains(table)) { records.Add((table, null, rows.Count)); continue; }
+            foreach (string name in rows.Select(r => NameOf(r)?.Trim()).OfType<string>()
+                         .Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+                records.Add((table, name, 1));
+        }
+        return records;
+    }
+
+    // Take the records pick names out of a set's folder once Merge has moved them;
+    // a file left with nothing in it goes.
+    public static void RemoveFrom(string setDir, Func<string, string?, bool> pick)
+    {
+        foreach (string table in FiledTables)
+        {
+            string path = FileFor(setDir, table)!;
+            if (!File.Exists(path)) continue;
+            using IDisposable hold = SharedFileWrite.Hold(path, out _);
+            List<JsonObject> rows = ReadRows(path);
+            List<JsonObject> kept = !Tables.Contains(table) ? (pick(table, null) ? new() : rows)
+                : rows.Where(r => !pick(table, NameOf(r)?.Trim())).ToList();
+            if (kept.Count == rows.Count) continue;
+            if (kept.Count == 0) File.Delete(path);
+            else WriteRows(path, kept);
+        }
     }
 
     // Every number the active set's table uses, its discovered records' among them:

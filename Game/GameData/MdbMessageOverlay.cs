@@ -17,10 +17,15 @@ namespace MudPlay.Game.GameData;
 // prints in its standard shapes, so those slots keep the built-in text. A spell the
 // built-in catalogue has no record for gets one from the table.
 //
-// Only rows of a spell are used. The table's other rows (traps, monster hits and
-// deaths, chase and monster-entrance lines, failures) name no spell, and the
-// catalogue's readers take a record without one in ways those lines don't fit: a
-// trap line holding a condition's text would keep that condition from latching on it.
+// Only rows of a spell are used, with one exception. The table's other rows (traps,
+// monster hits and deaths, chase and monster-entrance lines, failures) name no spell,
+// and the catalogue's readers take a record without one in ways those lines don't
+// fit: a trap line holding a condition's text would keep that condition from latching
+// on it. The exception is a condition row of no spell whose line is a built-in
+// record's own, when nothing else shares that line: Anomaly's export carries bola's
+// row so, with its own wear-off line, and a record left waiting for the built-in
+// wear-off line never sees the hold end. A line shared ("You are blind!") could be
+// any of the spells that print it, so it is left out.
 //
 // A replaced record keeps its built-in Id, so the user's edits to it (flags, links)
 // still find it: MessageStore lays them over this result as it would over the seed.
@@ -50,12 +55,14 @@ public static partial class MdbMessageOverlay
         ArgumentNullException.ThrowIfNull(spellFlags);
 
         Dictionary<int, List<MdbMessageRow>> bySpell = new();
+        List<MdbMessageRow> unlinked = [];
         foreach (MdbMessageRow row in MdbMessageRow.Read(table))
         {
-            if (row.Spell <= 0) continue;
+            if (row.Spell <= 0) { unlinked.Add(row); continue; }
             if (!bySpell.TryGetValue(row.Spell, out List<MdbMessageRow>? rows)) bySpell[row.Spell] = rows = [];
             rows.Add(row);
         }
+        Dictionary<string, MdbMessageRow> unlinkedStatus = UnlinkedStatusRows(unlinked, seed);
 
         HashSet<MdbMessageRow> used = new(ReferenceEqualityComparer.Instance);
         List<MessageRecord> records = new(seed.Count);
@@ -66,13 +73,16 @@ public static partial class MdbMessageOverlay
                 .Where(bySpell.ContainsKey)
                 .SelectMany(n => bySpell[n].Select(r => (n, r)))
                 .ToList();
-            if (rows.Count == 0) { records.Add(record); continue; }
+            MdbMessageRow? ownLine = MessageRecord.IsBlankOrAbsent(record.AppliedMessage) ? null
+                : unlinkedStatus.GetValueOrDefault(Comparable(record.AppliedMessage, null));
+            if (rows.Count == 0 && ownLine is null) { records.Add(record); continue; }
 
             Slots slots = new(
                 Pick(rows, IsCast, (r, spell) => Same(record.CasterMessage, r.Msg, spell), spellName),
                 Pick(rows, IsIncoming, (r, spell) => Same(record.TargetMessage, r.Msg, spell), spellName),
                 Pick(rows, IsStatus, (r, _) => Same(record.AppliedMessage, r.Msg, null)
-                                               && Same(record.AppliedEndsWith, r.EndMsg, null), spellName));
+                                               && Same(record.AppliedEndsWith, r.EndMsg, null), spellName)
+                ?? ownLine);
             (MessageRecord merged, int lines) = Fill(record, slots, spellName, spellFlags, used);
             records.Add(merged);
             if (lines > 0) { changed++; replaced += lines; }
@@ -151,7 +161,7 @@ public static partial class MdbMessageOverlay
             used.Add(status);
             Take(ref applied, status.Msg, null);
             Take(ref endsWith, status.EndMsg, null);
-            MessageFlags proven = spellFlags(status.Spell);
+            MessageFlags proven = status.Spell > 0 ? spellFlags(status.Spell) : MessageFlags.None;
             if ((flags & (MessageFlags.MovementPrevented | MessageFlags.AttackPrevented)) != 0)
                 proven &= ~MessageFlags.Confused;
             flags |= proven;
@@ -195,6 +205,27 @@ public static partial class MdbMessageOverlay
             first ??= row;
         }
         return first;
+    }
+
+    // The condition rows of no spell that stand for one built-in line, by that line:
+    // the only such row with it, where every built-in record with it ends the same way
+    // (a spell's priest and druid copies are one line, two spells ending apart are not).
+    private static Dictionary<string, MdbMessageRow> UnlinkedStatusRows(
+        List<MdbMessageRow> unlinked, IReadOnlyList<MessageRecord> seed)
+    {
+        Dictionary<string, MdbMessageRow> byLine = new(StringComparer.Ordinal);
+        foreach (IGrouping<string, MdbMessageRow> line in unlinked
+                     .Where(r => IsStatus(r) && !r.HasEffect("Trap"))
+                     .GroupBy(r => Comparable(r.Msg, null), StringComparer.Ordinal))
+            if (line.Count() == 1) byLine[line.Key] = line.First();
+        if (byLine.Count == 0) return byLine;
+
+        foreach (IGrouping<string, MessageRecord> line in seed
+                     .Where(r => !MessageRecord.IsBlankOrAbsent(r.AppliedMessage))
+                     .GroupBy(r => Comparable(r.AppliedMessage, null), StringComparer.Ordinal))
+            if (line.Select(r => Comparable(r.AppliedEndsWith, null)).Distinct(StringComparer.Ordinal).Count() > 1)
+                byLine.Remove(line.Key);
+        return byLine;
     }
 
     private static bool IsCast(MdbMessageRow row) => row.Kind == "Cast" && row.Msg.Length > 0;
