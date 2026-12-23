@@ -70,6 +70,7 @@ public static class NavActivity
         (MovementCoordinator.PartyItemCountGate, "asking the party who holds an item", NavActivityKind.Waiting, true),
         // A walk standing at a toll gate with the party: the same question there.
         (MovementCoordinator.PartyTollGate, "checking the party can pay a toll", NavActivityKind.Waiting, true),
+        (MovementCoordinator.PartyRoostGate, "checking the party can take a flight", NavActivityKind.Waiting, true),
         (MovementCoordinator.FollowerGate, "following leader", NavActivityKind.Waiting, false),
         // Auto-engines kill switch off — a queued walk / loop / lair is planned but
         // held here until Auto-All is restored; the single most common "why isn't it

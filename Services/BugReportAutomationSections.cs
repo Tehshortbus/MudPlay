@@ -49,6 +49,7 @@ public static class BugReportAutomationSections
         Line("Party inventory probe", () => svc.PartyInventory.DescribePending());
         Line("Party quest probe", () => svc.PartyQuests.DescribePending());
         Line("Boss marks", () => svc.BossMarks.Describe() is { } marks && marks != "none" ? marks : null);
+        Line("Roost marks", () => svc.RoomGraph.RoostMarks.Count > 0 ? svc.RoostMarks.Describe() : null);
         Line("Spawns read", () => svc.BossSpawnsRead.Owed ? "`spawns` owed, waiting to be sent" : null);
         Line("Lootbox collect", () => svc.Lootboxes.DescribePending());
         Line("Login lockout", () => svc.Cleanup.LoginLockoutMinutes is int minutes

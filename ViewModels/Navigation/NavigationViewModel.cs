@@ -4671,6 +4671,7 @@ public sealed partial class NavigationViewModel : ObservableObject, IDisposable
                 : w.SailingDestinationName!;
             TimeSpan left = w.SailingArrivalEta - DateTimeOffset.UtcNow;
             if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+            if (w.IsFlying) return $"Flying to {place}, landing in {left:mm\\:ss}{suffix}";
             return $"Sailing the high seas, reaching {place} in {left:mm\\:ss}{suffix}";
         }
 

@@ -48,7 +48,7 @@ namespace MudPlay.Game.Remote;
 //   - QuerySpells — @spells (learned spells, those learnable now, or one spell's
 //     learned state, from the Spell Book). Its own category, same extension family.
 //
-// Party-coordination commands (@wait / @ok / @comeback / @forget / @share / @ptrain) map
+// Party-coordination commands (@wait / @ok / @comeback / @forget / @share / @ptrain / @roostcheck) map
 // to PlayerRemoteControls.None — they're gated by the engine's party-whitelist
 // branch instead of the per-player flag check. Any active party member can issue
 // them by default. @comeback and @forget additionally honour a bridge
@@ -239,6 +239,9 @@ public static class RemoteCommandCatalog
             // receiver only acts while its own Auto-train-party toggle is on and the
             // order comes from its current leader — consent is the member's setting.
             ["@ptrain"]       = PlayerRemoteControls.None,
+            // @roostcheck asks whether a member can take a gryphon flight: one yes or no on
+            // the mark and the fare, asked by the leader at the roost.
+            ["@roostcheck"]   = PlayerRemoteControls.None,
         };
 
     // Per-command help — argument syntax + a one-line description, surfaced by
@@ -324,6 +327,7 @@ public static class RemoteCommandCatalog
             ["@party"]        = new("@party [directive]", "bare reports solo/following/leading; with args on say, relays the directive to your character"),
             ["@share"]        = new("@share", "splits your held coin evenly across the party"),
             ["@ptrain"]       = new("@ptrain <st|ask|train|give|with|done|trip>", "party auto-train handshake between MudPlay clients (acts only with Auto-train party on)"),
+            ["@roostcheck"]   = new("@roostcheck <mark> <fare>", "whether you hold a roost's mark and the flight's fare in copper"),
         };
 
     // Commands accepted ONLY over telepath and gangpath. @dupe hands out trust, so

@@ -65,6 +65,11 @@ public sealed partial class RoomGraphManager
     // a TBInfo source + spell catalog (parameterless / test construction).
     private readonly Dictionary<RoomKey, IReadOnlyList<BoatPassage>> _boatPassages = new();
 
+    // The mark each roost grants whoever stands in it, by roost (BuildRoostFlights).
+    private readonly Dictionary<RoomKey, int> _roostMarks = new();
+    // The same marks as a set, swapped in whole: route searches off the UI thread read it.
+    private IReadOnlySet<int> _roostMarkSet = new HashSet<int>();
+
     // Every exit flagged CastPocketEntrance, in graph order (rooms as loaded, a
     // room's exits in its own order). The maze index starts from these few rather
     // than looking for them across every exit of every room.
@@ -803,6 +808,7 @@ public sealed partial class RoomGraphManager
         BuildGreetTeleportEdges(rooms.Greeters);
         BuildItemUseTeleportEdges();
         BuildBoatEdges(rooms.WithCmd);
+        BuildRoostFlights(rooms.Greeters);
         ApplyStockArenaEntryBlock();
         BuildSecondaryIndexes();
 
@@ -838,6 +844,7 @@ public sealed partial class RoomGraphManager
         public string Name { get; } = name;
         public GuardDoorCommandResolver.GreetDoors? Doors { get; set; }
         public GreetTeleportResolver.GreetTeleport[] Ports { get; set; } = [];
+        public IReadOnlyList<RoostFlightResolver.RoostFlight> Flights { get; set; } = [];
     }
 
     private PassRooms FindPassRooms(Dictionary<int, Greeter> greeters)
@@ -874,8 +881,9 @@ public sealed partial class RoomGraphManager
         {
             greeter.Doors = GuardDoorCommandResolver.Read(_tbinfo!, greeter.Greet, greeter.Name);
             greeter.Ports = GreetTeleportResolver.Resolve(_tbinfo!, greeter.Greet, greeter.Name).ToArray();
+            greeter.Flights = RoostFlightResolver.Resolve(_tbinfo!, greeter.Greet, greeter.Name);
         }
-        if (!greeter.Doors.IsEmpty || greeter.Ports.Length > 0) into.Add((room, greeter));
+        if (!greeter.Doors.IsEmpty || greeter.Ports.Length > 0 || greeter.Flights.Count > 0) into.Add((room, greeter));
     }
 
     // The graph builds every room's exits as a RoomExitSet. Read as one, a pass
@@ -990,6 +998,8 @@ public sealed partial class RoomGraphManager
         _byName.Clear();
         _leversByRoom.Clear();
         _boatPassages.Clear();
+        _roostMarks.Clear();
+        _roostMarkSet = new HashSet<int>();
         _castPocketEntrances.Clear();
         _placedRoomsByMonster = new Dictionary<int, IReadOnlyList<RoomKey>>();
         _lairSizeByMonster = new Dictionary<int, (int, long, int, int, int)>();
@@ -1666,6 +1676,9 @@ public sealed partial class RoomGraphManager
         // away: the first NPC that yields a routable transport wins.
         foreach ((RoomKey key, Greeter greeter) in greeterRooms)
         {
+            // A roost keeper's flights are indexed with the sailings (BuildRoostFlights):
+            // the way back to the free roost is one of them, not the room's teleport.
+            if (greeter.Flights.Count > 0) continue;
             GreetTeleportResolver.GreetTeleport[] ports = greeter.Ports;
             if (ports.Length == 0) continue;
 
@@ -1845,6 +1858,52 @@ public sealed partial class RoomGraphManager
                 $"TBInfo text block(s) {string.Join(", ", loopedBlocks.Order())} of '{ActiveSet}' are empty and link "
                 + "back to themselves; nothing was read past them. The set's text blocks are damaged there.");
     }
+
+    // Index each roost keeper's gryphon flights beside the docks' sailings, so the
+    // boat router plans walk → flight → walk the same way. Only a flight that lands on
+    // another roost is kept: the network is the roosts' keepers, and a flight off it is
+    // no part of it. The mark a flight asks for is the one its landing roost grants to
+    // whoever stands there, which RoostMarkAt answers for the marks store.
+    private void BuildRoostFlights(List<(RoomKey Room, Greeter Monster)> greeterRooms)
+    {
+        HashSet<RoomKey> roosts = new();
+        foreach ((RoomKey key, Greeter greeter) in greeterRooms)
+            if (greeter.Flights.Count > 0) roosts.Add(key);
+        if (roosts.Count == 0) return;
+
+        int count = 0;
+        HashSet<RoomKey> indexed = new();
+        foreach ((RoomKey key, Greeter greeter) in greeterRooms)
+        {
+            if (greeter.Flights.Count == 0 || !indexed.Add(key)) continue;
+
+            List<BoatPassage> passages = _boatPassages.TryGetValue(key, out IReadOnlyList<BoatPassage>? had) ? [.. had] : new();
+            foreach (RoostFlightResolver.RoostFlight flight in greeter.Flights)
+            {
+                if (flight.Landing == key || !roosts.Contains(flight.Landing) || !_rooms.ContainsKey(flight.Landing))
+                    continue;
+                string place = _rooms[flight.Landing].Name;
+                passages.Add(new BoatPassage(key, place, flight.Command, flight.Landing, MinLevel: 0,
+                    flight.FareCopper, RequiresCheckability: false, Kind: PassageKind.Flight,
+                    Requires: flight.Mark, TripSeconds: flight.TripSeconds));
+                if (flight.Mark is { } mark) _roostMarks[flight.Landing] = mark.Ability;
+                count++;
+            }
+            if (passages.Count > 0) _boatPassages[key] = passages;
+        }
+
+        _roostMarkSet = new HashSet<int>(_roostMarks.Values);
+        _log?.Log(LogSeverity.Info, "RoomGraph",
+            $"Indexed {count} gryphon flight(s) between {roosts.Count} roost(s); "
+            + $"{_roostMarks.Count} roost(s) grant a mark.");
+    }
+
+    // The mark standing in a roost grants, or null when the room is no roost or its
+    // mark is unknown (the free roost: no flight asks for its mark).
+    public int? RoostMarkAt(RoomKey room) => _roostMarks.TryGetValue(room, out int mark) ? mark : null;
+
+    // Every mark a flight asks for: what the login read asks the game about.
+    public IReadOnlyCollection<int> RoostMarks => _roostMarkSet;
 
     // The shorter of two lair clocks, a room with none (0) giving way to one that has one.
     private static int MinDelayOf(int a, int b) => a == 0 ? b : b == 0 ? a : Math.Min(a, b);

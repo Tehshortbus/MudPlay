@@ -419,6 +419,19 @@ An ended trip is not undone and not remembered. Auto-train and the bank or sell 
 
 Trips that are over in a few steps (a key or light purchase on the way, fetching a party member) are not held; Stop ends those as before. Reset States and a death always end the trip outright.
 
+### Gryphon roost flights (Anomaly)
+
+Anomaly's gryphons fly between its 25 roosts, each staffed by a keeper: `ask <keeper> fly <roost>`. A keeper flies you only to a roost you have **stood on**, and charges 20 platinum, except from Fellgate, where the flights are free; the flight back to Fellgate is open to anyone with the fare. Stock and Paradigm have no such network.
+
+**A walk you start flies when it saves walking.** MudPlay reads the flights from your game data, so the planner weighs them like a sailing: walk to the roost, ask once, wait out the flight (a few seconds; the Navigation window shows *Flying to <roost>, landing in …*), and walk on from the landing. It asks only once, since a second ask would charge the fare twice. If you don't land in time (the keeper turned you down), that flight is closed for the rest of the walk and it goes on foot from the roost. The program log says why.
+
+**Which roosts you have stood on.** MudPlay remembers each roost's mark for the character, on their profile. It learns them from the server's list of your abilities when the game sends one. Otherwise, at login, it asks the game about each mark it doesn't know you hold (an `abil <n>` for each, sent once, and never again for a mark you hold). It also learns them from an `abil` you type, and from standing in a roost yourself, which grants its mark. A flight to a roost whose mark isn't known held is never planned. The bug report lists every mark known, where it came from and when.
+
+**Leading a party.** A gryphon carries one rider, so each member asks for their own flight and pays their own fare. At the roost, before anyone asks, your client asks each follower `@roostcheck` whether they hold the mark and the fare. When all of them do, the party flies. Otherwise, or when one doesn't answer within a few seconds, the flight isn't taken: the terminal says `[Roost check: flight to … not taken: Bo: hasn't stood on The Wallfoot; Cy: short 4 platinum]` and the walk goes another way.
+
+**Walks the client starts by itself** fly only where **Settings → Teleports** allows it: each flight is a line there, under *Gryphon flights*, with its command and fare.
+
+
 ## Building and running a loop
 
 A **loop** is a saved circuit of rooms MudPlay walks over and over, fighting and looting as it goes. To build one the quick way:
@@ -1229,7 +1242,7 @@ A player your client has never seen has no box ticked, so every command in the t
 - `@health`, `@status` and `@lives`;
 - `@reset`;
 - `@party`, unless **Disallow @party commands** is on (Settings → Talk);
-- the party signals `@wait`, `@ok`, `@waiting`, `@comeback`, `@forget`, `@share` and `@ptrain`. These have no box at all: only party membership allows them, so a player outside your party can't be granted them. (A member who has just fallen out of the party can still send `@comeback`, `@forget` and `@ptrain` in the cases their topics describe.)
+- the party signals `@wait`, `@ok`, `@waiting`, `@comeback`, `@forget`, `@share`, `@ptrain` and `@roostcheck`. These have no box at all: only party membership allows them, so a player outside your party can't be granted them. (A member who has just fallen out of the party can still send `@comeback`, `@forget` and `@ptrain` in the cases their topics describe.)
 
 Everything else a party member sends needs its box, like anyone else's. In particular `@heal`, `@kill` and `@do` need **Execute commands**, and `@goto`, `@loop` and `@stop` need **Move player**.
 
@@ -1350,6 +1363,7 @@ One row per command. **Needs** is the box the sender must have ticked on your Pl
 | `@share` | `@share` | Party member | Splits your coins across the party. |
 | `@train` | `@train` | Execute commands | Trains where you stand. |
 | `@ptrain` | sent by clients, not typed | Party member | The Auto-train party handshake. |
+| `@roostcheck` | sent by clients, not typed | Party member | Whether you hold a roost's mark and the flight's fare. |
 | `@version` | `@version` | Query version | The client's name and version. |
 | `@help` | `@help` · `@help <command>` | Query version | The commands the sender may use, or one command's form. |
 | `@exp` | `@exp` | Query experience | Exp made this session, exp needed, rate, time to level. |
@@ -2469,6 +2483,25 @@ The reply is sent when the run has finished, not when it starts.
 - **Not at a trainer:** your client doesn't check. It sends `train` and reports what came of it.
 - **No shopping:** a remote `@train` never goes on to the spell shops, as your own training trip can.
 - **Master switch off:** ignored, no answer.
+
+#### @roostcheck
+
+A leader at a gryphon roost asks whether you can take the flight (see *Gryphon roost flights (Anomaly)*). You never type it.
+
+**Form:** `@roostcheck <mark> <fare>`: the roost's mark ability, and the fare in copper. A mark of 0 asks only about the fare.
+
+**Who may send it:** anyone on your party roster.
+
+| Reply | When |
+|---|---|
+| `Roost <mark>: ok` | You hold the mark and carry the fare. |
+| `Roost <mark>: no mark` | You are known not to hold the mark. |
+| `Roost <mark>: mark unknown` | Your client has never read that mark. |
+| `Roost <mark>: short <copper>` | You carry less than the fare, by that much. |
+| `Roost <mark>: purse unknown` | Your inventory hasn't been read yet. |
+
+More than one lack is listed together (`no mark, short 40000`).
+
 
 #### @ptrain
 
@@ -7387,7 +7420,7 @@ The walks it covers are the ones nobody is there to approve: bank and sell trips
 
 The **filter** box narrows the list to lines holding what you type: a room name, a map/room number, or a command such as `go hatch`. **Allow all** and **Allow none** tick or clear the lines the filter is showing.
 
-**Important notes:** Walks **you** start aren't affected: they ask you on the route cards (**Walk it** or **Teleport**) whenever the shortest way there teleports and it could also be walked, and any other card whose route teleports names the teleport. That holds for the whole walk: a side trip it makes to fetch an item its route needs (to an NPC who hands it over, or a shop) isn't held to this list either. It goes on foot when it can and takes a teleport only when it can't, and the leg from there on to where you were going is the route you picked again. The same goes for the walk picking up after a sell trip or a flee, and for a Shortcut card's trip to the shortcut item's source. That covers a walk-to, a **loop you start** from off the loop (getting to it is a walk-to like any other, with every route card a walk-to shows; the loop begins when you arrive), and **Recover Now** on a death. Only that first walk to the loop is yours: once the loop is reached, a walk back to it after a bank or sell trip or a flee is automatic and uses this list. So is a loop started by an event or by another player's remote command, and the walk back to your loop after an event. A sailing isn't a teleport and is always allowed; the walk to its dock and on from its port keeps the walk's own rules, teleports, traps and avoided rooms alike. Saved for this character; a change applies from the next automatic walk on, never to one already under way.
+**Important notes:** Walks **you** start aren't affected: they ask you on the route cards (**Walk it** or **Teleport**) whenever the shortest way there teleports and it could also be walked, and any other card whose route teleports names the teleport. That holds for the whole walk: a side trip it makes to fetch an item its route needs (to an NPC who hands it over, or a shop) isn't held to this list either. It goes on foot when it can and takes a teleport only when it can't, and the leg from there on to where you were going is the route you picked again. The same goes for the walk picking up after a sell trip or a flee, and for a Shortcut card's trip to the shortcut item's source. That covers a walk-to, a **loop you start** from off the loop (getting to it is a walk-to like any other, with every route card a walk-to shows; the loop begins when you arrive), and **Recover Now** on a death. Only that first walk to the loop is yours: once the loop is reached, a walk back to it after a bank or sell trip or a flee is automatic and uses this list. So is a loop started by an event or by another player's remote command, and the walk back to your loop after an event. A sailing isn't a teleport and is always allowed. A gryphon flight is one, and is listed under *Gryphon flights* with its command and fare (*Gryphon roost flights (Anomaly)*); the walk to its dock and on from its port keeps the walk's own rules, teleports, traps and avoided rooms alike. Saved for this character; a change applies from the next automatic walk on, never to one already under way.
 
 ## Room Spell Config
 

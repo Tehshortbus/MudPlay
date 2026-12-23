@@ -26,6 +26,12 @@ namespace MudPlay.Game.Map;
 // The walker turns it into a wall-clock wait (rounds*3s + a small buffer) so it
 // knows how long the sail takes from boarding in the captain's room to landing at
 // the arrival port, then resumes walking. 0 when the chain carries no duration.
+//
+// A gryphon flight (Kind Flight) is indexed the same way from a roost keeper's
+// greet: DockRoom is the roost, Keyword the `ask <keeper> fly <roost>` command,
+// Requires the mark the flight asks for (the ability standing on the landing roost
+// grants) and TripSeconds the length of the flight. A flight carries one character;
+// a party's members each ask for their own.
 public readonly record struct BoatPassage(
     RoomKey DockRoom,
     string Place,
@@ -34,4 +40,10 @@ public readonly record struct BoatPassage(
     int MinLevel,
     long FareCopper,
     bool RequiresCheckability,
-    int VoyageRounds = 0);
+    int VoyageRounds = 0,
+    PassageKind Kind = PassageKind.Sailing,
+    AbilityGate? Requires = null,
+    int TripSeconds = 0)
+{
+    public bool IsFlight => Kind == PassageKind.Flight;
+}

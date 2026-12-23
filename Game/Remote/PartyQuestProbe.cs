@@ -7,7 +7,8 @@ using MudPlay.Services;
 
 namespace MudPlay.Game.Remote;
 
-// Asks every joined party member where they stand on a quest: `@quest <flag>` for a quest
+// Asks every joined party member where they stand on a quest, and whether they can take a
+// gryphon flight (`@roostcheck`, see QueryRoostAsync): `@quest <flag>` for a quest
 // flag (`… Abil: 134 step 7`) or `@quest task` for the task ledger (QuestTaskReport),
 // telepathed to each (PartyBroadcaster) and answered by their QuestQueryHandler. A party
 // run uses it to see that each member has the step the leader just passed before it goes
@@ -75,6 +76,9 @@ public sealed partial class PartyQuestProbe : IDisposable
     [GeneratedRegex(@"Abil: (\d+) unavailable", RegexOptions.CultureInvariant)]
     private static partial Regex UnavailableReply();
 
+    [GeneratedRegex(@"Roost (\d+): ([^}]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex RoostReply();
+
     public PartyQuestProbe(PartyBroadcaster broadcaster, ChatRouter chat, PartyState party, LogService? log = null)
         : this(broadcaster, chat, party, armWindow: null, log) { }
 
@@ -107,6 +111,14 @@ public sealed partial class PartyQuestProbe : IDisposable
                 return (true, false, 0);
             return (false, false, 0);
         });
+
+    // Whether each member can take a gryphon flight: their answer to `@roostcheck <mark>
+    // <fare>` (RoostCheckHandler), `ok` or what they lack.
+    public Task<Result<string>> QueryRoostAsync(int mark, long fareCopper, TimeSpan window) =>
+        Query(string.Create(CultureInfo.InvariantCulture, $"@roostcheck {mark} {fareCopper}"), window, message =>
+            RoostReply().Match(message) is { Success: true } m && Number(m.Groups[1].Value) == mark
+                ? (true, true, m.Groups[2].Value.Trim())
+                : (false, false, string.Empty));
 
     // Each member's task of a kind under way, with its counts.
     public Task<Result<TaskAnswer>> QueryTasksAsync(QuestTaskKind kind, TimeSpan window) =>

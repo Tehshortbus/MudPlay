@@ -183,7 +183,7 @@ public static class GreetTeleportResolver
 
     // Copper worth of the coin a `price` directive names, by its trailing letter — the
     // same reading the greet decoder's Cost line uses (TBInfoActionDecoder.Coin).
-    private static long CopperWorthOf(string token)
+    internal static long CopperWorthOf(string token)
     {
         char last = token.Length > 0 ? char.ToUpperInvariant(token[^1]) : ' ';
         return last switch

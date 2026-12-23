@@ -72,10 +72,11 @@ public sealed class BoatRoutePlanner
     //
     // refuseTeleports, avoidTraps and ignoreAvoids are the walk's own route rules
     // (BfsMapper.FindPath), so each leg is planned as the land route it is weighed
-    // against.
+    // against. refuseFlight turns down the flights the walk may not take: all of them on
+    // a walk that refuses teleports, and one the walk has found closed on the way.
     public BoatRoutePlan? TryPlan(
         RoomKey source, RoomKey destination, IRoomFilter? filter, bool allowGated = false, int? landHopsUnder = null,
-        bool refuseTeleports = false, bool avoidTraps = false, bool ignoreAvoids = false)
+        bool refuseTeleports = false, bool avoidTraps = false, bool ignoreAvoids = false, Func<BoatPassage, bool>? refuseFlight = null)
     {
         if (_graph.GetRoom(source) is null || _graph.GetRoom(destination) is null)
             return null;
@@ -92,6 +93,9 @@ public sealed class BoatRoutePlanner
             ExitBlockReason block = filter?.DescribeBoatBlock(passage) ?? ExitBlockReason.None;
             bool gated = block != ExitBlockReason.None;
             if (gated && !allowGated) continue;
+            // A flight that is gated never flies: the keeper refuses the character at the
+            // roost, and a party only flies when every member can (PartyRoostCheck).
+            if (passage.IsFlight && (gated || refuseFlight?.Invoke(passage) == true)) continue;
 
             floors ??= FloorsFor(source, destination, filter, ignoreAvoids);
             if (floors.Bound(passage.DockRoom, passage.ArrivalRoom) is not { } floor) continue;

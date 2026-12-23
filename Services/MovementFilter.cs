@@ -1243,6 +1243,12 @@ public sealed class MovementFilter : IRoomFilter
     {
         ExitBlockReason reasons = ExitBlockReason.None;
         if (IsLevelExcluded(passage.MinLevel, 0)) reasons |= ExitBlockReason.Level;
+        // A gryphon flies a character only to a roost they have stood on. A mark not
+        // yet read shuts the flight too: the keeper would refuse it, and the walk be
+        // left at the roost waiting out the flight that never came.
+        if (passage.Requires is { } mark
+            && (AbilityValueProvider?.Invoke(mark.Ability) is not int held || !mark.Admits(held)))
+            reasons |= ExitBlockReason.Ability;
         if (passage.FareCopper > 0
             && (OwnPurseCannotAfford(passage.FareCopper) || PartyTollClosedProbe?.Invoke(AsFare(in passage)) == true))
             reasons |= ExitBlockReason.Fare;

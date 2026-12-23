@@ -1,3 +1,5 @@
+using MudPlay.Game.Cash;
+
 namespace MudPlay.Game.Map;
 
 // Builds the list of teleports in the loaded game data, for the setting that says
@@ -69,10 +71,13 @@ public static class TeleportCatalog
                 else walk[i].Add(to);
             }
         }
+        // A gryphon flight is a teleport to the route search, so it is a choice of its
+        // own (Flights) and no on-foot link.
         foreach (BoatPassage passage in graph.AllBoatPassages)
-            if (index.TryGetValue(passage.DockRoom, out int dock) && index.TryGetValue(passage.ArrivalRoom, out int arrival))
+            if (!passage.IsFlight && index.TryGetValue(passage.DockRoom, out int dock)
+                && index.TryGetValue(passage.ArrivalRoom, out int arrival))
                 walk[dock].Add(arrival);
-        if (teleports.Count == 0) return Array.Empty<TeleportChoice>();
+        if (teleports.Count == 0) return Flights(graph);
 
         bool[] mainland = Mainland(walk);
 
@@ -143,12 +148,25 @@ public static class TeleportCatalog
                     : new[] { (rooms[from].Key, rooms[to].Key) }));
         }
         return choices
+            .Concat(Flights(graph))
             .OrderByDescending(c => c.RoomsBeyond)
             .ThenBy(c => c.Area, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.FromName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.From.Map).ThenBy(c => c.From.Room)
             .ToList();
     }
+
+    // One line per gryphon flight, its command and fare beside it. Its roosts can all
+    // be walked to, so nothing lies beyond one.
+    private static List<TeleportChoice> Flights(RoomGraphManager graph) =>
+        graph.AllBoatPassages.Where(p => p.IsFlight).Select(p => new TeleportChoice(
+            p.DockRoom, graph.GetRoom(p.DockRoom)?.Name ?? p.DockRoom.ToString(),
+            p.ArrivalRoom, p.Place,
+            TwoWay: false,
+            p.FareCopper > 0 ? $"{p.Keyword} ({CurrencyFormat.Full(p.FareCopper)})" : p.Keyword,
+            Area: "Gryphon flights",
+            RoomsBeyond: 0,
+            new[] { (p.DockRoom, p.ArrivalRoom) })).ToList();
 
     // The mainland: the largest set of rooms that can all reach each other on foot,
     // and every room that can be walked to from it. A room off it can only be
