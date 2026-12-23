@@ -18,6 +18,7 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
     private readonly UpdateService _update;
     private readonly Func<Task<UpdateRelaunch>> _prepareExit;
     private readonly Action _exit;
+    private readonly Action _reopenClosed;
     private readonly CancellationTokenSource _cts = new();
     private string? _releaseUrl;
 
@@ -44,14 +45,17 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
 
     public string CurrentVersionLine => $"Installed version: {AppInfo.Version}";
 
-    // prepareExit stands the live session down (close the connection, report what the
-    // relaunch has to restore); exit closes the app. Both come from the main window's
-    // view-model — this window doesn't own the session and shouldn't reach for it.
-    public UpdateWindowViewModel(UpdateService update, Func<Task<UpdateRelaunch>> prepareExit, Action exit)
+    // prepareExit stands the live session down (close the connection and the other
+    // clients, report what the relaunch has to restore); exit closes the app;
+    // reopenClosed opens again the other clients, when the update failed after closing
+    // them. All come from the main window's view-model — this window doesn't own the
+    // session and shouldn't reach for it.
+    public UpdateWindowViewModel(UpdateService update, Func<Task<UpdateRelaunch>> prepareExit, Action exit, Action reopenClosed)
     {
         _update = update;
         _prepareExit = prepareExit;
         _exit = exit;
+        _reopenClosed = reopenClosed;
         // Show the cached verdict instantly when we have a usable one; otherwise
         // (never checked, or the last check errored) run a fresh check on open.
         if (_update.Last is { } cached && cached.State != UpdateAvailability.Error)
@@ -88,7 +92,7 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
         IsDownloading = true;
         CanApply = false;
         Headline = "Downloading update…";
-        Detail = "MudPlay will verify the download, replace this build, and restart automatically.";
+        Detail = "MudPlay will verify the download, replace this build, and restart automatically. Your other MudPlay clients close and reopen with it.";
         DownloadProgress = 0;
         ProgressText = "0%";
 
@@ -100,6 +104,7 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
         UpdateApplyResult result = await _update.ApplyAsync(r, progress, _prepareExit, _exit, _cts.Token);
         if (!result.Relaunching)
         {
+            _reopenClosed();
             IsDownloading = false;
             IsBusy = false;
             CanApply = true;               // let them try again
@@ -120,12 +125,13 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
         IsDownloading = true;
         IsIndeterminate = true;
         Headline = $"Updating the source to {r.LatestVersion}…";
-        Detail = "MudPlay will bring its source forward, build it, and restart on the new build.";
+        Detail = "MudPlay will bring its source forward, build it, and restart on the new build. Your other MudPlay clients close and reopen with it.";
         ProgressText = "";
         var stage = new Progress<string>(s => ProgressText = s);
         UpdateApplyResult result = await _update.UpdateSourceAsync(r, stage, _prepareExit, _exit, _cts.Token);
         if (!result.Relaunching)
         {
+            _reopenClosed();
             IsDownloading = IsIndeterminate = false;
             IsBusy = false;
             Headline = "The source wasn't updated";
@@ -145,7 +151,7 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
         IsDownloading = true;
         IsIndeterminate = false;
         Headline = "Downloading the published build…";
-        Detail = $"MudPlay will verify it, install it in {UpdatePlatform.PublishedInstallDirectory()}, and start it in place of this source build.";
+        Detail = $"MudPlay will verify it, install it in {UpdatePlatform.PublishedInstallDirectory()}, and start it in place of this source build. Your other MudPlay clients close and reopen with it.";
         DownloadProgress = 0;
         ProgressText = "0%";
         var progress = new Progress<double>(p =>
@@ -156,6 +162,7 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
         UpdateApplyResult result = await _update.SwitchToPublishedAsync(r, progress, _prepareExit, _exit, _cts.Token);
         if (!result.Relaunching)
         {
+            _reopenClosed();
             IsDownloading = false;
             IsBusy = false;
             Headline = "The published build wasn't installed";
@@ -212,7 +219,7 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
                 {
                     long mb = r.Asset is { } a ? a.Size / (1024 * 1024) : 0;
                     Detail = $"A new version is ready ({mb} MB). MudPlay will download it, verify it, "
-                             + "replace this build, and restart.";
+                             + "replace this build, and restart, with your other MudPlay clients.";
                     CanApply = true;
                 }
                 else if (_update.Source is { } source)

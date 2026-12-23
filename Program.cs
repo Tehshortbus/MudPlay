@@ -64,24 +64,8 @@ internal static class Program
     // Spawn another copy of this executable bound to a single profile. Best-effort:
     // a launch failure never blocks this instance's own startup (the user just sees
     // one fewer window). Returns true when the child process started.
-    private static bool TryLaunchProfileInstance(string profileToken)
-    {
-        try
-        {
-            string? exe = Environment.ProcessPath;
-            if (string.IsNullOrEmpty(exe)) return false;
-            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
-            psi.ArgumentList.Add("--profile");
-            psi.ArgumentList.Add(profileToken);
-            return System.Diagnostics.Process.Start(psi) is not null;
-        }
-        catch
-        {
-            // Sibling launch is a convenience; swallow so the primary instance
-            // still comes up. (No LogService yet — AppServices isn't built here.)
-            return false;
-        }
-    }
+    private static bool TryLaunchProfileInstance(string profileToken) =>
+        MudPlay.Services.Update.ClientRoster.Launch(new MudPlay.Services.Update.UpdateRelaunch(profileToken, Reconnect: false), log: null);
 
     // Builds the Avalonia configuration. The XAML previewer in IDEs also
     // calls this method by reflection, so its signature must stay stable.

@@ -772,6 +772,11 @@ How to keep it current:
 - Checks: shutdown warning parse (wrapped, CSI, chunked); latest wins; ETA. A failed-login lockout, by address or by account, keeps its minutes and raises LoginLockedOut until Reset.
 - Why: nightly cleanup log-off trigger; a redial inside a login lockout only fails again (the Paradigm client-developer handoff (2026-12-06)).
 
+### ClientRosterTests.cs
+- Covers: Services/Update/ClientRoster (the running clients' registry under the app folder's Clients/, the close request an update sends the others, the wait for them to exit, and the reopen list the next build takes), with real long-running processes as the other clients, each registered through its own roster and answering as a client does.
+- Checks: the clients an update closes are the live ones in its own folder (not itself, not another folder's copy, and a dead client's entry is cleared); asked to close, each answers with its session and exits, the update counts them, and the next build takes their sessions (profile with spaces, reconnect flag, no profile) exactly once; a client that doesn't close in time is left running, not reopened, and its request withdrawn; a reopen list from long ago is dropped.
+- Why: an update with several clients open must close them all, since a running copy holds the program or build folder it replaces, and bring each back on its profile (user, 2026-12-23).
+
 ### CombatCalculatorTests.cs
 - Covers: Game/Calculators/CombatCalculator
 - Checks: hit caps and floors, dodge, prot-good/vile-ward per realm; backstab; accuracy vs `stat all`; melee and martial-arts damage; crit; swings; Stock landing percent.

@@ -114,7 +114,7 @@ public static class SessionMarker
 
     // A run is still up when a process with its id started when it did; an id the
     // system has since given to another program is not it.
-    private static bool IsRunning(int pid, DateTime started)
+    internal static bool IsRunning(int pid, DateTime started)
     {
         try
         {
