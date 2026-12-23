@@ -4255,6 +4255,12 @@ How to keep it current:
 - Checks: The echo gate stops an un-echoed re-display from phantom-advancing, with a timing fallback when there is no echo statline. A move dropped by the rate limiter is un-counted. The passive footprint re-localiser converges with no engine, stands down with one, and won't guess when the walk stays ambiguous.
 - Why: Issue #478 (LostWays Lockers going Lost).
 
+### SourceBuildUpdateTests.cs
+- Covers: Services/Update/SourceCheckout (which build is a source build), SourceUpdater (bringing a real git checkout forward to a release tag from a real local upstream repository, rollback, refusals) and SourceRebuildScriptBuilder (the POSIX rebuild helper executed with a stand-in dotnet and program, started through SourceUpdater.RebuildStartInfo; the Windows helper's shape).
+- Checks: a `bin/<config>/…` folder under a MudPlay.csproj is a source build in that configuration, a published folder or a stray `bin/` is not; a checkout on its branch fast-forwards to the tag (still on the branch) and a rollback puts it back; a detached checkout moves to the tag; uncommitted changes, commits the release doesn't hold, and a folder that isn't a clone refuse with the reason and leave HEAD and files untouched; the rebuild runs `dotnet build <project> -c <config> -nologo` and starts the build with `--profile <token> --reconnect`, and a failing rebuild writes its output to `MudPlay-update-failed.log` and starts the build that was there; the helper deletes itself; the cmd helper is CRLF, reads every value from the environment, calls dotnet, and never expands a path inside a `( )` block. The git tests skip without git, the executed helper tests without bash.
+- Why: a player running from source asked for Update the Client to just work (user, 2026-12-23); bringing a checkout forward must never lose a player's own work or leave a source that doesn't build.
+- Named seam: SourceUpdater's `repository` parameter, so the fetch comes from a local upstream rather than GitHub.
+
 ### SoundCueTests.cs
 - Covers: Game/Sounds/SoundCueEngine, SoundCues, SoundTones, SoundBossWatcher
 - Checks: Cues start off; volume is master × cue; burst throttling; settings cached until invalidated; kill and loop milestones; named sounds; preview; the catalogue's ids and default tones; WAV rendering. Boss window and ready cues once per kill, the Stock 87.5% window, stale moments silent, and silence when not in the game.

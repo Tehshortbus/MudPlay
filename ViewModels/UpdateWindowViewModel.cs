@@ -32,6 +32,16 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
     [ObservableProperty] private string _releaseNotes = "";
     [ObservableProperty] private bool _hasReleaseNotes;
 
+    // A source build's two ways to update (user, 2026-12-23): bring the source forward
+    // and rebuild it, or switch to the published build. A published build has neither.
+    [ObservableProperty] private bool _isSourceBuild;
+    [ObservableProperty] private bool _canUpdateSource;
+    [ObservableProperty] private bool _canSwitchToPublished;
+    [ObservableProperty] private string _sourceNote = "";
+    [ObservableProperty] private bool _hasSourceNote;
+    // A step with no percentage to show (fetching, building).
+    [ObservableProperty] private bool _isIndeterminate;
+
     public string CurrentVersionLine => $"Installed version: {AppInfo.Version}";
 
     // prepareExit stands the live session down (close the connection, report what the
@@ -99,6 +109,71 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
         // On success the app is exiting — leave the "Downloading…" state on screen.
     }
 
+    // Brings the source forward to the release and rebuilds it; on success the client
+    // exits for the rebuild and the new build starts.
+    [RelayCommand]
+    private async Task UpdateSourceAsync()
+    {
+        if (_update.Last is not { } r) return;
+        IsBusy = true;
+        CanUpdateSource = CanSwitchToPublished = false;
+        IsDownloading = true;
+        IsIndeterminate = true;
+        Headline = $"Updating the source to {r.LatestVersion}…";
+        Detail = "MudPlay will bring its source forward, build it, and restart on the new build.";
+        ProgressText = "";
+        var stage = new Progress<string>(s => ProgressText = s);
+        UpdateApplyResult result = await _update.UpdateSourceAsync(r, stage, _prepareExit, _exit, _cts.Token);
+        if (!result.Relaunching)
+        {
+            IsDownloading = IsIndeterminate = false;
+            IsBusy = false;
+            Headline = "The source wasn't updated";
+            Detail = result.Error ?? "The source couldn't be updated. Your current build is untouched.";
+            CanSwitchToPublished = r.UpdateAvailable;
+            _ = ReadSourceAsync();
+        }
+    }
+
+    // Installs the published build in a folder of its own and starts it.
+    [RelayCommand]
+    private async Task SwitchToPublishedAsync()
+    {
+        if (_update.Last is not { UpdateAvailable: true } r) return;
+        IsBusy = true;
+        CanUpdateSource = CanSwitchToPublished = false;
+        IsDownloading = true;
+        IsIndeterminate = false;
+        Headline = "Downloading the published build…";
+        Detail = $"MudPlay will verify it, install it in {UpdatePlatform.PublishedInstallDirectory()}, and start it in place of this source build.";
+        DownloadProgress = 0;
+        ProgressText = "0%";
+        var progress = new Progress<double>(p =>
+        {
+            DownloadProgress = p;
+            ProgressText = $"{p:P0}";
+        });
+        UpdateApplyResult result = await _update.SwitchToPublishedAsync(r, progress, _prepareExit, _exit, _cts.Token);
+        if (!result.Relaunching)
+        {
+            IsDownloading = false;
+            IsBusy = false;
+            Headline = "The published build wasn't installed";
+            Detail = result.Error ?? "The published build couldn't be installed. Your current build is untouched.";
+            CanSwitchToPublished = true;
+            _ = ReadSourceAsync();
+        }
+    }
+
+    // Whether the source can be brought forward here; why not, when it can't.
+    private async Task ReadSourceAsync()
+    {
+        string? why = await _update.WhyNotUpdateSourceAsync(_cts.Token);
+        CanUpdateSource = why is null && !IsBusy;
+        SourceNote = why is null ? "" : $"Updating the source isn't possible here: {why}.";
+        HasSourceNote = why is not null;
+    }
+
     [RelayCommand]
     private void OpenReleasePage()
     {
@@ -119,6 +194,9 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
         ReleaseNotes = r.Notes?.Trim() ?? "";
         HasReleaseNotes = ReleaseNotes.Length > 0;
         CanApply = false;
+        IsSourceBuild = !UpdatePlatform.IsSelfContainedInstall() && _update.Source is not null;
+        CanUpdateSource = CanSwitchToPublished = false;
+        HasSourceNote = false;
 
         switch (r.State)
         {
@@ -137,6 +215,14 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
                              + "replace this build, and restart.";
                     CanApply = true;
                 }
+                else if (_update.Source is { } source)
+                {
+                    Detail = SourceDetail(source)
+                             + $" Or switch to the published build: it's installed in {UpdatePlatform.PublishedInstallDirectory()} "
+                             + "and started in place of this one, with your profiles and settings as they are.";
+                    CanSwitchToPublished = true;
+                    _ = ReadSourceAsync();
+                }
                 else
                 {
                     Detail = "A new version is available, but this build can't update itself — "
@@ -146,8 +232,14 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
 
             case UpdateAvailability.NoAssetForPlatform:
                 Headline = $"Update available — {r.LatestVersion}";
-                Detail = "A new version is available, but there's no download for your platform. "
-                         + "Grab it from the release page.";
+                if (!UpdatePlatform.IsSelfContainedInstall() && _update.Source is { } built)
+                {
+                    Detail = SourceDetail(built) + " There's no published build for your platform to switch to.";
+                    _ = ReadSourceAsync();
+                }
+                else
+                    Detail = "A new version is available, but there's no download for your platform. "
+                             + "Grab it from the release page.";
                 break;
 
             default: // Error
@@ -157,4 +249,8 @@ public sealed partial class UpdateWindowViewModel : ObservableObject
                 break;
         }
     }
+
+    private static string SourceDetail(SourceCheckout source) =>
+        $"This MudPlay runs from a source build ({source.Configuration}) in {source.Root}. "
+        + "Update the source to bring it forward to this release and rebuild it; MudPlay restarts on the new build.";
 }

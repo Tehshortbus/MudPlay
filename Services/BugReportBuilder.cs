@@ -545,6 +545,11 @@ public static class BugReportBuilder
         Kv(sb, "Last update check", DescribeUpdate(svc));
         Kv(sb, "Next update check", svc.Update.NextAutoCheck is { } due
             ? due.ToString("yyyy-MM-dd HH:mm") : "(not scheduled)");
+        // A source build updates by bringing its checkout forward or switching to the
+        // published build, not by the swap.
+        Kv(sb, "Build", svc.Update.Source is { } source
+            ? $"from source ({source.Configuration}) in {source.Root}{(source.IsGitClone ? ", a git clone" : ", not a git clone")}"
+            : Update.UpdatePlatform.IsSelfContainedInstall() ? "published" : "a dev run outside a checkout");
         // Quest-flag completion sync — the opt-in toggle + the last run's result, so a
         // "my quest didn't auto-complete" report shows whether the sync ran and what it found.
         Kv(sb, "Quest flag sync on login", svc.QuestFlagSync.EnabledForCurrentProfile ? "on" : "off");

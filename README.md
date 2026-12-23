@@ -1,14 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.230.0**
+> **Version 3.231.0**
 >
-> - Daily and weekly tasks can run a loop of yours in place of their own steps (Quest Status → STEPS)
-> - A task hunt that starts far from its lairs loops through them from the nearest, not the nearest rooms (Enemy Intelligence)
-> - A task hunt reaches lairs behind a door whose key a shop sells, buying the key on the way
-> - A task's monsters that share a name keep to the place its directions say they gather (Temple Intelligence's Shadow Fist Temple)
-> - An empty pack ("You are carrying Nothing!") no longer reads as an item called "nothing!", which was discovered as one
-> - Quest and task detail panes give the name its own line above the buttons, so a long name isn't squeezed
+> - Update the Client works for a MudPlay built from source: it brings the git checkout forward to the release and rebuilds it, or switches to the published build
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

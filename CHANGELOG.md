@@ -1,5 +1,9 @@
 # Version history
 
+## 3.231.0
+
+- Update the Client works for a MudPlay built from source: it brings the git checkout forward to the release and rebuilds it, or switches to the published build
+
 ## 3.230.0
 
 - Daily and weekly tasks can run a loop of yours in place of their own steps (Quest Status → STEPS)

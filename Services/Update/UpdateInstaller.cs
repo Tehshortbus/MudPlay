@@ -30,14 +30,17 @@ public sealed class UpdateInstaller
         _log = log;
     }
 
+    // installInto: a folder to install the published build into in place of the running
+    // program's own, and start it from (a source build switching to the published one;
+    // UpdatePlatform.PublishedInstallDirectory). Its program is updated if it has one.
     public async Task<UpdateApplyResult> ApplyAsync(
         UpdateCheckResult result, IProgress<double>? progress,
-        Func<Task<UpdateRelaunch>> prepareExit, Action onExit, CancellationToken ct)
+        Func<Task<UpdateRelaunch>> prepareExit, Action onExit, CancellationToken ct, string? installInto = null)
     {
         if (result.Asset is not { } asset) return UpdateApplyResult.Fail("no asset to download");
-        if (UpdatePlatform.InstallDirectory() is not { } installDir)
-            return UpdateApplyResult.Fail("couldn't locate the install directory");
-        string? exe = Environment.ProcessPath;
+        string? installDir = installInto ?? UpdatePlatform.InstallDirectory();
+        if (installDir is null) return UpdateApplyResult.Fail("couldn't locate the install directory");
+        string? exe = installInto is null ? Environment.ProcessPath : Path.Combine(installInto, UpdatePlan.ReleaseExeName);
         if (string.IsNullOrEmpty(exe)) return UpdateApplyResult.Fail("couldn't locate the running executable");
 
         string work = Path.Combine(Path.GetTempPath(), "mudplay-update-" + Guid.NewGuid().ToString("N"));
@@ -75,6 +78,11 @@ public sealed class UpdateInstaller
 
             string exeName = Path.GetFileName(exe);
             string newRoot = ResolveNewRoot(staging, exeName);
+            if (installInto is not null && !PlaceFirstProgram(installInto, exe, newRoot))
+            {
+                TryDelete(work);
+                return UpdateApplyResult.Fail($"couldn't put the published build in {installInto}");
+            }
 
             // Exactly which files go in, decided here so the helper only works through
             // one list and touches nothing else in the install folder (it may be the
@@ -204,6 +212,23 @@ public sealed class UpdateInstaller
     // expansion, either of which could rewrite the script's lines.
     public static ProcessStartInfo SwapStartInfo(string scriptPath, bool windows, SwapRequest request)
     {
+        ProcessStartInfo psi = HelperStartInfo(scriptPath, windows);
+        psi.Environment["MUDPLAY_SWAP_PID"] = request.Pid;
+        psi.Environment["MUDPLAY_SWAP_NEW"] = request.NewRoot;
+        psi.Environment["MUDPLAY_SWAP_NEWEXE"] = request.NewExe;
+        psi.Environment["MUDPLAY_SWAP_DST"] = request.InstallDir;
+        psi.Environment["MUDPLAY_SWAP_EXE"] = request.Exe;
+        psi.Environment["MUDPLAY_SWAP_STAGE"] = request.Stage;
+        psi.Environment["MUDPLAY_SWAP_PROFILE"] = request.Profile;
+        psi.Environment["MUDPLAY_SWAP_RECONNECT"] = request.Reconnect;
+        psi.Environment["MUDPLAY_SWAP_INSTALL"] = request.InstallList;
+        return psi;
+    }
+
+    // A helper script started detached, with no console, its values to come in the
+    // environment.
+    public static ProcessStartInfo HelperStartInfo(string scriptPath, bool windows)
+    {
         var psi = new ProcessStartInfo
         {
             UseShellExecute = false,
@@ -221,16 +246,29 @@ public sealed class UpdateInstaller
             psi.ArgumentList.Add("bash");
             psi.ArgumentList.Add(scriptPath);
         }
-        psi.Environment["MUDPLAY_SWAP_PID"] = request.Pid;
-        psi.Environment["MUDPLAY_SWAP_NEW"] = request.NewRoot;
-        psi.Environment["MUDPLAY_SWAP_NEWEXE"] = request.NewExe;
-        psi.Environment["MUDPLAY_SWAP_DST"] = request.InstallDir;
-        psi.Environment["MUDPLAY_SWAP_EXE"] = request.Exe;
-        psi.Environment["MUDPLAY_SWAP_STAGE"] = request.Stage;
-        psi.Environment["MUDPLAY_SWAP_PROFILE"] = request.Profile;
-        psi.Environment["MUDPLAY_SWAP_RECONNECT"] = request.Reconnect;
-        psi.Environment["MUDPLAY_SWAP_INSTALL"] = request.InstallList;
         return psi;
+    }
+
+    // A folder the published build is installed into for the first time has no program
+    // for the swap to replace: the verified one goes in first, and the swap then puts the
+    // whole build in beside it as an update does. A folder that has one is left as it is.
+    private bool PlaceFirstProgram(string folder, string exe, string newRoot)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            if (File.Exists(exe)) return true;
+            string staged = Path.Combine(newRoot, UpdatePlan.ReleaseExeName);
+            if (!File.Exists(staged)) return false;
+            File.Copy(staged, exe);
+            _log?.Info("Update", $"first install of the published build in {folder}");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log?.Warn("Update", $"couldn't install the published build in {folder}: {ex.Message}");
+            return false;
+        }
     }
 
     private static string ComputeSha256(string path)

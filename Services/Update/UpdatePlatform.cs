@@ -72,6 +72,17 @@ public static class UpdatePlatform
         return string.IsNullOrEmpty(exe) ? null : System.IO.Path.GetDirectoryName(exe);
     }
 
+    // Where a source build switching to the published one installs it: the user's own
+    // programs folder for the platform, never one that needs an administrator.
+    public static string PublishedInstallDirectory()
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (OperatingSystem.IsWindows())
+            return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "MudPlay");
+        if (OperatingSystem.IsMacOS()) return System.IO.Path.Combine(home, "Applications", "MudPlay");
+        return System.IO.Path.Combine(home, ".local", "opt", "MudPlay");
+    }
+
     // The step log a failed swap leaves beside the executable, when it's fresh —
     // the swap relaunches the old build straight after writing it, so a recent one
     // means this launch is that relaunch. An older one was already announced.
