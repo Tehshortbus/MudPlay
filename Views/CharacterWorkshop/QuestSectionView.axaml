@@ -3,6 +3,7 @@
              xmlns:gh="using:MudPlay.Controls"
              xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
+             xmlns:nav="using:MudPlay.ViewModels.Navigation"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
@@ -677,12 +678,86 @@
                     <Border Classes="Chip gets" IsVisible="{Binding HasReward}" HorizontalAlignment="Left">
                         <TextBlock Text="{Binding Reward}" TextWrapping="Wrap"/>
                     </Border>
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanPickSteps}"
+                    <!-- How Auto-run does the goals: the run's own steps, or a loop picked from
+                         the library's folder tree, searched by name or folder. -->
+                    <Panel IsVisible="{Binding CanPickSteps}">
+                    <StackPanel Spacing="6" DataContext="{Binding Steps}" x:DataType="nav:LoopPickerViewModel"
                                 ToolTip.Tip="How Auto-run does this task's goals, for this character: the run's own steps, or a loop of this game data's library run in their place. Either way the run takes the task, reads its progress, ends the loop once every goal is done and turns it in.">
-                        <TextBlock Classes="Caps" Text="STEPS" VerticalAlignment="Center"/>
-                        <ComboBox ItemsSource="{Binding StepChoices}" SelectedItem="{Binding StepChoice, Mode=TwoWay}"
-                                  MinWidth="220" VerticalAlignment="Center"/>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="Caps" Text="STEPS" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding CurrentText}" ToolTip.Tip="{Binding CurrentText}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       Foreground="{StaticResource ChromeFgBrush}"/>
+                            <Button Grid.Column="2" Content="Use the run's own steps" Padding="8,2" VerticalAlignment="Center"
+                                    IsVisible="{Binding !IsNone}" Command="{Binding PickNoneCommand}"/>
+                        </Grid>
+                        <Expander Header="Pick a loop" HorizontalAlignment="Stretch" IsVisible="{Binding HasLoops}">
+                            <StackPanel Spacing="6">
+                                <TextBox Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="Search loops by name or folder…"/>
+                                <TextBlock Text="No loop matches." Classes="Muted" IsVisible="{Binding HasNoMatches}"/>
+                                <ListBox ItemsSource="{Binding Rows}" MaxHeight="260" Background="Transparent"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <!-- Flat rows, as the Navigation window's folder trees are. -->
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="MinHeight" Value="0"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Background" Value="Transparent"/>
+                                        </Style>
+                                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                        </Style>
+                                    </ListBox.Styles>
+                                    <ListBox.DataTemplates>
+                                        <DataTemplate DataType="nav:NavFlatRow">
+                                            <Grid ColumnDefinitions="Auto,*" Margin="{Binding Indent}" Background="Transparent">
+                                                <Button Width="16" Padding="0" Background="Transparent" BorderThickness="0"
+                                                        VerticalAlignment="Center" FontSize="9"
+                                                        Foreground="{StaticResource ChromeFgMutedBrush}"
+                                                        IsVisible="{Binding IsFolder}" Content="{Binding ChevronGlyph}"
+                                                        Command="{Binding $parent[ListBox].((nav:LoopPickerViewModel)DataContext).ToggleFolderCommand}"
+                                                        CommandParameter="{Binding Folder}"/>
+                                                <ContentControl Grid.Column="1" Content="{Binding Item}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                        <DataTemplate DataType="nav:NavFolderNodeViewModel">
+                                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                    Background="Transparent" BorderThickness="0" Padding="0,2"
+                                                    Command="{Binding $parent[ListBox].((nav:LoopPickerViewModel)DataContext).ToggleFolderCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <TextBlock Text="📁" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                               Foreground="{StaticResource AccentVioletBrush}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                        <DataTemplate DataType="nav:LoopRowViewModel">
+                                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                    Background="Transparent" BorderThickness="0" Padding="18,2,0,2"
+                                                    ToolTip.Tip="{Binding RowTooltip}"
+                                                    Command="{Binding $parent[ListBox].((nav:LoopPickerViewModel)DataContext).PickCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                                               Foreground="{StaticResource ChromeFgBrush}"/>
+                                                    <TextBlock Text="{Binding SubLabel}" Classes="Muted" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ListBox.DataTemplates>
+                                </ListBox>
+                            </StackPanel>
+                        </Expander>
                     </StackPanel>
+                    </Panel>
                     <Grid ColumnDefinitions="Auto,*" Margin="0,4,0,0">
                         <TextBlock Classes="Caps" Text="GOALS" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="{Binding ProgressText}" Classes="Muted" Margin="8,0,0,0"

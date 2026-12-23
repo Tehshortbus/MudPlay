@@ -5,6 +5,7 @@ using MudPlay.Game.Map;
 using MudPlay.Game.Quests;
 using MudPlay.Game.Quests.Tasks;
 using MudPlay.Models.Profile;
+using MudPlay.ViewModels.Navigation;
 
 namespace MudPlay.ViewModels.CharacterWorkshop;
 
@@ -15,13 +16,13 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // null while one can't be offered (no runner, a run under way, or no slot of its kind
 // left); Walk takes the character to its giver. spent: no slot of its kind is left (five
 // dailies today, this week's weekly). loop: the loop this character runs for it in place
-// of the run's own steps, null for those; loops: the game data's library to pick from;
+// of the run's own steps, null for those; loops: the game data's library to pick from (read once the picker shows);
 // setLoop: saves a pick, null for the run's own steps.
 public sealed partial class QuestTaskCardViewModel : ObservableObject
 {
     public QuestTaskCardViewModel(QuestTask task, QuestTaskGiver giver, bool yourBand, QuestTaskLedger? ledger,
         IRelayCommand? run, IRelayCommand? partyRun, IRelayCommand? walk, bool spent = false,
-        string? loop = null, IReadOnlyList<string>? loops = null, Action<QuestTask, string?>? setLoop = null)
+        string? loop = null, Func<IReadOnlyList<Loop>>? loops = null, Action<QuestTask, string?>? setLoop = null)
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(giver);
@@ -29,13 +30,8 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
         IsYourBand = yourBand;
         RunCommand = run;
         _setLoop = setLoop;
-        List<string> choices = new() { OwnSteps };
-        foreach (string name in loops ?? Array.Empty<string>())
-            if (!choices.Contains(name, StringComparer.OrdinalIgnoreCase)) choices.Add(name);
-        // A pick whose loop is gone from the library still shows: the run says it can't start it.
-        if (loop is not null && !choices.Contains(loop, StringComparer.OrdinalIgnoreCase)) choices.Add(loop);
-        StepChoices = choices;
-        _stepChoice = loop is null ? OwnSteps : choices.First(c => c.Equals(loop, StringComparison.OrdinalIgnoreCase));
+        _loop = loop;
+        _loops = loops;
         PartyRunCommand = partyRun;
         WalkCommand = walk;
         Room = giver.Room ?? task.TurnIn;
@@ -180,13 +176,14 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
     public const string OwnSteps = "The run's own steps";
 
     private readonly Action<QuestTask, string?>? _setLoop;
-
-    public IReadOnlyList<string> StepChoices { get; }
+    private readonly string? _loop;
+    private readonly Func<IReadOnlyList<Loop>>? _loops;
+    private LoopPickerViewModel? _steps;
 
     public bool CanPickSteps => _setLoop is not null;
 
-    [ObservableProperty] private string _stepChoice;
-
-    partial void OnStepChoiceChanged(string value) =>
-        _setLoop?.Invoke(Task, string.IsNullOrEmpty(value) || value == OwnSteps ? null : value);
+    // Built when the pane first shows it: every card has one, and a library can hold
+    // hundreds of loops.
+    public LoopPickerViewModel Steps => _steps ??= new LoopPickerViewModel(_loops?.Invoke() ?? Array.Empty<Loop>(), _loop, OwnSteps,
+        picked => _setLoop?.Invoke(Task, picked));
 }

@@ -204,7 +204,7 @@ public sealed partial class QuestSectionViewModel : WorkshopSectionViewModel
         {
             Tasks = new QuestTasksViewModel(tasks, () => _stats.Level, WalkToAsync, _schedule,
                 taskRunner ?? AppServices.CurrentOrNull?.QuestTaskRun, LevelExpSpan,
-                () => AppServices.CurrentOrNull?.Loops.Loops.Select(l => l.Name).ToList() ?? new List<string>());
+                () => AppServices.CurrentOrNull?.Loops.Loops ?? (IReadOnlyList<Game.Map.Loop>)Array.Empty<Game.Map.Loop>());
             Tasks.PropertyChanged += OnTasksChanged;
             Tasks.Filtered += OnTasksFiltered;
             _taskShownLast = Tasks.HasRun && RunPanel?.RunActive != true;

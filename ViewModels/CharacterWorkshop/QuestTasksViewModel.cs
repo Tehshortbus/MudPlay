@@ -26,8 +26,8 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
     private readonly Func<TimeSpan, Action, IDisposable> _schedule;
     private readonly QuestTaskRunner? _runner;
     private readonly Func<long> _levelSpan;
-    // The names of the game data's loops, for a task's steps picker; none when not given.
-    private readonly Func<IReadOnlyList<string>> _loopNames;
+    // The game data's loops, for a task's steps picker; none when not given.
+    private readonly Func<IReadOnlyList<Loop>> _loops;
     private readonly List<QuestTaskCardViewModel> _all = new();
     private IDisposable? _tick;
     private bool _disposed;
@@ -35,9 +35,9 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
 
     public QuestTasksViewModel(QuestTaskTracker tracker, Func<int> level, Func<RoomKey, Task>? walk = null,
         Func<TimeSpan, Action, IDisposable>? schedule = null, QuestTaskRunner? runner = null, Func<long>? levelSpan = null,
-        Func<IReadOnlyList<string>>? loopNames = null)
+        Func<IReadOnlyList<Loop>>? loops = null)
     {
-        _loopNames = loopNames ?? (static () => Array.Empty<string>());
+        _loops = loops ?? (static () => Array.Empty<Loop>());
         _levelSpan = levelSpan ?? (static () => 0);
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _level = level ?? throw new ArgumentNullException(nameof(level));
@@ -271,7 +271,6 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
         int level = _level();
         bool dailiesSpent = ledger?.DailiesLeft == 0;
         bool weeklySpent = (ledger?.WeeklyDone ?? ledger?.WeeklyAbandoned) is not null;
-        IReadOnlyList<string> loops = _loopNames();
         _all.Clear();
         foreach (QuestTaskGiver giver in givers)
         {
@@ -285,7 +284,7 @@ public sealed partial class QuestTasksViewModel : ObservableObject, IDisposable
                 bool spent = task.Kind == QuestTaskKind.Daily ? dailiesSpent : weeklySpent;
                 _all.Add(new QuestTaskCardViewModel(task, giver, yours, ledger,
                     spent ? null : RunFor(task, party: false), spent ? null : RunFor(task, party: true), walk, spent,
-                    _tracker.LoopFor(task), loops, _tracker.SetLoop));
+                    _tracker.LoopFor(task), _loops, _tracker.SetLoop));
             }
         }
         // Under way first, then open, then done or given up; within that, by level band

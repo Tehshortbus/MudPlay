@@ -196,4 +196,46 @@ public sealed class QuestTasksViewModelTests : IDisposable
         _vm.RunAgainCommand.Execute(null);
         Assert.Equal(("Currently running:", "Vermin Control", false), (_vm.RunLabel, _vm.RunName, _vm.CanRunAgain));
     }
+
+    // A task's STEPS picker lists the library as the Navigation window files it, folders
+    // shut; a search keeps the folders holding a match, opened, matching a folder's name
+    // too; a pick is saved for the task, and the run's own steps put back (user,
+    // 2026-12-23: a search over the loops' folders, not a list of every loop).
+    [Fact]
+    public void AStepsPick_SearchesTheLoopsFolders_AndIsSavedForTheTask()
+    {
+        Game.Map.Loop Loop(string name, string folder) => new(name, Array.Empty<Game.Map.RoomKey>()) { Folder = folder };
+        Game.Map.Loop[] library = { Loop("rat lap", "Sewers/Rats"), Loop("eel run", "Sewers"), Loop("patrol", "Town"), Loop("loose", "") };
+        using QuestTasksViewModel vm = new(_w.Tracker, () => _w.Level, schedule: _w.Timers.Arm, runner: _w.Runner, loops: () => library);
+        QuestTaskCardViewModel vermin = vm.Cards.Single(c => c.Name == "Vermin Control");
+        ViewModels.Navigation.LoopPickerViewModel steps = vermin.Steps;
+        string[] Shown() => steps.Rows.Select(r => r.Item switch
+        {
+            ViewModels.Navigation.NavFolderNodeViewModel f => $"{new string('>', r.Depth)}[{f.Name}]",
+            ViewModels.Navigation.LoopRowViewModel l => $"{new string('>', r.Depth)}{l.Name}",
+            _ => "?",
+        }).ToArray();
+
+        Assert.Equal(QuestTaskCardViewModel.OwnSteps, steps.CurrentText);
+        Assert.Equal(new[] { "[Sewers]", "[Town]", "loose" }, Shown());
+
+        steps.SearchText = "rat";
+        Assert.Equal(new[] { "[Sewers]", ">[Rats]", ">>rat lap" }, Shown());
+        steps.SearchText = "town";
+        Assert.Equal(new[] { "[Town]", ">patrol" }, Shown());
+        steps.SearchText = "nothing like it";
+        Assert.True(steps.HasNoMatches);
+        steps.SearchText = "";
+        Assert.Equal(new[] { "[Sewers]", "[Town]", "loose" }, Shown());
+
+        steps.SearchText = "rat";
+        steps.PickCommand.Execute(steps.Rows.Select(r => r.Item).OfType<ViewModels.Navigation.LoopRowViewModel>().Single());
+        QuestTask vermincontrol = QuestTaskCatalog.Read(_w.Cache).Single().Dailies.Single(t => t.Name == "Vermin Control");
+        Assert.Equal("rat lap", _w.Tracker.LoopFor(vermincontrol));
+        Assert.Equal("Sewers/Rats / rat lap", steps.CurrentText);
+
+        steps.PickNoneCommand.Execute(null);
+        Assert.Null(_w.Tracker.LoopFor(vermincontrol));
+        Assert.Equal(QuestTaskCardViewModel.OwnSteps, steps.CurrentText);
+    }
 }
