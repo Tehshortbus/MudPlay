@@ -110,4 +110,28 @@ public sealed class QuestTaskGoalPlannerTests : System.IDisposable
         Assert.Equal(QuestTaskGoalKind.Unsupported, apples.Kind);
         Assert.Equal(QuestTaskGoalKind.Unsupported, pies.Kind);
     }
+
+    // Three records are named minotaur champion: the one the cavern places, its woken form
+    // summoned there, and an unrelated one summoned on the road. A note that says where
+    // they gather keeps those found there (Temple Intelligence's dark monks, one of whom
+    // walks Rhudaur's streets; user, 2026-12-23); one that names no place, or a place none
+    // of them is found in, keeps them all.
+    [Fact]
+    public void ANameSeveralRecordsShare_KeepsThoseWhereTheNoteSaysTheyGather()
+    {
+        System.Collections.Generic.IEnumerable<RoomKey> Found(int monster) => _w.Search.LairRooms(monster)
+            .Concat(_w.Search.QuestKillRooms().TryGetValue(monster, out System.Collections.Generic.IReadOnlyList<RoomKey>? rooms) ? rooms : []);
+        QuestTaskGoalPlan Kill(string how) =>
+            QuestTaskGoalPlanner.Plan(new QuestTaskGoalNote("minotaur champions killed", 2, how), _w.Cache, area =>
+                _w.Graph.Rooms.Where(r => r.Name == area || r.Name.StartsWith(area + ",", System.StringComparison.Ordinal))
+                    .Select(r => r.Key).ToList(), Found);
+
+        QuestTaskGoalPlan there = Kill("Kill minotaur champions anywhere; they gather in the Crystal-Studded Cavern beyond the main road.");
+        QuestTaskGoalPlan nowhere = Kill("Kill minotaur champions anywhere.");
+        QuestTaskGoalPlan elsewhere = Kill("Kill minotaur champions anywhere; they gather in the Silver Mines.");
+
+        Assert.Equal(new[] { MinotaurChampion, WokenChampion }, there.Monsters.Order());
+        Assert.Equal(new[] { MinotaurChampion, WokenChampion, StrayChampion }, nowhere.Monsters.Order());
+        Assert.Equal(new[] { MinotaurChampion, WokenChampion, StrayChampion }, elsewhere.Monsters.Order());
+    }
 }

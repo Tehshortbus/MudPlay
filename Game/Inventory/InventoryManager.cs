@@ -1007,8 +1007,9 @@ public sealed partial class InventoryManager : IDisposable
         const string prefix = "You are carrying ";
         // Check the "nothing" form first: it also starts with the prefix, so
         // stripping the prefix would leave the literal "nothing" to be split into a
-        // phantom carried item (which then leaks into @have, @drop-all, etc.).
-        if (itemsText.StartsWith("You are carrying nothing", StringComparison.Ordinal))
+        // phantom carried item (which then leaks into @have, @drop-all, item
+        // discovery, etc.). The game prints it `You are carrying Nothing!`.
+        if (itemsText.StartsWith("You are carrying nothing", StringComparison.OrdinalIgnoreCase))
             itemsText = string.Empty;
         else if (itemsText.StartsWith(prefix, StringComparison.Ordinal))
             itemsText = itemsText[prefix.Length..];

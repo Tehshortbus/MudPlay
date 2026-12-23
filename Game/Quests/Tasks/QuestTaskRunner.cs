@@ -19,7 +19,8 @@ namespace MudPlay.Game.Quests.Tasks;
 //             what the note says to buy carried, stepping to the nearest other room once a
 //             try doesn't raise the count (a tree picked bare), until the pack holds enough.
 // A goal the directions give the run no way to do pauses the run with the directions, for
-// the player to do and Resume. The run uses the quest
+// the player to do and Resume. A loop the player picked for the task in Quest Status runs
+// in place of all of these (OwnLoop). The run uses the quest
 // run's ports, so it walks, hunts and fights with the engines a quest run does.
 public sealed class QuestTaskRunner
 {
@@ -107,6 +108,8 @@ public sealed class QuestTaskRunner
     // The goal being worked, and what the run has done for it.
     private string? _goal;
     private QuestRunHunt? _hunting;
+    // The hunt is the loop the player picked for the task (QuestTaskTracker.LoopFor).
+    private bool _onOwnLoop;
     private DateTimeOffset _huntReadAt;
     private int _calls;
     private DateTimeOffset? _calledAt;
@@ -233,9 +236,13 @@ public sealed class QuestTaskRunner
     public void OnHuntEnded(string detail) => Guarded(() =>
     {
         if (_hunting is null) return;
+        string? own = _onOwnLoop ? _hunting.Loop : null;
         _hunting = null;
+        _onOwnLoop = false;
         _p.StopHunt(detail);
-        Pause($"the hunt for {_goal} stopped before it was done ({detail})");
+        Pause(own is not null
+            ? $"your loop {own} stopped before the task was done ({detail})"
+            : $"the hunt for {_goal} stopped before it was done ({detail})");
     }, "ending a hunt");
 
     public void OnPlayerDied() => Guarded(() =>
@@ -258,6 +265,7 @@ public sealed class QuestTaskRunner
     public string Describe() => _state == QuestTaskRunState.Idle
         ? "no task run"
         : $"{_state} {(_party ? "party " : "")}{_task?.Name} (stage {_stage}, goal {_goal ?? "none"}): {_doing}{(_reason is null ? "" : $"; {_reason}")}"
+          + (_task is { } on && _tracker.LoopFor(on) is { } loop ? $"; steps: your loop {loop}" : "")
           + (_check != Check.None ? $"; checking the party: {_check}{(_checkGoal is null ? "" : $" {_checkGoal}")}" : "")
           + (_holdGoal is not null ? $"; kept at {_holdGoal} for the party" : "")
           + (_leftBehind.Count > 0 ? "; went on without " + string.Join(", ", _leftBehind.Select(kv => $"{kv.Key} ({kv.Value})")) : "")
@@ -376,7 +384,7 @@ public sealed class QuestTaskRunner
                     return;
                 }
                 QuestTaskGoalPlan? plan = task.Goals.FirstOrDefault(n => n.Label.Equals(label, StringComparison.OrdinalIgnoreCase)) is { } note
-                    ? QuestTaskGoalPlanner.Plan(note, _p.GameData, _p.RoomsNamed) : null;
+                    ? PlanOf(note) : null;
                 bool keepAt = plan?.Kind is QuestTaskGoalKind.Kill or QuestTaskGoalKind.Boss;
                 if (!keepAt || _p.Now() - _checkSince >= PartyGoalWindow)
                 {
@@ -633,12 +641,17 @@ public sealed class QuestTaskRunner
             return;
         }
         if (!goal.Label.Equals(_goal, StringComparison.OrdinalIgnoreCase)) NewGoal(goal.Label);
+        if (_tracker.LoopFor(task) is { } own)
+        {
+            OwnLoop(task, own, goal);
+            return;
+        }
         if (task.Goals.FirstOrDefault(n => n.Label.Equals(goal.Label, StringComparison.OrdinalIgnoreCase)) is not { } note)
         {
             Pause($"the data has no directions for {goal.Label}; do it yourself and Resume");
             return;
         }
-        QuestTaskGoalPlan plan = QuestTaskGoalPlanner.Plan(note, _p.GameData, _p.RoomsNamed);
+        QuestTaskGoalPlan plan = PlanOf(note);
         string count = string.Create(CultureInfo.InvariantCulture, $"{goal.Done} of {goal.Wanted}");
         switch (plan.Kind)
         {
@@ -650,9 +663,14 @@ public sealed class QuestTaskRunner
         }
     }
 
+    private QuestTaskGoalPlan PlanOf(QuestTaskGoalNote note) =>
+        QuestTaskGoalPlanner.Plan(note, _p.GameData, _p.RoomsNamed, m => _p.LairRooms(m).Concat(_p.MonsterRooms(m)));
+
     private void NewGoal(string? label)
     {
-        EndHunt("the goal changed");
+        // The player's loop does every goal: it runs on from one to the next, and ends
+        // only once none is left, or the run stops, pauses or starts over.
+        if (label is null || !_onOwnLoop) EndHunt("the goal changed");
         _goal = label;
         _calls = 0;
         _calledAt = _waitingSince = null;
@@ -667,6 +685,52 @@ public sealed class QuestTaskRunner
         _gainedHere = false;
         _dryRooms = 0;
         if (label is not null) _p.Log?.Info(QuestTaskTracker.LogCategory, $"Task run: working on {label}.");
+    }
+
+    // The loop the player picked for the task runs in place of the run's own steps for
+    // every goal (user, 2026-12-23): started once the task is taken, it runs on while the
+    // ledger shows a goal left, and is ended for the turn-in. Each goal's count still
+    // comes from the ledger, read as a hunt reads it.
+    private void OwnLoop(QuestTask task, string loop, QuestTaskGoal goal)
+    {
+        string count = string.Create(CultureInfo.InvariantCulture, $"{goal.Done} of {goal.Wanted}");
+        if (_hunting is not null)
+        {
+            _doing = $"running your loop {loop} ({goal.Label} {count})";
+            Publish();
+            if (_p.Now() >= _huntReadAt)
+            {
+                _huntReadAt = _p.Now() + HuntReadInterval;
+                _tracker.Refresh("your loop's count");
+            }
+            return;
+        }
+        if (!_p.AutoCombatOn())
+        {
+            Pause($"turn Auto-combat on and Resume for the run to run your loop {loop}");
+            return;
+        }
+        StopOwnWalk();
+        if (_p.MovementBusy() is { } busy)
+        {
+            Pause($"movement belongs to {busy}");
+            return;
+        }
+        List<int> prey = task.Goals.Select(PlanOf).Where(p => p.Kind is QuestTaskGoalKind.Kill or QuestTaskGoalKind.Boss)
+            .SelectMany(p => p.Monsters).Distinct().ToList();
+        QuestRunHunt hunt = new(0, 0, loop, $"{task.Name}: your loop {loop}") { Monsters = prey };
+        if (_p.StartHunt(hunt) is { } refused)
+        {
+            Pause($"couldn't start your loop {loop}: {refused}");
+            return;
+        }
+        _hunting = hunt;
+        _onOwnLoop = true;
+        _huntReadAt = _p.Now() + HuntReadInterval;
+        _doing = $"running your loop {loop} ({goal.Label} {count})";
+        _p.Log?.Info(QuestTaskTracker.LogCategory,
+            $"Task run: running your loop '{loop}' for {task.Name} in place of the run's own steps, until the ledger shows every goal done.");
+        Publish();
     }
 
     // A loop through the nearest rooms the kills count in, on the loop engine, until the
@@ -698,9 +762,7 @@ public sealed class QuestTaskRunner
         List<RoomKey> rooms = plan.Rooms.Count > 0 ? plan.Rooms.ToList() : plan.Monsters.SelectMany(_p.MonsterRooms).Distinct().ToList();
         List<RoomKey> lairs = Lairs(plan, rooms);
         RoomKey? here = _p.CurrentRoom();
-        IReadOnlyList<RoomKey> circuit = here is null ? Array.Empty<RoomKey>()
-            : QuestKillLoop.LairLoop(here.Value, lairs, _p.Distances) is { Count: > 0 } lap ? lap
-            : QuestKillLoop.Tour(here.Value, rooms, QuestKillLoop.Rooms, _p.Distances);
+        IReadOnlyList<RoomKey> circuit = here is null ? Array.Empty<RoomKey>() : Circuit(here.Value, lairs, rooms);
         if (circuit.Count == 0)
         {
             Pause($"no rooms to hunt in for {_goal} that a walk reaches; {plan.Goal.How}");
@@ -719,6 +781,24 @@ public sealed class QuestTaskRunner
         _p.Log?.Info(QuestTaskTracker.LogCategory,
             $"Task run: hunting for {_goal} on a loop through {circuit.Count} room(s), {lairsOnIt} of {lairs.Count} lair(s) ({string.Join(", ", circuit)}).");
         Publish();
+    }
+
+    // The hunt's loop: a lap through the lairs within reach of the character; else one laid
+    // from the lair nearest it, when it starts far from them (the hill giants of Enemy
+    // Intelligence lie more than 30 steps from Orthodox's room, and the run toured the 30
+    // nearest rooms they roam instead, passing lairs beside them; user, 2026-12-23); else
+    // the nearest rooms. The ways as things stand first, then those through a gate the
+    // walk opens by fetching its item (the skeleton key's door into the Shadow Fist Temple).
+    private IReadOnlyList<RoomKey> Circuit(RoomKey here, List<RoomKey> lairs, List<RoomKey> rooms)
+    {
+        foreach (Func<RoomKey, IReadOnlyCollection<RoomKey>, IReadOnlyDictionary<RoomKey, int>> distances in
+                 new[] { _p.Distances, _p.DistancesThroughGates })
+        {
+            if (QuestKillLoop.LairLoop(here, lairs, distances) is { Count: > 0 } lap) return lap;
+            if (QuestKillLoop.LairLoopNear(here, lairs, distances) is { Count: > 0 } far) return far;
+            if (QuestKillLoop.Tour(here, rooms, QuestKillLoop.Rooms, distances) is { Count: > 0 } tour) return tour;
+        }
+        return Array.Empty<RoomKey>();
     }
 
     // The lairs a kill goal's loop runs through: those of its monsters, kept to the area the
@@ -751,6 +831,7 @@ public sealed class QuestTaskRunner
     {
         if (_hunting is null) return;
         _hunting = null;
+        _onOwnLoop = false;
         _p.StopHunt(reason);
     }
 

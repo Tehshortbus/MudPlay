@@ -3,6 +3,7 @@
              xmlns:gh="using:MudPlay.Controls"
              xmlns:gt="using:MudPlay.ViewModels.Guides"
              xmlns:vm="using:MudPlay.ViewModels.CharacterWorkshop"
+             xmlns:nav="using:MudPlay.ViewModels.Navigation"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
@@ -629,11 +630,13 @@
                           IsVisible="{Binding ShowsTaskDetail}">
                 <StackPanel DataContext="{Binding Tasks.Selected, FallbackValue={x:Null}}" x:DataType="vm:QuestTaskCardViewModel"
                             Spacing="10" Margin="0,0,10,0">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center"
-                                   FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
-                                   Foreground="{StaticResource ChromeFgBrush}"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                    <!-- The name has the pane's width to itself, the buttons under it, as the
+                         quest pane has. -->
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap"
+                               FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
+                               Foreground="{StaticResource ChromeFgBrush}"/>
+                    <Panel HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
                                     IsVisible="{Binding CanRun}">
                             <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.TaskAutoRunButton}" Content="Auto-run Solo" Padding="8,2"
                                     Command="{Binding RunCommand}"
@@ -642,7 +645,7 @@
                                     Command="{Binding PartyRunCommand}"
                                     ToolTip.Tip="Auto-run Solo for the party you lead: each command the run sends to take the task, do a goal or turn it in is also said as .@party &lt;command&gt;, so every member's MudPlay types it too."/>
                         </StackPanel>
-                        <Panel Grid.Column="1" VerticalAlignment="Center" IsVisible="{Binding IsSpent}"
+                        <Panel VerticalAlignment="Center" IsVisible="{Binding IsSpent}"
                                ToolTip.Tip="No slot of this kind is left until the reset: the task can be read, not run.">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Button Content="Auto-run Solo" Padding="8,2" IsEnabled="False"/>
@@ -651,7 +654,7 @@
                             <TextBlock Classes="SpentMark" Text="✕" FontSize="{StaticResource FontSizeXL}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                         </Panel>
-                    </Grid>
+                    </Panel>
                     <WrapPanel>
                         <Border Classes="Chip" Margin="0,0,6,4"
                                 Classes.available="{Binding IsOpen}" Classes.notyet="{Binding IsUnderWay}"
@@ -675,6 +678,86 @@
                     <Border Classes="Chip gets" IsVisible="{Binding HasReward}" HorizontalAlignment="Left">
                         <TextBlock Text="{Binding Reward}" TextWrapping="Wrap"/>
                     </Border>
+                    <!-- How Auto-run does the goals: the run's own steps, or a loop picked from
+                         the library's folder tree, searched by name or folder. -->
+                    <Panel IsVisible="{Binding CanPickSteps}">
+                    <StackPanel Spacing="6" DataContext="{Binding Steps}" x:DataType="nav:LoopPickerViewModel"
+                                ToolTip.Tip="How Auto-run does this task's goals, for this character: the run's own steps, or a loop of this game data's library run in their place. Either way the run takes the task, reads its progress, ends the loop once every goal is done and turns it in.">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="Caps" Text="STEPS" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding CurrentText}" ToolTip.Tip="{Binding CurrentText}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       Foreground="{StaticResource ChromeFgBrush}"/>
+                            <Button Grid.Column="2" Content="Use the run's own steps" Padding="8,2" VerticalAlignment="Center"
+                                    IsVisible="{Binding !IsNone}" Command="{Binding PickNoneCommand}"/>
+                        </Grid>
+                        <Expander Header="Pick a loop" HorizontalAlignment="Stretch" IsVisible="{Binding HasLoops}">
+                            <StackPanel Spacing="6">
+                                <TextBox Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="Search loops by name or folder…"/>
+                                <TextBlock Text="No loop matches." Classes="Muted" IsVisible="{Binding HasNoMatches}"/>
+                                <ListBox ItemsSource="{Binding Rows}" MaxHeight="260" Background="Transparent"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <!-- Flat rows, as the Navigation window's folder trees are. -->
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="MinHeight" Value="0"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Background" Value="Transparent"/>
+                                        </Style>
+                                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                        </Style>
+                                    </ListBox.Styles>
+                                    <ListBox.DataTemplates>
+                                        <DataTemplate DataType="nav:NavFlatRow">
+                                            <Grid ColumnDefinitions="Auto,*" Margin="{Binding Indent}" Background="Transparent">
+                                                <Button Width="16" Padding="0" Background="Transparent" BorderThickness="0"
+                                                        VerticalAlignment="Center" FontSize="9"
+                                                        Foreground="{StaticResource ChromeFgMutedBrush}"
+                                                        IsVisible="{Binding IsFolder}" Content="{Binding ChevronGlyph}"
+                                                        Command="{Binding $parent[ListBox].((nav:LoopPickerViewModel)DataContext).ToggleFolderCommand}"
+                                                        CommandParameter="{Binding Folder}"/>
+                                                <ContentControl Grid.Column="1" Content="{Binding Item}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                        <DataTemplate DataType="nav:NavFolderNodeViewModel">
+                                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                    Background="Transparent" BorderThickness="0" Padding="0,2"
+                                                    Command="{Binding $parent[ListBox].((nav:LoopPickerViewModel)DataContext).ToggleFolderCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <TextBlock Text="📁" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                               Foreground="{StaticResource AccentVioletBrush}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                        <DataTemplate DataType="nav:LoopRowViewModel">
+                                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                    Background="Transparent" BorderThickness="0" Padding="18,2,0,2"
+                                                    ToolTip.Tip="{Binding RowTooltip}"
+                                                    Command="{Binding $parent[ListBox].((nav:LoopPickerViewModel)DataContext).PickCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                                               Foreground="{StaticResource ChromeFgBrush}"/>
+                                                    <TextBlock Text="{Binding SubLabel}" Classes="Muted" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ListBox.DataTemplates>
+                                </ListBox>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                    </Panel>
                     <Grid ColumnDefinitions="Auto,*" Margin="0,4,0,0">
                         <TextBlock Classes="Caps" Text="GOALS" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="{Binding ProgressText}" Classes="Muted" Margin="8,0,0,0"
@@ -710,32 +793,34 @@
                           IsVisible="{Binding ShowsQuestDetail}">
                 <StackPanel DataContext="{Binding SelectedQuest}" x:DataType="vm:QuestCardViewModel"
                             Spacing="10" Margin="0,0,10,0">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
-                        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
-                            <Run Text="{Binding Title}" FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
-                                 Foreground="{StaticResource ChromeFgBrush}"/>
-                            <Run Text="{Binding Mode=OneWay, Path=Flag, StringFormat=' ({0})'}" FontSize="{StaticResource FontSizeLg}"
-                                 Foreground="{StaticResource ChromeFgMutedBrush}"/>
-                        </TextBlock>
-                        <Button Grid.Column="1" Content="Quest Flags" Padding="8,2" VerticalAlignment="Center"
+                    <!-- The title has the pane's width to itself: beside the buttons, a long one
+                         was squeezed to a letter a line. -->
+                    <TextBlock TextWrapping="Wrap">
+                        <Run Text="{Binding Title}" FontSize="{StaticResource FontSizeXL}" FontWeight="SemiBold"
+                             Foreground="{StaticResource ChromeFgBrush}"/>
+                        <Run Text="{Binding Mode=OneWay, Path=Flag, StringFormat=' ({0})'}" FontSize="{StaticResource FontSizeLg}"
+                             Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                    </TextBlock>
+                    <WrapPanel>
+                        <Button Content="Quest Flags" Padding="8,2" Margin="0,0,8,4" VerticalAlignment="Center"
                                 Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).OpenQuestFlagsCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="Everything the game data's scripts do with this quest's flag, step by step: the Quest Flag Steps window from Game Data → Quest Flags."/>
                         <!-- Picks this quest for an automatic run, solo or for the party: its
                              preview shows in the strip above the list, where Start is. -->
-                        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.QuestAutoRunButton}" Grid.Column="2" Content="Auto-run Solo…" Padding="8,2" VerticalAlignment="Center"
+                        <Button gh:GuideHighlight.Key="{x:Static gt:GuideTargets.QuestAutoRunButton}" Content="Auto-run Solo…" Padding="8,2" Margin="0,0,8,4" VerticalAlignment="Center"
                                 IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).HasRunPanel}"
                                 Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).PreviewRunCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="What an automatic run of this quest would do from where the server says you are: its next actions, what it hands in and buys, and where it would pause. Starts nothing."/>
-                        <Button Grid.Column="3" Content="Auto-run Party…" Padding="8,2" VerticalAlignment="Center"
+                        <Button Content="Auto-run Party…" Padding="8,2" Margin="0,0,8,4" VerticalAlignment="Center"
                                 IsVisible="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).HasRunPanel}"
                                 Command="{Binding $parent[UserControl].((vm:QuestSectionViewModel)DataContext).PreviewPartyRunCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="The same preview, for a run with the party you lead: each step's command the run sends is also said as .@party &lt;command&gt;, so every member's MudPlay types it too. Starts nothing."/>
-                        <CheckBox Grid.Column="4" Content="Complete" IsChecked="{Binding IsComplete, Mode=TwoWay}"
-                                  VerticalAlignment="Center"/>
-                    </Grid>
+                        <CheckBox Content="Complete" IsChecked="{Binding IsComplete, Mode=TwoWay}"
+                                  Margin="0,0,8,4" VerticalAlignment="Center"/>
+                    </WrapPanel>
 
                     <WrapPanel>
                         <Border Classes="Chip" Margin="0,0,6,4"

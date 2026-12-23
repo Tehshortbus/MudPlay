@@ -5,6 +5,7 @@ using MudPlay.Game.Map;
 using MudPlay.Game.Quests;
 using MudPlay.Game.Quests.Tasks;
 using MudPlay.Models.Profile;
+using MudPlay.ViewModels.Navigation;
 
 namespace MudPlay.ViewModels.CharacterWorkshop;
 
@@ -14,17 +15,23 @@ namespace MudPlay.ViewModels.CharacterWorkshop;
 // way with its counts, or open). Run is its Auto-run Solo and PartyRun its Auto-run Party,
 // null while one can't be offered (no runner, a run under way, or no slot of its kind
 // left); Walk takes the character to its giver. spent: no slot of its kind is left (five
-// dailies today, this week's weekly).
+// dailies today, this week's weekly). loop: the loop this character runs for it in place
+// of the run's own steps, null for those; loops: the game data's library to pick from (read once the picker shows);
+// setLoop: saves a pick, null for the run's own steps.
 public sealed partial class QuestTaskCardViewModel : ObservableObject
 {
     public QuestTaskCardViewModel(QuestTask task, QuestTaskGiver giver, bool yourBand, QuestTaskLedger? ledger,
-        IRelayCommand? run, IRelayCommand? partyRun, IRelayCommand? walk, bool spent = false)
+        IRelayCommand? run, IRelayCommand? partyRun, IRelayCommand? walk, bool spent = false,
+        string? loop = null, Func<IReadOnlyList<Loop>>? loops = null, Action<QuestTask, string?>? setLoop = null)
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(giver);
         Task = task;
         IsYourBand = yourBand;
         RunCommand = run;
+        _setLoop = setLoop;
+        _loop = loop;
+        _loops = loops;
         PartyRunCommand = partyRun;
         WalkCommand = walk;
         Room = giver.Room ?? task.TurnIn;
@@ -162,4 +169,21 @@ public sealed partial class QuestTaskCardViewModel : ObservableObject
     public IRelayCommand? PartyRunCommand { get; }
 
     [ObservableProperty] private bool _isSelected;
+
+    // ----- How it is run ---------------------------------------------------------------
+    // The run's own steps, or a loop of the library the player picked in their place
+    // (user, 2026-12-23): taking the task, its progress and the turn-in stay the run's.
+    public const string OwnSteps = "The run's own steps";
+
+    private readonly Action<QuestTask, string?>? _setLoop;
+    private readonly string? _loop;
+    private readonly Func<IReadOnlyList<Loop>>? _loops;
+    private LoopPickerViewModel? _steps;
+
+    public bool CanPickSteps => _setLoop is not null;
+
+    // Built when the pane first shows it: every card has one, and a library can hold
+    // hundreds of loops.
+    public LoopPickerViewModel Steps => _steps ??= new LoopPickerViewModel(_loops?.Invoke() ?? Array.Empty<Loop>(), _loop, OwnSteps,
+        picked => _setLoop?.Invoke(Task, picked));
 }
