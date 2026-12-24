@@ -3,6 +3,7 @@
 ## 3.232.0
 
 - Anomaly gryphon roost flights: walks fly between roosts you have stood on, asking the keeper once, and walk on from the landing
+- A keeper's refusal ends the flight wait at once, and one for an unvisited roost marks it as not yet stood on
 - Roost marks are read from the game (GMCP, else `abil` at login) and from standing in a roost, and remembered per character
 - A leader asks each follower `@roostcheck` before a flight, and names whoever lacks the mark or the fare
 - Flights are listed in Settings → Teleports; a walk the client starts by itself flies only where they are ticked

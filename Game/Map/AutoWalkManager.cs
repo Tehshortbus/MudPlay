@@ -3990,26 +3990,46 @@ public sealed class AutoWalkManager : IRecoverableEngine
             return;
         }
 
-        // A keeper who didn't fly us (a mark the game doesn't hold, a fare short): the
-        // walk goes on without that flight, from wherever it stands.
-        if (boat.Passage.IsFlight && _destination is { } dest && _replanCount < MaxReplansPerWalk)
+        if (boat.Passage.IsFlight)
         {
-            BoatPassage flight = boat.Passage;
-            _closedFlights.Add((flight.DockRoom, flight.ArrivalRoom));
-            _awaitingBoatArrival = false;
-            _sailingPlace = null;
-            _stepInFlight = false;
-            _replanCount++;
-            _log?.Warn("Walker",
-                $"flight '{flight.Keyword}' from {flight.DockRoom} never landed at {arrival}: the keeper didn't fly us "
-                + "(a mark the game doesn't hold, or the fare); going on without it");
-            ReplanInPlace(dest);
+            WalkOnWithoutFlight(boat.Passage, $"never landed at {arrival}: the keeper didn't fly us");
             return;
         }
 
         Raise(new WalkEvent(WalkEventKind.Failed,
             $"boat '{boat.Passage.Keyword}' never reached {arrival} "
             + "(captain refused boarding, or arrival mismatch)", _destination));
+        Reset();
+    }
+
+    // The keeper said no to the flight we asked for; it returns that flight, or null when
+    // no flight was waiting to leave. The walk goes on at once rather than at the deadline.
+    public BoatPassage? KeeperRefusedFlight(string why)
+    {
+        if (!IsFlying || _path is null || _index >= _path.Count || _path[_index] is not BoatStep { Passage: var flight })
+            return null;
+        _boatTimer?.Dispose();
+        _boatTimer = null;
+        WalkOnWithoutFlight(flight, $"refused: {why}");
+        return flight;
+    }
+
+    // A keeper who didn't fly us: the flight is closed to this walk, which goes on without
+    // it from the roost it stands in.
+    private void WalkOnWithoutFlight(BoatPassage flight, string what)
+    {
+        _closedFlights.Add((flight.DockRoom, flight.ArrivalRoom));
+        _awaitingBoatArrival = false;
+        _sailingPlace = null;
+        _stepInFlight = false;
+        _log?.Warn("Walker", $"flight '{flight.Keyword}' from {flight.DockRoom} {what}; going on without it");
+        if (_destination is { } dest && _replanCount < MaxReplansPerWalk)
+        {
+            _replanCount++;
+            ReplanInPlace(dest);
+            return;
+        }
+        Raise(new WalkEvent(WalkEventKind.Failed, $"flight '{flight.Keyword}' {what}", _destination));
         Reset();
     }
 

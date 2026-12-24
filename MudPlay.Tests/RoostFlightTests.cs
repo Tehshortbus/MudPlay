@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using MudPlay.Game.Map;
 using MudPlay.Services;
+using MudPlay.Services.Patterns;
 using Xunit;
 
 namespace MudPlay.Tests;
@@ -149,6 +150,8 @@ public sealed class RoostFlightTests : IDisposable
     {
         public required RoomTracker Tracker { get; init; }
         public required AutoWalkManager Walker { get; init; }
+        public required RoomGraphManager Graph { get; init; }
+        public required ProfileService Profile { get; init; }
         public List<byte[]> Sent { get; } = new();
         public List<WalkEvent> Events { get; } = new();
         public Action? PendingDeadline;
@@ -172,7 +175,7 @@ public sealed class RoostFlightTests : IDisposable
         AutoWalkManager walker = new(graph, bfs, tracker, new MovementCoordinator(), filter: filter);
         walker.SetBoatPlanner(new BoatRoutePlanner(graph, bfs));
 
-        Harness h = new() { Tracker = tracker, Walker = walker };
+        Harness h = new() { Tracker = tracker, Walker = walker, Graph = graph, Profile = profile };
         walker.SetWireSender(b => h.Sent.Add(b));
         walker.Event += evt => h.Events.Add(evt);
         walker.SetVoyageScheduler((delay, cb) =>
@@ -247,6 +250,55 @@ public sealed class RoostFlightTests : IDisposable
         Assert.Equal("e\r", h.Lines[^1]);
         Assert.Equal(1, h.Asks);
         Assert.DoesNotContain(h.Events, e => e.Kind == WalkEventKind.Failed);
+    }
+
+    // The keeper's refusal, as the game prints it, ends the wait at once: the walk goes on
+    // on foot with no deadline left armed. "Never stood on that roost" also keeps the mark
+    // as missing; the fare line leaves the marks alone.
+    [Theory]
+    [InlineData("\"You've never stood on that roost,\" the keeper says. \"A gryphon won't fly you somewhere you haven't been.\"", 0)]
+    [InlineData("\"Twenty platinum,\" the keeper says, holding out a hand. \"The birds eat better than you do.\"", null)]
+    public void AKeepersRefusal_EndsTheFlightAtOnce_AndWalksOnFoot(string refusal, int? markAfter)
+    {
+        Harness h = NewHarness(markHeld: 1);
+        MessageRouter router = new();
+        DefaultPatterns.Seed(router);
+        RoostMarks marks = new(h.Profile, () => h.Graph.RoostMarks, h.Graph.RoostMarkAt, _ => null);
+        _ = new RoostRefusals(router, h.Walker, marks);
+        ServerFeed feed = new(router);
+
+        h.Walker.WalkTo(TownB);
+        h.Tracker.NoteRoomObserved(Obs("Roost A", Direction.S));
+        Assert.True(h.Walker.IsFlying);
+        Action flightDeadline = h.PendingDeadline!;
+
+        feed.Line(refusal);
+
+        Assert.False(h.Walker.IsFlying);
+        Assert.NotSame(flightDeadline, h.PendingDeadline);
+        Assert.Contains((RoostA, RoostB), h.Walker.ClosedFlights);
+        Assert.Equal("s\r", h.Lines[^1]);
+        Assert.Equal(1, h.Asks);
+        Assert.Equal(markAfter, marks.ValueOf(MarkB));
+        Assert.DoesNotContain(h.Events, e => e.Kind == WalkEventKind.Failed);
+    }
+
+    // A player repeating the keeper's words is no refusal: speech opens on the speaker.
+    [Fact]
+    public void AQuotedRefusalInChat_LeavesTheFlightAlone()
+    {
+        Harness h = NewHarness(markHeld: 1);
+        MessageRouter router = new();
+        DefaultPatterns.Seed(router);
+        _ = new RoostRefusals(router, h.Walker, marks: null);
+        ServerFeed feed = new(router);
+        h.Walker.WalkTo(TownB);
+        h.Tracker.NoteRoomObserved(Obs("Roost A", Direction.S));
+
+        feed.Line("Bob says \"\"Twenty platinum,\" the keeper says, holding out a hand.\"");
+
+        Assert.True(h.Walker.IsFlying);
+        Assert.NotNull(h.PendingDeadline);
     }
 
     // A walk the client starts on its own flies only where Settings → Teleports allows it.

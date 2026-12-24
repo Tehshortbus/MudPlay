@@ -142,6 +142,12 @@ public static class DefaultPatterns
             @"^You are too sick to (?:rest|meditate)!");
         yield return new RegexPattern(KnownPatterns.MeditateNotNeeded,
             @"^Meditation will not help at this time\.");
+        // A roost keeper refusing a flight (GAME_MECHANICS "Gryphon roost flights"). The lines
+        // open on the quote itself, where a player's speech opens on their name.
+        yield return new RegexPattern(KnownPatterns.RoostNeverStood,
+            @"^""You've never stood on that roost,"" the keeper says\.");
+        yield return new RegexPattern(KnownPatterns.RoostFareShort,
+            @"^""Twenty platinum,"" the keeper says, holding out a hand\.");
         // The game's own line only. Our telepath echo ("[HP=…]:/Boss @wait (too heavy
         // to move)") and a party member's unquoted telepath carry the phrase too, and
         // read as a refusal they restarted the wait each time it was sent, a flood

@@ -810,6 +810,8 @@ public sealed partial class AppServices
     // @roostcheck: a leader at a roost asks whether we can take the flight (PartyRoostCheck).
     public Game.Remote.RoostCheckHandler RoostCheckRemote { get; }
     public Game.Map.PartyRoostCheck PartyRoost { get; private set; } = null!;
+    // Held for its router subscriptions: a keeper's refusal ends the flight wait.
+    public Game.Map.RoostRefusals RoostRefusals { get; private set; } = null!;
 
     // @equip <set> [update] / @equip-all handler — a permitted party member asks
     // us to wear one of our saved gear sets, or to save what we're wearing into
@@ -10089,6 +10091,7 @@ public sealed partial class AppServices
                 () => WriteTerminalNotice($"[Roost check: {text}]")),
         };
         Walker.SetFlightCheck(passage => PartyRoost.BeforeFlight(in passage));
+        RoostRefusals = new Game.Map.RoostRefusals(Router, Walker, RoostMarks);
         Inventory.CoinsGivenAway += (recipient, copper) => PartyToll.OnCoinsGivenAway(recipient, copper);
         Inventory.GiveRefused += recipient => PartyToll.OnGiveRefused(recipient);
         Inventory.CoinGiveMisaimed += () => PartyToll.OnCoinGiveMisaimed();

@@ -6367,11 +6367,15 @@ How moves, bonks, dark/blind rooms, light, stealth, doors, gates, teleports, fer
 - **Fares:** 20 platinum (`price 200000`, copper) from every roost but Fellgate. **Jory Pickett's flights from Fellgate are free** (`12313`…, the same lines with no `price`). **The way back to Fellgate** (`12253`) has no `checkability`: it is open to anyone with the fare.
 - **A flight carries only the character who asks.** A party's members each ask for their own and pay their own fare; the party re-forms at the landing.
 - **Eyrie-master Bryn's flights are a separate service** (#3429, `106/2557`): `fly fellgate` (`12294`) costs 500 platinum and, while any of five dragons lives, drops you at random on the Windscar Plateau (*Textblock directives — the Stock interpreter's list*, the `monsteralive` bullet). It is no roost flight.
-- **What a refusal prints** `[NEEDS CONFIRMATION]`: blocks `22003` (the fare) and `22004` (the mark) are text the MDB doesn't hold (all 13 tables searched, 2026-12-23). The handoff gives part of the mark refusal: "You've never stood on that roost … A gryphon won't fly you somewhere you haven't been." The user will send the exact lines.
+- **What a refusal prints** *(OBSERVED 2026-12-24: the Anomaly team's roost-refusal note, from the user, checked against their content and ID registry; no live capture yet)*. Each is one shared line, the same at every roost, naming no destination:
+  - **The mark** (block `22004`): `"You've never stood on that roost," the keeper says. "A gryphon won't fly you somewhere you haven't been."` It covers Jory's free flights from Fellgate too.
+  - **The fare** (block `22003`): `"Twenty platinum," the keeper says, holding out a hand. "The birds eat better than you do."` Flights from Fellgate charge nothing, so they never print it.
+  - **The mark is checked first**: a character with neither the mark nor the fare is told about the mark.
+  - The numbers are the server's own text blocks, not MDB rows; the MDB holds neither text (all 13 tables searched, 2026-12-23). (An earlier note had only part of the mark line, `[NEEDS CONFIRMATION]`; superseded 2026-12-24.)
 - **Client use:**
   - `RoostFlightResolver` reads the flights off the keepers' greets (a line with only `checkability`, `price`, `text`, `delay` and a `teleport`; a greet with no marked flight is no keeper's), and `RoomGraphManager.BuildRoostFlights` indexes those between roosts beside the sailings (`BoatPassage` of kind `Flight`), and knows each roost's mark (`RoostMarkAt`).
   - `MovementFilter.DescribeBoatBlock` shuts a flight whose mark isn't known held; `RoostMarks` keeps the marks on the profile (the server's ability list, an `abil` read at login, a typed `abil`, standing in a roost).
-  - The walker asks once and waits the flight's seconds plus 6; a flight that doesn't land is closed to the walk, which goes on foot (`AutoWalkManager.OnBoatDeadline`). A leader asks each follower `@roostcheck <mark> <fare>` first (`PartyRoostCheck`, `RoostCheckHandler`).
+  - The walker asks once and waits the flight's seconds plus 6; a flight that doesn't land is closed to the walk, which goes on foot (`AutoWalkManager.OnBoatDeadline`). Either refusal ends the wait at once, and the mark refusal keeps that mark as missing (`RoostRefusals`, `KnownPatterns.RoostNeverStood` / `RoostFareShort`). A leader asks each follower `@roostcheck <mark> <fare>` first (`PartyRoostCheck`, `RoostCheckHandler`).
   - **Client policy:** a walk the client starts on its own flies only where Settings → Teleports allows it (`AutomaticWalkTeleportFilter`).
 
 
