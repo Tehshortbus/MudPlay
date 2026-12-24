@@ -126,6 +126,9 @@ public sealed class RoundDamageTracker : IDisposable
     // the MessageRouter's marshalled thread.
     public event Action<RoundSummary>? RoundComplete;
 
+    // The room is clear of hostiles, after the round it closed (if one was open).
+    public event Action? FightEnded;
+
     // Fired for each damage line with how the ledger read it (the line, then its
     // RoundTotalsFormatter.LedgerTag) — the Wire Inspector's Classified view.
     public event Action<string, string>? LineAttributed;
@@ -378,9 +381,11 @@ public sealed class RoundDamageTracker : IDisposable
             else
             {
                 round.For(source).AddDealt(dealt, dealtOther);
+                round.Hits.Add(new DamageHit(source, DamageAttackLabel.Of(text, a.Source, a.Target), a.Amount));
                 if (dealerId is { } did) round.Monster(did, source).AddDealt(dealt, dealtOther);
             }
         }
+        if ((!a.NoDealer && source is null) || hits.Count == 0) round.UnknownLines.Add(text);
         if (hits.Count == 0) round.UnknownTaken += a.Amount;
         foreach ((string row, int? id, int taken, int other) in hits)
         {
@@ -525,6 +530,7 @@ public sealed class RoundDamageTracker : IDisposable
         if (e.PropertyName != nameof(PlayerState.InCombat) || _state.InCombat) return;
         _fightOver = true;
         if (_current is not null) CloseCurrent(_now());
+        FightEnded?.Invoke();
     }
 
     private void OnCombatStatus(MatchResult match)
@@ -637,7 +643,9 @@ public sealed class RoundDamageTracker : IDisposable
             HpAfter:      _state.Hp,
             MaBefore:     _current.MaStart,
             MaAfter:      _state.Ma,
-            Engaged:      _current.Engaged);
+            Engaged:      _current.Engaged,
+            Hits:         _current.Hits.ToArray(),
+            UnknownLines: _current.UnknownLines.ToArray());
 
         lock (_ringLock)
         {
@@ -701,6 +709,8 @@ public sealed class RoundDamageTracker : IDisposable
         // Kept once set: the kill that clears the room drops InCombat before the
         // round closes.
         public bool Engaged;
+        public readonly List<DamageHit> Hits = new();
+        public readonly List<string> UnknownLines = new();
 
         public Row For(string name)
         {

@@ -1524,8 +1524,9 @@ public static class BugReportBuilder
     private static string BuildCombatRounds(AppServices svc)
     {
         IReadOnlyList<Game.Combat.RoundSummary> recent = svc.RoundDamage.Recent;
-        if (recent.Count == 0) return "_(no combat rounds this session)_";
-        StringBuilder sb = new();
+        string meter = $"- Combat Round Meter: {svc.Encounters.Describe()}\n";
+        if (recent.Count == 0) return meter + "_(no combat rounds this session)_";
+        StringBuilder sb = new(meter);
         foreach (Game.Combat.RoundSummary r in recent)
         {
             (string dealt, string taken) = Game.Combat.RoundTotalsFormatter.Format(r);

@@ -1,0 +1,108 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MudPlay.ViewModels"
+        x:Class="MudPlay.Views.CombatRoundMeterWindow"
+        x:DataType="vm:CombatRoundMeterViewModel"
+        Title="Combat Round Meter"
+        SizeToContent="Height"
+        Width="340"
+        CanResize="False"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.Cell">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.Cell.Num">
+            <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+        <Style Selector="TextBlock.Muted">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+        </Style>
+        <!-- A bar's edge and fill say whose it is: party, other players, monsters, unknown. -->
+        <Style Selector="Border.Bar">
+            <Setter Property="BorderThickness" Value="4,0,0,0"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="Background" Value="{StaticResource ChromeBgSunkenBrush}"/>
+        </Style>
+        <Style Selector="Border.Bar.Party"><Setter Property="BorderBrush" Value="{StaticResource AccentCyanBrush}"/></Style>
+        <Style Selector="Border.Bar.Player"><Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/></Style>
+        <Style Selector="Border.Bar.Monster"><Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/></Style>
+        <Style Selector="Border.Bar.Boss"><Setter Property="BorderBrush" Value="{StaticResource AccentYellowBrush}"/></Style>
+        <Style Selector="Border.Fill">
+            <Setter Property="Background" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="Opacity" Value="0.35"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+        </Style>
+        <Style Selector="Border.Fill.Party"><Setter Property="Background" Value="{StaticResource AccentCyanBrush}"/></Style>
+        <Style Selector="Border.Fill.Player"><Setter Property="Background" Value="{StaticResource AccentGreenBrush}"/></Style>
+        <Style Selector="Border.Fill.Monster"><Setter Property="Background" Value="{StaticResource AccentRedBrush}"/></Style>
+        <Style Selector="TextBlock.Cell.Self"><Setter Property="FontWeight" Value="Bold"/></Style>
+        <Style Selector="TextBlock.Cell.Boss"><Setter Property="Foreground" Value="{StaticResource AccentYellowBrush}"/></Style>
+    </Window.Styles>
+
+    <Border Background="{StaticResource ChromeBgBrush}" Padding="10,8,10,10">
+        <StackPanel Spacing="3">
+            <!-- The encounter shown, its rounds, the history picker and the options menu. -->
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6" Margin="0,0,0,4">
+                <TextBlock Grid.Column="0" Text="{Binding Title}" FontWeight="SemiBold"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           FontSize="{StaticResource FontSizeSm}"
+                           Foreground="{StaticResource AccentAmberBrush}"/>
+                <TextBlock Grid.Column="1" Classes="Muted" Text="{Binding RoundsText}" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" Content="▼" Click="OnPickClick"
+                        Padding="6,1" MinHeight="0" FontSize="{StaticResource FontSizeSm}"
+                        ToolTip.Tip="Show the encounter in progress, or one from this character's history."/>
+                <Button Grid.Column="3" Content="☰" Click="OnOptionsClick"
+                        Padding="6,1" MinHeight="0" FontSize="{StaticResource FontSizeSm}"
+                        ToolTip.Tip="Which rows to show, damage done or taken, which fights to keep, and whether each round also prints in the terminal."/>
+            </Grid>
+
+            <TextBlock Classes="Muted" Text="Waiting for a round of combat." IsVisible="{Binding !HasEncounter}"/>
+
+            <ItemsControl ItemsSource="{Binding Bars}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="2"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CombatMeterBarViewModel">
+                        <Border Classes="Bar" Height="20"
+                                Classes.Party="{Binding IsParty}" Classes.Player="{Binding IsPlayer}"
+                                Classes.Monster="{Binding IsMonster}" Classes.Boss="{Binding IsBoss}"
+                                ToolTip.Tip="{Binding Tip}">
+                            <Panel>
+                                <Border Classes="Fill" Width="{Binding BarWidth}"
+                                        Classes.Party="{Binding IsParty}" Classes.Player="{Binding IsPlayer}"
+                                        Classes.Monster="{Binding IsMonster}"/>
+                                <Grid ColumnDefinitions="*,Auto,64" ColumnSpacing="8" Margin="6,0,4,0">
+                                    <TextBlock Grid.Column="0" Classes="Cell" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                               Classes.Self="{Binding IsSelf}" Classes.Boss="{Binding IsBoss}"/>
+                                    <TextBlock Grid.Column="1" Classes="Cell Num" Text="{Binding ValueText}"/>
+                                    <TextBlock Grid.Column="2" Classes="Cell Num" Text="{Binding DprText}"/>
+                                </Grid>
+                            </Panel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- The players' and the monsters' totals over the whole encounter. -->
+            <Grid ColumnDefinitions="*,Auto,64" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="10,6,4,0"
+                  IsVisible="{Binding HasEncounter}">
+                <TextBlock Grid.Row="0" Grid.Column="0" Classes="Cell" FontWeight="SemiBold" Text="Total"/>
+                <TextBlock Grid.Row="0" Grid.Column="1" Classes="Cell Num" FontWeight="SemiBold" Text="{Binding PlayersTotalText}"/>
+                <TextBlock Grid.Row="0" Grid.Column="2" Classes="Cell Num" FontWeight="SemiBold" Text="{Binding PlayersDprText}"/>
+                <TextBlock Grid.Row="1" Grid.Column="0" Classes="Cell" FontWeight="SemiBold" Text="Monsters"
+                           Foreground="{StaticResource AccentRedBrush}"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="Cell Num" FontWeight="SemiBold" Text="{Binding MonstersTotalText}"/>
+                <TextBlock Grid.Row="1" Grid.Column="2" Classes="Cell Num" FontWeight="SemiBold" Text="{Binding MonstersDprText}"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

@@ -558,6 +558,9 @@ public sealed class BossTimerStore
     // Case-insensitive name match tolerant of a leading article ("the ogre king"
     // matches boss "ogre king"). The observed name (engaged target / death line)
     // must contain the canonical boss name.
+    // Whether a monster name is a boss on the list (the Player Workshop boss timers).
+    public bool IsBoss(string? monster) => _bosses.Current.Any(d => NameMatches(d.MatchName, monster));
+
     private static bool NameMatches(string bossName, string? observed)
     {
         if (string.IsNullOrWhiteSpace(observed)) return false;

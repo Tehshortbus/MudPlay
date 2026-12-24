@@ -471,7 +471,7 @@ public sealed class WindowLayoutStore
         // happen during the teardown rather than reflecting where the
         // user actually left the window. Nor a size that is no number: JSON can't
         // hold one, and every profile save after it threw (report
-        // Crash-20261031-145330, the content-sized Round Totals window's NaN).
+        // Crash-20261031-145330, the content-sized round window's NaN).
         if (!double.IsFinite(width) || !double.IsFinite(height)
             || width < MinPersistedWidth || height < MinPersistedHeight)
             return null;

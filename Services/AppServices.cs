@@ -1415,8 +1415,8 @@ public sealed partial class AppServices
 
     // Aggregates combat lines into per-round
     // Game.Combat.RoundSummary records, keeping the
-    // last 50 in a ring buffer. CombatSessionTracker, the Round Totals
-    // board and the par-after-round poll consume the RoundComplete event.
+    // last 50 in a ring buffer. CombatSessionTracker, the Combat Round Meter's
+    // encounter log and the par-after-round poll consume the RoundComplete event.
     public Game.Combat.RoundDamageTracker RoundDamage { get; private set; } = null!;
     public Game.Combat.RecentFoeNames RecentFoes { get; private set; } = null!;
 
@@ -1431,9 +1431,9 @@ public sealed partial class AppServices
     // boundary alongside RoundDamage.
     public Game.Combat.CombatSessionTracker CombatSession { get; private set; } = null!;
 
-    // The latest round's damage table for the Round Totals window (View → Round
-    // Totals). Built just before the round-complete hook that feeds it.
-    public Game.Combat.RoundTotalsBoard RoundTotals { get; private set; } = null!;
+    // The Combat Round Meter's encounters (View → Combat Round Meter). Built just before
+    // the round-complete hook that feeds it.
+    public Game.Combat.CombatEncounterLog Encounters { get; private set; } = null!;
 
     // Generic colour + wording combat-line recognizer (no per-monster data). Its
     // static ClassifyAsCombat is what the engine reads; the instance keeps each
@@ -4891,19 +4891,20 @@ public sealed partial class AppServices
             log: Log);
         GameData.ActiveSetChanged += _ => PartyHp.Invalidate();
         Messages.Messages.CollectionChanged += (_, _) => PartyHp.Invalidate();
-        // Every round's ledger goes to the Round Totals window's board, which picks
-        // its rows by the window's own options.
-        RoundTotals = new Game.Combat.RoundTotalsBoard(() =>
-            ReadSection<Models.Profile.RoundTotalsWindowSettings>(
-                Profile.Current, Models.Profile.RoundTotalsWindowSettings.SectionKey));
-        Profile.ProfileLoaded += _ => RoundTotals.Clear();
+        // Every round's ledger adds to the Combat Round Meter's encounter, which keeps
+        // finished fights on the character by the meter's own options.
+        Encounters = new Game.Combat.CombatEncounterLog(Profile, BossTimers.IsBoss,
+            () => ReadSection<Models.Profile.RoundTotalsWindowSettings>(
+                Profile.Current, Models.Profile.RoundTotalsWindowSettings.SectionKey),
+            log: Log);
+        RoundDamage.FightEnded += Encounters.EndFight;
         // Settings → Combat "Show combat round totals": also print each round's ledger
         // in the terminal as a table (read per round, so the checkboxes apply at once),
         // with the rows its Me / Party / Other players / Monsters boxes pick. One
         // notice for all its lines, so no blank line falls between them.
         RoundDamage.RoundComplete += round =>
         {
-            RoundTotals.Publish(round);
+            Encounters.Publish(round);
             Models.Profile.CombatSettings combat = ReadSection<Models.Profile.CombatSettings>(Profile.Current, "Combat");
             if (!combat.ShowCombatRoundTotals) return;
             List<Game.Combat.CombatantKind> shown = new(4);
@@ -6431,7 +6432,7 @@ public sealed partial class AppServices
         // (OffRoundDamageLines). One test for everything that would otherwise take
         // the line for a hit: the round clock (until here TickEngine goes by the
         // wording alone), the in-combat flag, the engine's re-attack and "room
-        // appears empty" re-display, and Round Totals.
+        // appears empty" re-display, and the Combat Round Meter.
         Tick.SetOffRoundDamageProbe(IsRoomOrEffectDamage);
         CombatTracker.SetNotCombatLineProbe(IsRoomOrEffectDamage);
         Combat.SetNotCombatLineProbe(IsRoomOrEffectDamage);
@@ -14593,7 +14594,7 @@ public sealed partial class AppServices
 
     // True when a "… for N damage!" line is a room spell's damage or an effect paying
     // out, not a hit in a fight (OffRoundDamageLines). The one test the round clock,
-    // the in-combat flag, the combat engine and Round Totals are all given.
+    // the in-combat flag, the combat engine and the Combat Round Meter are all given.
     public bool IsRoomOrEffectDamage(string line) =>
         OffRoundDamage().IsOffRound(line, RoomTracker.State.CurrentRoom?.Spell ?? 0, MonsterHereCasts);
 

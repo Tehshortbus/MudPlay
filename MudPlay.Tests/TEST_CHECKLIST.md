@@ -787,6 +787,11 @@ How to keep it current:
 - Checks: self-heals every round never starve the attack-spell resume.
 - Why: the "won't re-engage after buffing/healing" stall.
 
+### CombatEncounterLogTests.cs
+- Covers: Game/Combat/CombatEncounterLog, DamageAttackLabel, RoundDamageTracker's hits, unknown lines and FightEnded, ViewModels/CombatRoundMeterViewModel.
+- Checks: game damage lines fed through the round tracker add a fight's rounds into one encounter, kept on the profile when the room clears; each attack's hits, min, max and total; the meter's bars give total, share of the side, dpr over the rounds in the room, party colouring and an attack tooltip, and flip to damage taken; unknown damage is its own bar carrying its lines; keeping boss fights only drops an ordinary fight and names a kept one after the boss; a fight ended on a lull is kept when the next starts, and a past one can be shown and left; the history keeps the newest fifty; an attack is the line without its sides and damage.
+- Why: the meter's numbers, history and hover details are what a player reads a fight by, and a boss-only history that kept the wrong fights would lose the ones they care about.
+
 ### CombatEntryRefusalHandlerTests.cs
 - Covers: Game/Map/CombatEntryRefusalHandler
 - Checks: combat-gated entry → `break`, then revert the move; only while an engine drives a pending move; anchored match.
@@ -3977,11 +3982,6 @@ How to keep it current:
 - Covers: Game/Combat/CombatSessionTracker.OnMonsterDied (with RoundDamageTracker, CombatStateTracker, MonsterDeathWatcher).
 - Checks: each kill is charged the rounds of ours since the fight began or the previous kill, whether its death arrives before or after its round closes; a round we only missed in counts; kills in one round share its count; a broken-off fight doesn't carry into the next kill; a party member's kill while we stood by isn't timed; Reset clears the count.
 - Why: Session Stats → Player Statistics → Rounds/kill.
-
-### RoundTotalsBoardTests.cs
-- Covers: Game/Combat/RoundTotalsBoard, RoundTotalsFormatter
-- Checks: The Round Totals window's rows follow its own show options and cap choice. Row slots and name width grow at once and shrink only after the remembered rounds age out. Clear resets them. Rows agree with the terminal table.
-- Why: A steady Round Totals window size and options independent of the terminal setting.
 
 ### RouteBuyAffordabilityTests.cs
 - Covers: Game/Map/RouteBuyAffordabilityCalculator

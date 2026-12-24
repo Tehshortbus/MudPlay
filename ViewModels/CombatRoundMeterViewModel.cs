@@ -1,0 +1,259 @@
+using System.Collections.ObjectModel;
+using System.Text;
+using CommunityToolkit.Mvvm.ComponentModel;
+using MudPlay.Game.Combat;
+using MudPlay.Models.Profile;
+using MudPlay.Services;
+
+namespace MudPlay.ViewModels;
+
+// The Combat Round Meter window: one encounter's damage as bars, the fight in progress
+// ("Current Encounter") or one picked from the history. Each bar shows the total, its
+// share of its side (the players', or the monsters'), and damage per round over the
+// rounds that combatant was in the room. The window's own options pick the rows and
+// apply to past fights too.
+public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDisposable
+{
+    // The filled part of a bar at its fullest, in pixels: the bar column's width.
+    public const double BarSpan = 300;
+
+    private readonly CombatEncounterLog _log;
+    private readonly ProfileService _profile;
+    private readonly Func<bool> _printsRounds;
+    private readonly Action<bool> _setPrintsRounds;
+    private bool _loading;
+
+    // The encounter picked from the history; null follows the current one.
+    private CombatEncounter? _picked;
+
+    [ObservableProperty] private string _title = "Current Encounter";
+    [ObservableProperty] private string _roundsText = string.Empty;
+    [ObservableProperty] private bool _hasEncounter;
+    [ObservableProperty] private bool _isHistory;
+    [ObservableProperty] private string _playersTotalText = string.Empty;
+    [ObservableProperty] private string _playersDprText = string.Empty;
+    [ObservableProperty] private string _monstersTotalText = string.Empty;
+    [ObservableProperty] private string _monstersDprText = string.Empty;
+
+    public ObservableCollection<CombatMeterBarViewModel> Bars { get; } = new();
+
+    // ----- The window's own options (its menu) -------------------------
+    [ObservableProperty] private bool _showSelf = true;
+    [ObservableProperty] private bool _showParty = true;
+    [ObservableProperty] private bool _showPlayers = true;
+    [ObservableProperty] private bool _showMonsters = true;
+    [ObservableProperty] private bool _eachMonster;
+    [ObservableProperty] private bool _capAtMonsterHp;
+    [ObservableProperty] private bool _showTaken;
+    [ObservableProperty] private bool _bossEncountersOnly;
+
+    // Settings → Combat "Show combat round totals", the terminal's per-round table.
+    public bool PrintsRounds
+    {
+        get => _printsRounds();
+        set
+        {
+            if (value == _printsRounds()) return;
+            _setPrintsRounds(value);
+            OnPropertyChanged();
+        }
+    }
+
+    public IReadOnlyList<CombatEncounter> History => _log.History;
+    public CombatEncounter? Picked => _picked;
+
+    public CombatRoundMeterViewModel(CombatEncounterLog log, ProfileService profile,
+        Func<bool> printsRounds, Action<bool> setPrintsRounds)
+    {
+        _log = log ?? throw new ArgumentNullException(nameof(log));
+        _profile = profile ?? throw new ArgumentNullException(nameof(profile));
+        _printsRounds = printsRounds ?? throw new ArgumentNullException(nameof(printsRounds));
+        _setPrintsRounds = setPrintsRounds ?? throw new ArgumentNullException(nameof(setPrintsRounds));
+        _log.Changed += Refresh;
+        _profile.ProfileLoaded += OnProfileLoaded;
+        LoadOptions();
+        Refresh();
+    }
+
+    // Null shows the current encounter.
+    public void Show(CombatEncounter? encounter)
+    {
+        _picked = encounter;
+        Refresh();
+    }
+
+    public static string ChoiceLabel(CombatEncounter e) =>
+        $"{(e.Boss ? "★ " : "")}{e.Target} · {e.Rounds} rds · {e.StartedUtc.ToLocalTime():MMM d HH:mm}";
+
+    private void OnProfileLoaded(CharacterProfile _)
+    {
+        _picked = null;
+        LoadOptions();
+        Refresh();
+    }
+
+    private void LoadOptions()
+    {
+        RoundTotalsWindowSettings saved =
+            SettingsSection.Read<RoundTotalsWindowSettings>(_profile.Current, RoundTotalsWindowSettings.SectionKey);
+        _loading = true;
+        ShowSelf = saved.ShowSelf;
+        ShowParty = saved.ShowParty;
+        ShowPlayers = saved.ShowPlayers;
+        ShowMonsters = saved.ShowMonsters;
+        EachMonster = saved.EachMonster;
+        CapAtMonsterHp = saved.CapAtMonsterHp;
+        ShowTaken = saved.ShowTaken;
+        BossEncountersOnly = saved.BossEncountersOnly;
+        _loading = false;
+        OnPropertyChanged(nameof(PrintsRounds));
+    }
+
+    // An option flipped in the menu: save it for this character and redraw.
+    private void SaveOptions()
+    {
+        if (_loading) return;
+        _profile.UpdateSection<RoundTotalsWindowSettings>(RoundTotalsWindowSettings.SectionKey, s =>
+        {
+            s.ShowSelf = ShowSelf;
+            s.ShowParty = ShowParty;
+            s.ShowPlayers = ShowPlayers;
+            s.ShowMonsters = ShowMonsters;
+            s.EachMonster = EachMonster;
+            s.CapAtMonsterHp = CapAtMonsterHp;
+            s.ShowTaken = ShowTaken;
+            s.BossEncountersOnly = BossEncountersOnly;
+        });
+        Refresh();
+    }
+
+    partial void OnShowSelfChanged(bool value) => SaveOptions();
+    partial void OnShowPartyChanged(bool value) => SaveOptions();
+    partial void OnShowPlayersChanged(bool value) => SaveOptions();
+    partial void OnShowMonstersChanged(bool value) => SaveOptions();
+    partial void OnEachMonsterChanged(bool value) => SaveOptions();
+    partial void OnCapAtMonsterHpChanged(bool value) => SaveOptions();
+    partial void OnShowTakenChanged(bool value) => SaveOptions();
+    partial void OnBossEncountersOnlyChanged(bool value) => SaveOptions();
+
+    private int Value(CombatEncounterRow r) => (ShowTaken, CapAtMonsterHp) switch
+    {
+        (false, false) => r.Dealt,
+        (false, true) => r.DealtCapped,
+        (true, false) => r.Taken,
+        (true, true) => r.TakenCapped,
+    };
+
+    private bool Shown(CombatantKind? kind) => kind switch
+    {
+        CombatantKind.Self => ShowSelf,
+        CombatantKind.Party => ShowParty,
+        CombatantKind.Player => ShowPlayers,
+        CombatantKind.Monster => ShowMonsters,
+        _ => true,
+    };
+
+    private void Refresh()
+    {
+        // A past fight dropped from the history (another character loaded) is gone.
+        if (_picked is not null && !_log.History.Contains(_picked)) _picked = null;
+        CombatEncounter? shown = _picked ?? _log.Current;
+        IsHistory = _picked is not null;
+        HasEncounter = shown is not null;
+        Bars.Clear();
+        if (shown is null)
+        {
+            Title = "Current Encounter";
+            RoundsText = string.Empty;
+            PlayersTotalText = PlayersDprText = MonstersTotalText = MonstersDprText = string.Empty;
+            return;
+        }
+
+        Title = $"{(IsHistory ? "History" : "Current")}: {shown.Target}";
+        RoundsText = $"{shown.Rounds} rds";
+
+        IEnumerable<CombatEncounterRow> rows = shown.Rows;
+        if (EachMonster && shown.EachMonster.Count > 0)
+        {
+            HashSet<string> split = new(shown.EachMonster.Select(m => RoundTotalsFormatter.BaseName(m.Name)), StringComparer.OrdinalIgnoreCase);
+            rows = rows.Where(r => r.Kind != CombatantKind.Monster || !split.Contains(r.Name)).Concat(shown.EachMonster);
+        }
+        List<CombatEncounterRow> players = rows.Where(r => r.Kind is CombatantKind.Self or CombatantKind.Party or CombatantKind.Player).ToList();
+        List<CombatEncounterRow> monsters = rows.Where(r => r.Kind == CombatantKind.Monster).ToList();
+        CombatEncounterRow? unknown = rows.FirstOrDefault(r => r.Kind is null && r.Name == "Unknown");
+
+        int playersTotal = players.Sum(Value), monstersTotal = monsters.Sum(Value);
+        int rounds = Math.Max(1, shown.Rounds);
+        PlayersTotalText = $"{playersTotal:N0}";
+        PlayersDprText = Dpr(playersTotal, rounds);
+        MonstersTotalText = $"{monstersTotal:N0}";
+        MonstersDprText = Dpr(monstersTotal, rounds);
+
+        AddSide(players.Where(r => Shown(r.Kind)), playersTotal, shown);
+        AddSide(monsters.Where(r => Shown(r.Kind)), monstersTotal, shown);
+        if (unknown is not null && Value(unknown) > 0)
+            Bars.Add(new CombatMeterBarViewModel("Unknown", $"{Value(unknown):N0}", Dpr(Value(unknown), unknown.Rounds),
+                BarSpan * Value(unknown) / Math.Max(1, Math.Max(playersTotal, monstersTotal)),
+                false, false, false, false, IsUnknown: true, IsBoss: false, UnknownTip(shown)));
+    }
+
+    private void AddSide(IEnumerable<CombatEncounterRow> rows, int sideTotal, CombatEncounter shown)
+    {
+        List<CombatEncounterRow> ordered = rows.OrderByDescending(Value).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        int top = ordered.Count == 0 ? 0 : Value(ordered[0]);
+        foreach (CombatEncounterRow r in ordered)
+        {
+            int v = Value(r);
+            string pct = sideTotal > 0 ? $" ({100.0 * v / sideTotal:0}%)" : string.Empty;
+            string name = r.Kind == CombatantKind.Monster && r.Count > 1 ? $"{r.Name} x{r.Count}" : r.Name;
+            Bars.Add(new CombatMeterBarViewModel(
+                r.Boss ? "★ " + name : name,
+                $"{v:N0}{pct}",
+                Dpr(v, r.Rounds),
+                top > 0 ? BarSpan * v / top : 0,
+                IsSelf: r.Kind == CombatantKind.Self,
+                IsParty: r.Kind is CombatantKind.Self or CombatantKind.Party,
+                IsPlayer: r.Kind == CombatantKind.Player,
+                IsMonster: r.Kind == CombatantKind.Monster,
+                IsUnknown: false,
+                IsBoss: r.Boss,
+                AttackTip(r, shown)));
+        }
+    }
+
+    private static string Dpr(int total, int rounds) =>
+        rounds <= 0 ? string.Empty : $"{FormatShort(Math.Round((double)total / rounds))} dpr";
+
+    // 2914 → "2.91k", as the meter's narrow column has room for.
+    private static string FormatShort(double n) => n >= 1000 ? $"{n / 1000:0.##}k" : $"{n:0}";
+
+    // The attacks behind a bar: each with its hits and the least, most and average
+    // damage a line of it printed. A row split per monster reads its name's attacks.
+    private static string? AttackTip(CombatEncounterRow r, CombatEncounter shown)
+    {
+        List<AttackStats> attacks = r.Attacks;
+        if (attacks.Count == 0 && r.Kind == CombatantKind.Monster)
+            attacks = shown.Rows.FirstOrDefault(s => string.Equals(s.Name, RoundTotalsFormatter.BaseName(r.Name), StringComparison.OrdinalIgnoreCase))?.Attacks
+                ?? attacks;
+        StringBuilder tip = new();
+        tip.Append($"{r.Name}: {r.Rounds} rds in the room");
+        if (attacks.Count == 0) return tip.Append("\nNo damage lines of its own.").ToString();
+        foreach (AttackStats a in attacks.OrderByDescending(a => a.Total))
+            tip.Append($"\n{a.Attack}: {a.Hits} {(a.Hits == 1 ? "hit" : "hits")}, min {a.Min:N0}, max {a.Max:N0}, avg {(double)a.Total / a.Hits:N0}");
+        return tip.ToString();
+    }
+
+    private static string UnknownTip(CombatEncounter shown)
+    {
+        StringBuilder tip = new("Lines no one could be credited for:");
+        foreach (string line in shown.UnknownLines) tip.Append('\n').Append(line);
+        if (shown.UnknownLinesDropped > 0) tip.Append($"\n…and {shown.UnknownLinesDropped:N0} more");
+        return tip.ToString();
+    }
+
+    public void Dispose()
+    {
+        _log.Changed -= Refresh;
+        _profile.ProfileLoaded -= OnProfileLoaded;
+    }
+}
