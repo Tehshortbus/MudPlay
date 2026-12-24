@@ -284,6 +284,10 @@ public sealed class CharacterProfile
     // spawns, by species name (BossMarks). A mark runs in real time, offline included.
     public Dictionary<string, BossMark>? BossMarks { get; set; }
 
+    // The roost marks this character holds, by mark ability (RoostMarks). A mark is
+    // granted for good, so it is kept across sessions and links with no ability list.
+    public Dictionary<int, RoostMarkReading>? RoostMarks { get; set; }
+
     // Rooms the user has flagged as drop-off / stash points. Per-character only.
     // null or empty = no stash rooms flagged.
     public List<RoomRef>? StashRooms { get; set; }

@@ -2315,6 +2315,8 @@ public static class BugReportBuilder
         Kv(sb, "Party toll decisions", svc.PartyToll.Decisions is { Count: > 0 } tollDecisions
             ? string.Join(" | ", tollDecisions) : "(none)");
         Kv(sb, "Party toll, purses last judged on", svc.PartyToll.LastReadings);
+        // A party at a roost: the last @roostcheck of the followers, and one still out.
+        Kv(sb, "Party roost check", svc.PartyRoost.DescribePending() ?? svc.PartyRoost.LastResult ?? "(none)");
         // Whether the Auto-All kill switch is the one holding navigation — it
         // suspends an in-flight nav on engage and resumes it on restore.
         Kv(sb, "Auto-All suspended nav", svc.MovementControl.IsAutoAllSuspended.ToString());
@@ -2872,8 +2874,11 @@ public static class BugReportBuilder
         // boarding, arrival mismatch) — surface the sailing target + ETA so a
         // report captured mid-sail pins down which crossing stalled.
         if (walker.IsSailing)
-            Kv(sb, "Sailing", $"to {walker.SailingDestinationName ?? "(port)"}, arriving in "
+            Kv(sb, walker.IsFlying ? "Flying" : "Sailing", $"to {walker.SailingDestinationName ?? "(port)"}, arriving in "
                 + $"{Math.Max(0, (walker.SailingArrivalEta - DateTimeOffset.UtcNow).TotalSeconds):F0}s");
+        // Flights this walk found closed: a keeper who didn't fly us, a member who couldn't.
+        if (walker.ClosedFlights.Count > 0)
+            Kv(sb, "Flights closed to this walk", string.Join(", ", walker.ClosedFlights.Select(f => $"{f.From} → {f.To}")));
         // Where the leg under way began, not the whole trip: a detour leg starts
         // from wherever the detour took over. The trip is the "Whole trip" line.
         Kv(sb, "This leg's origin (flee anchor)",

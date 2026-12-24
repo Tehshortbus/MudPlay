@@ -24,7 +24,8 @@ public static class PaidCrossingDescriber
     public static string DescribeBoat(in BoatPassage passage, Func<RoomKey, string?> roomName)
     {
         ArgumentNullException.ThrowIfNull(roomName);
-        return $"the boat '{passage.Keyword}' from {Name(passage.DockRoom, roomName)} "
+        string carrier = passage.IsFlight ? "flight" : "boat";
+        return $"the {carrier} '{passage.Keyword}' from {Name(passage.DockRoom, roomName)} "
             + $"({CurrencyFormat.Full(passage.FareCopper)} per person)";
     }
 

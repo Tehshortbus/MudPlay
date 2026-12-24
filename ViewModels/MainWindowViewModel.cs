@@ -2410,6 +2410,12 @@ public partial class MainWindowViewModel : ObservableObject
                 }
             }
             svc.QuestAvailability.AnnounceLoginAvailable();
+            // The roost marks the gryphon flights ask for: a no-op on a set with no roosts.
+            try { await svc.RoostMarks.ReadAtLoginAsync(svc.QuestFlagReader, svc.AbilBreakdown.ServerListHeld).ConfigureAwait(true); }
+            catch (Exception ex)
+            {
+                svc.Log.Warn(Game.Map.RoostMarks.LogCategory, $"login roost-mark read failed: {ex.Message}");
+            }
             // Read held Paradigm transport-token charges (no-op off Paradigm / with
             // no tokens held). Fire-and-forget so it doesn't delay the announce; by
             // this point (5s after login) the inventory `i` has been parsed.

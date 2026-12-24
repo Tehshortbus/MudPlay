@@ -202,6 +202,11 @@ public sealed class MovementCoordinator
     // window or the last confirmation, each bounded by its owner.
     public const string PartyTollGate = "PartyToll";
 
+    // Asserted by PartyRoostCheck at a roost a leader's engine is about to fly from,
+    // while each follower is asked whether they hold the mark and the fare
+    // (@roostcheck). Ends with the replies or the reply window.
+    public const string PartyRoostGate = "PartyRoost";
+
     // Asserted by PartyFollowerMovementGate while the local character is a
     // party follower (in a party but not the leader). MajorMUD movement is
     // leader-driven — the leader walks and the game drags followers along — so

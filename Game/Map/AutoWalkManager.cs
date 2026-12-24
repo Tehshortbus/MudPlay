@@ -173,6 +173,10 @@ public sealed class AutoWalkManager : IRecoverableEngine
     private const int SpellRoundSeconds = 3;
     private const int BoatArrivalBufferSeconds = 3;
 
+    // A gryphon flight lands after its `delay` steps; the buffer covers the keeper's
+    // lines and the landing room's render, and is what a refusal costs to wait out.
+    private const int FlightArrivalBufferSeconds = 6;
+
     // A boat hop weighs this many land hops when the planner's stitched route is
     // compared against a pure land route — the sail itself is one party-split
     // teleport, but it carries fixed board / transit / disembark overhead, so it
@@ -237,6 +241,15 @@ public sealed class AutoWalkManager : IRecoverableEngine
     // The `secure passage to <place>` destination of the in-flight sail, for the
     // nav countdown label. Null when not sailing.
     public string? SailingDestinationName => _sailingPlace;
+
+    // True while the crossing in flight is a gryphon's, not a ship's (IsSailing is true for both).
+    public bool IsFlying => _awaitingBoatArrival && _flying;
+    private bool _flying;
+
+    // The flights this walk found closed (a keeper who didn't fly us, a party member
+    // without the mark or the fare): the walk and its re-plans go on without them.
+    private readonly HashSet<(RoomKey From, RoomKey To)> _closedFlights = new();
+    public IReadOnlyCollection<(RoomKey From, RoomKey To)> ClosedFlights => _closedFlights;
 
     // Total steps in the current expanded path (0 when Idle).
     public int StepCount => _path?.Count ?? 0;
@@ -1256,6 +1269,8 @@ public sealed class AutoWalkManager : IRecoverableEngine
             else if (!supersedeSilently) _bossRule = null;
             _pendingBossRule = null;
             if (!supersedeSilently) _stopShortOf = null;
+            // A flight found closed stays closed for the walk that found it and its re-plans.
+            if (!supersedeSilently) _closedFlights.Clear();
         }
         if (preferTeleportFree is null && !_replanningInPlace && automaticTeleports is not null)
             _log?.Info("Walker",
@@ -1871,12 +1886,13 @@ public sealed class AutoWalkManager : IRecoverableEngine
         // can't make.
         bool allowGated = landHops is null;
         int? landHopsUnder = landHops - BoatHopWeight;
+        Func<BoatPassage, bool> refuseFlight = p => rules.AvoidTeleports || _closedFlights.Contains((p.DockRoom, p.ArrivalRoom));
         BoatRoutePlan? found = _boatPlanner.TryPlan(source, destination, Filter, allowGated, landHopsUnder,
             refuseTeleports: rules.AvoidTeleports || rules.PreferTeleportFree,
-            avoidTraps: rules.AvoidTraps, ignoreAvoids: rules.IgnoreAvoids);
+            avoidTraps: rules.AvoidTraps, ignoreAvoids: rules.IgnoreAvoids, refuseFlight: refuseFlight);
         if (found is null && rules.PreferTeleportFree && !rules.AvoidTeleports && !rules.LandWalks)
             found = _boatPlanner.TryPlan(source, destination, Filter, allowGated, landHopsUnder,
-                refuseTeleports: false, avoidTraps: rules.AvoidTraps, ignoreAvoids: rules.IgnoreAvoids);
+                refuseTeleports: false, avoidTraps: rules.AvoidTraps, ignoreAvoids: rules.IgnoreAvoids, refuseFlight: refuseFlight);
         if (found is not { } plan)
             return null;
 
@@ -2221,6 +2237,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
         if (reasons.HasFlag(ExitBlockReason.Hazard)) parts.Add("a room hazard you can't survive");
         if (reasons.HasFlag(ExitBlockReason.Alignment)) parts.Add("an alignment-gated entrance a party member can't enter");
         if (reasons.HasFlag(ExitBlockReason.Ability)) parts.Add("a way only a later stage of a quest opens");
+        if (reasons.HasFlag(ExitBlockReason.NotAllowed)) parts.Add("a flight automatic walks aren't allowed (Settings → Teleports)");
         return "all routes blocked by " + string.Join(" or ", parts);
     }
 
@@ -2547,6 +2564,16 @@ public sealed class AutoWalkManager : IRecoverableEngine
         _tollStepCheck = check;
     }
 
+    // A leader's check of the party at a roost, before the flight is asked for
+    // (PartyRoostCheck.BeforeFlight): each member's mark and fare. It stands in for
+    // the sailing check, the fare being one of the things it asks.
+    private Func<BoatPassage, PartyTollGate.StepVerdict>? _flightCheck;
+    public void SetFlightCheck(Func<BoatPassage, PartyTollGate.StepVerdict> check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        _flightCheck = check;
+    }
+
     // The same for the verb that boards a sailing (PartyTollGate.BeforeSailing).
     private Func<BoatPassage, long, PartyTollGate.StepVerdict>? _sailingCheck;
     public void SetSailingCheck(Func<BoatPassage, long, PartyTollGate.StepVerdict> check)
@@ -2606,6 +2633,12 @@ public sealed class AutoWalkManager : IRecoverableEngine
                 && PaidCrossingDescriber.Charges(in exit):
                 verdict = check(room.Key, move.Direction, exit, OwnChargesPastTheStepDue());
                 toll = PaidCrossingDescriber.Describe(room.Key, move.Direction, in exit, RoomNameOf);
+                break;
+            case BoatStep flight when flight.Passage.IsFlight && _flightCheck is { } askParty:
+                BoatPassage flown = flight.Passage;
+                verdict = askParty(flown);
+                toll = PaidCrossingDescriber.DescribeBoat(in flown, RoomNameOf);
+                if (verdict == PartyTollGate.StepVerdict.Closed) _closedFlights.Add((flown.DockRoom, flown.ArrivalRoom));
                 break;
             case BoatStep boat when _sailingCheck is { } check && boat.Passage.FareCopper > 0:
                 BoatPassage passage = boat.Passage;
@@ -3389,8 +3422,12 @@ public sealed class AutoWalkManager : IRecoverableEngine
         // render past the summed transit duration. The nav bar counts down to this
         // ETA; OnBoatDeadline is the backstop that completes (if landed) or fails
         // the voyage out (captain refused boarding) when it fires.
-        int voyageSeconds = passage.VoyageRounds * SpellRoundSeconds + BoatArrivalBufferSeconds;
+        int voyageSeconds = passage.IsFlight
+            ? passage.TripSeconds + FlightArrivalBufferSeconds
+            : passage.VoyageRounds * SpellRoundSeconds + BoatArrivalBufferSeconds;
         _sailingPlace = passage.Place;
+        _flying = passage.IsFlight;
+        string carrier = passage.IsFlight ? "flight" : "boat";
         _sailingEta = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(voyageSeconds);
 
         // A level-gated sole-crossing sail still boards — the captain refuses only
@@ -3401,21 +3438,23 @@ public sealed class AutoWalkManager : IRecoverableEngine
         ExitBlockReason gate = Filter?.DescribeBoatBlock(passage) ?? ExitBlockReason.None;
         if (gate != ExitBlockReason.None)
             _log?.Warn("Walker",
-                $"boat '{passage.Keyword}' is gated ({gate}) — a member may be refused "
+                $"{carrier} '{passage.Keyword}' is gated ({gate}) — a member may be refused "
                 + "boarding at the dock and left behind; sailing anyway (sole crossing).");
 
         bool leaderRelay = _isLeaderWithFollowers?.Invoke() == true;
         _log?.Info("Walker",
-            $"step {_index + 1}/{_path!.Count}: boat '{passage.Keyword}' "
-            + $"(dock {passage.DockRoom} → arrive {passage.ArrivalRoom}); "
-            + $"sail ~{voyageSeconds}s ({passage.VoyageRounds} spell-round(s))"
+            $"step {_index + 1}/{_path!.Count}: {carrier} '{passage.Keyword}' "
+            + $"({(passage.IsFlight ? "roost" : "dock")} {passage.DockRoom} → arrive {passage.ArrivalRoom}); "
+            + (passage.IsFlight
+                ? $"fly ~{voyageSeconds}s, asked once (a second ask would pay the fare twice)"
+                : $"sail ~{voyageSeconds}s ({passage.VoyageRounds} spell-round(s))")
             + (leaderRelay ? " [party relay]" : ""));
 
         if (leaderRelay)
             WriteBytes(Encoding.Latin1.GetBytes($".@party {passage.Keyword}\r"),
-                $"party relay boat '{passage.Keyword}'");
+                $"party relay {carrier} '{passage.Keyword}'");
 
-        EmitMoveBytes(Encoding.Latin1.GetBytes(passage.Keyword + "\r"), $"boat '{passage.Keyword}'");
+        EmitMoveBytes(Encoding.Latin1.GetBytes(passage.Keyword + "\r"), $"{carrier} '{passage.Keyword}'");
 
         if (leaderRelay) _onLeaderPartySplit?.Invoke();
 
@@ -3426,7 +3465,7 @@ public sealed class AutoWalkManager : IRecoverableEngine
         _boatTimer = _scheduleDelay?.Invoke(TimeSpan.FromSeconds(voyageSeconds), OnBoatDeadline);
 
         Raise(new WalkEvent(WalkEventKind.Sailing,
-            $"sailing to {passage.Place} (~{voyageSeconds}s)", _destination));
+            $"{(passage.IsFlight ? "flying" : "sailing")} to {passage.Place} (~{voyageSeconds}s)", _destination));
     }
 
     // Put a sys-goto jump on the wire. Fires `sys goto <name>` through
@@ -3951,9 +3990,46 @@ public sealed class AutoWalkManager : IRecoverableEngine
             return;
         }
 
+        if (boat.Passage.IsFlight)
+        {
+            WalkOnWithoutFlight(boat.Passage, $"never landed at {arrival}: the keeper didn't fly us");
+            return;
+        }
+
         Raise(new WalkEvent(WalkEventKind.Failed,
             $"boat '{boat.Passage.Keyword}' never reached {arrival} "
             + "(captain refused boarding, or arrival mismatch)", _destination));
+        Reset();
+    }
+
+    // The keeper said no to the flight we asked for; it returns that flight, or null when
+    // no flight was waiting to leave. The walk goes on at once rather than at the deadline.
+    public BoatPassage? KeeperRefusedFlight(string why)
+    {
+        if (!IsFlying || _path is null || _index >= _path.Count || _path[_index] is not BoatStep { Passage: var flight })
+            return null;
+        _boatTimer?.Dispose();
+        _boatTimer = null;
+        WalkOnWithoutFlight(flight, $"refused: {why}");
+        return flight;
+    }
+
+    // A keeper who didn't fly us: the flight is closed to this walk, which goes on without
+    // it from the roost it stands in.
+    private void WalkOnWithoutFlight(BoatPassage flight, string what)
+    {
+        _closedFlights.Add((flight.DockRoom, flight.ArrivalRoom));
+        _awaitingBoatArrival = false;
+        _sailingPlace = null;
+        _stepInFlight = false;
+        _log?.Warn("Walker", $"flight '{flight.Keyword}' from {flight.DockRoom} {what}; going on without it");
+        if (_destination is { } dest && _replanCount < MaxReplansPerWalk)
+        {
+            _replanCount++;
+            ReplanInPlace(dest);
+            return;
+        }
+        Raise(new WalkEvent(WalkEventKind.Failed, $"flight '{flight.Keyword}' {what}", _destination));
         Reset();
     }
 

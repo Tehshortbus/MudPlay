@@ -1,10 +1,13 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.231.0**
+> **Version 3.232.0**
 >
-> - Update the Client works for a MudPlay built from source: it brings the git checkout forward to the release and rebuilds it, or switches to the published build
-> - An update closes all the MudPlay clients running and reopens each on its profile, reconnecting the ones that were connected
+> - Anomaly gryphon roost flights: walks fly between roosts you have stood on, asking the keeper once, and walk on from the landing
+> - A keeper's refusal ends the flight wait at once, and one for an unvisited roost marks it as not yet stood on
+> - Roost marks are read from the game (GMCP, else `abil` at login) and from standing in a roost, and remembered per character
+> - A leader asks each follower `@roostcheck` before a flight, and names whoever lacks the mark or the fare
+> - Flights are listed in Settings → Teleports; a walk the client starts by itself flies only where they are ticked
 <!-- current-version:end -->
 
 A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.

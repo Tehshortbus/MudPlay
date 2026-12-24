@@ -3952,6 +3952,22 @@ How to keep it current:
 - Checks: lines merge independently inside the request window; channel gate; not adopted unless requested; malformed lines safe; dispose unhooks.
 - Why: a sync must survive dropped lines.
 
+### RoostCheckTests.cs
+- Covers: Game/Remote/RoostCheckHandler and Game/Map/PartyRoostCheck, over Game/Remote/PartyQuestProbe.QueryRoostAsync, the real RemoteCommandManager, ChatRouter and PartyBroadcaster.
+- Checks: a member answers `@roostcheck <mark> <fare>` from their own mark and purse (`ok`, `no mark`, `mark unknown`, `short <copper>`, `purse unknown`, several together; mark 0 asks only the fare); a leader holds the flight step while asking, flies when every follower says `ok`, and closes it naming each member who lacks the mark or the fare or doesn't answer; alone, or on a free unmarked flight, nobody is asked.
+- Why: a gryphon carries one rider and its keeper refuses whoever hasn't stood on the roost or can't pay, so a party flown without asking would be split at the roost.
+- Named seam: PartyQuestProbe's internal constructor with armWindow, so the reply window ends when the test says (as PartyQuestProbeTests).
+
+### RoostFlightTests.cs
+- Covers: Game/Map/RoostFlightResolver, RoomGraphManager.BuildRoostFlights / RoostMarkAt, MovementFilter.DescribeBoatBlock (the mark gate), BoatRoutePlanner, AutoWalkManager's flight step and its deadline, RoostRefusals (the keepers' refusal lines), AutomaticWalkTeleportFilter and TeleportCatalog's flight lines.
+- Checks: a keeper's greet gives one flight per roost (the first keyword names it), with its mark, fare and trip seconds; a dragon-gated random line and a flight to a room no keeper stands in are left out; a keeper's room gets no greet teleport, a plain port stays one; with the mark held the walk flies, asking once, and walks on from the landing; a mark known missing or never read keeps the walk on foot; a flight that never lands is closed and the walk goes on foot with no second ask; either keeper refusal, fed as the game prints it, ends the flight at once, the roost one keeping the mark as missing, and the same words quoted in a player's speech don't; an automatic walk flies only when the flight is ticked; Settings → Teleports lists each flight with its fare.
+- Why: a flight to a roost the character hasn't stood on is refused, and a second ask pays the fare twice.
+
+### RoostMarksTests.cs
+- Covers: Game/Map/RoostMarks over a real ProfileService (TestProfiles) and a QuestFlagProbe fed through ServerFeed.
+- Checks: only the marks a flight asks for are kept, with their source; standing in a roost grants its mark; the server's ability list gives every mark (one it leaves out is 0); at login with no list, each mark not known held is read with `abil` and kept.
+- Why: the route search plans a flight only for a mark known held, so a mark never learned leaves every flight to that roost unplanned.
+
 ### RoundDamageTrackerTests.cs
 - Covers: Game/Combat/RoundDamageTracker, RoundTotalsFormatter, DamageLineAttributor
 - Checks: Attribution of each damage line to dealer and taker: swings, monster hits, party spells, room spells spread over every foe, shield and spine reflects, weapon procs, caster-eye spell lines, and casterless or unknown damage. Damage capped at monster HP, with both cap choices kept per round. Round boundaries (tick, settle timer, Combat Off, room clearing, fight-round numbering), Reset, the recent-round ring, and the terminal table and line formats.

@@ -49,8 +49,12 @@ public sealed class AutomaticWalkTeleportFilter : IRoomFilter
     public bool IsOwnPurseShort(in RoomExit exit) => _inner?.IsOwnPurseShort(in exit) ?? false;
     public int DoorRuleStamp => _inner?.DoorRuleStamp ?? 0;
     public ExitBlockReason DescribeExitBlock(in RoomExit exit) => _inner?.DescribeExitBlock(in exit) ?? ExitBlockReason.None;
-    public bool IsBoatPassable(in BoatPassage passage) => _inner?.IsBoatPassable(in passage) ?? true;
-    public ExitBlockReason DescribeBoatBlock(in BoatPassage passage) => _inner?.DescribeBoatBlock(in passage) ?? ExitBlockReason.None;
+    public bool IsBoatPassable(in BoatPassage passage) => DescribeBoatBlock(in passage) == ExitBlockReason.None;
+
+    // A gryphon flight is a teleport to the route search like any other, ticked on the same list.
+    public ExitBlockReason DescribeBoatBlock(in BoatPassage passage) =>
+        (passage.IsFlight && !_allowed.Contains((passage.DockRoom, passage.ArrivalRoom)) ? ExitBlockReason.NotAllowed : ExitBlockReason.None)
+        | (_inner?.DescribeBoatBlock(in passage) ?? ExitBlockReason.None);
     public void WarmForBoat() => _inner?.WarmForBoat();
     public void WarmForRoute(BfsMapper bfs, RoomKey source, RoomKey destination) => _inner?.WarmForRoute(bfs, source, destination);
     public IDisposable SuspendAcquirableGates() => _inner?.SuspendAcquirableGates() ?? NoSuspension.Instance;

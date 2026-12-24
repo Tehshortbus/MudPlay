@@ -807,6 +807,12 @@ public sealed partial class AppServices
     public Game.Train.PartyTrainCoordinator PartyTrain { get; }
     public Game.Remote.PartyTrainHandler PartyTrainRemote { get; }
 
+    // @roostcheck: a leader at a roost asks whether we can take the flight (PartyRoostCheck).
+    public Game.Remote.RoostCheckHandler RoostCheckRemote { get; }
+    public Game.Map.PartyRoostCheck PartyRoost { get; private set; } = null!;
+    // Held for its router subscriptions: a keeper's refusal ends the flight wait.
+    public Game.Map.RoostRefusals RoostRefusals { get; private set; } = null!;
+
     // @equip <set> [update] / @equip-all handler — a permitted party member asks
     // us to wear one of our saved gear sets, or to save what we're wearing into
     // one. The older dashed @equip-<set> still routes via RemoteCommands's prefix
@@ -1999,6 +2005,7 @@ public sealed partial class AppServices
     // spawns, marks and lootboxes"): the monsters this character is marked for, the
     // lines a boss kill prints, and the collect of our own lootbox.
     public Game.Combat.BossMarks BossMarks { get; private set; } = null!;
+    public Game.Map.RoostMarks RoostMarks { get; private set; } = null!;
     public Game.Combat.BossSpawnWatcher BossSpawn { get; private set; } = null!;
     public Game.Combat.BossSpawnsRead BossSpawnsRead { get; private set; } = null!;
     public Game.Recovery.LootboxCollector Lootboxes { get; private set; } = null!;
@@ -5966,6 +5973,20 @@ public sealed partial class AppServices
         // AbilBreakdown parses Paradigm's `abil 145` reply for the mana-regen
         // reroller built below.
         AbilBreakdown = new Game.AbilBreakdownParser(Log);
+
+        // The roost marks the character holds, for the gryphon flights the walker plans.
+        RoostMarks = new Game.Map.RoostMarks(Profile, () => RoomGraph.RoostMarks, RoomGraph.RoostMarkAt,
+            AbilBreakdown.ServerGranted, log: Log);
+        AbilBreakdown.BreakdownParsed += b =>
+        {
+            if (AbilBreakdown.ServerListHeld && RoomGraph.RoostMarks.Contains(b.Code))
+                RoostMarks.TakeServerList();
+        };
+        RoomTracker.StateChanged += Game.Map.RoomTracker.Named("roost mark", t =>
+        {
+            if (t.NewConfidence == Game.Map.RoomConfidence.Confirmed && t.NewRoom is { } here)
+                RoostMarks.NoteStoodIn(here.Key);
+        });
 
         // Sysop room dump. The parser is armed by the outbound `sys st` (routed
         // from the main VM's send path); the probe turns it into a request the
@@ -10056,6 +10077,21 @@ public sealed partial class AppServices
         Walker.SetTollStepCheck((from, dir, exit, later) => PartyToll.BeforeTollStep(from, dir, in exit, later));
         LoopRunner.SetTollStepCheck((from, dir, exit, later) => PartyToll.BeforeTollStep(from, dir, in exit, later));
         Walker.SetSailingCheck((passage, later) => PartyToll.BeforeSailing(in passage, later));
+        PartyRoost = new Game.Map.PartyRoostCheck(
+            PartyQuests,
+            followers: () => PartyWealth.Leading ? PartyWealth.Followers() : [],
+            assertGate: reason => MovementCoordinator.AssertGate(
+                Game.Map.MovementCoordinator.PartyRoostGate, nameof(PartyRoost), reason),
+            clearGate: reason => MovementCoordinator.ClearGate(
+                Game.Map.MovementCoordinator.PartyRoostGate, nameof(PartyRoost), reason),
+            roomName: key => RoomGraph.GetRoom(key)?.Name,
+            log: Log)
+        {
+            Notice = text => Avalonia.Threading.Dispatcher.UIThread.Post(
+                () => WriteTerminalNotice($"[Roost check: {text}]")),
+        };
+        Walker.SetFlightCheck(passage => PartyRoost.BeforeFlight(in passage));
+        RoostRefusals = new Game.Map.RoostRefusals(Router, Walker, RoostMarks);
         Inventory.CoinsGivenAway += (recipient, copper) => PartyToll.OnCoinsGivenAway(recipient, copper);
         Inventory.GiveRefused += recipient => PartyToll.OnGiveRefused(recipient);
         Inventory.CoinGiveMisaimed += () => PartyToll.OnCoinGiveMisaimed();
@@ -10465,6 +10501,9 @@ public sealed partial class AppServices
         TrainerWalk.OwnRunOver = byItself => PartyComeback.TrainTripEnded(byItself, []);
         Walker.Event += e => PartyTrain.OnWalkEvent(e.Kind);
         PartyTrainRemote = new Game.Remote.PartyTrainHandler(RemoteCommands, PartyTrain);
+        RoostCheckRemote = new Game.Remote.RoostCheckHandler(RemoteCommands,
+            markValue: KnownAbilityValue,
+            purse: () => Inventory.IsLoaded ? Inventory.Snapshot.Currency.TotalCopperValue : null);
         PartyLevelProbe.ProgressObserved += PartyTrain.NoteLevelProgress;
         // A member's "I can now train to level: N", on any channel they announce on.
         Chat.EntryClassified += entry =>
@@ -10557,7 +10596,11 @@ public sealed partial class AppServices
         QuestFlagReadout = new Game.Quests.QuestFlagReadout(
             selfName: () => PlayerStats.Name,
             clientReadUnderWay: () => QuestFlagReader.IsCollecting || QuestQueryReader.IsCollecting,
-            read: values => QuestFlagSync.MarkObserved(values),
+            read: values =>
+            {
+                QuestFlagSync.MarkObserved(values);
+                RoostMarks.Record(values, "a typed `abil`");
+            },
             log: Log);
         // A sync that marks quests complete changes the quest bonuses in both regen percents.
         QuestFlagSync.Synced += () =>
@@ -15034,7 +15077,9 @@ public sealed partial class AppServices
         if (ComputedAbilities.Contains(ability)) return null;
         // Both are built after the movement filter that asks: null until they are.
         return (QuestRun is { } run ? run.StageOnPaper(ability) ?? run.StageOf(ability) : null)
-            ?? (AbilBreakdown is { } abilities ? abilities.ServerGranted(ability) : null);
+            ?? (AbilBreakdown is { } abilities ? abilities.ServerGranted(ability) : null)
+            // A roost mark read on an earlier link, or at a roost, when the server's list isn't held.
+            ?? (RoostMarks is { } roosts ? roosts.ValueOf(ability) : null);
     }
 
     // Numeric alignment of every crosser for an "(Alignment: X to Y)" exit gate:

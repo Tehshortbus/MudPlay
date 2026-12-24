@@ -36,6 +36,9 @@ public static class KnownPatterns
     public const string RestRefusedSick     = "rest.refused-sick";       // "You are too sick to rest!" / "…to meditate!" — poisoned
     public const string MeditateNotNeeded   = "rest.meditate-not-needed"; // "Meditation will not help at this time." — mana already full
     public const string MovementFailedHeavy = "movement.failed-heavy";   // "...too heavy to move" — over-encumbered (system line; never inside a chat channel)
+    // Anomaly's roost keepers turning a flight down: a destination never stood on, and a fare not carried.
+    public const string RoostNeverStood     = "movement.roost-never-stood";
+    public const string RoostFareShort      = "movement.roost-fare-short";
     // "You are blind." (period) — a move issued while blinded SUCCEEDS but
     // starves the room display, exactly like a dark room. Distinct from the
     // affliction-onset "You are blind!" (exclamation) and from the refusal
