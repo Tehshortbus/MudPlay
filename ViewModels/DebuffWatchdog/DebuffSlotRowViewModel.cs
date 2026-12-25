@@ -24,7 +24,7 @@ public sealed partial class DebuffSlotRowViewModel : ObservableObject
     public string Code => Slot.Spell;
     public bool CanCast => Spell is not null;
     public string AimText => Spell is not { } s ? "—" : s.AtRoom ? "room" : "boss";
-    public string LastsText => Spell is not { } s ? "not in your spell book" : $"lasts {(int)s.Lasts.TotalSeconds}s";
+    public string LastsText => Spell is not { } s ? "not known" : $"{(int)s.Lasts.TotalSeconds}s";
     public TimeSpan Lasts => Spell?.Lasts ?? TimeSpan.Zero;
 
     [ObservableProperty] private bool _enabled;

@@ -1,5 +1,6 @@
 using System;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using MudPlay.ViewModels.DebuffWatchdog;
 
@@ -10,18 +11,17 @@ namespace MudPlay.Views;
 // is disposed on close.
 public partial class DebuffWatchdogWindow : Window
 {
-    private const string SplitterId = "DebuffWatchdogWindow";
-
     public DebuffWatchdogWindow()
     {
         InitializeComponent();
         GlobalHotkeys.Attach(this);
         MudPlay.Services.AppServices.Current.WindowLayouts.AttachWindow(this, "debuffwatchdog");
-        MudPlay.Services.AppServices.Current.SplitterLayouts.AttachGrid(
-            owner: this, grid: this.FindControl<Grid>("PanesGrid")!,
-            leftColumnIndex: 0, rightColumnIndex: 2, id: SplitterId);
         Closed += OnClosed;
     }
+
+    // A pick closes the picker; a filter that re-highlights the list leaves it open.
+    private void OnBossTapped(object? sender, TappedEventArgs e) =>
+        this.FindControl<DropDownButton>("BossPicker")!.Flyout?.Hide();
 
     private void OnClosed(object? sender, EventArgs e)
     {

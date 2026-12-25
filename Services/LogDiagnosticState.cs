@@ -193,6 +193,21 @@ public sealed class LogDiagnosticState
         }
     }
 
+    // Reveals the Debuff Watchdog's "Simulate" button, which plays made-up debuffs
+    // and rounds through the window without touching the profile or the engines.
+    // Same contract as the three above: off by default, session-only, never persisted.
+    private bool _showSimulateDebuffs;
+    public bool ShowSimulateDebuffs
+    {
+        get => _showSimulateDebuffs;
+        set
+        {
+            if (_showSimulateDebuffs == value) return;
+            _showSimulateDebuffs = value;
+            Changed?.Invoke();
+        }
+    }
+
     // Fires after any flag change so observers (the LogPane VM mirroring
     // state across windows; AppServices saving it to the global settings) can
     // refresh.

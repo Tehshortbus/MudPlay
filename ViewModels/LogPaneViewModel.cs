@@ -110,6 +110,10 @@ public sealed partial class LogPaneViewModel : ObservableObject, IDisposable
     // LogDiagnosticState.ShowSimulateUnrecognized — session-only, same contract.
     [ObservableProperty] private bool _showSimulateUnrecognized;
 
+    // Reveals the Debuff Watchdog's "Simulate" test button. Mirrors
+    // LogDiagnosticState.ShowSimulateDebuffs — session-only, same contract.
+    [ObservableProperty] private bool _showSimulateDebuffs;
+
     // When true, every appended row scrolls the list to the bottom. The XAML
     // hooks the actual scroll-into-view call; this flag gates it.
     [ObservableProperty] private bool _autoScroll = true;
@@ -152,6 +156,7 @@ public sealed partial class LogPaneViewModel : ObservableObject, IDisposable
             _showSimulateDeath = _diagnostics.ShowSimulateDeath;
             _showSimulateChest = _diagnostics.ShowSimulateChest;
             _showSimulateUnrecognized = _diagnostics.ShowSimulateUnrecognized;
+            _showSimulateDebuffs = _diagnostics.ShowSimulateDebuffs;
             _suppressDiagnosticEcho = false;
             _diagnostics.Changed += OnDiagnosticsChanged;
         }
@@ -221,6 +226,12 @@ public sealed partial class LogPaneViewModel : ObservableObject, IDisposable
             {
                 _suppressDiagnosticEcho = true;
                 ShowSimulateUnrecognized = _diagnostics.ShowSimulateUnrecognized;
+                _suppressDiagnosticEcho = false;
+            }
+            if (ShowSimulateDebuffs != _diagnostics.ShowSimulateDebuffs)
+            {
+                _suppressDiagnosticEcho = true;
+                ShowSimulateDebuffs = _diagnostics.ShowSimulateDebuffs;
                 _suppressDiagnosticEcho = false;
             }
         });
@@ -308,6 +319,14 @@ public sealed partial class LogPaneViewModel : ObservableObject, IDisposable
         if (_suppressDiagnosticEcho) return;
         if (_diagnostics is null) return;
         _diagnostics.ShowSimulateUnrecognized = value;
+    }
+
+    partial void OnShowSimulateDebuffsChanged(bool value)
+    {
+        // Only gates the Debuff Watchdog's test button visibility — no displayed rows change.
+        if (_suppressDiagnosticEcho) return;
+        if (_diagnostics is null) return;
+        _diagnostics.ShowSimulateDebuffs = value;
     }
 
     private void OnEntryAdded(LogEntry entry)

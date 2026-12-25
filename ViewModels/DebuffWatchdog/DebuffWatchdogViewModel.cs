@@ -10,13 +10,21 @@ using MudPlay.Services;
 
 namespace MudPlay.ViewModels.DebuffWatchdog;
 
-// The Debuff Watchdog window: a filterable list of the set's bosses, the selected boss's
-// debuff setup (saved per character as it is edited, so the window has no pending
-// state), the cycle's Run / Stop, and bars for what is on the boss now.
+// The Debuff Watchdog window: a filterable boss picker, the selected boss's debuff
+// setup (saved per character as it is edited, so the window has no pending state), the
+// cycle's Run / Stop, and bars for what is on the boss now. Simulate swaps the profile
+// and the engines for DebuffWatchdogSimulation until it is pressed again.
 public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposable
 {
+    // Fast enough for the round countdown's milliseconds to run, not just its seconds.
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(50);
+
     private readonly AppServices _svc;
+    private readonly LogDiagnosticState _diagnostics;
+    private readonly DispatcherTimer _refresh;
     private IReadOnlyList<BossCandidate> _allBosses = Array.Empty<BossCandidate>();
+    private DebuffWatchdogSimulation? _sim;
+    private int? _loadedBoss;
     // Why the last Run was refused, shown until the next cycle starts.
     private string? _refusal;
     private bool _disposed;
@@ -27,11 +35,15 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         _svc.Profile.ProfileLoaded += OnProfileLoaded;
         _svc.GameData.ActiveSetChanged += OnSetChanged;
         _svc.Spellbook.Changed += OnSpellbookChanged;
-        _svc.Tick.HeartbeatElapsed += OnHeartbeat;
         _svc.BossDebuffs.Changed += OnEngineChanged;
         _svc.DebuffCycle.Changed += OnEngineChanged;
         _svc.RoomTracker.StateChanged += OnRoomChanged;
+        _diagnostics = _svc.LogDiagnostics;
+        _diagnostics.Changed += OnDiagnosticsChanged;
         LoadBosses();
+        _refresh = new DispatcherTimer { Interval = RefreshInterval };
+        _refresh.Tick += OnRefreshTick;
+        _refresh.Start();
     }
 
     public ObservableCollection<DebuffBossRowViewModel> Bosses { get; } = new();
@@ -41,10 +53,11 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     public ObservableCollection<DebuffBossRowViewModel> CopySources { get; } = new();
 
     [ObservableProperty] private string _filter = string.Empty;
-    [ObservableProperty] private bool _setUpOnly;
+    [ObservableProperty] private bool _showConfigured;
     [ObservableProperty] private string _bossCountText = string.Empty;
+    // The list's highlight, which a filter can clear without dropping the boss on show.
+    [ObservableProperty] private DebuffBossRowViewModel? _pickedRow;
     [ObservableProperty] private DebuffBossRowViewModel? _selectedBoss;
-    [ObservableProperty] private string _roomText = string.Empty;
     [ObservableProperty] private string _whereText = string.Empty;
     [ObservableProperty] private DebuffChoice? _debuffToAdd;
     [ObservableProperty] private DebuffBossRowViewModel? _copyFrom;
@@ -54,19 +67,38 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     [ObservableProperty] private string _nextRoundText = string.Empty;
     [ObservableProperty] private string _timersHeader = string.Empty;
     [ObservableProperty] private bool _cycleActive;
+    [ObservableProperty] private bool _simulating;
+
+    public bool ShowSimulate => _diagnostics.ShowSimulateDebuffs;
+    public string SimulateText => Simulating ? "End simulation" : "Simulate";
+    public string PickerText => SelectedBoss?.Name ?? "Pick a boss…";
 
     public bool HasSelection => SelectedBoss is not null;
     public bool HasDebuffs => Debuffs.Count > 0;
     public bool NoDebuffsYet => SelectedBoss is not null && Debuffs.Count == 0;
 
     partial void OnFilterChanged(string value) => RebuildList();
-    partial void OnSetUpOnlyChanged(bool value) => RebuildList();
+    partial void OnShowConfiguredChanged(bool value) => RebuildList();
+
+    partial void OnPickedRowChanged(DebuffBossRowViewModel? value)
+    {
+        if (value is not null) SelectedBoss = value;
+    }
 
     partial void OnSelectedBossChanged(DebuffBossRowViewModel? value)
     {
         OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(PickerText));
+        if (value?.Boss.Number == _loadedBoss) return;
+        if (_sim is not null && value is not null && _sim.SetupFor(value.Boss.Number) is null)
+        {
+            _sim.Seed(value.Boss.Number, value.Boss.Name, DateTimeOffset.Now);
+            RebuildList();
+        }
         LoadSelected();
     }
+
+    partial void OnSimulatingChanged(bool value) => OnPropertyChanged(nameof(SimulateText));
 
     partial void OnKeepUpInFightChanged(bool value)
     {
@@ -112,7 +144,11 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     {
         if (row is null || SetupFor(SelectedBoss, create: false) is not { } setup) return;
         setup.Debuffs.Remove(row.Slot);
-        if (setup.Debuffs.Count == 0) _svc.Profile.Current?.BossDebuffs?.Remove(setup);
+        if (setup.Debuffs.Count == 0)
+        {
+            if (_sim is not null) _sim.Remove(setup);
+            else _svc.Profile.Current?.BossDebuffs?.Remove(setup);
+        }
         Save();
         AfterSetupEdit();
     }
@@ -121,9 +157,15 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     private void RunCycle()
     {
         if (SelectedBoss is not { } row || SetupFor(row, create: false) is not { } setup) return;
+        if (_sim is not null)
+        {
+            _sim.StartCycle(row.Boss.Number, row.Boss.Name);
+            RefreshCycle();
+            return;
+        }
         List<BossDebuffSpell> spells = setup.Debuffs.Where(d => d.Enabled)
-            .Select(d => _svc.BossDebuffSpellFor(d.Spell)).OfType<BossDebuffSpell>().ToList();
-        string? refused = _svc.DebuffCycle.Start(row.Boss.Number, row.Boss.Name, RoomKeys(row.Boss), spells);
+            .Select(d => SpellFor(d.Spell)).OfType<BossDebuffSpell>().ToList();
+        string? refused = _svc.DebuffCycle.Start(row.Boss.Number, row.Boss.Name, row.Rooms, spells);
         if (refused is not null)
         {
             _svc.Log.Info(BossDebuffTimers.LogSource, $"cycle on {row.Boss.Name} not started: {refused}");
@@ -133,14 +175,42 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     }
 
     [RelayCommand]
-    private void StopCycle() => _svc.DebuffCycle.Stop();
+    private void StopCycle()
+    {
+        if (_sim is not null) _sim.StopCycle();
+        else _svc.DebuffCycle.Stop();
+        RefreshCycle();
+    }
+
+    // Starts or ends the made-up debuffs; starting seeds the boss on show (or the first
+    // one listed) so there are bars to watch straight away.
+    [RelayCommand]
+    private void ToggleSimulation()
+    {
+        if (_sim is null)
+        {
+            SelectedBoss ??= Bosses.FirstOrDefault();
+            _sim = new DebuffWatchdogSimulation(DateTimeOffset.Now);
+            if (SelectedBoss is { } row) _sim.Seed(row.Boss.Number, row.Boss.Name, DateTimeOffset.Now);
+            _svc.Log.Info(BossDebuffTimers.LogSource, "window simulation started (nothing is saved or sent)");
+        }
+        else
+        {
+            _sim = null;
+            _svc.Log.Info(BossDebuffTimers.LogSource, "window simulation ended");
+        }
+        Simulating = _sim is not null;
+        AfterSetupEdit();
+    }
 
     // ----- Loading -----------------------------------------------------------
 
     private void LoadBosses()
     {
         _allBosses = BossCatalog.AllBosses(_svc.GameData).OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        if (SelectedBoss is { } row && !_allBosses.Any(b => b.Number == row.Boss.Number)) SelectedBoss = null;
         RebuildList();
+        LoadSelected();
     }
 
     private void RebuildList()
@@ -151,25 +221,27 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         foreach (BossCandidate boss in _allBosses)
         {
             int count = SetupFor(boss.Number)?.Debuffs.Count ?? 0;
-            if (SetUpOnly && count == 0) continue;
+            if (ShowConfigured && count == 0) continue;
             if (filter.Length > 0 && !boss.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
             Bosses.Add(new DebuffBossRowViewModel(boss, count));
         }
         BossCountText = $"{Bosses.Count} of {_allBosses.Count} bosses";
-        SelectedBoss = Bosses.FirstOrDefault(b => b.Boss.Number == keep);
+        PickedRow = Bosses.FirstOrDefault(b => b.Boss.Number == keep);
         CopySources.Clear();
         foreach (BossCandidate boss in _allBosses)
             if (SetupFor(boss.Number) is { Debuffs.Count: > 0 } s && boss.Number != keep)
                 CopySources.Add(new DebuffBossRowViewModel(boss, s.Debuffs.Count));
+        RefreshWhere();
     }
 
     private void LoadSelected()
     {
         Debuffs.Clear();
         AvailableDebuffs.Clear();
+        _loadedBoss = SelectedBoss?.Boss.Number;
         if (SelectedBoss is not { } row)
         {
-            RoomText = WhereText = TimersHeader = string.Empty;
+            WhereText = TimersHeader = string.Empty;
             Timers.Clear();
             NotifyDebuffCounts();
             return;
@@ -177,15 +249,15 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         BossDebuffSetup? setup = SetupFor(row, create: false);
         if (setup is not null)
             foreach (BossDebuffSlot slot in setup.Debuffs
-                         .OrderByDescending(d => _svc.BossDebuffSpellFor(d.Spell)?.Lasts ?? TimeSpan.Zero))
-                Debuffs.Add(new DebuffSlotRowViewModel(slot, _svc.BossDebuffSpellFor(slot.Spell), OnSlotToggled));
+                         .OrderByDescending(d => SpellFor(d.Spell)?.Lasts ?? TimeSpan.Zero))
+                Debuffs.Add(new DebuffSlotRowViewModel(slot, SpellFor(slot.Spell), OnSlotToggled));
         HashSet<string> taken = new(Debuffs.Select(d => d.Code), StringComparer.OrdinalIgnoreCase);
-        foreach (KnownSpell s in _svc.Spellbook.Available)
-            if (_svc.BossDebuffSpellFor(s.Short) is { } spell && taken.Add(spell.Code))
-                AvailableDebuffs.Add(new DebuffChoice(spell));
+        IEnumerable<BossDebuffSpell> offered = _sim?.Spells
+            ?? _svc.Spellbook.Available.Select(s => _svc.BossDebuffSpellFor(s.Short)).OfType<BossDebuffSpell>();
+        foreach (BossDebuffSpell spell in offered)
+            if (taken.Add(spell.Code)) AvailableDebuffs.Add(new DebuffChoice(spell));
         DebuffToAdd = AvailableDebuffs.FirstOrDefault();
         KeepUpInFight = setup?.KeepUpInFight ?? true;
-        RoomText = row.Boss.Rooms.Count == 0 ? "Room: not in the set's data" : $"Room: {string.Join(", ", row.Boss.Rooms)}";
         TimersHeader = $"On {row.Boss.Name}";
         RebuildTimers();
         RefreshWhere();
@@ -228,7 +300,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         int up = 0;
         foreach (DebuffTimerRowViewModel t in Timers)
         {
-            BossDebuffTimer timer = _svc.BossDebuffs.TimerFor(row.Boss.Name, t.Code);
+            BossDebuffTimer timer = _sim?.TimerFor(row.Boss.Number, t.Code) ?? _svc.BossDebuffs.TimerFor(row.Boss.Name, t.Code);
             TimeSpan lasts = Debuffs.FirstOrDefault(d => d.Code == t.Code)?.Lasts ?? TimeSpan.Zero;
             TimeSpan left = timer.Until is { } until ? until - DateTimeOffset.Now : TimeSpan.Zero;
             bool isUp = left > TimeSpan.Zero;
@@ -238,31 +310,52 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
             if (isUp) up++;
         }
         ProgressText = Timers.Count == 0 ? string.Empty : $"{up} of {Timers.Count} up";
-        NextRoundText = _svc.Tick.TimeToNextCombatTick is { } next
-            ? $"next round in {Math.Max(0, next.TotalSeconds):0.0}s" : "no round seen yet";
+        TimeSpan? nextRound = _sim?.TimeToNextRound(DateTimeOffset.Now) ?? _svc.Tick.TimeToNextCombatTick;
+        NextRoundText = nextRound is { } next
+            ? $"next round in {Math.Max(0, next.TotalSeconds):0.000}s" : "no round seen yet";
     }
 
     private void RefreshCycle()
     {
-        BossDebuffCycle cycle = _svc.DebuffCycle;
-        CycleActive = cycle.Active;
-        if (cycle.Active) _refusal = null;
-        CycleStatus = cycle.Active ? $"{cycle.BossName}: {cycle.Status}."
-            : _refusal ?? (cycle.Status == "idle" ? string.Empty : $"Last cycle on {cycle.BossName}: {cycle.Status}.");
+        (bool active, string bossName, string status) = _sim is { } sim
+            ? (sim.CycleActive, sim.CycleBossName, sim.Status)
+            : (_svc.DebuffCycle.Active, _svc.DebuffCycle.BossName, _svc.DebuffCycle.Status);
+        CycleActive = active;
+        if (active) _refusal = null;
+        CycleStatus = active ? $"{bossName}: {status}."
+            : _refusal ?? (status == "idle" ? string.Empty : $"Last cycle on {bossName}: {status}.");
     }
 
     private void RefreshWhere()
     {
-        if (SelectedBoss is not { } row) return;
-        IReadOnlyList<RoomKey> rooms = RoomKeys(row.Boss);
         Room? here = _svc.RoomTracker.State.CurrentRoom;
-        if (here is null) WhereText = "You: where you are isn't known";
-        else if (rooms.Contains(here.Key)) WhereText = "You: in its room";
-        else if (here.Exits.Values.Any(e => rooms.Contains(e.Target))) WhereText = "You: next to its room — ready";
-        else WhereText = "You: not next to its room";
+        HashSet<RoomKey> nextDoor = here is null ? new() : here.Exits.Values.Select(e => e.Target).ToHashSet();
+        foreach (DebuffBossRowViewModel b in Bosses) b.IsNext = IsNextTo(b, here, nextDoor);
+        if (SelectedBoss is not { } row) return;
+        row.IsNext = IsNextTo(row, here, nextDoor);
+        string room = row.Rooms.Count == 0 ? "room not in the set's data" : $"room {string.Join(", ", row.Boss.Rooms)}";
+        string where = here is null ? "where you are isn't known"
+            : row.Rooms.Contains(here.Key) ? "you're in its room"
+            : row.IsNext ? "you're next door — ready"
+            : "you're not next to its room";
+        WhereText = $"{room} · {where}";
     }
 
-    private void OnHeartbeat() => Post(RefreshTimers);
+    private static bool IsNextTo(DebuffBossRowViewModel boss, Room? here, HashSet<RoomKey> nextDoor) =>
+        here is not null && !boss.Rooms.Contains(here.Key) && boss.Rooms.Any(nextDoor.Contains);
+
+    private void OnRefreshTick(object? sender, EventArgs e)
+    {
+        if (_sim is not null && _sim.Advance(DateTimeOffset.Now)) RefreshCycle();
+        RefreshTimers();
+    }
+
+    private void OnDiagnosticsChanged() => Post(() =>
+    {
+        OnPropertyChanged(nameof(ShowSimulate));
+        if (!ShowSimulate && _sim is not null) ToggleSimulation();
+    });
+
     private void OnEngineChanged() => Post(() => { RefreshTimers(); RefreshCycle(); });
     private void OnRoomChanged(RoomTransition _) => Post(RefreshWhere);
     private void OnSpellbookChanged() => Post(LoadSelected);
@@ -277,28 +370,28 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
 
     // ----- Setups ------------------------------------------------------------
 
-    private BossDebuffSetup? SetupFor(int monsterNumber) =>
-        _svc.Profile.Current?.BossDebuffs?.FirstOrDefault(s => s.MonsterNumber == monsterNumber);
+    private BossDebuffSetup? SetupFor(int monsterNumber) => _sim is not null
+        ? _sim.SetupFor(monsterNumber)
+        : _svc.Profile.Current?.BossDebuffs?.FirstOrDefault(s => s.MonsterNumber == monsterNumber);
 
     private BossDebuffSetup? SetupFor(DebuffBossRowViewModel? row, bool create)
     {
-        if (row is null || _svc.Profile.Current is not { } profile) return null;
+        if (row is null) return null;
         if (SetupFor(row.Boss.Number) is { } found) return found;
         if (!create) return null;
+        if (_sim is not null) return _sim.Create(row.Boss.Number, row.Boss.Name);
+        if (_svc.Profile.Current is not { } profile) return null;
         BossDebuffSetup setup = new() { MonsterNumber = row.Boss.Number, BossName = row.Boss.Name };
         (profile.BossDebuffs ??= new List<BossDebuffSetup>()).Add(setup);
         return setup;
     }
 
-    private void Save() => _svc.Profile.Save();
-
-    private static IReadOnlyList<RoomKey> RoomKeys(BossCandidate boss)
+    private void Save()
     {
-        List<RoomKey> keys = new();
-        foreach (string room in boss.Rooms)
-            if (RoomKey.TryParseWire(room, out RoomKey key)) keys.Add(key);
-        return keys;
+        if (_sim is null) _svc.Profile.Save();
     }
+
+    private BossDebuffSpell? SpellFor(string code) => _sim is not null ? _sim.SpellFor(code) : _svc.BossDebuffSpellFor(code);
 
     public void Dispose()
     {
@@ -307,7 +400,9 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         _svc.Profile.ProfileLoaded -= OnProfileLoaded;
         _svc.GameData.ActiveSetChanged -= OnSetChanged;
         _svc.Spellbook.Changed -= OnSpellbookChanged;
-        _svc.Tick.HeartbeatElapsed -= OnHeartbeat;
+        _refresh.Stop();
+        _refresh.Tick -= OnRefreshTick;
+        _diagnostics.Changed -= OnDiagnosticsChanged;
         _svc.BossDebuffs.Changed -= OnEngineChanged;
         _svc.DebuffCycle.Changed -= OnEngineChanged;
         _svc.RoomTracker.StateChanged -= OnRoomChanged;

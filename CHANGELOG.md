@@ -2,10 +2,12 @@
 
 ## 3.234.0
 
-- New Debuff Watchdog window (View menu): set up the debuffs you want on each boss once, from a filterable boss list
+- New Debuff Watchdog window (View menu): set up the debuffs you want on each boss once, from a compact boss picker (green when you're next to its room)
 - Run debuff cycle steps into the boss's room on each round from the next room, casts one debuff (longest-lasting first) and steps out, until all are up
 - In a party the leader disbands first and re-invites after; a follower asks its leader for a re-invite
 - Keep up during the fight recasts a boss's debuffs in the round before they wear off
+- Bars show each debuff's time left on the boss and a millisecond countdown to the next round
+- Log pane → Simulate buttons → Simulate debuffs button: made-up debuffs and rounds to try the window
 
 ## 3.233.4
 
