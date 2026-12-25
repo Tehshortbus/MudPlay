@@ -1,0 +1,164 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MudPlay.ViewModels.DebuffWatchdog"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="520"
+        x:Class="MudPlay.Views.DebuffWatchdogWindow"
+        x:DataType="vm:DebuffWatchdogViewModel"
+        Title="Debuff Watchdog"
+        Width="720" Height="540"
+        MinWidth="520" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.Muted">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style Selector="TextBlock.SectionHeader">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+        </Style>
+        <Style Selector="ProgressBar.DebuffBar">
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Minimum" Value="0"/>
+            <Setter Property="Maximum" Value="1"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="*,Auto,180" Margin="8">
+        <!-- Bosses on the left, the selected boss's setup on the right. -->
+        <Grid Grid.Row="0" x:Name="PanesGrid" ColumnDefinitions="220,6,*">
+            <DockPanel Grid.Column="0">
+                <TextBox DockPanel.Dock="Top" Text="{Binding Filter}" PlaceholderText="Filter bosses"/>
+                <CheckBox DockPanel.Dock="Top" Content="Set up only" Margin="0,4,0,0"
+                          IsChecked="{Binding SetUpOnly}"
+                          ToolTip.Tip="List only the bosses this character has debuffs set up for."/>
+                <TextBlock DockPanel.Dock="Bottom" Classes="Muted" Margin="0,4,0,0" Text="{Binding BossCountText}"/>
+                <ListBox Margin="0,4,0,0" ItemsSource="{Binding Bosses}" SelectedItem="{Binding SelectedBoss}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DebuffBossRowViewModel">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="1" Classes="Muted" Margin="6,0,0,0" Text="{Binding CountText}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent"/>
+
+            <TextBlock Grid.Column="2" Classes="Muted" Margin="8,0,0,0" IsVisible="{Binding !HasSelection}"
+                       Text="Pick a boss to set up its debuffs."/>
+            <DockPanel Grid.Column="2" Margin="8,0,0,0" IsVisible="{Binding HasSelection}">
+                <StackPanel DockPanel.Dock="Top" Spacing="2">
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding SelectedBoss.Name, FallbackValue=''}"/>
+                    <TextBlock Classes="Muted" Text="{Binding RoomText}"/>
+                    <TextBlock Classes="Muted" Text="{Binding WhereText}"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
+                    <ComboBox MinWidth="200" ItemsSource="{Binding AvailableDebuffs}" SelectedItem="{Binding DebuffToAdd}"
+                              ToolTip.Tip="Debuffs in your spell book not yet on this boss's list">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DebuffChoice">
+                                <TextBlock Text="{Binding Text}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Content="Add debuff" Command="{Binding AddDebuffCommand}"/>
+                    <Button Content="Add all debuffs" Command="{Binding AddAllDebuffsCommand}"
+                            ToolTip.Tip="Add every debuff in your spell book"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
+                    <ComboBox MinWidth="200" ItemsSource="{Binding CopySources}" SelectedItem="{Binding CopyFrom}"
+                              PlaceholderText="Copy from another boss…">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DebuffBossRowViewModel">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Content="Copy" Command="{Binding CopyDebuffsCommand}"
+                            ToolTip.Tip="Replace this boss's debuffs with the chosen boss's"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                    <CheckBox Content="Keep up during the fight" IsChecked="{Binding KeepUpInFight}" IsEnabled="{Binding HasDebuffs}"
+                              ToolTip.Tip="While you fight this boss, recast a debuff in the round before it would wear off."/>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button Content="Run debuff cycle" Command="{Binding RunCycleCommand}"
+                                IsVisible="{Binding !CycleActive}" IsEnabled="{Binding HasDebuffs}"
+                                ToolTip.Tip="From the room next to the boss: step in on each round, cast one debuff, step out, until every ticked debuff is up"/>
+                        <Button Content="Stop" Command="{Binding StopCycleCommand}" IsVisible="{Binding CycleActive}"/>
+                        <TextBlock VerticalAlignment="Center" Text="{Binding ProgressText}"/>
+                    </StackPanel>
+                    <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding CycleStatus}"/>
+                </StackPanel>
+
+                <Border Margin="0,8,0,0" BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="1">
+                    <Grid>
+                        <TextBlock Classes="Muted" Margin="8" IsVisible="{Binding NoDebuffsYet}" TextWrapping="Wrap"
+                                   Text="No debuffs set up for this boss yet. Add them above; the cycle casts the longest-lasting first."/>
+                        <ScrollViewer>
+                            <ItemsControl ItemsSource="{Binding Debuffs}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DebuffSlotRowViewModel">
+                                        <Border BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="0,0,0,1" Padding="6,3">
+                                            <Grid ColumnDefinitions="*,56,150,40,28">
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontWeight="SemiBold"
+                                                           Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Classes="Muted" Text="{Binding AimText}"
+                                                           ToolTip.Tip="Aimed at the boss, or cast at the room"/>
+                                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Classes="Muted" Text="{Binding LastsText}"/>
+                                                <CheckBox Grid.Column="3" MinHeight="0" HorizontalAlignment="Center"
+                                                          IsChecked="{Binding Enabled}" IsEnabled="{Binding CanCast}"
+                                                          ToolTip.Tip="Use this debuff"/>
+                                                <Button Grid.Column="4" Content="⨯" Width="22" Height="22" Padding="0"
+                                                        ToolTip.Tip="Remove this debuff"
+                                                        Command="{Binding $parent[ItemsControl].((vm:DebuffWatchdogViewModel)DataContext).RemoveDebuffCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </DockPanel>
+        </Grid>
+
+        <GridSplitter Grid.Row="1" Height="6" ResizeDirection="Rows" Background="Transparent"/>
+
+        <!-- What is on the selected boss now. -->
+        <Border Grid.Row="2" BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="1" Padding="8,6">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                    <TextBlock Grid.Column="0" Classes="SectionHeader" Text="{Binding TimersHeader}"/>
+                    <TextBlock Grid.Column="1" Classes="Muted" Text="{Binding NextRoundText}"/>
+                </Grid>
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Timers}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DebuffTimerRowViewModel">
+                                <Grid ColumnDefinitions="160,*,190" Margin="0,2">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{Binding Name}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <ProgressBar Grid.Column="1" Classes="DebuffBar" Value="{Binding Fraction}"/>
+                                    <TextBlock Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                               Text="{Binding TimeText}" Classes="Muted"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

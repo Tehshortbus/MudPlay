@@ -46,6 +46,7 @@ public sealed class PartyEssentialHandlers : IDisposable
     private readonly Func<bool>? _readFleeing;
     private readonly Func<bool>? _readHoldingWait;
     private Action<byte[]>? _wireSender;
+    private Func<string, bool>? _holdsInvite;
 
     // Paradigm-only authoritative position re-fix seam. Bound by AppServices to
     // ParadigmPositionResolver.RequestResyncOnce: (reason, onResolved, onFailed)
@@ -159,6 +160,14 @@ public sealed class PartyEssentialHandlers : IDisposable
     {
         ArgumentNullException.ThrowIfNull(sender);
         _wireSender = sender;
+    }
+
+    // Bind the check that holds an @invite for later (BossDebuffCycle.HoldsInvite): true
+    // when the ask is taken and answered with an invite once the hold ends.
+    public void SetInviteHold(Func<string, bool> holdsInvite)
+    {
+        ArgumentNullException.ThrowIfNull(holdsInvite);
+        _holdsInvite = holdsInvite;
     }
 
     // Bind the Paradigm position re-fix seam (ParadigmPositionResolver.
@@ -639,6 +648,7 @@ public sealed class PartyEssentialHandlers : IDisposable
     private void OnInvite(RemoteCommandContext ctx)
     {
         if (RejectIfMortallyWounded(ctx, "invite")) return;
+        if (_holdsInvite?.Invoke(GivenName(ctx.Sender)) == true) return;
         if (_party.IsInParty && !_party.SelfIsLeader)
         {
             string leader = GivenName(_party.LeaderName ?? string.Empty);

@@ -81,6 +81,8 @@ public static class ToolbarItemCatalogue
             "OpenPartyCommand"),
         new("OpenBuffWatchdog",   "Buff Watchdog",        "IconBuffWatchdog",
             "OpenBuffWatchdogCommand", Tooltip: "Buff Watchdog — configured buffs, active timers, recast markers"),
+        new("OpenDebuffWatchdog", "Debuff Watchdog",      "IconDebuffWatchdog",
+            "OpenDebuffWatchdogCommand", Tooltip: "Debuff Watchdog — debuffs set up per boss, the cycle from the next room, what is on the boss now"),
         new("OpenProfileManager", "Profile Management",   "IconProfileManager",
             "OpenProfileManagerCommand", Tooltip: "Profile Management — add / rename / delete / swap characters and manage BBSes"),
         new("SaveProfile",        "Save profile",         "IconSave",

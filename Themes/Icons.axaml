@@ -43,6 +43,7 @@
     <StreamGeometry x:Key="IconParty">M12 9 A3 3 0 1 1 6 9 A3 3 0 1 1 12 9 Z M19.5 10 A2.5 2.5 0 1 1 14.5 10 A2.5 2.5 0 1 1 19.5 10 Z M3 19 A6 6 0 0 1 15 19 M15 19 A4 4 0 0 1 22 19</StreamGeometry>
     <!-- Shield (buff) with a clock hand (recast timer) — the Buff Watchdog. -->
     <StreamGeometry x:Key="IconBuffWatchdog">M12 2 L20 5 V11 C20 16 16 20 12 22 C8 20 4 16 4 11 V5 Z M12 8 V12 L14.5 13.5</StreamGeometry>
+    <StreamGeometry x:Key="IconDebuffWatchdog">M12 2 L20 5 V11 C20 16 16 20 12 22 C8 20 4 16 4 11 V5 Z M8 12 H16</StreamGeometry>
     <!-- ID card with a person + list lines — the Profile Management window. -->
     <StreamGeometry x:Key="IconProfileManager">M3 5 H21 V19 H3 Z M8 10 A1.6 1.6 0 1 1 4.8 10 A1.6 1.6 0 1 1 8 10 Z M4 16 A2.4 2.4 0 0 1 8.8 16 M13 9 H18 M13 12.5 H18 M13 16 H16.5</StreamGeometry>
     <!-- Floppy disk — the Save profile action (body with a cut corner, top shutter, bottom label). -->

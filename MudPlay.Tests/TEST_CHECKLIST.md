@@ -446,6 +446,16 @@ How to keep it current:
 - Checks: boss = GameLimit 1 (the shop rule is in BossFinderTests); seed counts and shape (timed/cleanup/realm/rooms).
 - Why: catches a bad seed regeneration.
 
+### BossDebuffCycleTests.cs
+- Covers: the Debuff Watchdog's cycle (BossDebuffCycle) over the wire through TrackerWireRig: room moves read by the room tracker, casts through CastCoordinator, success lines landing in BossDebuffTimers, party lines through PartyManager and say lines through ChatLines.
+- Checks: each round it steps in, casts the longest-lasting debuff not up (at the boss, or with no target for a room spell) and steps out, and ends once all are up; a cast with no success line is tried again and left off after MaxCastTries; a debuff still up is skipped; held in the room, the refused step out is sent again next round; it won't start away from the boss's room and stops when walked off. A leader disbands first and re-invites the party when done or stopped, leaving a member still cycling to ask and inviting one whose ask was held; a follower whose leader just disbanded asks for a re-invite and joins on the invite.
+- Why: issue 1288 (the Debuff Watchdog).
+
+### BossDebuffKeepUpTests.cs
+- Covers: keeping a boss's debuffs up in its fight (BossDebuffKeepUp.Pick / Commit), with the success lines fed through ServerFeed into BossDebuffTimers.
+- Checks: each down debuff is offered in turn until all are up; one about to wear off within the next round is offered again; a cast with no success line leaves it down and marked failed; nothing is offered out of the fight, with the boss gone, keep-up off or the cycle running; a boss's death forgets its debuffs.
+- Why: issue 1288 (the Debuff Watchdog's "keep up during the fight").
+
 ### BossDeathLootTests.cs
 - Covers: Game/Inventory/BossDeathLoot
 - Checks: which chain record a death was, by name, exp paid, and exact-name match.

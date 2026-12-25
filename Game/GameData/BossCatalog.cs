@@ -155,6 +155,14 @@ public static class BossCatalog
             else if (!string.IsNullOrWhiteSpace(def.MatchName)) names.Add(def.MatchName.Trim());
         }
 
+        return AllBosses(gameData).Where(c => !numbers.Contains(c.Number) && !names.Contains(c.Name)).ToList();
+    }
+
+    // Every boss monster in the loaded set, in table order, less those the set marks out
+    // of play.
+    public static IReadOnlyList<BossCandidate> AllBosses(GameDataCache gameData)
+    {
+        ArgumentNullException.ThrowIfNull(gameData);
         var found = new List<BossCandidate>();
         if (gameData.GetTable("Monsters") is not { } doc) return found;
         foreach (GameRow row in doc.Rows)
@@ -162,7 +170,7 @@ public static class BossCatalog
             int number = GetInt(row, "Number");
             if (!IsBoss(gameData, number, GetInt(row, "GameLimit")) || InGameFlag.IsOutOfPlay(row)) continue;
             string name = GetString(row, "Name").Trim();
-            if (name.Length == 0 || numbers.Contains(number) || names.Contains(name)) continue;
+            if (name.Length == 0) continue;
             string summonedBy = GetString(row, "Summoned By").Trim();
             int multi = GetInt(row, "ExpMulti");
             long exp = (long)GetInt(row, "EXP") * (multi > 0 ? multi : 1);

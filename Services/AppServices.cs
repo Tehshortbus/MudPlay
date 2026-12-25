@@ -2045,6 +2045,13 @@ public sealed partial class AppServices
     // + the user's Spells + Health tab thresholds.
     public Game.Spells.CastingDirector CastDirector { get; private set; } = null!;
 
+    // The Debuff Watchdog: what it has put on each boss (BossDebuffs), the cycle that puts
+    // debuffs on a boss from the next room (DebuffCycle), and the keep-up in its fight
+    // (DebuffKeepUp), which rides CastDirector's Debuffing slot.
+    public Game.Spells.BossDebuffTimers BossDebuffs { get; private set; } = null!;
+    public Game.Spells.BossDebuffCycle DebuffCycle { get; private set; } = null!;
+    public Game.Spells.BossDebuffKeepUp DebuffKeepUp { get; private set; } = null!;
+
     // Stops every tracked buff's timer while the character is out of the game, and
     // carries what each had left across a client restart in the character's profile.
     public Game.Spells.BuffTimerKeeper BuffTimers { get; private set; } = null!;
@@ -6152,7 +6159,23 @@ public sealed partial class AppServices
         // win). CastDirector.OnCombatTick (subscribed above) runs before
         // Combat.OnCombatTick, so the debuff is offered before the combat
         // heartbeat re-issues the round's combat action.
-        CastDirector.SetCombatDebuffSource(Combat.PickInBetweenDebuff, Combat.CommitInBetweenDebuff);
+        // A boss's Debuff Watchdog keep-up goes ahead of the combat profile's debuff:
+        // the one the user set up for this boss is the one wanted on it.
+        BossDebuffs = new Game.Spells.BossDebuffTimers(Router, log: Log);
+        DebuffCycle = new Game.Spells.BossDebuffCycle(RoomTracker, Cast, BossDebuffs, PartyState, Chat, Router,
+            RoomGraph.GetRoom, BossShownHere, log: Log);
+        DebuffCycle.SetWireSender(bytes => _engineWireSend?.Invoke(bytes));
+        Tick.CombatTickElapsed += DebuffCycle.OnCombatTick;
+        DebuffKeepUp = new Game.Spells.BossDebuffKeepUp(BossDebuffs,
+            () => Profile.Current?.BossDebuffs ?? (IReadOnlyList<Models.Profile.BossDebuffSetup>)Array.Empty<Models.Profile.BossDebuffSetup>(),
+            BossShownHere, BossDebuffSpellFor, () => CombatTracker.IsServerEngaged, () => DebuffCycle.Active, Log);
+        BossTimers.BossKilled += def => BossDebuffs.Forget(def.MatchName);
+        PartyEssentials.SetInviteHold(DebuffCycle.HoldsInvite);
+        // Another character's timers and cycle don't carry over.
+        Profile.ProfileLoaded += _ => { DebuffCycle.Stop(); BossDebuffs.ForgetAll(); };
+        CastDirector.SetCombatDebuffSource(
+            () => DebuffKeepUp.Pick() ?? Combat.PickInBetweenDebuff(),
+            () => { if (!DebuffKeepUp.Commit()) Combat.CommitInBetweenDebuff(); });
         // On a fresh engage the combat engine runs this in-between evaluator first,
         // so a due survival cast — or, if none, the configured debuff — fires
         // BEFORE the attack rather than a round later (the "fire the debuff before
@@ -12016,7 +12039,10 @@ public sealed partial class AppServices
         PartyWealth.MasterSwitchOff = MasterSwitchOff("Party polls");
         LeaderBossTravel.MasterSwitchOff = MasterSwitchOff("Party polls");
         Party.MasterSwitchOff = MasterSwitchOff("Party upkeep");
-        AutoParty.MasterSwitchOff = MasterSwitchOff("Party upkeep");
+        // While a leader's Debuff Watchdog cycle runs, an invite would put a member in the
+        // party its next step drags into the boss's room.
+        Func<bool> partyUpkeepOff = MasterSwitchOff("Party upkeep");
+        AutoParty.MasterSwitchOff = () => partyUpkeepOff() || DebuffCycle.Role == Game.Spells.BossDebuffPartyRole.Leader && DebuffCycle.Active;
         PartyComeback.MasterSwitchOff = MasterSwitchOff("Party upkeep");
         ComebackRequest.MasterSwitchOff = MasterSwitchOff("Party upkeep");
         PartyDeathCleanup.MasterSwitchOff = MasterSwitchOff("Party upkeep");
@@ -12543,7 +12569,10 @@ public sealed partial class AppServices
         }
         // A fight with a player is the fight: the engine's own pick would replace
         // the attack on them.
-        return suppressed || PvpFight is { IsActive: true } || PvpLeaveRoomReason() is not null;
+        // The Debuff Watchdog's cycle steps into a boss's room only to cast and step out:
+        // a fight there would keep it in the room.
+        return suppressed || PvpFight is { IsActive: true } || PvpLeaveRoomReason() is not null
+            || DebuffCycle is { Active: true };
     }
 
     // The combat profile's attack, aimed at a player: its normal attack spell, else
@@ -13409,6 +13438,34 @@ public sealed partial class AppServices
             Models.GameData.MessageRecord? rec = FindSpellMessage(s.Number, s.Name);
             return (rec?.CasterMessage ?? string.Empty, durSec);
         }
+        return null;
+    }
+
+    // A debuff the Debuff Watchdog can cast, by cast code: a spell in the book aimed at
+    // an enemy (one, or the room) that takes the between-round slot (no energy) and
+    // lasts. Its duration is the caster's level's (GAME_MECHANICS "Debuffs on a boss —
+    // cycling them on from the next room"); ability 166, which lengthens it, isn't
+    // counted, so the client may recast a little early, which only renews it.
+    public Game.Spells.BossDebuffSpell? BossDebuffSpellFor(string castCode)
+    {
+        if (string.IsNullOrWhiteSpace(castCode) || Spellbook.FindByCastCode(castCode.Trim()) is not { } s) return null;
+        bool atRoom = Game.Combat.DebuffTargeting.IsAreaEnemy(s.Targets);
+        if (!atRoom && !Game.Combat.DebuffTargeting.IsSingleTargetEnemy(s.Targets)) return null;
+        if (s.Formula.EnergyCost != 0) return null;
+        double seconds = Game.Spells.SpellCalculator.Duration(s.Formula, Spellbook.Level)
+            * Game.Spells.SpellCalculator.SpellRoundSecondsWallClock;
+        if (seconds <= 0) return null;
+        return new Game.Spells.BossDebuffSpell(s.Short.Trim(), s.Name, atRoom, TimeSpan.FromSeconds(Math.Round(seconds)),
+            FindSpellMessage(s.Number, s.Name)?.CasterMessage ?? string.Empty);
+    }
+
+    // The name a boss (by its Monsters number) shows in this room's roster, or null when
+    // the roster doesn't list it.
+    private string? BossShownHere(int monsterNumber)
+    {
+        if (RoomClassifier.Current is not { } room) return null;
+        foreach (Game.Combat.RoomEntity e in room.Entities)
+            if (e.Kind == Game.Combat.EntityKind.Monster && e.MonsterNumber == monsterNumber) return e.RawName;
         return null;
     }
 

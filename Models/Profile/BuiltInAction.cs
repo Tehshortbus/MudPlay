@@ -10,6 +10,7 @@ public enum BuiltInAction
     OpenConversation,
     OpenParty,
     OpenBuffWatchdog,
+    OpenDebuffWatchdog,
     OpenProfileManager,
     OpenWorkshop,
     OpenNavigation,

@@ -1227,6 +1227,7 @@ public partial class MainWindowViewModel : ObservableObject
         Services.WindowLayoutStore layouts = AppServices.Current.WindowLayouts;
         layouts.RegisterOpener("backscroll", OpenBackscroll);
         layouts.RegisterOpener("buffwatchdog", OpenBuffWatchdog);
+        layouts.RegisterOpener("debuffwatchdog", OpenDebuffWatchdog);
         layouts.RegisterOpener("conversation", OpenConversation);
         layouts.RegisterOpener("gamedata", OpenGameDataBrowser);
         layouts.RegisterOpener("logpane", OpenLogPane);
@@ -4943,6 +4944,25 @@ public partial class MainWindowViewModel : ObservableObject
         window.Show(main);
     }
 
+    // Singleton handle for the live Debuff Watchdog window (see RaiseOrClose).
+    private DebuffWatchdogWindow? _debuffWatchdog;
+
+    [RelayCommand]
+    private void OpenDebuffWatchdog()
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
+            return;
+        if (_debuffWatchdog is { } existing) { RaiseOrClose(existing); return; }
+
+        DebuffWatchdogWindow window = new()
+        {
+            DataContext = new ViewModels.DebuffWatchdog.DebuffWatchdogViewModel(),
+        };
+        window.Closed += (_, _) => _debuffWatchdog = null;
+        _debuffWatchdog = window;
+        window.Show(main);
+    }
+
     // Singleton handle for the live Profile Management window (see RaiseOrClose). The VM borrows the current-profile lifecycle (New / Save / Save As
     // / swap) from this VM so the collapsed File menu loses no capability.
     private ProfileManagerWindow? _profileManager;
@@ -6782,6 +6802,7 @@ public partial class MainWindowViewModel : ObservableObject
     public string ConversationGesture     => GetGesture(Models.Profile.BuiltInAction.OpenConversation);
     public string PartyGesture            => GetGesture(Models.Profile.BuiltInAction.OpenParty);
     public string BuffWatchdogGesture     => GetGesture(Models.Profile.BuiltInAction.OpenBuffWatchdog);
+    public string DebuffWatchdogGesture   => GetGesture(Models.Profile.BuiltInAction.OpenDebuffWatchdog);
     public string ProfileManagerGesture   => GetGesture(Models.Profile.BuiltInAction.OpenProfileManager);
     public string WorkshopGesture         => GetGesture(Models.Profile.BuiltInAction.OpenWorkshop);
     public string NavigationGesture       => GetGesture(Models.Profile.BuiltInAction.OpenNavigation);
@@ -6806,6 +6827,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ConversationGesture));
         OnPropertyChanged(nameof(PartyGesture));
         OnPropertyChanged(nameof(BuffWatchdogGesture));
+        OnPropertyChanged(nameof(DebuffWatchdogGesture));
         OnPropertyChanged(nameof(ProfileManagerGesture));
         OnPropertyChanged(nameof(WorkshopGesture));
         OnPropertyChanged(nameof(NavigationGesture));

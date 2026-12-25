@@ -40,7 +40,7 @@ public sealed class WindowSnapManager
 
     private static readonly HashSet<string> Participants = new(StringComparer.OrdinalIgnoreCase)
     {
-        "main", "conversation", "buffwatchdog", "party",
+        "main", "conversation", "buffwatchdog", "debuffwatchdog", "party",
         "workshop", "navigation", "spellbook", "session-stats",
     };
 

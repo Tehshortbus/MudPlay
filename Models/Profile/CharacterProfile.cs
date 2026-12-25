@@ -514,6 +514,10 @@ public sealed class CharacterProfile
     // name for storage compatibility. null means nothing configured yet.
     public BuffSettings? PartyBuffs { get; set; }
 
+    // The Debuff Watchdog's setups, one per boss (BossDebuffSetup). null until the first
+    // boss is set up.
+    public List<BossDebuffSetup>? BossDebuffs { get; set; }
+
     // Per-character combat profiles (Settings → Combat) — quick-swap snapshots of
     // a whole combat posture (spells, verbs, thresholds, action order, weapons,
     // the Health tab), plus which one is active. Targeting stays shared, and any
