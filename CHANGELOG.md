@@ -1,9 +1,10 @@
 # Version history
 
-## 3.234.1
+## 3.234.2
 
 - Debuff Watchdog: a party leader re-invites only the members in the room with it
 - Held in the boss's room, the leader invites each member as they come into the room
+- The leader checks `par` first and invites each member once, skipping anyone already listed
 
 ## 3.234.0
 

@@ -6172,6 +6172,8 @@ public sealed partial class AppServices
         };
         CastDirector.SetDebuffCycleHold(() => DebuffCycle.Active);
         RoomClassifier.EntitiesObserved += _ => DebuffCycle.OnRoomRoster();
+        DebuffCycle.SetPartyListCheck(why => PartyPoller.RequestParUnlessPending(why) != Game.ParRequestOutcome.Held);
+        Party.ParReplyRead += DebuffCycle.OnParReplyRead;
         // The held casts go as soon as the cycle ends, not a heartbeat later.
         DebuffCycle.Changed += () => { if (!DebuffCycle.Active) CastDirector.Evaluate(); };
         Tick.CombatTickElapsed += DebuffCycle.OnCombatTick;
