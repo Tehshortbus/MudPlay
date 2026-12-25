@@ -1265,6 +1265,26 @@ public sealed class CastingDirectorTests
         Assert.Contains("bless", h.CastsSent);
     }
 
+    // A boss debuff kept up in its fight rides the Debuffing rank like any debuff: it
+    // waits behind a heal ranked above it, and goes ahead of one ranked below it.
+    [Theory]
+    [InlineData(10, "grhe")]
+    [InlineData(1, "slow ancient dragon")]
+    public void FightKeepUpDebuff_TakesItsConfiguredRank(int debuffRank, string first)
+    {
+        using Harness h = new();
+        h.Director.SetCombatDebuffSource(() => ("slow", "ancient dragon"), () => { });
+        h.Spells.MinorHealSpell = "grhe";
+        h.Spells.PriorityDebuffing = debuffRank;
+        if (debuffRank == 1) h.Spells.PriorityEmergencyHeal = 10;
+        h.Health.MinorHealCombatTrigger = 70;
+        h.Health.MajorHealCombatTrigger = 40;
+
+        h.SetPrompt(hp: 65, maxHp: 100, inCombat: true);
+
+        Assert.Equal(first, Assert.Single(h.CastsSent));
+    }
+
     // Disconnected: the whole loop pauses — a due buff must not cast (the send would
     // no-op but TryCast would still arm a phantom recast timer). Reconnect resumes it.
     [Fact]

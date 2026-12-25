@@ -1,11 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.234.2**
+> **Version 3.234.3**
 >
-> - Debuff Watchdog: a party leader re-invites only the members in the room with it
-> - Held in the boss's room, the leader invites each member as they come into the room
-> - The leader checks `par` first and invites each member once, skipping anyone already listed
+> - Debuff Watchdog: debuffs a boss is spell-immune to are struck through, can't be added, and say why on hover
+> - The cycle and the fight keep-up never cast a debuff the boss is immune to
 <!-- current-version:end -->
 
 

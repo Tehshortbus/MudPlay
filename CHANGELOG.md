@@ -1,5 +1,10 @@
 # Version history
 
+## 3.234.3
+
+- Debuff Watchdog: debuffs a boss is spell-immune to are struck through, can't be added, and say why on hover
+- The cycle and the fight keep-up never cast a debuff the boss is immune to
+
 ## 3.234.2
 
 - Debuff Watchdog: a party leader re-invites only the members in the room with it

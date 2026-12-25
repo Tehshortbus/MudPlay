@@ -25,14 +25,15 @@ public sealed class BossDebuffKeepUp
     private readonly Func<bool> _fighting;
     private readonly Func<bool> _paused;
     private readonly LogService? _log;
+    private readonly Func<int, int> _spellImmunity;
     private (string Boss, BossDebuffSpell Spell)? _picked;
 
     // bossHere: the name a boss shows in this room (its Monsters number), null when it
     // isn't here; fighting: a fight is on in this room; paused: the cycle is running,
-    // and it casts for itself.
+    // and it casts for itself; spellImmunity: a boss's (by Monsters number), 0 for none.
     public BossDebuffKeepUp(BossDebuffTimers timers, Func<IReadOnlyList<BossDebuffSetup>> setups,
         Func<int, string?> bossHere, Func<string, BossDebuffSpell?> spell, Func<bool> fighting,
-        Func<bool> paused, LogService? log = null)
+        Func<bool> paused, LogService? log = null, Func<int, int>? spellImmunity = null)
     {
         _timers = timers ?? throw new ArgumentNullException(nameof(timers));
         _setups = setups ?? throw new ArgumentNullException(nameof(setups));
@@ -41,6 +42,7 @@ public sealed class BossDebuffKeepUp
         _fighting = fighting ?? throw new ArgumentNullException(nameof(fighting));
         _paused = paused ?? throw new ArgumentNullException(nameof(paused));
         _log = log;
+        _spellImmunity = spellImmunity ?? (_ => 0);
     }
 
     // The debuff to cast this round, cast code and target (null for a room spell), or
@@ -53,11 +55,12 @@ public sealed class BossDebuffKeepUp
         {
             if (!setup.KeepUpInFight || _bossHere(setup.MonsterNumber) is not { } shown) continue;
             if (_timers.IsWatching(setup.BossName)) return null;
+            int immunity = _spellImmunity(setup.MonsterNumber);
             BossDebuffSpell? due = null;
             TimeSpan dueLeft = TimeSpan.MaxValue;
             foreach (BossDebuffSlot slot in setup.Debuffs)
             {
-                if (!slot.Enabled || _spell(slot.Spell) is not { } spell) continue;
+                if (!slot.Enabled || _spell(slot.Spell) is not { } spell || spell.WhyItCantLand(immunity) is not null) continue;
                 TimeSpan left = _timers.Remaining(setup.BossName, spell.Code) ?? TimeSpan.Zero;
                 if (left >= RecastAhead || left >= dueLeft) continue;
                 due = spell;
