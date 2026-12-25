@@ -6179,7 +6179,8 @@ public sealed partial class AppServices
         Tick.CombatTickElapsed += DebuffCycle.OnCombatTick;
         DebuffKeepUp = new Game.Spells.BossDebuffKeepUp(BossDebuffs,
             () => Profile.Current?.BossDebuffs ?? (IReadOnlyList<Models.Profile.BossDebuffSetup>)Array.Empty<Models.Profile.BossDebuffSetup>(),
-            BossShownHere, BossDebuffSpellFor, () => CombatTracker.IsServerEngaged, () => DebuffCycle.Active, Log);
+            BossShownHere, BossDebuffSpellFor, () => CombatTracker.IsServerEngaged, () => DebuffCycle.Active, Log,
+            spellImmunity: BossSpellImmunity);
         BossTimers.BossKilled += def => BossDebuffs.Forget(def.MatchName);
         PartyEssentials.SetInviteHold(DebuffCycle.HoldsInvite);
         // Another character's timers and cycle don't carry over.
@@ -13467,7 +13468,7 @@ public sealed partial class AppServices
             * Game.Spells.SpellCalculator.SpellRoundSecondsWallClock;
         if (seconds <= 0) return null;
         return new Game.Spells.BossDebuffSpell(s.Short.Trim(), s.Name, atRoom, TimeSpan.FromSeconds(Math.Round(seconds)),
-            FindSpellMessage(s.Number, s.Name)?.CasterMessage ?? string.Empty);
+            FindSpellMessage(s.Number, s.Name)?.CasterMessage ?? string.Empty, s.ReqLevel);
     }
 
     // The given names of the players this room's roster lists with us. A name the player
@@ -13482,6 +13483,9 @@ public sealed partial class AppServices
                 names.Add(given);
         return names;
     }
+
+    // A monster's spell immunity (ability 139) in the active set, 0 for none.
+    public int BossSpellImmunity(int monsterNumber) => MonsterMagic?.SpellImmunity(monsterNumber) ?? 0;
 
     // The name a boss (by its Monsters number) shows in this room's roster, or null when
     // the roster doesn't list it.

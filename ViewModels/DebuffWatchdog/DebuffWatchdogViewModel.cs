@@ -113,7 +113,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     [RelayCommand]
     private void AddDebuff()
     {
-        if (DebuffToAdd is not { } choice || SetupFor(SelectedBoss, create: true) is not { } setup) return;
+        if (DebuffToAdd is not { CanAdd: true } choice || SetupFor(SelectedBoss, create: true) is not { } setup) return;
         setup.Debuffs.Add(new BossDebuffSlot { Spell = choice.Spell.Code });
         Save();
         AfterSetupEdit();
@@ -122,8 +122,8 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     [RelayCommand]
     private void AddAllDebuffs()
     {
-        if (AvailableDebuffs.Count == 0 || SetupFor(SelectedBoss, create: true) is not { } setup) return;
-        foreach (DebuffChoice choice in AvailableDebuffs)
+        if (!AvailableDebuffs.Any(c => c.CanAdd) || SetupFor(SelectedBoss, create: true) is not { } setup) return;
+        foreach (DebuffChoice choice in AvailableDebuffs.Where(c => c.CanAdd))
             setup.Debuffs.Add(new BossDebuffSlot { Spell = choice.Spell.Code });
         Save();
         AfterSetupEdit();
@@ -134,7 +134,15 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     {
         if (CopyFrom is null || SetupFor(CopyFrom, create: false) is not { } from
             || SetupFor(SelectedBoss, create: true) is not { } setup || ReferenceEquals(from, setup)) return;
-        setup.Debuffs = from.Debuffs.Select(d => new BossDebuffSlot { Spell = d.Spell, Enabled = d.Enabled }).ToList();
+        // Only what lands on this boss comes across: the other boss may be immune to less.
+        int immunity = _svc.BossSpellImmunity(SelectedBoss!.Boss.Number);
+        List<BossDebuffSlot> landing = from.Debuffs
+            .Where(d => SpellFor(d.Spell)?.WhyItCantLand(immunity) is null)
+            .Select(d => new BossDebuffSlot { Spell = d.Spell, Enabled = d.Enabled }).ToList();
+        if (landing.Count < from.Debuffs.Count)
+            _svc.Log.Info(BossDebuffTimers.LogSource, $"copied {from.BossName}'s debuffs to {SelectedBoss.Boss.Name}: "
+                + $"{from.Debuffs.Count - landing.Count} left out, {SelectedBoss.Boss.Name} is spell-immune below level {immunity}");
+        setup.Debuffs = landing;
         setup.KeepUpInFight = from.KeepUpInFight;
         Save();
         AfterSetupEdit();
@@ -164,8 +172,10 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
             RefreshCycle();
             return;
         }
+        int immunity = _svc.BossSpellImmunity(row.Boss.Number);
         List<BossDebuffSpell> spells = setup.Debuffs.Where(d => d.Enabled)
-            .Select(d => SpellFor(d.Spell)).OfType<BossDebuffSpell>().ToList();
+            .Select(d => SpellFor(d.Spell)).OfType<BossDebuffSpell>()
+            .Where(s => s.WhyItCantLand(immunity) is null).ToList();
         string? refused = _svc.DebuffCycle.Start(row.Boss.Number, row.Boss.Name, row.Rooms, spells);
         if (refused is not null)
         {
@@ -248,16 +258,22 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
             return;
         }
         BossDebuffSetup? setup = SetupFor(row, create: false);
+        int immunity = _svc.BossSpellImmunity(row.Boss.Number);
         if (setup is not null)
             foreach (BossDebuffSlot slot in setup.Debuffs
                          .OrderByDescending(d => SpellFor(d.Spell)?.Lasts ?? TimeSpan.Zero))
-                Debuffs.Add(new DebuffSlotRowViewModel(slot, SpellFor(slot.Spell), OnSlotToggled));
+            {
+                BossDebuffSpell? spell = SpellFor(slot.Spell);
+                Debuffs.Add(new DebuffSlotRowViewModel(slot, spell, OnSlotToggled, spell?.WhyItCantLand(immunity)));
+            }
         HashSet<string> taken = new(Debuffs.Select(d => d.Code), StringComparer.OrdinalIgnoreCase);
         IEnumerable<BossDebuffSpell> offered = _sim?.Spells
             ?? _svc.Spellbook.Available.Select(s => _svc.BossDebuffSpellFor(s.Short)).OfType<BossDebuffSpell>();
-        foreach (BossDebuffSpell spell in offered)
-            if (taken.Add(spell.Code)) AvailableDebuffs.Add(new DebuffChoice(spell));
-        DebuffToAdd = AvailableDebuffs.FirstOrDefault();
+        // Every debuff in the book is listed; one the boss is immune to is shown, struck
+        // through, with the reason, rather than left out with no word why.
+        foreach (BossDebuffSpell spell in offered.OrderBy(s => s.WhyItCantLand(immunity) is not null))
+            if (taken.Add(spell.Code)) AvailableDebuffs.Add(new DebuffChoice(spell, spell.WhyItCantLand(immunity)));
+        DebuffToAdd = AvailableDebuffs.FirstOrDefault(c => c.CanAdd);
         KeepUpInFight = setup?.KeepUpInFight ?? true;
         TimersHeader = $"On {row.Boss.Name}";
         RebuildTimers();
@@ -340,7 +356,8 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
             : row.Rooms.Contains(here.Key) ? "you're in its room"
             : row.IsNext ? "you're next door — ready"
             : "you're not next to its room";
-        WhereText = $"{room} · {where}";
+        int immunity = _svc.BossSpellImmunity(row.Boss.Number);
+        WhereText = immunity > 0 ? $"{room} · {where} · spell-immune below level {immunity}" : $"{room} · {where}";
     }
 
     private static bool IsNextTo(DebuffBossRowViewModel boss, Room? here, HashSet<RoomKey> nextDoor) =>

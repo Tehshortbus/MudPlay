@@ -12,7 +12,7 @@ namespace MudPlay.Tests;
 public sealed class BossDebuffKeepUpTests
 {
     private static readonly BossDebuffSpell Slow =
-        new("slow", "slow", AtRoom: false, TimeSpan.FromSeconds(60), "You cast slow on {target}!");
+        new("slow", "slow", AtRoom: false, TimeSpan.FromSeconds(60), "You cast slow on {target}!", ReqLevel: 10);
     private static readonly BossDebuffSpell Fog =
         new("fogs", "fog of sorrow", AtRoom: true, TimeSpan.FromSeconds(30), "A grey fog rolls over the room!");
 
@@ -32,6 +32,7 @@ public sealed class BossDebuffKeepUpTests
         public bool Fighting { get; set; } = true;
         public bool BossHere { get; set; } = true;
         public bool CycleRunning { get; set; }
+        public int SpellImmunity { get; set; }
 
         public Rig()
         {
@@ -41,7 +42,7 @@ public sealed class BossDebuffKeepUpTests
             KeepUp = new BossDebuffKeepUp(Timers, () => new[] { Setup },
                 n => BossHere && n == 101 ? "ancient dragon" : null,
                 code => code switch { "slow" => Slow, "fogs" => Fog, _ => null },
-                () => Fighting, () => CycleRunning);
+                () => Fighting, () => CycleRunning, spellImmunity: n => n == 101 ? SpellImmunity : 0);
         }
 
         // The slot cast what was offered, and the game answered with line.
@@ -136,5 +137,21 @@ public sealed class BossDebuffKeepUpTests
         rig.Timers.Forget("ancient dragon");
 
         Assert.Null(rig.Timers.Remaining("ancient dragon", "slow"));
+    }
+
+    // A boss immune to spells learned below its level is never offered a single-target
+    // debuff under it; a room debuff lands whatever the immunity, so it still is.
+    [Fact]
+    public void SpellImmuneBoss_IsOfferedOnlyWhatLandsOnIt()
+    {
+        using Rig rig = new() { SpellImmunity = 15 };
+
+        Assert.Equal(("fogs", (string?)null), rig.KeepUp.Pick());
+        rig.CastAndAnswer("A grey fog rolls over the room!");
+
+        Assert.Null(rig.KeepUp.Pick());
+
+        rig.SpellImmunity = 10;
+        Assert.Equal(("slow", "ancient dragon"), rig.KeepUp.Pick());
     }
 }

@@ -34,7 +34,7 @@ public sealed class DebuffWatchdogSimulation
 
     public IReadOnlyList<BossDebuffSpell> Spells { get; } = new[]
     {
-        new BossDebuffSpell("sim1", "Sim: long curse", false, TimeSpan.FromSeconds(150), string.Empty),
+        new BossDebuffSpell("sim1", "Sim: long curse", false, TimeSpan.FromSeconds(150), string.Empty, ReqLevel: 40),
         new BossDebuffSpell("sim2", "Sim: slow", false, TimeSpan.FromSeconds(90), string.Empty),
         new BossDebuffSpell("sim3", "Sim: room fog", true, TimeSpan.FromSeconds(60), string.Empty),
         new BossDebuffSpell("sim4", "Sim: blind", false, TimeSpan.FromSeconds(36), string.Empty),

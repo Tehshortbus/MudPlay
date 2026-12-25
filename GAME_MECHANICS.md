@@ -3282,6 +3282,9 @@ How one damage spell cast against a monster is worked out.
     folds it into whether the monster is engageable at all (since 2026-10-23 also for a spell typed as the
     attack command; `AttackSpellCanLand` before). A room attack is never level-blocked
     (`CombatSpellChooser.RoomRungBlock` reads nothing of one monster).
+  - The Debuff Watchdog applies the same rule to a boss's debuffs (`BossDebuffSpell.WhyItCantLand`): a single-target
+    debuff learned below the boss's `SpellImmu` can't be added to its setup, is never cast by the cycle or the fight
+    keep-up, and a room debuff stays allowed (user, 2026-12-25).
   - Monster Intel's spell ranking (`MonsterMatchupCalculatorSpells.RankAttackSpells`, and the
     rounds-to-kill column through it) flags a single-target spell under the monster's `SpellImmu`
     (`Spell immune below level N`). A room spell is never flagged for it, and neither blocked nor cut by
