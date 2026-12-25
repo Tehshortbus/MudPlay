@@ -5838,7 +5838,7 @@ public sealed partial class AppServices
         // heal fires standing while an HP rest is owed there.
         CastDirector.SetRestDeferredGate(() => Health.HpRestDeferredByRoomSpell);
         CastDirector.SetMovementCheck(() => ResolveActiveMovementEngine() is not null);
-        // Mana-rest lock for "cast before resting for mana" slots — held while the
+        // Mana-rest lock for "Cast only when resting for mana" slots — held while the
         // mana-recovery gate is asserted (mana below target), durable across a combat
         // interruption, released when mana tops back up.
         CastDirector.SetManaRestGate(() => Health.MaGateAsserted);
@@ -14501,7 +14501,7 @@ public sealed partial class AppServices
             if (s.OnlyWhenHpFull) cond.Add("hp-full");
             if (s.OnlyWhenMaFull) cond.Add("ma-full");
             if (s.OnlyWhenDark) cond.Add("only-dark");
-            if (s.CastBeforeRestingForMana) cond.Add("pre-rest");
+            if (s.CastBeforeRestingForMana) cond.Add("mana-rest-only");
             cond.Add($"ma>={s.BlessIfAboveMa}");
             if (s.BlessWhileResting) cond.Add("while-resting");
             if (s.BlessDuringCombat) cond.Add("in-combat");

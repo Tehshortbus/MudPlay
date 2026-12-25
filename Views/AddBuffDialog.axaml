@@ -108,11 +108,11 @@
                            Foreground="{StaticResource ChromeFgMutedBrush}"
                            Text="On this realm the deck can't be used again while a card is up, so there are no cards to pick: it is used once, whatever it deals is kept, and it is used again when that card wears off."/>
 
-                <!-- Mana-regen roll spell: reroll config + pre-rest option. -->
+                <!-- Mana-regen roll spell: reroll config + the mana-rest-only option. -->
                 <StackPanel Spacing="4" IsVisible="{Binding IsRollSpell}" Margin="0,4,0,0">
-                    <CheckBox Content="Cast before resting for mana"
+                    <CheckBox Content="Cast only when resting for mana"
                               IsChecked="{Binding CastBeforeRestingForMana, Mode=TwoWay}"
-                              ToolTip.Tip="Cast as a pre-rest top-up while resting for mana, instead of maintaining it always-up."/>
+                              ToolTip.Tip="Ticked, this buff is cast only while you rest for mana (from when mana drops below its rest mark until it tops back up). Unticked, it is kept up all the time."/>
                     <TextBlock Text="Mana-regen reroll" FontSize="10" Margin="0,2,0,0"
                                Foreground="{StaticResource ChromeFgMutedBrush}"/>
 

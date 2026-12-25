@@ -1,5 +1,10 @@
 # Version history
 
+## 3.233.1
+
+- A mana-regen buff's "Cast before resting for mana" box now reads "Cast only when resting for mana"
+- bug reports addressed: paradigm-20261224-223731
+
 ## 3.233.0
 
 - Round Totals is now the Combat Round Meter: each fight as bars with totals, share, damage per round and its round count

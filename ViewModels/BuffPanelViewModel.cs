@@ -884,7 +884,7 @@ public sealed partial class BuffPanelViewModel : ObservableObject, IDisposable
         BuffSlot dto = new();
         ApplyResult(dto, r);
         // A self-only buff, a room-light "only when dark" buff, and a mana-regen
-        // "cast before resting" buff all act on us — default them to cast-on-self so
+        // "cast only when resting for mana" buff all act on us — default them to cast-on-self so
         // the fresh slot isn't inert until the user ticks "self".
         dto.CastOnSelf = ResolveScope(r.Spell) == BuffSlotScope.SelfOnly
                          || r.OnlyWhenDark || r.CastBeforeRestingForMana;

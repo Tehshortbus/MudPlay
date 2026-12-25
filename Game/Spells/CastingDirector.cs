@@ -672,7 +672,7 @@ public sealed partial class CastingDirector : IDisposable
 
     private Func<bool>? _somethingMovesUs;
 
-    // Wire the mana-rest-lock gate for "cast before resting for mana" slots (see
+    // Wire the mana-rest-lock gate for "Cast only when resting for mana" slots (see
     // _isManaRestActive). True while a mana-recovery rest is active — held through a
     // combat interruption until mana reaches its rest-max target.
     public void SetManaRestGate(Func<bool> isManaRestActive)
@@ -3399,7 +3399,7 @@ public sealed partial class CastingDirector : IDisposable
     }
 
     // Wire what tells a mana-regen buff from the rest: the roll spells whose buff is a
-    // rate of mana regeneration. With a slot's own "cast before resting for mana" tick
+    // rate of mana regeneration. With a slot's own "Cast only when resting for mana" tick
     // and a staged reroll, these are the buffs that bring mana back, which a loop
     // standing outside a lair for mana lets through. Optional.
     public void SetManaRegenBuffProbe(Func<string, bool> isManaRegenBuff)
@@ -3617,7 +3617,7 @@ public sealed partial class CastingDirector : IDisposable
             bool isItem = ItemCastToken.IsToken(slot.Spell);
             bool partyWide = _isPartyWideBuff?.Invoke(slot.Spell) == true;
 
-            // "Cast before resting for mana": keep the regen buff up (recast on expiry)
+            // "Cast only when resting for mana": keep the regen buff up (recast on expiry)
             // only while the mana-rest lock is held — from when mana drops below its rest
             // trigger until it tops back up to rest-max — so the buff boosts the rest and
             // then stops. The lock is mana-specific and combat-durable: a mob walking in
