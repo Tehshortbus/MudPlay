@@ -1,5 +1,11 @@
 # Version history
 
+## 3.233.2
+
+- Settings → Spells has a Cure major disease slot beside Cure disease
+- With both set, the cure that removes the disease is cast: picked by its line or the room's monsters, and the other one goes when a cure lands and the disease stays
+- A party member whose disease a cure didn't end says `.@diseased` again, so the curer tries the other cure
+
 ## 3.233.1
 
 - A mana-regen buff's "Cast before resting for mana" box now reads "Cast only when resting for mana"

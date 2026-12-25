@@ -1313,6 +1313,9 @@ public static class BugReportBuilder
         Kv(sb, "Party cures backing off", svc.CastDirector.DescribePartyCureBackoff() is { Count: > 0 } cures
             ? string.Join(" · ", cures)
             : "(none)");
+        Kv(sb, "Disease cures", svc.CastDirector.DescribeDiseaseCures() is { Count: > 0 } diseaseCures
+            ? string.Join(" · ", diseaseCures)
+            : "(none)");
         if (svc.Health.IsGateFleeing)
             Kv(sb, "Sneak keeping — gate flee", svc.CastDirector.IsEmergencyHealDue
                 ? "emergency heal due; it goes out, the re-sneak waits for it"
@@ -1794,6 +1797,7 @@ public static class BugReportBuilder
             (CureLabel("holds", spells.CureHoldsAfterCombat), spells.CureHoldsSpell),
             (CureLabel("poison", spells.CurePoisonAfterCombat), spells.CurePoisonSpell),
             (CureLabel("disease", spells.CureDiseaseAfterCombat), spells.CureDiseaseSpell),
+            (CureLabel("major disease", spells.CureDiseaseAfterCombat), spells.CureMajorDiseaseSpell),
             (CureLabel("blindness", spells.CureBlindnessAfterCombat), spells.CureBlindnessSpell),
         });
         static string WhenFullLabel(string pool, string? target, bool whileResting) =>

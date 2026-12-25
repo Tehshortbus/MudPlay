@@ -74,7 +74,7 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
         "Priority buffs",
         "Healing", "Regeneration", "Minor heal", "Major heal", "Emergency heal",
         "HP Regen",
-        "Other spells", "Cure Holds", "Cure poison", "Cure disease", "Cure blindness",
+        "Other spells", "Cure Holds", "Cure poison", "Cure disease", "Cure major disease", "Cure blindness",
         "Ailment handling", "Coordination",
         "Ignore poison", "Ignore blindness", "Ignore confusion", "Ignore disease",
         "Bless", "Self bless slots", "Buff Watchdog",
@@ -140,6 +140,9 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
     [NotifyPropertyChangedFor(nameof(CureDiseaseSpellUnlearned))]
     private string? _cureDiseaseSpell;
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CureMajorDiseaseSpellUnlearned))]
+    private string? _cureMajorDiseaseSpell;
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CureBlindnessSpellUnlearned))]
     private string? _cureBlindnessSpell;
 
@@ -171,6 +174,7 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
     public bool CureHoldsSpellUnlearned     => IsSpellUnlearned(SpellSuggestions, CureHoldsSpell);
     public bool CurePoisonSpellUnlearned    => IsSpellUnlearned(SpellSuggestions, CurePoisonSpell);
     public bool CureDiseaseSpellUnlearned   => IsSpellUnlearned(SpellSuggestions, CureDiseaseSpell);
+    public bool CureMajorDiseaseSpellUnlearned => IsSpellUnlearned(SpellSuggestions, CureMajorDiseaseSpell);
     public bool CureBlindnessSpellUnlearned => IsSpellUnlearned(SpellSuggestions, CureBlindnessSpell);
     public bool CastWhenHpFullSpellUnlearned => IsSpellUnlearned(SpellSuggestions, CastWhenHpFullSpell);
     public bool CastWhenMaFullSpellUnlearned => IsSpellUnlearned(SpellSuggestions, CastWhenMaFullSpell);
@@ -333,6 +337,7 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
         OnPropertyChanged(nameof(CureHoldsSpellUnlearned));
         OnPropertyChanged(nameof(CurePoisonSpellUnlearned));
         OnPropertyChanged(nameof(CureDiseaseSpellUnlearned));
+        OnPropertyChanged(nameof(CureMajorDiseaseSpellUnlearned));
         OnPropertyChanged(nameof(CureBlindnessSpellUnlearned));
         OnPropertyChanged(nameof(CastWhenHpFullSpellUnlearned));
         OnPropertyChanged(nameof(CastWhenMaFullSpellUnlearned));
@@ -363,6 +368,7 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
         CureHoldsSpell     = NullIfBlank(CureHoldsSpell),
         CurePoisonSpell    = NullIfBlank(CurePoisonSpell),
         CureDiseaseSpell   = NullIfBlank(CureDiseaseSpell),
+        CureMajorDiseaseSpell = NullIfBlank(CureMajorDiseaseSpell),
         CureBlindnessSpell = NullIfBlank(CureBlindnessSpell),
         CureHoldsAfterCombat     = CureHoldsAfterCombat,
         CurePoisonAfterCombat    = CurePoisonAfterCombat,
@@ -433,6 +439,7 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
         CureHoldsSpell     = dto.CureHoldsSpell;
         CurePoisonSpell    = dto.CurePoisonSpell;
         CureDiseaseSpell   = dto.CureDiseaseSpell;
+        CureMajorDiseaseSpell = dto.CureMajorDiseaseSpell;
         CureBlindnessSpell = dto.CureBlindnessSpell;
         CureHoldsAfterCombat     = dto.CureHoldsAfterCombat;
         CurePoisonAfterCombat    = dto.CurePoisonAfterCombat;
@@ -474,6 +481,7 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
     partial void OnCureHoldsSpellChanged(string? value)      => MarkDirty();
     partial void OnCurePoisonSpellChanged(string? value)     => MarkDirty();
     partial void OnCureDiseaseSpellChanged(string? value)    => MarkDirty();
+    partial void OnCureMajorDiseaseSpellChanged(string? value) => MarkDirty();
     partial void OnCureBlindnessSpellChanged(string? value)  => MarkDirty();
     partial void OnCureHoldsAfterCombatChanged(bool value)     => MarkDirty();
     partial void OnCurePoisonAfterCombatChanged(bool value)    => MarkDirty();

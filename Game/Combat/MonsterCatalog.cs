@@ -160,6 +160,20 @@ public sealed record MonsterCatalogEntry(
         return best;
     }
 
+    // Every spell the monster can put on someone: its attack spells, on-hit spells
+    // and between-round spells, each from a slot that can fire.
+    public IEnumerable<int> SpellsItCasts()
+    {
+        foreach (MonsterAttackSlot a in Attacks)
+        {
+            if (a.Percent <= 0) continue;
+            if (a.Type == 2 && a.Accuracy > 0) yield return a.Accuracy;
+            if (a.HitSpell > 0) yield return a.HitSpell;
+        }
+        foreach (MonsterMidSpellSlot m in MidSpells)
+            if (m.Percent > 0 && m.SpellId > 0) yield return m.SpellId;
+    }
+
     // Whether a physical attack that can land carries this spell as its on-hit
     // effect. Kept apart from CastLevelFor because a proc has no cast level.
     public bool HasHitSpell(int spellNumber)

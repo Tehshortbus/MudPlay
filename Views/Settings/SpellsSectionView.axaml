@@ -177,7 +177,7 @@
 
                 <!-- ============ Other spells ============ -->
                 <TextBlock Classes="SectionHeader" Text="Other spells"/>
-                <Grid ColumnDefinitions="180,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                <Grid ColumnDefinitions="180,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Cure Holds"/>
                     <AutoCompleteBox Grid.Row="0" Grid.Column="1"
                                      Text="{Binding CureHoldsSpell, Mode=TwoWay}"
@@ -220,14 +220,26 @@
                                      ItemTemplate="{StaticResource SpellPickItem}"
                                      PlaceholderText="Type code or name…"
                                      Width="260" HorizontalAlignment="Left"
-                                     ToolTip.Tip="Cure-disease spell."/>
+                                     ToolTip.Tip="Cure-disease spell (cdes). With Cure major disease also set, the one that removes the disease on you or a party member is cast: see Cure major disease."/>
                     <CheckBox Grid.Row="2" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
                               Content="Cure after combat"
                               IsChecked="{Binding CureDiseaseAfterCombat, Mode=TwoWay}"
                               ToolTip.Tip="Ticked: this cure waits until the fight is over (no monster left to fight), on you or a party member, so the round's one between-round cast stays free for healing. Unticked: it is cast between rounds as soon as nothing ranked above Curing is due."/>
 
-                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="FieldLabel" Text="Cure blindness"/>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="FieldLabel" Text="Cure major disease"/>
                     <AutoCompleteBox Grid.Row="3" Grid.Column="1"
+                                     Text="{Binding CureMajorDiseaseSpell, Mode=TwoWay}"
+                                     Classes.unlearnedSpell="{Binding CureMajorDiseaseSpellUnlearned}"
+                                     ItemsSource="{Binding SpellSuggestions}"
+                                     ValueMemberBinding="{ReflectionBinding Short}"
+                                     ItemFilter="{Binding SpellSuggestionFilter}"
+                                     ItemTemplate="{StaticResource SpellPickItem}"
+                                     PlaceholderText="Type code or name…"
+                                     Width="260" HorizontalAlignment="Left"
+                                     ToolTip.Tip="A second disease cure, for a realm with two (Paradigm and Anomaly: cure major disease, gdes). Each cure removes its own diseases, so the one cast is picked from the disease's line, else from what the monsters around can give; when a cure lands and the disease stays, the other is cast. Cure disease's Cure after combat box covers it too."/>
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Classes="FieldLabel" Text="Cure blindness"/>
+                    <AutoCompleteBox Grid.Row="4" Grid.Column="1"
                                      Text="{Binding CureBlindnessSpell, Mode=TwoWay}"
                                      Classes.unlearnedSpell="{Binding CureBlindnessSpellUnlearned}"
                                      ItemsSource="{Binding SpellSuggestions}"
@@ -237,7 +249,7 @@
                                      PlaceholderText="Type code or name…"
                                      Width="260" HorizontalAlignment="Left"
                                      ToolTip.Tip="Cure-blindness spell."/>
-                    <CheckBox Grid.Row="3" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
+                    <CheckBox Grid.Row="4" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
                               Content="Cure after combat"
                               IsChecked="{Binding CureBlindnessAfterCombat, Mode=TwoWay}"
                               ToolTip.Tip="Ticked: this cure waits until the fight is over (no monster left to fight), on you or a party member, so the round's one between-round cast stays free for healing. Unticked: it is cast between rounds as soon as nothing ranked above Curing is due."/>

@@ -1015,6 +1015,11 @@ How to keep it current:
 - Checks: step rows; monster, hazard, item-gate and trap annotations; arrival row.
 - Why: the route Details dialog.
 
+### DiseaseCureTests.cs
+- Covers: Game/Spells/DiseaseCureChoice, CastingDirector's disease-cure pick (self and party) through CastCoordinator, the ConditionTracker and the room's diseases; SelfAilmentProof.CureLandedOnUs into AilmentSyncEngine.NoteCureLanded on a TrackerWireRig.
+- Checks: with both disease cures set, the one picked: the only one set; cure disease when nothing tells; by the line's spell, else by what the room's monsters give (kept once they are gone); the other after one lands and the disease stays, but not after one ended it; the same one again after a refusal; for a member, the major by the room, the other after their chip comes back, and a fresh start once they stayed cured. A cure landing on us that left the disease says `.@diseased` again; one that ended it says nothing.
+- Why: issue 1329 (Paradigm and Anomaly's cure disease and cure major disease each remove their own diseases).
+
 ### DamageLineAttributorTests.cs
 - Covers: Game/Combat/DamageLineAttributor.
 - Checks: source and target of each Stock damage wording; heals and absorbs are not damage; NoDealer.
@@ -4781,7 +4786,7 @@ How to keep it current:
 ### TrackerWireRig.cs
 - Test infrastructure.
 - Covers: test harness: RoomTracker and EngineRecoveryGate wired as the client wires them, with a small game answering every command in text through a real terminal emulator and line extractor, on a manual clock. Each chunk goes to a WirePromptScanner before the terminal, and work posted to the UI thread runs after the chunk, as MainWindowViewModel feeds the live wire; the walker's MovementCoordinator, the router and the game-data cache are shared with the engines a test wires on, and the set can be made a Paradigm realm's and given a TBInfo table; a test can answer commands its own way (a room command, a gate that refuses) and word a room's exits (`closed gate north`); the gate's timeouts run on ManualTimers; it keeps when a command was last sent and when the game was last read, as the telnet client does.
-- Checks: n/a (harness for RoomTrackingRecoveryWireTests, LoopReconnectRestartRoomTests, AutoLairReconnectRestartTests, which builds its lair timer store on the rig's game-data cache, SelfAilmentProofTests, which attaches a ConditionTracker to the rig's line extractor, and WheelGateWalkTests).
+- Checks: n/a (harness for RoomTrackingRecoveryWireTests, LoopReconnectRestartRoomTests, AutoLairReconnectRestartTests, which builds its lair timer store on the rig's game-data cache, SelfAilmentProofTests and DiseaseCureTests, which attach a ConditionTracker to the rig's line extractor, and WheelGateWalkTests).
 - Why: lets the recovery tests run over the wire the way they do live.
 
 ### TrainBudgetCalculatorTests.cs
