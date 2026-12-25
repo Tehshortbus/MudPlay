@@ -170,9 +170,8 @@ public sealed class GeneralSettingsTests
 
     private static void AssertDefaultColumn(AutoActionDefaults d)
     {
-        // The on-by-default set mirrors the default toolbar's auto row:
-        // Combat / Nuke / Heal / Rest / Bless / Get-Items / Get-Cash / Sneak.
-        // Light / Hide / Search default off.
+        // On by default: Combat / Nuke / Heal / Rest / Bless / Get-Items / Get-Cash.
+        // Sneak / Light / Hide / Search default off.
         Assert.True(d.AutoCombat);
         Assert.True(d.AutoNuke);
         Assert.True(d.AutoHeal);
@@ -181,7 +180,7 @@ public sealed class GeneralSettingsTests
         Assert.False(d.AutoLight);
         Assert.True(d.AutoGetItems);
         Assert.True(d.AutoGetCash);
-        Assert.True(d.AutoSneak);
+        Assert.False(d.AutoSneak);
         Assert.False(d.AutoHide);
         Assert.False(d.AutoSearch);
     }

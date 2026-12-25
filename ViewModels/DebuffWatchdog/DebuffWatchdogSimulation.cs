@@ -4,13 +4,14 @@ using MudPlay.Models.Profile;
 namespace MudPlay.ViewModels.DebuffWatchdog;
 
 // The Debuff Watchdog's test-only Simulate mode (revealed from the Log pane's Simulate
-// buttons): made-up debuffs, setups held here rather than on the profile, and a
-// pretend round every 5.04 s that plays the cycle and the keep-up against fake timers.
+// buttons): made-up debuffs, setups held here rather than on the profile, and rounds
+// that play the cycle and the keep-up against fake timers. The rounds are the client's
+// own combat ticks (the main window's Tick countdown) once one has been seen; before
+// that the simulation keeps a round clock of its own at the same length.
 // Nothing reaches the wire, the engines or the saved profile, so the setup editing and
 // the bars can be tried anywhere, even offline.
 public sealed class DebuffWatchdogSimulation
 {
-    public static readonly TimeSpan Round = TimeSpan.FromMilliseconds(5040);
     // The keep-up recasts a debuff this close to wearing off, as the real one does.
     private static readonly TimeSpan RecastAhead = TimeSpan.FromSeconds(6);
     private const int MaxCastTries = 4;
@@ -21,10 +22,15 @@ public sealed class DebuffWatchdogSimulation
     private readonly Dictionary<(int Boss, string Code), BossDebuffTimer> _timers = new();
     private readonly Dictionary<string, int> _tries = new(StringComparer.OrdinalIgnoreCase);
     private readonly DateTimeOffset _roundZero;
+    private readonly TimeSpan _round;
     private long _roundsSeen;
     private int? _cycleBoss;
 
-    public DebuffWatchdogSimulation(DateTimeOffset now) => _roundZero = now;
+    public DebuffWatchdogSimulation(DateTimeOffset now, TimeSpan round)
+    {
+        _roundZero = now;
+        _round = round;
+    }
 
     public IReadOnlyList<BossDebuffSpell> Spells { get; } = new[]
     {
@@ -85,7 +91,7 @@ public sealed class DebuffWatchdogSimulation
     public TimeSpan TimeToNextRound(DateTimeOffset now)
     {
         long elapsed = (now - _roundZero).Ticks;
-        return TimeSpan.FromTicks(Round.Ticks - elapsed % Round.Ticks);
+        return TimeSpan.FromTicks(_round.Ticks - elapsed % _round.Ticks);
     }
 
     public void StartCycle(int monsterNumber, string bossName)
@@ -103,15 +109,21 @@ public sealed class DebuffWatchdogSimulation
         Status = "stopped: Stop pressed";
     }
 
-    // Plays every pretend round that has started since the last call; true when one did.
-    public bool Advance(DateTimeOffset now)
+    // The simulation's own round clock, for when the client hasn't seen a combat tick:
+    // plays a round once one has started since the last call; true when one did.
+    public bool AdvanceOwnClock(DateTimeOffset now)
     {
-        long rounds = (now - _roundZero).Ticks / Round.Ticks;
+        long rounds = (now - _roundZero).Ticks / _round.Ticks;
         if (rounds <= _roundsSeen) return false;
         _roundsSeen = rounds;
+        PlayRound(now);
+        return true;
+    }
+
+    public void PlayRound(DateTimeOffset now)
+    {
         if (_cycleBoss is { } boss) CycleRound(boss, now);
         else KeepUpRound(now);
-        return true;
     }
 
     private void CycleRound(int boss, DateTimeOffset now)

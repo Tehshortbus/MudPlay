@@ -157,7 +157,7 @@
                 <TextBlock Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" Text="{Binding ProgressText}"/>
                 <Button Grid.Column="3" Content="{Binding SimulateText}" Command="{Binding ToggleSimulationCommand}"
                         IsVisible="{Binding ShowSimulate}"
-                        ToolTip.Tip="Test only: made-up debuffs and a pretend round every 5.04 s, to try the setup and watch the bars. Nothing is saved or sent. Shown only while the Log pane's 'Simulate debuffs button' toggle is on."/>
+                        ToolTip.Tip="Test only: made-up debuffs played on the client's own round tick, to try the setup and watch the bars. Nothing is saved or sent. Shown only while the Log pane's 'Simulate debuffs button' toggle is on."/>
             </Grid>
             <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding CycleStatus}"/>
         </StackPanel>

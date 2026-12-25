@@ -3962,7 +3962,7 @@ The **Debuff Watchdog** (View → Debuff Watchdog) puts your debuffs on a boss b
 
 **The bars** under *On <boss>* show each ticked debuff's time left on the boss, *down*, or *no success line · next round* after a cast that didn't land, and the time to the next round, counting down in milliseconds. The game prints nothing when a debuff wears off a monster, so the bars count down from the success line. A boss's bars clear when it dies.
 
-**Simulate** (test only) shows once **Simulate debuffs button** is ticked under the Log pane's **Simulate buttons**. It swaps in five made-up debuffs (named *Sim: …*) and a pretend round every 5.04 s, seeds the boss on show with some up, one with no success line, and the rest down, and plays **Run debuff cycle** and **Keep up during the fight** against them, so you can try the setup and watch the bars without a boss or a connection. Nothing is saved to the character or sent to the game; **End simulation** puts the real setups back.
+**Simulate** (test only) shows once **Simulate debuffs button** is ticked under the Log pane's **Simulate buttons**. It swaps in five made-up debuffs (named *Sim: …*) played on the same round tick as the status bar's **Tick** countdown (or a round clock of its own, the same length, before any tick has been seen), seeds the boss on show with some up, one with no success line, and the rest down, and plays **Run debuff cycle** and **Keep up during the fight** against them, so you can try the setup and watch the bars without a boss or a connection. Nothing is saved to the character or sent to the game; **End simulation** puts the real setups back.
 
 ### Chest Offload
 
@@ -5437,7 +5437,7 @@ With a real font selected (JetBrains Mono or a system font, not MX437), the zoom
 
 ### Auto-Engines base modes (12 checkboxes)
 
-**Default:** On — Auto-Combat, Auto-Nuke, Auto-Heal, Auto-Rest, Auto-Bless, Auto-Get Items, Auto-Get Cash, Auto-Sneak. Off — Auto-Light, Auto-Hide, Auto-Search, Auto-Train.
+**Default:** On — Auto-Combat, Auto-Nuke, Auto-Heal, Auto-Rest, Auto-Bless, Auto-Get Items, Auto-Get Cash. Off — Auto-Sneak, Auto-Light, Auto-Hide, Auto-Search, Auto-Train.
 **What it does:** Each checkbox is the base on/off state for one automation engine: Auto-Combat (fighting), Auto-Nuke (offensive AoE/debuff spells), Auto-Heal (heal and cure casts, and aiding a downed party member), Auto-Rest (stopping to rest or meditate), Auto-Bless (buffing), Auto-Light (lighting dark rooms with your light spell and lights, and keeping lights stocked), Auto-Get Items (picking up ground loot), Auto-Get Cash (picking up coin), Auto-Sneak and Auto-Hide (the two stealth engines), Auto-Search (searching for hidden things), and Auto-Train (the Auto-Trainer tab's leveling automation).
 **When you might change it:** Set the automation posture a character should return to — e.g. a scout that should never auto-fight, or a healer that should always rest.
 **Important notes:** These are your character's **base** engine states, not the live toolbar toggles. They're applied when the character loads, and the live toggles snap back to them at the start of a loop or Auto-Lair run, when a walk-to arrives, and when you stop movement yourself (Stop, or a party member's `@stop`) — so you can flip an engine off to travel somewhere and have it return to your baseline when you get there, stop, or the circuit begins. See **Automation → Base modes** for the full picture.
@@ -8144,7 +8144,7 @@ This section is a compact, technical lookup table for every setting documented a
 | Load last ran loop into the Loop builder | `true` | bool | `LoadLastRanLoop` | Models/Profile/GeneralSettings.cs |
 | Auto-detect completed quests from flags on login | `false` | bool | `AutoSyncQuestFlagsOnLogin` | Models/Profile/GeneralSettings.cs |
 | Tab-complete inventory item names while typing | `true` | bool | `InventoryTabCompleteEnabled` | Models/Profile/GeneralSettings.cs |
-| Auto-Combat / Auto-Nuke / Auto-Heal / Auto-Rest / Auto-Bless / Auto-Light / Auto-Get-Items / Auto-Get-Cash / Auto-Sneak / Auto-Hide / Auto-Search enabled | true/true/true/true/true/false/true/true/true/false/false | bool each | `AutoMode.AutoCombat`, `AutoMode.AutoHeal`, `AutoMode.AutoRest` etc. | Models/Profile/AutoActionDefaults.cs |
+| Auto-Combat / Auto-Nuke / Auto-Heal / Auto-Rest / Auto-Bless / Auto-Light / Auto-Get-Items / Auto-Get-Cash / Auto-Sneak / Auto-Hide / Auto-Search enabled | true/true/true/true/true/false/true/true/false/false/false | bool each | `AutoMode.AutoCombat`, `AutoMode.AutoHeal`, `AutoMode.AutoRest` etc. | Models/Profile/AutoActionDefaults.cs |
 | Auto-Train enabled | `false` | bool | `AutoTrainerSettings.AutoTrain` (mirrored on the General tab) | Models/Profile/AutoTrainerSettings.cs |
 | Allow hangup in all-off mode | `false` | bool | `AllowHangupInAllOffMode` | Models/Profile/GeneralSettings.cs |
 | Re-enable on reconnect (11 flags) | `false` (all) | bool | `ReEnableAutoCombatOnReconnect` etc. | Models/Profile/GeneralSettings.cs |

@@ -10,9 +10,9 @@ namespace MudPlay.Models.Profile;
 // (Combat / Nuke / Heal / Rest / Bless / Light / Get-Items / Get-Cash /
 // Sneak / Hide / Search).
 //
-// The on-by-default set mirrors the default toolbar's auto row: Combat / Nuke /
-// Heal / Rest / Bless / Get-Items / Get-Cash / Sneak boot engaged. Light / Hide /
-// Search default off.
+// Combat / Nuke / Heal / Rest / Bless / Get-Items / Get-Cash boot engaged. Sneak sits
+// on the default toolbar's auto row but starts off (user, 2026-12-25), as do Light /
+// Hide / Search.
 public sealed class AutoActionDefaults
 {
     public bool AutoCombat   { get; set; } = true;
@@ -26,7 +26,7 @@ public sealed class AutoActionDefaults
     public bool AutoLight    { get; set; }
     public bool AutoGetItems { get; set; } = true;
     public bool AutoGetCash  { get; set; } = true;
-    public bool AutoSneak    { get; set; } = true;
+    public bool AutoSneak    { get; set; }
     public bool AutoHide     { get; set; }
     public bool AutoSearch   { get; set; }
 

@@ -38,6 +38,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         _svc.BossDebuffs.Changed += OnEngineChanged;
         _svc.DebuffCycle.Changed += OnEngineChanged;
         _svc.RoomTracker.StateChanged += OnRoomChanged;
+        _svc.Tick.CombatTickElapsed += OnCombatTick;
         _diagnostics = _svc.LogDiagnostics;
         _diagnostics.Changed += OnDiagnosticsChanged;
         LoadBosses();
@@ -190,7 +191,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         if (_sim is null)
         {
             SelectedBoss ??= Bosses.FirstOrDefault();
-            _sim = new DebuffWatchdogSimulation(DateTimeOffset.Now);
+            _sim = new DebuffWatchdogSimulation(DateTimeOffset.Now, _svc.Tick.RoundLength);
             if (SelectedBoss is { } row) _sim.Seed(row.Boss.Number, row.Boss.Name, DateTimeOffset.Now);
             _svc.Log.Info(BossDebuffTimers.LogSource, "window simulation started (nothing is saved or sent)");
         }
@@ -310,7 +311,8 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
             if (isUp) up++;
         }
         ProgressText = Timers.Count == 0 ? string.Empty : $"{up} of {Timers.Count} up";
-        TimeSpan? nextRound = _sim?.TimeToNextRound(DateTimeOffset.Now) ?? _svc.Tick.TimeToNextCombatTick;
+        // The main window's Tick countdown reads the same TickEngine projection.
+        TimeSpan? nextRound = _svc.Tick.TimeToNextCombatTick ?? _sim?.TimeToNextRound(DateTimeOffset.Now);
         NextRoundText = nextRound is { } next
             ? $"next round in {Math.Max(0, next.TotalSeconds):0.000}s" : "no round seen yet";
     }
@@ -346,9 +348,16 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
 
     private void OnRefreshTick(object? sender, EventArgs e)
     {
-        if (_sim is not null && _sim.Advance(DateTimeOffset.Now)) RefreshCycle();
+        if (_sim is not null && _svc.Tick.LastCombatTick is null && _sim.AdvanceOwnClock(DateTimeOffset.Now)) RefreshCycle();
         RefreshTimers();
     }
+
+    private void OnCombatTick() => Post(() =>
+    {
+        if (_sim is null) return;
+        _sim.PlayRound(DateTimeOffset.Now);
+        RefreshCycle();
+    });
 
     private void OnDiagnosticsChanged() => Post(() =>
     {
@@ -400,6 +409,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         _svc.Profile.ProfileLoaded -= OnProfileLoaded;
         _svc.GameData.ActiveSetChanged -= OnSetChanged;
         _svc.Spellbook.Changed -= OnSpellbookChanged;
+        _svc.Tick.CombatTickElapsed -= OnCombatTick;
         _refresh.Stop();
         _refresh.Tick -= OnRefreshTick;
         _diagnostics.Changed -= OnDiagnosticsChanged;

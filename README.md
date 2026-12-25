@@ -9,6 +9,7 @@
 > - Keep up during the fight recasts a boss's debuffs in the round before they wear off
 > - Bars show each debuff's time left on the boss and a millisecond countdown to the next round
 > - Log pane → Simulate buttons → Simulate debuffs button: made-up debuffs and rounds to try the window
+> - Auto-sneak now starts off by default
 <!-- current-version:end -->
 
 
