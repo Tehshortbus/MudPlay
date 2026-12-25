@@ -51,6 +51,7 @@ public sealed class CureSpellIndex
     private readonly GameDataCache _cache;
     private readonly Func<IReadOnlySet<int>> _diseaseApplyNumbers;
     private List<CureSpell>? _cures;
+    private IReadOnlySet<int>? _diseaseSet;
     // The load of the set _cures came from, read before the build: a set imported
     // again over itself keeps its name, so the name alone is no test.
     private GameDataCache.Load _builtFor;
@@ -63,8 +64,11 @@ public sealed class CureSpellIndex
             ?? (static () => (IReadOnlySet<int>)System.Collections.Immutable.ImmutableHashSet<int>.Empty);
     }
 
-    // One cure spell: its Spells-table number + name, and the ailments its cast removes.
-    public readonly record struct CureSpell(int Number, string Name, MessageFlags Cures);
+    // One cure spell: its Spells-table number + name, the ailments its cast removes and,
+    // for a disease cure, the disease spells it removes. Disease cures each list their
+    // own (Paradigm's cure disease and cure major disease share one plague), so which
+    // disease is on someone decides which cure ends it.
+    public readonly record struct CureSpell(int Number, string Name, MessageFlags Cures, IReadOnlySet<int> Diseases);
 
     // Every cure spell in the active set (empty when no set / no cures).
     public IReadOnlyList<CureSpell> AllCures() => Map();
@@ -77,6 +81,23 @@ public sealed class CureSpellIndex
         return MessageFlags.None;
     }
 
+    // The disease spells a spell's cast removes; empty for one that cures no disease.
+    public IReadOnlySet<int> DiseasesRemovedBy(int spellNumber)
+    {
+        foreach (CureSpell cure in Map())
+            if (cure.Number == spellNumber) return cure.Diseases;
+        return NoDiseases;
+    }
+
+    // Every spell that puts a disease on its target.
+    public IReadOnlySet<int> DiseaseSpells()
+    {
+        Map();
+        return _diseaseSet ?? NoDiseases;
+    }
+
+    private static readonly IReadOnlySet<int> NoDiseases = new HashSet<int>();
+
     // Drop the cache so the next read rebuilds — call when the Messages catalogue
     // (the disease-apply source) changes within a session.
     public void Invalidate() => _cures = null;
@@ -85,7 +106,8 @@ public sealed class CureSpellIndex
     {
         GameDataCache.Load load = _cache.ActiveLoad;
         if (_cures is not null && _builtFor == load) return _cures;
-        _cures = Build(_cache, _diseaseApplyNumbers());
+        _diseaseSet = _diseaseApplyNumbers();
+        _cures = Build(_cache, _diseaseSet);
         _builtFor = load;
         return _cures;
     }
@@ -113,8 +135,12 @@ public sealed class CureSpellIndex
         foreach ((int num, string name, List<(int Code, int Val)> codes) in spells)
         {
             MessageFlags cured = CuredFlags(codes, diseaseApply, applies);
-            if (cured != MessageFlags.None)
-                result.Add(new CureSpell(num, name, cured));
+            if (cured == MessageFlags.None) continue;
+            HashSet<int> diseases = new();
+            if ((cured & MessageFlags.Diseased) != 0)
+                foreach ((int code, int val) in codes)
+                    if (code == RemovesSpell && diseaseApply.Contains(val)) diseases.Add(val);
+            result.Add(new CureSpell(num, name, cured, diseases));
         }
         return result;
     }

@@ -4034,6 +4034,25 @@ How one damage spell cast against a monster is worked out.
   - Used to clear a party member's ailment chip when **any** member casts a cure.
   - `SelfAilmentProof` drops our own latched blindness when a blindness cure lands on us: our cast naming us, or another's `upon you` line (the cure record's `CasterMessage` and `TargetMessage`, compiled by `CureCastMatcherBuilder`; a `TargetMessage` with a `{target}` slot is not read as one at us). A record that also carries another flag is left (`onlyWholly`). Report `CureBlindlessBugReport`.
 
+### Disease cures — which cure removes which disease
+*Status: OBSERVED 2026-12-25 (game-data lookup: `data-Paradigm-1.9-TEST V3`, `data-Anomaly-v1.14.2-checked` and `data-Anomaly-v1.16.0-checked`, `data-v1.11p`; issue 1329) · Realm: differs*
+
+- **Paradigm and Anomaly have two disease cures; each removes its own list of disease spells** (`RemovesSpell` 122, as in *Cure-spell identification — which spells REMOVE each ailment*):
+  - **cure disease** `cdes` (#150, level 13): plague #294 / #446 / #992, diseased #323, leprosy #362, disease #445 / #952 / #5120, and plague #1024. Stock's #150 has the same list without #5120. Rotting flesh #143 is on the NPC-cast cure disease #223 (a textblock's `cast`), not on #150.
+  - **Each also has one `RemovesSpell` of value 0, with `MinBase` = `MaxBase` set to a disease:** #143 rotting flesh on cure disease, #5549 plague belch on cure major disease. *[NEEDS CONFIRMATION]: whether the engine fills that 0 with the rolled amount, as it does for `DispellMagic` (the Stock note in *Cure-spell identification*), so the two also remove those. The client reads only the listed values.*
+  - **cure major disease** `gdes` (#5548, level 49; Paradigm and Anomaly only): plagued touch #5551, plague bite #5614, plague cask #5619, corrupted flesh #5707, and plague #1024.
+  - **Only plague #1024 is on both lists.** So cure major disease is not a stronger cure disease: cast on a lesser disease it removes nothing, and the same the other way. *[NEEDS CONFIRMATION]: what the game prints when a disease cure lands on a disease it doesn't remove (the cast line alone is assumed).*
+- **The monsters that give a major disease are in the data:** plagued touch is the on-hit spell of a plague zombie's or pit zombie's fist (`AttHitSpell` 5551, Monsters #2121, #3388, #3734 and others); plague #1024 is a between-round spell of Dark Mage #850 and Vel'thaar the Grave-Risen #3184. Plague bite, plague cask and corrupted flesh name no caster (`Casted By` empty).
+- **The major diseases' lines:**
+  - *Paradigm:* none on record. The seed's records for #5551, #5614, #5619 and #5707 have no applied line.
+  - *Anomaly* (v1.16.0's `Messages` table, whose condition rows now carry their `Spell`; v1.14.2's carried `Spell` 0, and these were first placed by their rows' order, which v1.16.0 bears out): `You are plagued!` / `The plague leaves you.` is plague belch #5549, plagued touch #5551 and plague cask #5619 (one more copy, linked to no spell, is most likely plague bite #5614's: the four share message number `DescMsg` 12963). `Your flesh is corrupted!` / `Your flesh is clean again.` is corrupted flesh #5707. The lesser plagues #294, #992 and #5091 print `You are plagued!` too, ending `The plague dies down.`, so the start line alone can't tell a lesser plague from a major one. In v1.16.0 the two cures' spells and removal lists are as in v1.14.2.
+- **Client policy** (user, 2026-12-25): a character can set both cures (Settings → Spells: Cure disease, Cure major disease). The one cast at a diseased target, us or a party member, is: the other cure, when one landed with the disease still on (no refusal within 2 s); else the one that removes more of the diseases that may be on them, cure disease on a tie: for us the spells of the line that latched the disease, else the diseases the monsters seen in the room can give (attack, on-hit and between-round spells), gathered while anyone is diseased; else cure disease. A party member's client whose disease a landed cure didn't end says `.@diseased` again a second later, since the cure's cast line cleared its chip on every client that saw it.
+- **Client use:**
+  - `CureSpellIndex.DiseasesRemovedBy` / `DiseaseSpells`; `MonsterCatalogEntry.SpellsItCasts`; `AppServices.RoomDiseaseSpells`.
+  - `DiseaseCureChoice.Pick`; `CastingDirector.DiseaseCure` (self and party), `DescribeDiseaseCures` in the bug report.
+  - On Anomaly v1.16.0 the major diseases' lines latch through `MdbMessageOverlay`. `ConditionTracker.KeepWhatCouldBeCastHere` narrows the shared `You are plagued!` to the spells a monster in the room casts (a plague zombie: plagued touch), so `gdes` goes first. With no caster in sight all four records latch, the two cures tie, and `cdes` goes first, then `gdes` if the plague stays.
+  - `SelfAilmentProof.CureLandedOnUs` → `AilmentSyncEngine.NoteCureLanded`.
+
 ### Casting syntax — bare cast code, optional target name
 *Status: CONFIRMED 2026-08-29 (user)*
 

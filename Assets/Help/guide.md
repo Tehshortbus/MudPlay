@@ -6504,12 +6504,20 @@ A **buff** you want kept up only while a pool is topped off is set in the **Buff
 
 Saved with the character, like the cure spells; not part of a combat profile. The program log shows each cast as `cast when HP full: …` / `cast when mana full: …`, and a `… held — <reason>` line whenever a due slot starts waiting for a new reason; the bug report shows each slot's state and what it is waiting on.
 
-### Cure Holds / Cure poison / Cure disease / Cure blindness
+### Cure Holds / Cure poison / Cure disease / Cure major disease / Cure blindness
 
 **Default:** unset
 **What it does:** The specific spell used to cure each named ailment. These feed the Curing priority category (self first, then party members). A party member is cured when their ailment shows: a hold, disease or blindness from their client's announcement on say (`.@held`, `.@diseased`, `.@blind`), and poison from the party screen (`par`). They are cured in that order, a hold first, as for you. A member's hold clears when they send `@ok`. A hold, blindness or confusion also clears when a monster dies whose death spell ends it: a yeti's death takes every roar off the room, and a darken beast's ends its blind globe.
 
 During a fight a cure is cast between rounds like any other spell in the priority list: when the round's hits have landed and nothing ranked above Curing (a heal, by default) is due, the cure goes out.
+
+**Two disease cures.** Paradigm and Anomaly have two: *cure disease* (`cdes`) and *cure major disease* (`gdes`). Each removes its own diseases, and only one plague is on both lists, so the major cure is not a stronger version of the other. Set both, and MudPlay casts the one that ends the disease on you or a party member:
+
+1. if one of them landed and the disease stayed, the other one;
+2. else the one that removes the disease the game's line named (on you), or the diseases the monsters in the room can give (a plague zombie's fist gives plagued touch, which only the major cure removes);
+3. else *cure disease*.
+
+A refused cast (a fizzle, no mana) doesn't count as landed. When a cure lands on you and your disease stays, MudPlay says `.@diseased` again, so the party member who cast it tries the other cure. The *Cure after combat* box beside Cure disease holds both cures. The program log shows each pick as `disease cure for <who>: <spell>: <why>`, and the bug report lists the picks under *Disease cures*.
 
 ### Cure after combat (one box beside each cure)
 

@@ -94,8 +94,9 @@ public sealed record RankingCharacter(IReadOnlyDictionary<string, string> Groups
     // A setting the simulation never reads is left out of the hash, so changing it
     // doesn't mark every kept ranking as made for another character. An attack
     // slot's "fire regardless of mana" acts only in a party, and the simulated
-    // character is always solo. The cast-when-full slots aren't played at all, and
-    // which combat lines are hidden is a matter of display.
+    // character is always solo. The cast-when-full slots aren't played at all, nor is
+    // any disease (so neither is the second disease cure), and which combat lines are
+    // hidden is a matter of display.
     private static void LeaveOutWhatTheSimulationDoesNotRead(JsonTypeInfo info)
     {
         string[] unread;
@@ -112,6 +113,7 @@ public sealed record RankingCharacter(IReadOnlyDictionary<string, string> Groups
                 nameof(Models.Profile.SpellsSettings.CastWhenMaFullTarget),
                 nameof(Models.Profile.SpellsSettings.CastWhenHpFullWhileResting),
                 nameof(Models.Profile.SpellsSettings.CastWhenMaFullWhileResting),
+                nameof(Models.Profile.SpellsSettings.CureMajorDiseaseSpell),
             ];
         else return;
         for (int i = info.Properties.Count - 1; i >= 0; i--)

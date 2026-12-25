@@ -152,6 +152,11 @@ public sealed class SpellsSettings
     // Cure-disease spell.
     public string? CureDiseaseSpell { get; set; }
 
+    // A second disease cure (cure major disease on Paradigm and Anomaly). Each removes
+    // its own diseases; CastingDirector picks between the two (DiseaseCureChoice), and
+    // CureDiseaseAfterCombat holds both.
+    public string? CureMajorDiseaseSpell { get; set; }
+
     // Cure-blindness spell.
     public string? CureBlindnessSpell { get; set; }
 

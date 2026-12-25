@@ -5825,6 +5825,13 @@ public sealed partial class AppServices
         // via the live spellbook. Combat-tab spells keep their own
         // MinManaPerCast threshold and aren't gated here.
         CastDirector.SetManaCostLookup(Spellbook.ManaCostOf);
+        // Which of the two disease cures to cast: the diseases each one's spell removes,
+        // and those the monsters in the room can give.
+        CastDirector.SetDiseaseCureSources(
+            code => Spellbook.FindByCastCode(code) is { } cure
+                ? _cureSpells.DiseasesRemovedBy(cure.Number)
+                : new HashSet<int>(),
+            RoomDiseaseSpells);
         // Combat chooser affordability floor — same cost source, so an attack/drain
         // spell whose slot has MinManaPerCast=0 still won't be cast below its real
         // mana cost (report paradigm-20260820-082741).
@@ -10139,6 +10146,9 @@ public sealed partial class AppServices
 
         SelfAilmentProofs = new Game.Conditions.SelfAilmentProof(RoomTracker, Conditions, Router, CureCastMatchers,
             ownName: () => Party.LocalCharacterName ?? Profile.Current?.Name);
+        // A cure that landed on us and left the ailment on is said again, so the party
+        // member who cast it tries the other cure.
+        SelfAilmentProofs.CureLandedOnUs += AilmentSync.NoteCureLanded;
 
         // Same reasoning as the condition reset above, for the attack-spell
         // cascade and buff-duration tracking: death is a full server-side reset
@@ -13772,6 +13782,21 @@ public sealed partial class AppServices
     private IReadOnlyList<Game.Conditions.CureCastMatcher> CureCastMatchers() =>
         _cureMatchers ??= Game.Conditions.CureCastMatcherBuilder.Build(_cureSpells.AllCures(), FindSpellMessage);
 
+    // The disease spells the monsters in the room can give, from the set's Monsters
+    // table: what tells a disease cure from a major one when no line did.
+    private IReadOnlySet<int> RoomDiseaseSpells()
+    {
+        HashSet<int> spells = new();
+        if (RoomClassifier?.Current?.Entities is not { } entities || MonsterCatalog is null) return spells;
+        IReadOnlySet<int> diseases = _cureSpells.DiseaseSpells();
+        foreach (Game.Combat.RoomEntity e in entities)
+            if (e.Kind == Game.Combat.EntityKind.Monster && e.MonsterNumber is { } n
+                && MonsterCatalog.Get(n) is { } monster)
+                foreach (int spell in monster.SpellsItCasts())
+                    if (diseases.Contains(spell)) spells.Add(spell);
+        return spells;
+    }
+
     // Spell numbers that APPLY disease — the Diseased-flagged message records'
     // linked spells. Disease has no ability code of its own, so this is how a
     // "cure disease" spell's RemovesSpell targets are recognized as disease (see
@@ -13802,7 +13827,8 @@ public sealed partial class AppServices
         string? code = ailment switch
         {
             Models.GameData.MessageFlags.Poisoned          => spells.CurePoisonSpell,
-            Models.GameData.MessageFlags.Diseased          => spells.CureDiseaseSpell,
+            Models.GameData.MessageFlags.Diseased          =>
+                string.IsNullOrWhiteSpace(spells.CureDiseaseSpell) ? spells.CureMajorDiseaseSpell : spells.CureDiseaseSpell,
             Models.GameData.MessageFlags.Blinded           => spells.CureBlindnessSpell,
             Models.GameData.MessageFlags.MovementPrevented  => spells.CureHoldsSpell,
             _ => null,

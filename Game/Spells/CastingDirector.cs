@@ -101,6 +101,13 @@ public sealed partial class CastingDirector : IDisposable
     private static readonly TimeSpan PartyCureMaxWindow = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan PartyCureSettledAfter = TimeSpan.FromSeconds(12);
 
+    // A disease cure counts as landed with the disease still on once this long has
+    // passed with no refusal: the cure's lines and the wear-off of what it removed come
+    // together. A party member's say that its disease stayed comes about a second later
+    // (AilmentSyncEngine.CureSettle); DiseaseCureMemory is how long that is waited for.
+    private static readonly TimeSpan DiseaseCureSettle = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan DiseaseCureMemory = TimeSpan.FromSeconds(60);
+
     // How long after arming a self-buff's pending marker an AlreadyCastThisRound /
     // fizzle rejection can still plausibly be about that send. Our recast draws its
     // rejection within the same ~5-6s round; a later one is an unrelated cast the
@@ -405,6 +412,16 @@ public sealed partial class CastingDirector : IDisposable
     // Party cures in their back-off, keyed "spell target": when the last one went out
     // and how many have gone out since the member's chip last stayed clear.
     private readonly Dictionary<string, (DateTime At, int Casts)> _partyCures = new(StringComparer.OrdinalIgnoreCase);
+
+    // The disease cure last sent at each target ("" for us) and when, dropped on a
+    // refusal; the disease still on after it means the other cure is the one
+    // (DiseaseCureChoice). The diseases the room's monsters can give, gathered while
+    // anyone is diseased, so a fight that is over still tells which one it was.
+    private readonly Dictionary<string, (string Spell, DateTime At)> _diseaseCureSent = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<int> _diseasesSeen = new();
+    private readonly Dictionary<string, string> _diseaseCureWhy = new(StringComparer.OrdinalIgnoreCase);
+    private Func<string, IReadOnlySet<int>>? _diseasesCuredBy;
+    private Func<IReadOnlySet<int>>? _roomDiseases;
 
     private bool _disposed;
 
@@ -1151,6 +1168,17 @@ public sealed partial class CastingDirector : IDisposable
         _spellNameByShort = spellNameByShort;
     }
 
+    // Which disease cure to cast: the disease spells a cast code's spell removes, and
+    // those the monsters in the room can give (DiseaseCureChoice). Until wired, the
+    // Cure disease slot is cast as before and the major slot only when it is the one set.
+    public void SetDiseaseCureSources(Func<string, IReadOnlySet<int>> diseasesCuredBy, Func<IReadOnlySet<int>> roomDiseases)
+    {
+        ArgumentNullException.ThrowIfNull(diseasesCuredBy);
+        ArgumentNullException.ThrowIfNull(roomDiseases);
+        _diseasesCuredBy = diseasesCuredBy;
+        _roomDiseases = roomDiseases;
+    }
+
     // A member negated one of our buffs and is now marked on its slot (cast code, the
     // member's lower-cased given name). Raised on the UI thread with the line.
     public event Action<string, string>? BuffNegated;
@@ -1185,6 +1213,9 @@ public sealed partial class CastingDirector : IDisposable
         _lastSelfHealCast = null;
         _lastSelfCureAt.Clear();
         _partyCures.Clear();
+        _diseaseCureSent.Clear();
+        _diseasesSeen.Clear();
+        _diseaseCureWhy.Clear();
         _betweenRoundSlotUsedAt = DateTime.MinValue;
         _slotInDoubtSince = DateTime.MinValue;
         _castQueuedBehindMoveAt = null;
@@ -1207,6 +1238,7 @@ public sealed partial class CastingDirector : IDisposable
         _lastSelfHealCast = null;
         _lastSelfCureAt.Clear();
         _pendingPartyCast = null;   // a cast in flight when we died never landed
+        _diseaseCureSent.Remove("");
         _pendingManualCast = null;
         _log?.Info(LogCategory,
             $"{why} — cleared {removed} self-buff timer(s); party-buff timers kept (those members are alive).");
@@ -1922,6 +1954,7 @@ public sealed partial class CastingDirector : IDisposable
         if (reason == CastFailureReason.AlreadyCastThisRound)
             _betweenRoundSlotUsedAt = _now();
         RearmWhenFullOnRefusal(reason, spell);
+        DropRefusedDiseaseCure(spell);
         // A party buff timed from its send (its caster line names no target) has no
         // landing to wait for, so the game's refusal is the only word that it never
         // went on: take the timer back. Same matching and staleness rule as the
@@ -1962,6 +1995,7 @@ public sealed partial class CastingDirector : IDisposable
     private void OnConditionApplied(MessageRecord r)
     {
         NoteDrawOutcome(r);
+        if (r.Flags.HasFlag(MessageFlags.Diseased)) NoteRoomDiseases();
 
         // A between-round cast can be swallowed by a stun/petrify/bind that applies a
         // line LATER in the same round's burst than the send: the tick-driven pass
@@ -2692,6 +2726,7 @@ public sealed partial class CastingDirector : IDisposable
                 _lastSelfCureAt[cand.Spell] = _now();
             if (category == SpellCategory.Curing && cand.Target is { } cured)
                 NotePartyCureCast(cand.Spell, cured);
+            if (category == SpellCategory.Curing) NoteDiseaseCureSent(spells, cand.Spell, cand.Target);
             if (cand.AnswersHealRequest)
                 AnsweredHealRequest(cand.Target);
 
@@ -2980,6 +3015,7 @@ public sealed partial class CastingDirector : IDisposable
     // the target string.
     private CastCandidate? PickCure(SpellsSettings spells)
     {
+        ForgetDiseaseCuresThatEnded();
         if (PickSelfCure(spells) is { } selfSpell)
             return new CastCandidate(selfSpell, Target: null);
         return PickPartyCure(spells);
@@ -3002,8 +3038,9 @@ public sealed partial class CastingDirector : IDisposable
             return spells.CurePoisonSpell;
 
         if (_conditions.IsDiseased
-         && SelfCureDue(spells.CureDiseaseSpell, spells.CureDiseaseAfterCombat))
-            return spells.CureDiseaseSpell;
+         && DiseaseCure(spells, target: null, diseased: true) is { } diseaseCure
+         && SelfCureDue(diseaseCure, spells.CureDiseaseAfterCombat))
+            return diseaseCure;
 
         if (_conditions.IsBlinded
          && SelfCureDue(spells.CureBlindnessSpell, spells.CureBlindnessAfterCombat))
@@ -3052,7 +3089,7 @@ public sealed partial class CastingDirector : IDisposable
             CastCandidate? cure =
                 PartyCureFor(m, m.Held, spells.CureHoldsSpell, spells.CureHoldsAfterCombat)
                 ?? PartyCureFor(m, m.Poisoned, spells.CurePoisonSpell, spells.CurePoisonAfterCombat)
-                ?? PartyCureFor(m, m.Diseased, spells.CureDiseaseSpell, spells.CureDiseaseAfterCombat)
+                ?? PartyCureFor(m, m.Diseased, DiseaseCure(spells, MemberTarget(m), m.Diseased), spells.CureDiseaseAfterCombat)
                 ?? PartyCureFor(m, m.Blinded, spells.CureBlindnessSpell, spells.CureBlindnessAfterCombat);
             if (cure is not null) return cure;
         }
@@ -3114,6 +3151,117 @@ public sealed partial class CastingDirector : IDisposable
             rows.Add($"{kv.Key}: {kv.Value.Casts} cast(s), "
                 + (left > 0 ? $"next in {left:0}s" : "free to cast"));
         }
+        return rows;
+    }
+
+    // ----- Disease cures ----------------------------------------------
+
+    // The disease cure for us (target null) or a member: the Cure disease or Cure major
+    // disease slot, as DiseaseCureChoice picks. Not diseased, it is the cure last sent
+    // at them (so PartyCureFor settles that cure's back-off) and our own record of it
+    // is dropped; a member's is kept for PartyCureSettledAfter, as a cure that didn't
+    // take clears their chip until their client says the disease again.
+    private string? DiseaseCure(SpellsSettings spells, string? target, bool diseased)
+    {
+        string key = target ?? "";
+        _diseaseCureSent.TryGetValue(key, out (string Spell, DateTime At) sent);
+        if (!diseased)
+        {
+            if (sent.Spell is not null && (target is null || _now() - sent.At >= PartyCureSettledAfter))
+            {
+                _diseaseCureSent.Remove(key);
+                _diseaseCureWhy.Remove(key);
+            }
+            return sent.Spell ?? (string.IsNullOrWhiteSpace(spells.CureDiseaseSpell) ? spells.CureMajorDiseaseSpell : spells.CureDiseaseSpell);
+        }
+
+        NoteRoomDiseases();
+        IReadOnlySet<int> candidates = target is null ? OwnDiseaseSpells() : _diseasesSeen;
+        if (candidates.Count == 0) candidates = _diseasesSeen;
+        TimeSpan since = _now() - sent.At;
+        string? stayed = sent.Spell is not null && since >= DiseaseCureSettle && since < DiseaseCureMemory ? sent.Spell : null;
+        if (DiseaseCureChoice.Pick(spells.CureDiseaseSpell, spells.CureMajorDiseaseSpell,
+                _diseasesCuredBy ?? NoDiseaseCures, candidates, stayed) is not { } choice)
+            return null;
+        string note = $"{choice.Spell.Trim()}: {choice.Why}";
+        if (!_diseaseCureWhy.TryGetValue(key, out string? last) || last != note)
+        {
+            _diseaseCureWhy[key] = note;
+            _log?.Info(LogCategory, $"disease cure for {(target ?? "us")}: {note}");
+        }
+        return choice.Spell;
+    }
+
+    private static readonly IReadOnlySet<int> NoDiseases = new HashSet<int>();
+    private static IReadOnlySet<int> NoDiseaseCures(string _) => NoDiseases;
+
+    // The disease spells of the lines that latched our disease; empty when it came
+    // from GMCP or a line linked to no spell.
+    private IReadOnlySet<int> OwnDiseaseSpells()
+    {
+        if (_conditions is null) return NoDiseases;
+        HashSet<int> spells = new();
+        foreach ((MessageRecord record, _, _, _) in _conditions.ActiveRecords())
+        {
+            if (!record.Flags.HasFlag(MessageFlags.Diseased) || record.Links is null) continue;
+            foreach (GameDataLink link in record.Links)
+                if (link.Number > 0 && string.Equals(link.Table, "Spells", StringComparison.OrdinalIgnoreCase))
+                    spells.Add(link.Number);
+        }
+        return spells;
+    }
+
+    private void NoteRoomDiseases()
+    {
+        if (_roomDiseases?.Invoke() is { Count: > 0 } room) _diseasesSeen.UnionWith(room);
+    }
+
+    // Our disease ended: the cure last sent at us tells nothing about the next one. What
+    // the room told is kept only while someone is diseased: the next disease may come
+    // from somewhere else.
+    private void ForgetDiseaseCuresThatEnded()
+    {
+        if (_conditions?.IsDiseased == true) return;
+        _diseaseCureSent.Remove("");
+        _diseaseCureWhy.Remove("");
+        if (_diseasesSeen.Count == 0) return;
+        if (_party is not null && _party.Members.Any(m => !m.IsSelf && m.Diseased)) return;
+        _diseasesSeen.Clear();
+    }
+
+    private void NoteDiseaseCureSent(SpellsSettings spells, string spell, string? target)
+    {
+        if (!SameCode(spell, spells.CureDiseaseSpell) && !SameCode(spell, spells.CureMajorDiseaseSpell)) return;
+        _diseaseCureSent[target ?? ""] = (spell.Trim(), _now());
+    }
+
+    // A refused disease cure never landed, so it tells nothing about the disease.
+    private void DropRefusedDiseaseCure(string? spell)
+    {
+        if (spell is null || _diseaseCureSent.Count == 0) return;
+        DateTime now = _now();
+        foreach (string key in _diseaseCureSent
+                     .Where(kv => SameCode(kv.Value.Spell, spell) && now - kv.Value.At <= PendingSelfBuffRejectionWindow)
+                     .Select(kv => kv.Key).ToList())
+            _diseaseCureSent.Remove(key);
+    }
+
+    private static bool SameCode(string? a, string? b) =>
+        !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b)
+        && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    // The disease-cure picks, the last cure sent at each target and the diseases the
+    // room's monsters can give, for the bug report.
+    public IReadOnlyList<string> DescribeDiseaseCures()
+    {
+        DateTime now = _now();
+        List<string> rows = new();
+        foreach (KeyValuePair<string, string> kv in _diseaseCureWhy)
+            rows.Add($"{(kv.Key.Length == 0 ? "us" : kv.Key)}: {kv.Value}");
+        foreach (KeyValuePair<string, (string Spell, DateTime At)> kv in _diseaseCureSent)
+            rows.Add($"sent {kv.Value.Spell} at {(kv.Key.Length == 0 ? "us" : kv.Key)} {(now - kv.Value.At).TotalSeconds:0}s ago");
+        if (_diseasesSeen.Count > 0)
+            rows.Add("diseases the room's monsters can give: #" + string.Join(", #", _diseasesSeen.Order()));
         return rows;
     }
 

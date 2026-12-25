@@ -90,6 +90,7 @@ public sealed class AilmentSyncEngine : IDisposable
 
     private MessageFlags _lastFlags;
     private IDisposable? _heldSay;
+    private IDisposable? _cureResay;
     private Action<byte[]>? _wireSender;
     private bool _disposed;
 
@@ -214,6 +215,33 @@ public sealed class AilmentSyncEngine : IDisposable
         _log?.Info(LogCategory, $"following {leader} while still afflicted — {what}");
     }
 
+    // A cure landed on us (SelfAilmentProof.CureLandedOnUs). Every client that saw it
+    // clears our chip, but it may not have ended the ailment: Paradigm's cure disease
+    // and cure major disease each remove their own diseases (GAME_MECHANICS "Disease
+    // cures — which cure removes which disease"). Still on once the cure's own lines
+    // are in, the ailment is said again under the apply-time rules, so the curer
+    // lights our chip and its client tries the other cure.
+    public void NoteCureLanded(MessageFlags ailment, string spell)
+    {
+        _cureResay?.Dispose();
+        _cureResay = _schedule(CureSettle, () =>
+        {
+            _cureResay = null;
+            if (_disposed || !_conditions.ActiveFlags.HasFlag(ailment)) return;
+            SpellsSettings spells = _readSpells();
+            bool inParty = _isInParty();
+            foreach ((MessageFlags flag, string token, _, bool verbose) in Ailments)
+            {
+                if (flag != ailment || !verbose || !ShouldAnnounce(flag, spells, inParty)) continue;
+                _log?.Info(LogCategory, $"{spell} landed on us and the {token[1..]} stayed — saying it again");
+                Say(token);
+            }
+        });
+    }
+
+    // Long enough for the wear-off a cure's removal prints to follow its cast line.
+    public static readonly TimeSpan CureSettle = TimeSpan.FromSeconds(1);
+
     // Whether a '.@held' is waiting out HoldSettle, for the bug report.
     public bool HeldSayPending => _heldSay is not null;
 
@@ -303,6 +331,8 @@ public sealed class AilmentSyncEngine : IDisposable
         if (_disposed) return;
         _disposed = true;
         CancelHeldSay();
+        _cureResay?.Dispose();
+        _cureResay = null;
         _conditions.PropertyChanged -= OnConditionsChanged;
     }
 }

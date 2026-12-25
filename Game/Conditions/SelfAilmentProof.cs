@@ -82,37 +82,51 @@ public sealed class SelfAilmentProof : IDisposable
             return;
         }
         if (_router.CommandEchoedBeforeLine is { } echoed) _readingALookAnswer = IsBareLook(echoed);
-        if (!_conditions.IsBlinded) return;
-        if (CuresUs(line.Text) is { } spell)
-            _conditions.ClearFlag(MessageFlags.Blinded, $"{spell} landed on us", onlyWholly: true);
+        MessageFlags curable = _conditions.ActiveFlags & Curable;
+        if (curable == MessageFlags.None) return;
+        foreach ((MessageFlags ailment, string spell) in CuresUs(line.Text, curable))
+        {
+            if (ailment == MessageFlags.Blinded)
+                _conditions.ClearFlag(MessageFlags.Blinded, $"{spell} landed on us", onlyWholly: true);
+            CureLandedOnUs?.Invoke(ailment, spell);
+        }
     }
+
+    // A cure for an ailment we have landed on us (ailment, spell). Blindness it ends
+    // here; another ailment it may not end (Paradigm's two disease cures each remove
+    // their own diseases), which AilmentSyncEngine.NoteCureLanded checks.
+    public event Action<MessageFlags, string>? CureLandedOnUs;
+
+    private const MessageFlags Curable =
+        MessageFlags.Blinded | MessageFlags.Poisoned | MessageFlags.Diseased | MessageFlags.MovementPrevented;
 
     // `look` and the prefixes the game honours for it, with nothing after: a look
     // at the room, not a peek (`l n`) or a look at someone or something.
     private static bool IsBareLook(string command) =>
         command.Trim().ToLowerInvariant() is "l" or "lo" or "loo" or "look";
 
-    // The blindness cure that the line shows landing on us, or null: our own cast
+    // The cures of the given ailments that the line shows landing on us: our own cast
     // naming us ("You cast cure blindness on Francisco!") or another's cast at us
     // ("Kenwood casts cure blindness upon you!").
-    private string? CuresUs(string text)
+    private List<(MessageFlags Ailment, string Spell)> CuresUs(string text, MessageFlags ailments)
     {
-        if (text.Length == 0) return null;
+        List<(MessageFlags, string)> landed = new();
+        if (text.Length == 0) return landed;
         string? full = _ownName();
         string given = CorpseRecoveryLines.GivenName(full);
         foreach (CureCastMatcher cm in _readCureMatchers())
         {
-            if (cm.Ailment != MessageFlags.Blinded) continue;
+            if ((cm.Ailment & ailments) == MessageFlags.None) continue;
             if (given.Length > 0
                 && (cm.Caster.ConfirmsSpellTarget(text, cm.SpellName, given)
                     || cm.Caster.ConfirmsSpellTarget(text, cm.SpellName, full!)))
-                return cm.SpellName;
-            if (cm.Target is { } atUs
+                landed.Add((cm.Ailment, cm.SpellName));
+            else if (cm.Target is { } atUs
                 && atUs.TryMatchCaptures(text, out Spells.MessageCaptures caps)
                 && string.Equals(caps.Spell, cm.SpellName, StringComparison.OrdinalIgnoreCase))
-                return cm.SpellName;
+                landed.Add((cm.Ailment, cm.SpellName));
         }
-        return null;
+        return landed;
     }
 
     public void Dispose()
