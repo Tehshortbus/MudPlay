@@ -1316,6 +1316,9 @@ public static class BugReportBuilder
         Kv(sb, "Disease cures", svc.CastDirector.DescribeDiseaseCures() is { Count: > 0 } diseaseCures
             ? string.Join(" · ", diseaseCures)
             : "(none)");
+        Kv(sb, "Slots never cast on you", svc.CastDirector.DescribeOthersOnlySkips() is { Count: > 0 } othersOnly
+            ? string.Join(" · ", othersOnly) + " (only another player can take the spell)"
+            : "(none)");
         if (svc.Health.IsGateFleeing)
             Kv(sb, "Sneak keeping — gate flee", svc.CastDirector.IsEmergencyHealDue
                 ? "emergency heal due; it goes out, the re-sneak waits for it"
@@ -1814,6 +1817,7 @@ public static class BugReportBuilder
             ("minor-party-heal-aoe", party.MinorPartyHealAoeSpell),
             ("major-party-heal", party.MajorPartyHealSpell),
             ("major-party-heal-aoe", party.MajorPartyHealAoeSpell),
+            ("party-heal-over-time", party.PartyHealOverTimeSpell),
         });
 
         // The one unified buff list (self bless + when-full + party buffs). Each slot's

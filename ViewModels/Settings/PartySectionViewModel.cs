@@ -41,7 +41,7 @@ public sealed partial class PartySectionViewModel : SettingsSectionViewModel
     public override IEnumerable<string> SearchableLabels => new[]
     {
         "Party", "Rank", "Front", "Mid", "Back",
-        "Party heal", "Minor heal", "Major heal", "Single-target", "Party AOE",
+        "Party heal", "Minor heal", "Major heal", "Single-target", "Party AOE", "Heal over time",
         "Use AOE", "Request healing", "Request healing channel", "@heal",
         "Answer @heal from outside the party",
         "Help leader open doors",
@@ -116,6 +116,8 @@ public sealed partial class PartySectionViewModel : SettingsSectionViewModel
     [ObservableProperty] private string? _minorPartyHealAoeSpell;
     [ObservableProperty] private string? _majorPartyHealSpell;
     [ObservableProperty] private string? _majorPartyHealAoeSpell;
+    // Cast on a member under the Minor threshold before the single-target heal.
+    [ObservableProperty] private string? _partyHealOverTimeSpell;
     [ObservableProperty] private int _minorHealMemberThresholdPercent = 70;
     [ObservableProperty] private int _majorHealMemberThresholdPercent = 40;
     [ObservableProperty] private int _aoeMinMembers = 2;
@@ -262,6 +264,7 @@ public sealed partial class PartySectionViewModel : SettingsSectionViewModel
         MinorPartyHealAoeSpell = p.MinorPartyHealAoeSpell;
         MajorPartyHealSpell    = p.MajorPartyHealSpell;
         MajorPartyHealAoeSpell = p.MajorPartyHealAoeSpell;
+        PartyHealOverTimeSpell = p.PartyHealOverTimeSpell;
         MinorHealMemberThresholdPercent = p.MinorHealMemberThresholdPercent;
         MajorHealMemberThresholdPercent = p.MajorHealMemberThresholdPercent;
         AoeMinMembers          = p.AoeMinMembers;
@@ -302,6 +305,7 @@ public sealed partial class PartySectionViewModel : SettingsSectionViewModel
         MinorPartyHealAoeSpell = NullIfBlank(MinorPartyHealAoeSpell),
         MajorPartyHealSpell    = NullIfBlank(MajorPartyHealSpell),
         MajorPartyHealAoeSpell = NullIfBlank(MajorPartyHealAoeSpell),
+        PartyHealOverTimeSpell = NullIfBlank(PartyHealOverTimeSpell),
         MinorHealMemberThresholdPercent = Math.Clamp(MinorHealMemberThresholdPercent, 0, 100),
         MajorHealMemberThresholdPercent = Math.Clamp(MajorHealMemberThresholdPercent, 0, 100),
         AoeMinMembers          = Math.Clamp(AoeMinMembers, 2, 6),
@@ -378,6 +382,7 @@ public sealed partial class PartySectionViewModel : SettingsSectionViewModel
         MinorPartyHealAoeSpell = dto.MinorPartyHealAoeSpell;
         MajorPartyHealSpell    = dto.MajorPartyHealSpell;
         MajorPartyHealAoeSpell = dto.MajorPartyHealAoeSpell;
+        PartyHealOverTimeSpell = dto.PartyHealOverTimeSpell;
         MinorHealMemberThresholdPercent = dto.MinorHealMemberThresholdPercent;
         MajorHealMemberThresholdPercent = dto.MajorHealMemberThresholdPercent;
         AoeMinMembers          = dto.AoeMinMembers;
@@ -460,6 +465,7 @@ public sealed partial class PartySectionViewModel : SettingsSectionViewModel
     partial void OnMinorPartyHealAoeSpellChanged(string? value) => MarkDirty();
     partial void OnMajorPartyHealSpellChanged(string? value)    => MarkDirty();
     partial void OnMajorPartyHealAoeSpellChanged(string? value) => MarkDirty();
+    partial void OnPartyHealOverTimeSpellChanged(string? value) => MarkDirty();
     partial void OnMinorHealMemberThresholdPercentChanged(int value) => MarkDirty();
     partial void OnMajorHealMemberThresholdPercentChanged(int value) => MarkDirty();
     partial void OnAoeMinMembersChanged(int value)              => MarkDirty();

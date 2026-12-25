@@ -117,33 +117,42 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MinorHealSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(MinorHealSpellOthersOnly))]
     private string? _minorHealSpell;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MajorHealSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(MajorHealSpellOthersOnly))]
     private string? _majorHealSpell;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmergencyHealSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(EmergencyHealSpellOthersOnly))]
     private string? _emergencyHealSpell;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HpRegenSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(HpRegenSpellOthersOnly))]
     private string? _hpRegenSpell;
 
     // ----- Cures + utility ------------------------------------------
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CureHoldsSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(CureHoldsSpellOthersOnly))]
     private string? _cureHoldsSpell;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurePoisonSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(CurePoisonSpellOthersOnly))]
     private string? _curePoisonSpell;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CureDiseaseSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(CureDiseaseSpellOthersOnly))]
     private string? _cureDiseaseSpell;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CureMajorDiseaseSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(CureMajorDiseaseSpellOthersOnly))]
     private string? _cureMajorDiseaseSpell;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CureBlindnessSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(CureBlindnessSpellOthersOnly))]
     private string? _cureBlindnessSpell;
 
     [ObservableProperty] private bool _cureHoldsAfterCombat;
@@ -155,12 +164,18 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CastWhenHpFullSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(CastWhenHpFullSpellOthersOnly))]
     private string? _castWhenHpFullSpell;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CastWhenMaFullSpellUnlearned))]
+    [NotifyPropertyChangedFor(nameof(CastWhenMaFullSpellOthersOnly))]
     private string? _castWhenMaFullSpell;
-    [ObservableProperty] private string? _castWhenHpFullTarget;
-    [ObservableProperty] private string? _castWhenMaFullTarget;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CastWhenHpFullSpellOthersOnly))]
+    private string? _castWhenHpFullTarget;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CastWhenMaFullSpellOthersOnly))]
+    private string? _castWhenMaFullTarget;
     [ObservableProperty] private bool _castWhenHpFullWhileResting = true;
     [ObservableProperty] private bool _castWhenMaFullWhileResting = true;
 
@@ -178,6 +193,25 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
     public bool CureBlindnessSpellUnlearned => IsSpellUnlearned(SpellSuggestions, CureBlindnessSpell);
     public bool CastWhenHpFullSpellUnlearned => IsSpellUnlearned(SpellSuggestions, CastWhenHpFullSpell);
     public bool CastWhenMaFullSpellUnlearned => IsSpellUnlearned(SpellSuggestions, CastWhenMaFullSpell);
+
+    // Red-outline flags with a mark: a slot that casts on us names a spell only another
+    // player can take (Spells.Targets 0), which CastingDirector passes over. A cure slot
+    // still cures members with it; a Cast when full slot with a target is fine.
+    public bool MinorHealSpellOthersOnly => OthersOnly(MinorHealSpell);
+    public bool MajorHealSpellOthersOnly => OthersOnly(MajorHealSpell);
+    public bool EmergencyHealSpellOthersOnly => OthersOnly(EmergencyHealSpell);
+    public bool HpRegenSpellOthersOnly => OthersOnly(HpRegenSpell);
+    public bool CureHoldsSpellOthersOnly => OthersOnly(CureHoldsSpell);
+    public bool CurePoisonSpellOthersOnly => OthersOnly(CurePoisonSpell);
+    public bool CureDiseaseSpellOthersOnly => OthersOnly(CureDiseaseSpell);
+    public bool CureMajorDiseaseSpellOthersOnly => OthersOnly(CureMajorDiseaseSpell);
+    public bool CureBlindnessSpellOthersOnly => OthersOnly(CureBlindnessSpell);
+    public bool CastWhenHpFullSpellOthersOnly => OthersOnly(CastWhenHpFullSpell) && string.IsNullOrWhiteSpace(CastWhenHpFullTarget);
+    public bool CastWhenMaFullSpellOthersOnly => OthersOnly(CastWhenMaFullSpell) && string.IsNullOrWhiteSpace(CastWhenMaFullTarget);
+
+    private bool OthersOnly(string? code) =>
+        !string.IsNullOrWhiteSpace(code) && _spellbook.FindByCastCode(code.Trim()) is { } spell
+        && Game.Spells.BuffClassifier.IsOthersOnlyBuff(spell.Targets);
 
     // ----- Ailment handling / coordination --------------------------
     // Each "Ignore X" gate is the single per-ailment toggle: it suppresses BOTH the
@@ -331,16 +365,27 @@ public sealed partial class SpellsSectionViewModel : SettingsSectionViewModel
         OnPropertyChanged(nameof(SpellSuggestions));
         // The learned set (hence every slot's red-outline flag) just changed.
         OnPropertyChanged(nameof(MinorHealSpellUnlearned));
+        OnPropertyChanged(nameof(MinorHealSpellOthersOnly));
         OnPropertyChanged(nameof(MajorHealSpellUnlearned));
+        OnPropertyChanged(nameof(MajorHealSpellOthersOnly));
         OnPropertyChanged(nameof(EmergencyHealSpellUnlearned));
+        OnPropertyChanged(nameof(EmergencyHealSpellOthersOnly));
         OnPropertyChanged(nameof(HpRegenSpellUnlearned));
+        OnPropertyChanged(nameof(HpRegenSpellOthersOnly));
         OnPropertyChanged(nameof(CureHoldsSpellUnlearned));
+        OnPropertyChanged(nameof(CureHoldsSpellOthersOnly));
         OnPropertyChanged(nameof(CurePoisonSpellUnlearned));
+        OnPropertyChanged(nameof(CurePoisonSpellOthersOnly));
         OnPropertyChanged(nameof(CureDiseaseSpellUnlearned));
+        OnPropertyChanged(nameof(CureDiseaseSpellOthersOnly));
         OnPropertyChanged(nameof(CureMajorDiseaseSpellUnlearned));
+        OnPropertyChanged(nameof(CureMajorDiseaseSpellOthersOnly));
         OnPropertyChanged(nameof(CureBlindnessSpellUnlearned));
+        OnPropertyChanged(nameof(CureBlindnessSpellOthersOnly));
         OnPropertyChanged(nameof(CastWhenHpFullSpellUnlearned));
+        OnPropertyChanged(nameof(CastWhenHpFullSpellOthersOnly));
         OnPropertyChanged(nameof(CastWhenMaFullSpellUnlearned));
+        OnPropertyChanged(nameof(CastWhenMaFullSpellOthersOnly));
     }
 
     // The FULL Settings["Spells"] DTO from the current boxes — the per-character

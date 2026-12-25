@@ -309,7 +309,7 @@ public sealed partial class CastingDirector : IDisposable
     // VICTIM rather than the just-cast survivor (bless & chant share the wear-off line).
     private Func<string, IReadOnlyCollection<string>>? _removesShortsFor;
     private Func<string, bool>? _isPartyWideBuff;
-    private Func<string, bool>? _isOthersOnlyBuff;
+    private Func<string, bool>? _isOthersOnlySpell;
 
     // The due-queue text LogDueQueue last wrote, so an unchanged queue isn't re-logged.
     private string? _lastLoggedQueue;
@@ -1046,13 +1046,14 @@ public sealed partial class CastingDirector : IDisposable
         _isPartyWideBuff = isPartyWideBuff;
     }
 
-    // Wire a "can only another player take this buff?" check (Spells.Targets 0). Such
-    // a slot is cast on its members only: a self box saved on it before the scope was
-    // read so (or ticked in the profile file) never sends a cast at ourselves.
-    public void SetOthersOnlyBuffCheck(Func<string, bool> isOthersOnlyBuff)
+    // Wire a "can only another player take this spell?" check (Spells.Targets 0). A buff
+    // slot holding one is cast on its members only, and no slot casts one at us: a self
+    // heal, HP Regen, cure or cast-when-full slot holding one is passed over
+    // (SkipsOthersOnlyOnUs).
+    public void SetOthersOnlySpellCheck(Func<string, bool> isOthersOnlySpell)
     {
-        ArgumentNullException.ThrowIfNull(isOthersOnlyBuff);
-        _isOthersOnlyBuff = isOthersOnlyBuff;
+        ArgumentNullException.ThrowIfNull(isOthersOnlySpell);
+        _isOthersOnlySpell = isOthersOnlySpell;
     }
 
     // Wire the self-buff coverage source: self-buff cast code → the party-wide party buff
@@ -1108,7 +1109,7 @@ public sealed partial class CastingDirector : IDisposable
             casting.Add(buff with
             {
                 Affect = BuffAffectSet.Casting(slot, _isPartyWideBuff?.Invoke(code) == true,
-                    _isOthersOnlyBuff?.Invoke(code) == true, inParty, members),
+                    _isOthersOnlySpell?.Invoke(code) == true, inParty, members),
             });
         }
         return casting;
@@ -2710,6 +2711,9 @@ public sealed partial class CastingDirector : IDisposable
                 continue;
             }
 
+            if (cand.Target is null && SkipsOthersOnlyOnUs(cand.Spell, category.ToString()))
+                continue;
+
             if (!_cast.TryCast(cand.Spell, cand.Target)) return null;
 
             // Combat-sourced debuff landed — advance the combat engine's
@@ -2746,6 +2750,10 @@ public sealed partial class CastingDirector : IDisposable
                     _pendingManaRegenReroll = null;
                 NoteBuffCast(category, cand);
             }
+            // The party heal over time runs on the member as a buff would, so it isn't
+            // cast on them again until it has run out (PickPartyHealOverTime).
+            if (cand.HealsOverTime && cand.Target is { } hotTarget)
+                ArmPartyBuffConfirm(cand.Spell, hotTarget, marginSec: 0);
 
             _log?.Combat(LogCategory,
                 $"{category} fired spell={cand.Spell} target={cand.Target ?? "<self>"} " +
@@ -2977,7 +2985,7 @@ public sealed partial class CastingDirector : IDisposable
                  || FollowingALeader || _somethingMovesUs?.Invoke() == false,
         HealHpTrigger: ResolveHpThreshold,
         Affordable: SpellAffordable,
-        HpRegenRecastDue: spell => IsRecastDue("", spell));
+        HpRegenRecastDue: spell => !SkipsOthersOnlyOnUs(spell, "HP Regen") && IsRecastDue("", spell));
 
     private bool FollowingALeader => _party is { IsInParty: true, SelfIsLeader: false };
 
@@ -3429,7 +3437,8 @@ public sealed partial class CastingDirector : IDisposable
 
         // A player outside the party who asked for a heal comes last: only when no
         // one in the party is below a heal threshold or asking for one.
-        return PickPartyHeal(settings,
+        return PickPartyHealOverTime(settings)
+            ?? PickPartyHeal(settings,
                 threshold: settings?.MinorHealMemberThresholdPercent ?? 70,
                 singleSpell: settings?.MinorPartyHealSpell,
                 aoeSpell:    settings?.MinorPartyHealAoeSpell)
@@ -3444,6 +3453,60 @@ public sealed partial class CastingDirector : IDisposable
             singleSpell: settings?.MajorPartyHealSpell,
             aoeSpell:    settings?.MajorPartyHealAoeSpell)
         ?? PickRequestedHeal(settings, partyMember: true);
+
+    // The party heal over time (PartySettings.PartyHealOverTimeSpell), as the self HP
+    // Regen slot is for us: a member under the minor party threshold gets it ahead of
+    // the instant heal while it isn't already running on them. Only above the major
+    // threshold (the major party heal takes a life-threat dip), and not when the party
+    // AoE heal is due (it reaches everyone at once). With the HoT running on every
+    // member under the threshold, the instant heal tops them up meanwhile. The caster
+    // is never its target: our own dips are the self slots' job.
+    private CastCandidate? PickPartyHealOverTime(PartySettings? settings)
+    {
+        if (_party is not { IsInParty: true } || settings is null) return null;
+        string? hot = settings.PartyHealOverTimeSpell?.Trim();
+        if (string.IsNullOrEmpty(hot)) return null;
+        int minor = settings.MinorHealMemberThresholdPercent;
+        int major = settings.MajorHealMemberThresholdPercent;
+
+        int below = 0;
+        PartyMember? lowest = null;
+        foreach (PartyMember m in _party.Members)
+        {
+            if (m.IsInvited || m.HpPercent >= minor) continue;
+            below++;
+            if (m.IsSelf || m.HpPercent < major) continue;
+            if (!IsRecastDue(GivenName(m.Name).ToLowerInvariant(), hot)) continue;
+            if (lowest is null || m.HpPercent < lowest.HpPercent) lowest = m;
+        }
+        if (lowest is null) return null;
+        if (below >= Math.Max(2, settings.AoeMinMembers)
+            && !string.IsNullOrWhiteSpace(settings.MinorPartyHealAoeSpell)) return null;
+        // One short of mana leaves the round to the cheaper instant heal.
+        if (!SpellAffordable(hot)) return null;
+        return new CastCandidate(hot, MemberTarget(lowest), RecastMarginSec: 0, HealsOverTime: true);
+    }
+
+    // A spell only another player can take (Spells.Targets 0: renewal on Anomaly) is
+    // refused by the game when cast at us, and a bare code is a cast at us. So a slot
+    // that would send one with no target is passed over, said once per spell on the log
+    // and kept for the bug report (DescribeOthersOnlySkips). Settings → Spells marks
+    // such a slot too.
+    private bool SkipsOthersOnlyOnUs(string spell, string slot)
+    {
+        if (_isOthersOnlySpell?.Invoke(spell) != true) return false;
+        string code = spell.Trim();
+        if (_othersOnlySkipped.TryAdd(code, slot))
+            _log?.Warn(LogCategory,
+                $"{slot}: {code} not cast — only another player can take it, and this slot casts it on you.");
+        return true;
+    }
+    private readonly Dictionary<string, string> _othersOnlySkipped = new(StringComparer.OrdinalIgnoreCase);
+
+    // The slots passed over because their spell only another player can take, for the
+    // bug report.
+    public IReadOnlyList<string> DescribeOthersOnlySkips() =>
+        _othersOnlySkipped.Select(kv => $"{kv.Key} ({kv.Value})").ToList();
 
     private CastCandidate? PickPartyHeal(
         PartySettings? settings, int threshold, string? singleSpell, string? aoeSpell)
@@ -3795,7 +3858,7 @@ public sealed partial class CastingDirector : IDisposable
                 ? slot.WholePartyOn && (inParty ? partyAllowed : slot.CastSolo && selfEligible)
                   && stripped?.CoversWholeParty(memberKeys ??= MemberTargetKeys()) != true
                 : slot.CastOnSelf && selfEligible && (covered is null || !covered.ContainsKey(slot.Spell))
-                  && _isOthersOnlyBuff?.Invoke(slot.Spell) != true
+                  && _isOthersOnlySpell?.Invoke(slot.Spell) != true
                   && stripped?.Covers("") != true;
             if (wantSelfCast
                 && (IsRecastDue("", slot.Spell) || (partyWide && inParty && CarriedBuffRanOutOnParty(slot.Spell)))
@@ -3975,7 +4038,7 @@ public sealed partial class CastingDirector : IDisposable
         // different spell picked since the last cast hasn't gone out yet.
         bool due = !string.IsNullOrEmpty(code) && slot.Mark > 0 && full && !_state.InCombat
             && (slot.Armed || !string.Equals(code, slot.SentSpell, StringComparison.OrdinalIgnoreCase));
-        string? hold = due ? WhenFullHold(code!, whileResting, keepSneak, dueWaitingForMana) : null;
+        string? hold = due ? WhenFullHold(code!, target, slot.Pool, whileResting, keepSneak, dueWaitingForMana) : null;
         if (hold != slot.HoldReason)
         {
             slot.HoldReason = hold;
@@ -3997,11 +4060,14 @@ public sealed partial class CastingDirector : IDisposable
     }
 
     // Why a due cast-when-full slot waits, or null to cast it now.
-    private string? WhenFullHold(string code, bool whileResting, bool keepSneak, string? dueWaitingForMana)
+    private string? WhenFullHold(string code, string? target, string pool, bool whileResting, bool keepSneak,
+        string? dueWaitingForMana)
     {
         // CastCoordinator.TryCast turns a token away too; asked here, it isn't sent to
         // be refused (a Blocked failure) on every pass.
         if (ItemCastToken.IsToken(code)) return $"{code} is an item token; this slot casts spells only";
+        if (WireTarget(target) is null && SkipsOthersOnlyOnUs(code, $"Cast when {pool} full"))
+            return $"{code} is a spell only another player can take, and the slot has no target";
         // Casting ends a rest (GAME_MECHANICS "Casting a spell interrupts resting /
         // meditating"), so an unticked "Cast while resting" waits for the rest to end.
         if (!whileResting && _isTriggeredRest?.Invoke() == true)
@@ -4147,7 +4213,8 @@ public readonly record struct CastCandidate(
     string Spell, string? Target,
     int RecastMarginSec = SpellsSettings.DefaultBlessRecastMarginSec,
     bool RestoresMana = false,
-    bool AnswersHealRequest = false);
+    bool AnswersHealRequest = false,
+    bool HealsOverTime = false);
 
 // Spell-decision categories. Order matches the user-facing Spells settings tab;
 // numeric position is the deterministic tiebreak when two priority slots share

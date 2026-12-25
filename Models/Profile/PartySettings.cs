@@ -166,6 +166,11 @@ public sealed class PartySettings
     // Symmetric major / critical group AOE heal.
     public string? MajorPartyHealAoeSpell { get; set; }
 
+    // Heal over time (renewal, regeneration) cast on a member under
+    // MinorHealMemberThresholdPercent ahead of the single-target heal, while it isn't
+    // already running on them (CastingDirector.PickPartyHealOverTime).
+    public string? PartyHealOverTimeSpell { get; set; }
+
     // Cast Minor party heal when any party member's HP% falls below this value.
     // Default 70.
     [SettingRange(0, 100)]

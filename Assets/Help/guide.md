@@ -6250,7 +6250,7 @@ A flee sends one move per room. A **text exit** on the way (a trail you leave wi
 - on the **Combat tab**: the **action order** (spells-first / physical-first / custom cycle), the **weapons & attack commands** (primary / alternate + off-hands and the normal / alternate verbs), the **backstab options** (including stealth running), the **room thresholds** (min / max monsters, run distance, **kill all engaged**, and **when running away** — go backwards, break before running), and the **spell combat** slots with their per-slot gates (Min enemies, Max casts, Min mana per cast, **Ignore mana**), the mana-threshold mode and the drain settings;
 - the **entire Health tab** — rest / heal / flee / hangup thresholds, meditate / shadowrest, the emergency escape, and the pre-/post-rest commands;
 - on the **Spells tab**: the **between-round spell-type priority order** and the **healing / regeneration picks** (Minor heal, Major heal, Emergency heal, HP Regen);
-- on the **Party tab**: **party healing** (the Minor / Major single-target and party (AOE) heals, their thresholds, and how many members switch to the AOE heal).
+- on the **Party tab**: **party healing** (the Minor / Major single-target and party (AOE) heals, the heal over time, their thresholds, and how many members switch to the AOE heal).
 
 The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
 
@@ -6469,6 +6469,10 @@ If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor 
 **What it does:** A heal-over-time spell. When your Minor-heal threshold trips, this is cast *first*, ahead of an instant heal — but only while you're still above the Major/life-threat threshold, and only if it isn't already active. Inside the life-threat band, you always get an instant heal instead.
 **When you might change it:** If you want this HoT kept up permanently rather than only cast reactively, add it as a maintained buff in the **Buff Watchdog** instead.
 
+### A spell only another player can take, in a slot that casts on you
+
+Some spells can only be cast on another player (their game data's target is *User*, such as *renewal* on Anomaly); the game refuses them on yourself. A slot that would cast one on you — Minor, Major or Emergency heal, HP Regen, a cure (on you; it still cures party members), or a Cast when full slot with no target — gets a **red outline** and a red **⚠ not on you** mark, and MudPlay passes it over instead of sending it: an HP Regen slot holding one leaves the round to your Minor heal, and a Cast when full slot holding one waits until you give it a target. The program log says so once per spell, and a bug report lists them under **Slots never cast on you**. To heal party members with such a spell, use **Settings → Party → Heal over time**, or a member box in the Buff Watchdog.
+
 ### Mana regen — moved to the Buff Watchdog
 
 The mana-regen spell and its **reroll** knobs are no longer picked here. Add the spell in the **Buff Watchdog** (View → Buff Watchdog → ＋ Add buff) and set its conditions there:
@@ -6660,6 +6664,11 @@ Settings → Party. The **Combat profile** chips at the top switch profiles from
 **Default:** all four blank
 **What it does:** The spells MudPlay auto-casts to heal hurt party members — a cheap single-target pick and a group/AOE pick, for both the routine (Minor) and critical (Major) tier.
 **Important notes:** When enough party members are hurt at once, the AOE pick is used instead of the single-target one — see the next setting.
+
+### Heal over time (party)
+
+**Default:** blank
+**What it does:** A heal over time (renewal, regeneration) for party members, as **HP Regen** on the Spells tab is for you. A member below the **Minor** threshold gets it *first*, ahead of the Minor single-target heal, and isn't given it again until it has run out (its duration from the game data, counted from your cast line naming them). While it runs on them, the Minor heal tops them up. It goes to the lowest member below the threshold who doesn't have it yet. It is skipped for a member below the **Major** threshold (the Major heal goes instead), when enough members are hurt for the **AOE** heal (the AOE heal goes instead), or when you're short of the mana for it (the cheaper Minor heal goes instead). It is never cast on you. It is saved with the combat profile's party healing.
 
 ### Cast when a member is below (%) — Minor and Major
 

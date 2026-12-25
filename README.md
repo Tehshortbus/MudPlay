@@ -1,11 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.233.2**
+> **Version 3.233.4**
 >
-> - Settings → Spells has a Cure major disease slot beside Cure disease
-> - With both set, the cure that removes the disease is cast: picked by its line or the room's monsters, and the other one goes when a cure lands and the disease stays
-> - A party member whose disease a cure didn't end says `.@diseased` again, so the curer tries the other cure
+> - Settings → Party has a Heal over time slot: cast on a member under the Minor threshold before the instant heal, and not again until it runs out
+> - A spell only another player can take (renewal on Anomaly) is never cast on you from a heal, HP Regen, cure or Cast when full slot, and Settings → Spells marks the slot
 <!-- current-version:end -->
 
 

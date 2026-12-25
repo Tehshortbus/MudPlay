@@ -130,6 +130,22 @@
                         </StackPanel>
                     </Grid>
 
+                    <!-- Heal over time: cast ahead of the Minor single-target heal. -->
+                    <Grid ColumnDefinitions="120,230,12,*" Margin="0,8,0,0">
+                        <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Heal over time"/>
+                        <AutoCompleteBox Grid.Column="1" Width="230" HorizontalAlignment="Left"
+                                         Text="{Binding PartyHealOverTimeSpell, Mode=TwoWay}"
+                                         ItemsSource="{Binding SpellSuggestions}"
+                                         ValueMemberBinding="{ReflectionBinding Short}"
+                                         ItemFilter="{Binding SpellSuggestionFilter}"
+                                         ItemTemplate="{StaticResource SpellPickItem}"
+                                         PlaceholderText="Type code or name…"
+                                         ToolTip.Tip="A heal over time (renewal, regeneration) for party members, as HP Regen on the Spells tab is for you. A member below the Minor threshold gets it first, unless it is still running on them, they are below the Major threshold, or the AOE heal is due; while it runs, the Minor heal tops them up. Never cast on you."/>
+                        <TextBlock Grid.Column="3" Classes="FieldLabel" TextWrapping="Wrap"
+                                   Foreground="{StaticResource ChromeFgMutedBrush}" FontSize="11"
+                                   Text="Below Minor: cast first, then not again on that member until it runs out."/>
+                    </Grid>
+
                     <!-- Major: single + AOE pickers sharing the Major threshold. -->
                     <Grid ColumnDefinitions="120,230,12,230,*" RowDefinitions="Auto,Auto" Margin="0,16,0,0">
                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Major"/>
