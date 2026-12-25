@@ -4255,9 +4255,11 @@ How one damage spell cast against a monster is worked out.
 - **The caster can always step back out, unless a hold lands first** *([CONFIRMED] 2026-12-25, user)*: walking out of the boss's room works straight away, even with the boss attacking, except when the boss has a between-round spell that prevents movement and casts it as the player enters, or the player is still in the room when a combat round fires and the boss casts a hold then. Holds are in *Knockdown — a movement-preventing hold* and the ailment topics of this chapter.
 - **Client policy — parties** (user, 2026-12-25): before the cycle, a party leader disbands the party; a follower just runs it. When the cycle is done the character says on the say channel that debuffing is complete. A follower then asks its leader for a re-invite; a leader re-invites everyone, except a member who was also running the cycle on the boss, who asks for its re-invite when it is done.
 - **Client policy** (user, 2026-12-25): the client cycles the longest-lasting debuffs first and the shortest last, so the first ones are still up when the last goes on.
+- **Client policy — the round belongs to the cycle** (user, 2026-12-25): while the cycle runs, every other between-round cast (heals, cures, buffs) is held; held in the boss's room, the cycle is abandoned at once and the client casts as it is configured. (An earlier policy had the client step out again on the next round when held; superseded 2026-12-25.)
 
 **Client use:**
-- `BossDebuffCycle` — the cycle from the next room (one debuff a round, longest first, a cast with no success line tried again), stepping out again when held, and the party policy (issue 1288).
+- `BossDebuffCycle` — the cycle from the next room (one debuff a round, longest first, a cast with no success line tried again), abandoned when held in the boss's room (`CheckHeld`, on `ConditionTracker.IsMovementPrevented`, or still there a round after the step out), and the party policy (issue 1288).
+- `CastingDirector.SetDebuffCycleHold` — every between-round cast waits while the cycle runs (issue 1288).
 - `BossDebuffTimers` — a debuff is up from its success line for its duration; nothing ends it early but the boss's death (issue 1288).
 - `BossDebuffKeepUp` — in the boss's fight, recasts a debuff in the round before it wears off, relying on a recast renewing it (issue 1288).
 - `AppServices.BossDebuffSpellFor` — the duration at the caster's level; ability 166 isn't counted, so the client may recast early (issue 1288).

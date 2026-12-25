@@ -31,6 +31,9 @@ public sealed class BossDebuffCycleTests
         public BossDebuffTimers Timers { get; }
         public BossDebuffCycle Cycle { get; }
 
+        // Whether the condition tracker reads us as held.
+        public bool Held { get; set; }
+
         // Casts the game turns away: their success line never shows.
         public HashSet<string> Resisted { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -50,7 +53,7 @@ public sealed class BossDebuffCycleTests
             Chat = new ChatRouter(Wire.Router);
             Timers = new BossDebuffTimers(Wire.Router, () => Wire.Clock.Now, Wire.Log);
             Cycle = new BossDebuffCycle(Wire.Tracker, Cast, Timers, Party, Chat, Wire.Router, Wire.Graph.GetRoom,
-                _ => Wire.Position == BossRoom ? "ancient dragon" : null, () => Wire.Clock.Now, Wire.Log);
+                _ => Wire.Position == BossRoom ? "ancient dragon" : null, () => Wire.Clock.Now, Wire.Log, () => Held);
             Cycle.SetWireSender(Wire.Send);
             Wire.GameAnswer = Answer;
         }
@@ -160,9 +163,10 @@ public sealed class BossDebuffCycleTests
         Assert.Equal(new[] { "e", "weak ancient dragon", "w" }, rig.SentSince(from));
     }
 
-    // Held in the boss's room: the step out is refused, and is sent again next round.
+    // Held in the boss's room with no condition read: the step out is refused, and a
+    // round later the cycle gives up rather than step out again, so the usual casts go.
     [Fact]
-    public void HeldInTheRoom_StepsOutAgainNextRound()
+    public void HeldInTheRoom_AbandonsTheCycleNextRound()
     {
         using Rig rig = new();
         rig.Start(Slow);
@@ -177,8 +181,39 @@ public sealed class BossDebuffCycleTests
 
         rig.Round();
 
-        Assert.Equal(new[] { "w" }, rig.SentSince(from));
-        Assert.Equal(Outside, rig.Wire.Position);
+        Assert.Empty(rig.SentSince(from));
+        Assert.False(rig.Cycle.Active);
+        Assert.Contains("held", rig.Cycle.Status);
+    }
+
+    // The condition tracker reads a hold while we stand in the boss's room: the cycle
+    // ends there and then, without waiting for the round.
+    [Fact]
+    public void HoldReadInTheRoom_AbandonsAtOnce()
+    {
+        using Rig rig = new();
+        rig.Start(Slow);
+        rig.Wire.Clock.Advance(TimeSpan.FromSeconds(5.04));
+        rig.Cycle.OnCombatTick();
+        rig.Wire.Pump(limit: 1);
+        Assert.Equal(BossRoom, rig.Wire.Position);
+
+        rig.Held = true;
+        rig.Cycle.CheckHeld();
+
+        Assert.False(rig.Cycle.Active);
+        Assert.Contains("held", rig.Cycle.Status);
+    }
+
+    // A hold read outside the boss's room isn't the boss's doing: the cycle carries on.
+    [Fact]
+    public void HoldReadOutside_LeavesTheCycleRunning()
+    {
+        using Rig rig = new();
+        rig.Start(Slow);
+        rig.Held = true;
+        rig.Cycle.CheckHeld();
+
         Assert.True(rig.Cycle.Active);
     }
 

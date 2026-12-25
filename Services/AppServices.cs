@@ -6163,8 +6163,15 @@ public sealed partial class AppServices
         // the one the user set up for this boss is the one wanted on it.
         BossDebuffs = new Game.Spells.BossDebuffTimers(Router, log: Log);
         DebuffCycle = new Game.Spells.BossDebuffCycle(RoomTracker, Cast, BossDebuffs, PartyState, Chat, Router,
-            RoomGraph.GetRoom, BossShownHere, log: Log);
+            RoomGraph.GetRoom, BossShownHere, log: Log, isHeld: () => Conditions.IsMovementPrevented);
         DebuffCycle.SetWireSender(bytes => _engineWireSend?.Invoke(bytes));
+        Conditions.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Game.Conditions.ConditionTracker.ActiveFlags)) DebuffCycle.CheckHeld();
+        };
+        CastDirector.SetDebuffCycleHold(() => DebuffCycle.Active);
+        // The held casts go as soon as the cycle ends, not a heartbeat later.
+        DebuffCycle.Changed += () => { if (!DebuffCycle.Active) CastDirector.Evaluate(); };
         Tick.CombatTickElapsed += DebuffCycle.OnCombatTick;
         DebuffKeepUp = new Game.Spells.BossDebuffKeepUp(BossDebuffs,
             () => Profile.Current?.BossDebuffs ?? (IReadOnlyList<Models.Profile.BossDebuffSetup>)Array.Empty<Models.Profile.BossDebuffSetup>(),

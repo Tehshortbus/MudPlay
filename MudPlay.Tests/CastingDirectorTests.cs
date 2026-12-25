@@ -1241,6 +1241,30 @@ public sealed class CastingDirectorTests
         Assert.Contains("bless", h.CastsSent);
     }
 
+    // The Debuff Watchdog's cycle holds every other cast while it runs; a due buff goes
+    // once the cycle ends.
+    [Fact]
+    public void DebuffCycleRunning_HoldsTheLoop_ResumesWhenItEnds()
+    {
+        using CureHarness h = new();
+        bool cycling = true;
+        h.Director.SetDebuffCycleHold(() => cycling);
+        h.ManaFloor = 50;
+        h.State.MaxMa = 100;
+        h.State.Ma = 80;
+        h.State.InCombat = false;
+        h.State.Position = PlayerPosition.Standing;
+        h.CastsSent.Clear();
+        h.SelfBuff("bless");
+
+        h.Director.OnIdleHeartbeat();
+        Assert.Empty(h.CastsSent);
+
+        cycling = false;
+        h.Director.OnIdleHeartbeat();
+        Assert.Contains("bless", h.CastsSent);
+    }
+
     // Disconnected: the whole loop pauses — a due buff must not cast (the send would
     // no-op but TryCast would still arm a phantom recast timer). Reconnect resumes it.
     [Fact]

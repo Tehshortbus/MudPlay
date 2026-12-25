@@ -52,6 +52,7 @@ public sealed class BossDebuffCycle : IDisposable
     private readonly Func<RoomKey, Room?> _roomAt;
     private readonly Func<int, string?> _bossHere;
     private readonly Func<DateTimeOffset> _now;
+    private readonly Func<bool> _isHeld;
     private readonly LogService? _log;
     private readonly IDisposable _inviteSub;
     private Action<byte[]>? _wire;
@@ -81,7 +82,7 @@ public sealed class BossDebuffCycle : IDisposable
     // shows in this room, null when it isn't listed.
     public BossDebuffCycle(RoomTracker tracker, CastCoordinator cast, BossDebuffTimers timers, PartyState party,
         ChatRouter chat, MessageRouter router, Func<RoomKey, Room?> roomAt, Func<int, string?> bossHere,
-        Func<DateTimeOffset>? now = null, LogService? log = null)
+        Func<DateTimeOffset>? now = null, LogService? log = null, Func<bool>? isHeld = null)
     {
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _cast = cast ?? throw new ArgumentNullException(nameof(cast));
@@ -93,6 +94,7 @@ public sealed class BossDebuffCycle : IDisposable
         _bossHere = bossHere ?? throw new ArgumentNullException(nameof(bossHere));
         _now = now ?? (() => DateTimeOffset.Now);
         _log = log;
+        _isHeld = isHeld ?? (() => false);
         _tracker.StateChanged += OnRoomChanged;
         _tracker.PlayerDeathObserved += OnDeath;
         _chat.EntryClassified += OnChat;
@@ -165,10 +167,26 @@ public sealed class BossDebuffCycle : IDisposable
         return true;
     }
 
+    // Held in the boss's room, the cycle gives up there and then: it can't step out, and
+    // every other cast it holds back (heals, cures) is wanted now (user, 2026-12-25).
+    // The Leaving step's next-round check catches a hold no condition line reported.
+    public void CheckHeld()
+    {
+        if (!Active || !_isHeld() || _tracker.State.CurrentRoom?.Key != _bossRoom) return;
+        AbandonHeld();
+    }
+
+    private void AbandonHeld()
+    {
+        _log?.Warn(LogSource, $"held in {_boss}'s room: abandoning the cycle so the usual casts can go");
+        Finish(complete: false, $"held in {_boss}'s room");
+    }
+
     public void OnCombatTick()
     {
         if (!Active) return;
         RoomKey? at = _tracker.State.CurrentRoom?.Key;
+        if (at == _bossRoom && _isHeld()) { AbandonHeld(); return; }
         switch (_step)
         {
             case Step.Outside:
@@ -184,13 +202,8 @@ public sealed class BossDebuffCycle : IDisposable
                 break;
             case Step.Leaving:
                 if (at == _outside) { _step = Step.Outside; NextRound(); break; }
-                if (at == _bossRoom)
-                {
-                    _log?.Warn(LogSource, $"still in {_boss}'s room a round later (held?): stepping out again");
-                    SetStatus("held in the boss's room: stepping out again");
-                    SendMove(_out);
-                    break;
-                }
+                // Still in the boss's room a round after the step out: held.
+                if (at == _bossRoom) { AbandonHeld(); break; }
                 Finish(complete: false, "lost track of where you are");
                 break;
         }
