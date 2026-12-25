@@ -130,6 +130,10 @@
                                           Content="Simulate entry button"
                                           FontSize="11"
                                           ToolTip.Tip="Reveal the 'Simulate entry' test button on the Game Data → Unrecognized Lines tab — feeds a synthetic unrecognized line through the capture flow so a candidate appears."/>
+                                <CheckBox IsChecked="{Binding ShowSimulateDebuffs}"
+                                          Content="Simulate debuffs button"
+                                          FontSize="11"
+                                          ToolTip.Tip="Reveal the 'Simulate' test button on the Debuff Watchdog — made-up debuffs and rounds to try the setup and the bars, with nothing saved or sent."/>
                             </StackPanel>
                         </Flyout>
                     </DropDownButton.Flyout>

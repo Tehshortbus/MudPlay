@@ -1,10 +1,16 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.233.4**
+> **Version 3.234.0**
 >
-> - Settings → Party has a Heal over time slot: cast on a member under the Minor threshold before the instant heal, and not again until it runs out
-> - A spell only another player can take (renewal on Anomaly) is never cast on you from a heal, HP Regen, cure or Cast when full slot, and Settings → Spells marks the slot
+> - New Debuff Watchdog window (View menu): set up the debuffs you want on each boss once, from a compact boss picker (green when you're next to its room)
+> - Run debuff cycle steps into the boss's room on each round from the next room, casts one debuff (longest-lasting first) and steps out, until all are up
+> - In a party the leader disbands first and re-invites after; a follower asks its leader for a re-invite
+> - While the cycle runs every other between-round cast waits; held in the boss's room, it's abandoned and casting goes on as configured
+> - Keep up during the fight recasts a boss's debuffs in the round before they wear off
+> - Bars show each debuff's time left on the boss and a millisecond countdown to the next round
+> - Log pane → Simulate buttons → Simulate debuffs button: made-up debuffs and rounds to try the window
+> - Auto-sneak now starts off by default
 <!-- current-version:end -->
 
 

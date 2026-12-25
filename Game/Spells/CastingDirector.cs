@@ -649,6 +649,18 @@ public sealed partial class CastingDirector : IDisposable
         _isConnected = isConnected;
     }
 
+    // Wire the Debuff Watchdog's cycle: while it steps in and out of a boss's room, the
+    // round's one cast belongs to its debuff, so every heal, cure and buff waits until
+    // the cycle ends, as the user asked (2026-12-25). A hold in the boss's room ends the
+    // cycle, which hands the round back. Until called, fails open.
+    public void SetDebuffCycleHold(Func<bool> isCycling)
+    {
+        ArgumentNullException.ThrowIfNull(isCycling);
+        _debuffCycling = isCycling;
+    }
+
+    private Func<bool>? _debuffCycling;
+
     // Wire HealthManager.IsRecoveringRest. True only while an auto-rest recovery
     // is in flight — HP or MA fell below its rest-if-below trigger and we're
     // resting back up to rest-max. The bless "while resting" gate keys on THIS,
@@ -2396,6 +2408,7 @@ public sealed partial class CastingDirector : IDisposable
         // first in-game prompt clears the latch. Without this, buffs drain onto the
         // login prompts during re-entry (report paradigm-20260908-053448).
         if (_suspended) return null;
+        if (_debuffCycling?.Invoke() == true) return null;
         // Ahead of the master switches: the timers are shown and reported whether or
         // not anything is being cast.
         DropExpiredTimersOfDeparted();

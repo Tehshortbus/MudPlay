@@ -186,6 +186,7 @@ public static class BugReportBuilder
             new("Session activity", SafeSection(() => BuildSessionActivity(svc))),
             new("Monster HP estimates", SafeSection(() => BuildMonsterHpEstimates(svc))),
             new("Spell resolution", SafeSection(() => BuildSpellResolution(svc))),
+            new("Debuff Watchdog", SafeSection(() => BuildDebuffWatchdog(svc))),
             new("Exp/Hr estimator", SafeSection(() => BuildExpEstimator(svc))),
             new("Loop simulator", SafeSection(() => BuildSimulator(svc))),
             new("Incoming-hit defence", SafeSection(() => BuildIncomingHitDefence(svc))),
@@ -1612,6 +1613,29 @@ public static class BugReportBuilder
     // A spell whose ReqLevel / EnergyCost / learned flag reads wrong here explains
     // a mis-cast or a "spell never fires / looks blocked" report at a glance (the
     // duplicate-short-code ReqLevel corruption would have jumped straight out).
+    // The Debuff Watchdog: the cycle's step and party role, what is on each boss, and
+    // every boss setup this character has, with what the spell book makes of each debuff.
+    private static string BuildDebuffWatchdog(AppServices svc)
+    {
+        StringBuilder sb = new();
+        Kv(sb, "Cycle", svc.DebuffCycle.Describe());
+        Kv(sb, "On the bosses", svc.BossDebuffs.Describe());
+        IReadOnlyList<Models.Profile.BossDebuffSetup> setups =
+            svc.Profile.Current?.BossDebuffs ?? (IReadOnlyList<Models.Profile.BossDebuffSetup>)Array.Empty<Models.Profile.BossDebuffSetup>();
+        if (setups.Count == 0) Kv(sb, "Setups", "(none)");
+        foreach (Models.Profile.BossDebuffSetup setup in setups)
+        {
+            IEnumerable<string> debuffs = setup.Debuffs.Select(d =>
+                (svc.BossDebuffSpellFor(d.Spell) is { } s
+                    ? $"{d.Spell} ({(s.AtRoom ? "room" : "boss")}, {(int)s.Lasts.TotalSeconds}s{(s.CasterMessage.Length == 0 ? ", no success line in the set" : "")})"
+                    : $"{d.Spell} (not a castable debuff for this character)")
+                + (d.Enabled ? "" : " off"));
+            Kv(sb, $"{setup.BossName} (#{setup.MonsterNumber})",
+                $"{string.Join(", ", debuffs)}; keep up during the fight {(setup.KeepUpInFight ? "on" : "off")}");
+        }
+        return sb.ToString();
+    }
+
     private static string BuildSpellResolution(AppServices svc)
     {
         var combat = svc.Resolver.Resolve<Models.Profile.CombatSettings>("Combat");

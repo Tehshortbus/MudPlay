@@ -63,6 +63,7 @@ how many swings or spell fires a player or monster gets inside one round.
 
 - **A combat round is 5 seconds** — precisely ~5.04s; the client shows it as a 5-second round.
   This is the cadence of combat lines. *([CONFIRMED])*
+  (Reconfirmed 2026-12-25, user: 5.04 s; an earlier "5.4 s" was a slip.)
 - **A between-round spell can be cast once per combat round.** *([CONFIRMED])* See *Spells, buffs &
   conditions → One between-round spell per combat round*.
 - **The between-round cycle runs on this SAME 5s tick WHETHER OR NOT you are in combat.**
@@ -4240,6 +4241,28 @@ How one damage spell cast against a monster is worked out.
 - **Client use:**
   - Modelled in Monster Intel's "Apply Debuffs" WHAT-IF (`MonsterDebuffCalculator` + the `MonsterMatchupCalculator` monster-swing model) — the app does NOT apply debuff stat effects during live combat; this is a preview.
   - `LoopSimulator` lands a combat debuff's `MonsterDebuffCalculator` strip on the simulated monster, once per spell per monster, for the rest of the fight (no wear-off or resist roll).
+
+### Debuffs on a boss — cycling them on from the next room
+*Status: CONFIRMED 2026-12-25 (user; issue 1288) · Realm: both*
+
+- **Players put debuffs on a boss from the room next to it, one per combat round** *([CONFIRMED] 2026-12-25, user)*: wait outside the boss's room; when the combat round fires, walk in, cast one debuff (aimed at the boss, or a room spell), and walk straight back out; repeat on each round until every debuff wanted is up. The one-per-round limit is *One between-round spell per combat round*.
+- **A debuff's duration on the monster is the caster's** *([CONFIRMED] 2026-12-25, user)*: its `Dur` rounds at the caster's level, as for a buff (*Timing & rounds → Spell round (3s) and durations*).
+- **A debuff landed only if its success line shows** *([CONFIRMED] 2026-12-25, user)*: the spell's own cast message (`Messages`, the `Cast` row). No success line after the cast means it failed. A debuff can also be resisted or fail; those lines are the spell messages and the engine's, much the same on every realm (`You attempt to cast <spell> at <target>, but fail.`, *"You attempt to cast <spell>, but fail." — cast but missed*).
+- **Nothing is printed when a debuff wears off a monster** *([CONFIRMED] 2026-12-25, user)*: what is on a boss is seen only by looking at it.
+- **A debuff stays on the boss when the caster leaves the room, and when the fight breaks off** *([CONFIRMED] 2026-12-25, user)*.
+- **Recasting a debuff already on the monster refreshes it; it isn't turned away** *([OBSERVED] 2026-12-25, Stock 1.11p `wccmmud.dll` `_add_cast_spell_to_monster` @0x43ed64; Realm: Stock, Paradigm not recorded)*. `_cast_monster_target` makes no check of its own before calling it. A monster carries five spell slots (spell number at `+0x14a`, duration at `+0x15e`, value at `+0x154`). A cast of a spell already in a slot overwrites that slot's duration and value with the new cast's and prints the success line (@0x43ee34–0x43ee73), so the debuff runs again from the recast. Otherwise the spell takes the first empty slot. With all five slots holding other spells the cast prints `You attempt to cast <spell>, but fail.` (@0x43eee5–0x43ef16). *(The user believed a debuff can't be recast while it is on; the DLL says otherwise on Stock. [NEEDS CONFIRMATION]: is it the same on Paradigm and Anomaly?)*
+- **The duration the caster gives it** *([OBSERVED] 2026-12-25, the same routine @0x43ed88–0x43ee2f; Realm: Stock)*: worked from the caster's level, capped at the spell's maximum level when it has one, then lengthened by the caster's ability 166 as a percentage (`duration × (100 + value) / 100`).
+- **The caster can always step back out, unless a hold lands first** *([CONFIRMED] 2026-12-25, user)*: walking out of the boss's room works straight away, even with the boss attacking, except when the boss has a between-round spell that prevents movement and casts it as the player enters, or the player is still in the room when a combat round fires and the boss casts a hold then. Holds are in *Knockdown — a movement-preventing hold* and the ailment topics of this chapter.
+- **Client policy — parties** (user, 2026-12-25): before the cycle, a party leader disbands the party; a follower just runs it. When the cycle is done the character says on the say channel that debuffing is complete. A follower then asks its leader for a re-invite; a leader re-invites everyone, except a member who was also running the cycle on the boss, who asks for its re-invite when it is done.
+- **Client policy** (user, 2026-12-25): the client cycles the longest-lasting debuffs first and the shortest last, so the first ones are still up when the last goes on.
+- **Client policy — the round belongs to the cycle** (user, 2026-12-25): while the cycle runs, every other between-round cast (heals, cures, buffs) is held; held in the boss's room, the cycle is abandoned at once and the client casts as it is configured. (An earlier policy had the client step out again on the next round when held; superseded 2026-12-25.)
+
+**Client use:**
+- `BossDebuffCycle` — the cycle from the next room (one debuff a round, longest first, a cast with no success line tried again), abandoned when held in the boss's room (`CheckHeld`, on `ConditionTracker.IsMovementPrevented`, or still there a round after the step out), and the party policy (issue 1288).
+- `CastingDirector.SetDebuffCycleHold` — every between-round cast waits while the cycle runs (issue 1288).
+- `BossDebuffTimers` — a debuff is up from its success line for its duration; nothing ends it early but the boss's death (issue 1288).
+- `BossDebuffKeepUp` — in the boss's fight, recasts a debuff in the round before it wears off, relying on a recast renewing it (issue 1288).
+- `AppServices.BossDebuffSpellFor` — the duration at the caster's level; ability 166 isn't counted, so the client may recast early (issue 1288).
 
 ### Shadowform (spell 130) and buffs in the `stat` numbers
 *Status: mixed — per-fact tags inline · Realm: differs*

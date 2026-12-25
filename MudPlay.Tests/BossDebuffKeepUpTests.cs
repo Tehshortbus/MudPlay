@@ -1,0 +1,140 @@
+using MudPlay.Game.Spells;
+using MudPlay.Models.Profile;
+using MudPlay.Services;
+using MudPlay.Services.Patterns;
+using Xunit;
+
+namespace MudPlay.Tests;
+
+// Keeping a boss's debuffs up in its fight: what the Debuff Watchdog offers
+// CastingDirector's Debuffing slot each round, and the success lines, fed as game text,
+// that land what it cast.
+public sealed class BossDebuffKeepUpTests
+{
+    private static readonly BossDebuffSpell Slow =
+        new("slow", "slow", AtRoom: false, TimeSpan.FromSeconds(60), "You cast slow on {target}!");
+    private static readonly BossDebuffSpell Fog =
+        new("fogs", "fog of sorrow", AtRoom: true, TimeSpan.FromSeconds(30), "A grey fog rolls over the room!");
+
+    private sealed class Rig : IDisposable
+    {
+        public ManualClock Clock { get; } = new();
+        public MessageRouter Router { get; } = new();
+        public ServerFeed Feed { get; }
+        public BossDebuffTimers Timers { get; }
+        public BossDebuffKeepUp KeepUp { get; }
+        public BossDebuffSetup Setup { get; } = new()
+        {
+            MonsterNumber = 101,
+            BossName = "ancient dragon",
+            Debuffs = { new BossDebuffSlot { Spell = "slow" }, new BossDebuffSlot { Spell = "fogs" } },
+        };
+        public bool Fighting { get; set; } = true;
+        public bool BossHere { get; set; } = true;
+        public bool CycleRunning { get; set; }
+
+        public Rig()
+        {
+            DefaultPatterns.Seed(Router);
+            Feed = new ServerFeed(Router, () => Clock.Now);
+            Timers = new BossDebuffTimers(Router, () => Clock.Now);
+            KeepUp = new BossDebuffKeepUp(Timers, () => new[] { Setup },
+                n => BossHere && n == 101 ? "ancient dragon" : null,
+                code => code switch { "slow" => Slow, "fogs" => Fog, _ => null },
+                () => Fighting, () => CycleRunning);
+        }
+
+        // The slot cast what was offered, and the game answered with line.
+        public void CastAndAnswer(string line)
+        {
+            Assert.True(KeepUp.Commit());
+            Feed.Line(line);
+        }
+
+        public void Dispose() => Timers.Dispose();
+    }
+
+    // Down debuffs are offered one a round; each lands on its success line, and when all
+    // are up nothing more is offered.
+    [Fact]
+    public void Fight_OffersEachDownDebuff_UntilAllAreUp()
+    {
+        using Rig rig = new();
+
+        Assert.Equal(("slow", "ancient dragon"), rig.KeepUp.Pick());
+        rig.CastAndAnswer("You cast slow on ancient dragon!");
+        rig.Clock.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(("fogs", (string?)null), rig.KeepUp.Pick());
+        rig.CastAndAnswer("A grey fog rolls over the room!");
+        rig.Clock.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Null(rig.KeepUp.Pick());
+    }
+
+    // A debuff about to wear off within the next round is offered again.
+    [Fact]
+    public void DebuffNearlyGone_IsRecast()
+    {
+        using Rig rig = new();
+        rig.Setup.Debuffs[1].Enabled = false;
+        rig.KeepUp.Pick();
+        rig.CastAndAnswer("You cast slow on ancient dragon!");
+
+        rig.Clock.Advance(TimeSpan.FromSeconds(50));
+        Assert.Null(rig.KeepUp.Pick());
+        rig.Clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(("slow", "ancient dragon"), rig.KeepUp.Pick());
+    }
+
+    // No success line: the watch closes with the debuff still down, so it is offered
+    // again, and marked failed for the window.
+    [Fact]
+    public void NoSuccessLine_LeavesItDown()
+    {
+        using Rig rig = new();
+        rig.KeepUp.Pick();
+        rig.CastAndAnswer("The ancient dragon resists your spell!");
+        Assert.Null(rig.KeepUp.Pick());
+
+        rig.Clock.Advance(BossDebuffKeepUp.WatchWindow);
+
+        Assert.Equal(("slow", "ancient dragon"), rig.KeepUp.Pick());
+        Assert.True(rig.Timers.TimerFor("ancient dragon", "slow").LastCastFailed);
+    }
+
+    // Nothing is offered out of the fight, with the boss gone, with keep-up off, or while
+    // the cycle casts for itself; and the combat profile's debuff gets the slot.
+    [Fact]
+    public void NothingOffered_OutsideItsFight()
+    {
+        using Rig rig = new();
+        rig.Fighting = false;
+        Assert.Null(rig.KeepUp.Pick());
+        rig.Fighting = true;
+        rig.BossHere = false;
+        Assert.Null(rig.KeepUp.Pick());
+        rig.BossHere = true;
+        rig.CycleRunning = true;
+        Assert.Null(rig.KeepUp.Pick());
+        rig.CycleRunning = false;
+        rig.Setup.KeepUpInFight = false;
+        Assert.Null(rig.KeepUp.Pick());
+
+        Assert.False(rig.KeepUp.Commit());
+    }
+
+    // The boss died: what was on it is forgotten.
+    [Fact]
+    public void BossDeath_ForgetsItsDebuffs()
+    {
+        using Rig rig = new();
+        rig.KeepUp.Pick();
+        rig.CastAndAnswer("You cast slow on ancient dragon!");
+        Assert.NotNull(rig.Timers.Remaining("ancient dragon", "slow"));
+
+        rig.Timers.Forget("ancient dragon");
+
+        Assert.Null(rig.Timers.Remaining("ancient dragon", "slow"));
+    }
+}

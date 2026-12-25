@@ -68,6 +68,7 @@ public static class MenuActionCatalogue
         new("view.conversation", "Conversation", Kind.Command, "View", CommandName: "OpenConversationCommand", GestureProperty: "ConversationGesture"),
         new("view.party", "Party", Kind.Command, "View", CommandName: "OpenPartyCommand", GestureProperty: "PartyGesture"),
         new("view.buffwatchdog", "Buff Watchdog", Kind.Command, "View", CommandName: "OpenBuffWatchdogCommand", GestureProperty: "BuffWatchdogGesture"),
+        new("view.debuffwatchdog", "Debuff Watchdog", Kind.Command, "View", CommandName: "OpenDebuffWatchdogCommand", GestureProperty: "DebuffWatchdogGesture"),
         new("view.profilemanager", "Profile Management", Kind.Command, "View", CommandName: "OpenProfileManagerCommand", GestureProperty: "ProfileManagerGesture"),
         new("view.workshop", "Player Workshop", Kind.Command, "View", CommandName: "OpenWorkshopCommand", GestureProperty: "WorkshopGesture"),
         new("view.navigation", "Navigation", Kind.Command, "View", CommandName: "OpenNavigationCommand", GestureProperty: "NavigationGesture"),
