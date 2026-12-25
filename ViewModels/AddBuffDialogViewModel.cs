@@ -40,7 +40,7 @@ public sealed record BuffPickOption(string Code, string Display, bool Enabled);
 // Picker dialog for adding / editing a buff slot: choose a buff, set its recast
 // timer, and pick the per-slot conditions. The condition rows adapt to the spell —
 // a light spell offers "only when dark", a mana-regen roll spell offers the reroll
-// config (threshold + max rerolls) and a "cast before resting" toggle. Targeting
+// config (threshold + max rerolls) and a "cast only when resting for mana" toggle. Targeting
 // (self / members) is then chosen in the row back in the Buff Watchdog.
 public sealed partial class AddBuffDialogViewModel : ObservableObject, IDialogViewModel<AddBuffResult>
 {
@@ -175,7 +175,7 @@ public sealed partial class AddBuffDialogViewModel : ObservableObject, IDialogVi
     public bool RerollCountEnabled => !RerollInfinite;
 
     // Whether the picked spell is a light spell (offers "only when dark") or a
-    // mana-regen roll spell (offers the reroll config + "cast before resting").
+    // mana-regen roll spell (offers the reroll config + "cast only when resting for mana").
     public bool IsLightSpell => _isLightSpell(Spell);
     public bool IsRollSpell => _isRollSpell(Spell);
 
