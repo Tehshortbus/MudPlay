@@ -4254,11 +4254,12 @@ How one damage spell cast against a monster is worked out.
 - **The duration the caster gives it** *([OBSERVED] 2026-12-25, the same routine @0x43ed88–0x43ee2f; Realm: Stock)*: worked from the caster's level, capped at the spell's maximum level when it has one, then lengthened by the caster's ability 166 as a percentage (`duration × (100 + value) / 100`).
 - **The caster can always step back out, unless a hold lands first** *([CONFIRMED] 2026-12-25, user)*: walking out of the boss's room works straight away, even with the boss attacking, except when the boss has a between-round spell that prevents movement and casts it as the player enters, or the player is still in the room when a combat round fires and the boss casts a hold then. Holds are in *Knockdown — a movement-preventing hold* and the ailment topics of this chapter.
 - **Client policy — parties** (user, 2026-12-25): before the cycle, a party leader disbands the party; a follower just runs it. When the cycle is done the character says on the say channel that debuffing is complete. A follower then asks its leader for a re-invite; a leader re-invites everyone, except a member who was also running the cycle on the boss, who asks for its re-invite when it is done.
+- **Client policy — the re-invite** (user, 2026-12-25): a leader re-invites only the members in the room with it (*Party → Party commands: `invite`, `join` / `follow`, `leave`, `uninvite`, `disband party`*); one who isn't there is left to the user. After a cycle abandoned held in the boss's room, a member is invited when they come into the room with the leader.
 - **Client policy** (user, 2026-12-25): the client cycles the longest-lasting debuffs first and the shortest last, so the first ones are still up when the last goes on.
 - **Client policy — the round belongs to the cycle** (user, 2026-12-25): while the cycle runs, every other between-round cast (heals, cures, buffs) is held; held in the boss's room, the cycle is abandoned at once and the client casts as it is configured. (An earlier policy had the client step out again on the next round when held; superseded 2026-12-25.)
 
 **Client use:**
-- `BossDebuffCycle` — the cycle from the next room (one debuff a round, longest first, a cast with no success line tried again), abandoned when held in the boss's room (`CheckHeld`, on `ConditionTracker.IsMovementPrevented`, or still there a round after the step out), and the party policy (issue 1288).
+- `BossDebuffCycle` — the cycle from the next room (one debuff a round, longest first, a cast with no success line tried again), abandoned when held in the boss's room (`CheckHeld`, on `ConditionTracker.IsMovementPrevented`, or still there a round after the step out), and the party policy: the re-invite goes to the members the room lists with us, and after a hold to each one as they come in (`OnRoomRoster`, on `RoomEntityClassifier.EntitiesObserved`) (issue 1288).
 - `CastingDirector.SetDebuffCycleHold` — every between-round cast waits while the cycle runs (issue 1288).
 - `BossDebuffTimers` — a debuff is up from its success line for its duration; nothing ends it early but the boss's death (issue 1288).
 - `BossDebuffKeepUp` — in the boss's fight, recasts a debuff in the round before it wears off, relying on a recast renewing it (issue 1288).
@@ -9621,7 +9622,7 @@ How MajorMUD parties form, move, lose and regain members, and how party clients 
 - **`invite <name>` runs these checks in order** *([OBSERVED] 2026-10-09, Stock 1.11p `wccmmud.dll` `_cmd_invite` @0x456420, party branch @0x456763; Realm: Stock, Paradigm not recorded)*:
   1. no name: `Syntax: INVITE {user name}` (@0x45644e);
   2. any `invite <x>` clears the inviter's sneaking and hidden flags (@0x456474–0x45647c), before the target is looked up;
-  3. nothing of that name in the room: `You don't see %s here!`, with the word as typed (@0x4567be);
+  3. nothing of that name in the room: `You don't see %s here!`, with the word as typed (@0x4567be). **Only a player in the same room can be invited** *([CONFIRMED] 2026-12-25, user: "you can only invite a player that is in the same room as you"; realm not stated)*;
   4. the target isn't a player: `Syntax: INVITE {user name}` (@0x4567ee);
   5. yourself: `Why would you invite yourself?` (@0x45696d);
   6. the target is hidden and the inviter lacks the see-hidden status bit (`0x6f5 & 0x20`, as in *Movement & navigation → Hiding — sneak vs hide, the hide state machine, and search reveals*): `You don't see %s here!` (@0x45682f–0x456853);

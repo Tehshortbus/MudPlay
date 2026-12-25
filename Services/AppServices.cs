@@ -6163,13 +6163,15 @@ public sealed partial class AppServices
         // the one the user set up for this boss is the one wanted on it.
         BossDebuffs = new Game.Spells.BossDebuffTimers(Router, log: Log);
         DebuffCycle = new Game.Spells.BossDebuffCycle(RoomTracker, Cast, BossDebuffs, PartyState, Chat, Router,
-            RoomGraph.GetRoom, BossShownHere, log: Log, isHeld: () => Conditions.IsMovementPrevented);
+            RoomGraph.GetRoom, BossShownHere, log: Log, isHeld: () => Conditions.IsMovementPrevented,
+            playersHere: PlayersShownHere);
         DebuffCycle.SetWireSender(bytes => _engineWireSend?.Invoke(bytes));
         Conditions.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Game.Conditions.ConditionTracker.ActiveFlags)) DebuffCycle.CheckHeld();
         };
         CastDirector.SetDebuffCycleHold(() => DebuffCycle.Active);
+        RoomClassifier.EntitiesObserved += _ => DebuffCycle.OnRoomRoster();
         // The held casts go as soon as the cycle ends, not a heartbeat later.
         DebuffCycle.Changed += () => { if (!DebuffCycle.Active) CastDirector.Evaluate(); };
         Tick.CombatTickElapsed += DebuffCycle.OnCombatTick;
@@ -13464,6 +13466,19 @@ public sealed partial class AppServices
         if (seconds <= 0) return null;
         return new Game.Spells.BossDebuffSpell(s.Short.Trim(), s.Name, atRoom, TimeSpan.FromSeconds(Math.Round(seconds)),
             FindSpellMessage(s.Number, s.Name)?.CasterMessage ?? string.Empty);
+    }
+
+    // The given names of the players this room's roster lists with us. A name the player
+    // list doesn't know yet (Unknown) still counts: a party member may be one.
+    private IReadOnlyCollection<string> PlayersShownHere()
+    {
+        if (RoomClassifier.Current is not { } room) return Array.Empty<string>();
+        List<string> names = new();
+        foreach (Game.Combat.RoomEntity e in room.Entities)
+            if (e.Kind is Game.Combat.EntityKind.Player or Game.Combat.EntityKind.Unknown
+                && Game.Recovery.CorpseRecoveryLines.GivenName(e.ResolvedName) is { Length: > 0 } given)
+                names.Add(given);
+        return names;
     }
 
     // The name a boss (by its Monsters number) shows in this room's roster, or null when

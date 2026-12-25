@@ -32,6 +32,8 @@ public sealed class BossDebuffCycleTests
         public BossDebuffCycle Cycle { get; }
 
         // Whether the condition tracker reads us as held.
+        // The players the room lists with us.
+        public HashSet<string> PlayersHere { get; } = new(StringComparer.OrdinalIgnoreCase);
         public bool Held { get; set; }
 
         // Casts the game turns away: their success line never shows.
@@ -53,7 +55,7 @@ public sealed class BossDebuffCycleTests
             Chat = new ChatRouter(Wire.Router);
             Timers = new BossDebuffTimers(Wire.Router, () => Wire.Clock.Now, Wire.Log);
             Cycle = new BossDebuffCycle(Wire.Tracker, Cast, Timers, Party, Chat, Wire.Router, Wire.Graph.GetRoom,
-                _ => Wire.Position == BossRoom ? "ancient dragon" : null, () => Wire.Clock.Now, Wire.Log, () => Held);
+                _ => Wire.Position == BossRoom ? "ancient dragon" : null, () => Wire.Clock.Now, Wire.Log, () => Held, () => PlayersHere);
             Cycle.SetWireSender(Wire.Send);
             Wire.GameAnswer = Answer;
         }
@@ -250,6 +252,7 @@ public sealed class BossDebuffCycleTests
     {
         using Rig rig = new();
         rig.Wire.Show("Bob started to follow you.");
+        rig.PlayersHere.Add("Bob");
         Assert.True(rig.Party.SelfIsLeader);
         int from = rig.Wire.Sent.Count;
 
@@ -270,6 +273,7 @@ public sealed class BossDebuffCycleTests
         using Rig rig = new();
         rig.Wire.Show("Bob started to follow you.");
         rig.Wire.Show("Ann started to follow you.");
+        rig.PlayersHere.UnionWith(new[] { "Bob", "Ann" });
         rig.Start(Slow);
         ChatLines.Hear(rig.Wire.Router, ChatChannel.Local, "Bob", "@debuffing");
         ChatLines.Hear(rig.Wire.Router, ChatChannel.Local, "Ann", "@debuffing");
@@ -315,6 +319,7 @@ public sealed class BossDebuffCycleTests
     {
         using Rig rig = new();
         rig.Wire.Show("Bob started to follow you.");
+        rig.PlayersHere.Add("Bob");
         rig.Start(Slow);
         int from = rig.Wire.Sent.Count;
 
@@ -322,5 +327,57 @@ public sealed class BossDebuffCycleTests
 
         Assert.Equal(new[] { ".Debuffing stopped.", "invite Bob", "/Bob @join" }, rig.SentSince(from));
         Assert.False(rig.Cycle.Active);
+    }
+
+    // The game invites only a player in the same room: done, a member who isn't here is
+    // left to the user, not invited, not later either.
+    [Fact]
+    public void Leader_InvitesOnlyTheMembersInTheRoom()
+    {
+        using Rig rig = new();
+        rig.Wire.Show("Bob started to follow you.");
+        rig.Wire.Show("Ann started to follow you.");
+        rig.PlayersHere.Add("Bob");
+        rig.Start(Slow);
+        int from = rig.Wire.Sent.Count;
+
+        rig.Round();
+        rig.Round();
+        rig.PlayersHere.Add("Ann");
+        rig.Cycle.OnRoomRoster();
+
+        List<string> sent = rig.SentSince(from);
+        Assert.Contains("invite Bob", sent);
+        Assert.DoesNotContain("invite Ann", sent);
+    }
+
+    // Held in the boss's room, the leader invites no one away from it; each member is
+    // invited once they come into the room, and only once.
+    [Fact]
+    public void HeldInTheRoom_InvitesEachMemberAsTheyComeIn()
+    {
+        using Rig rig = new();
+        rig.Wire.Show("Bob started to follow you.");
+        rig.Wire.Show("Ann started to follow you.");
+        rig.Start(Slow);
+        rig.Wire.Clock.Advance(TimeSpan.FromSeconds(5.04));
+        rig.Cycle.OnCombatTick();
+        rig.Wire.Pump(limit: 3);
+        Assert.Equal(BossRoom, rig.Wire.Position);
+        int from = rig.Wire.Sent.Count;
+
+        rig.Held = true;
+        rig.Cycle.CheckHeld();
+        Assert.False(rig.Cycle.Active);
+        Assert.DoesNotContain(rig.SentSince(from), c => c.StartsWith("invite ", StringComparison.Ordinal));
+
+        rig.PlayersHere.Add("Bob");
+        rig.Cycle.OnRoomRoster();
+        rig.Cycle.OnRoomRoster();
+
+        List<string> sent = rig.SentSince(from);
+        Assert.Single(sent, c => c == "invite Bob");
+        Assert.DoesNotContain("invite Ann", sent);
+        Assert.Contains("Ann", rig.Cycle.Describe());
     }
 }

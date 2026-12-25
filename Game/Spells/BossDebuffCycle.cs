@@ -53,6 +53,7 @@ public sealed class BossDebuffCycle : IDisposable
     private readonly Func<int, string?> _bossHere;
     private readonly Func<DateTimeOffset> _now;
     private readonly Func<bool> _isHeld;
+    private readonly Func<IReadOnlyCollection<string>> _playersHere;
     private readonly LogService? _log;
     private readonly IDisposable _inviteSub;
     private Action<byte[]>? _wire;
@@ -71,6 +72,9 @@ public sealed class BossDebuffCycle : IDisposable
 
     private List<string> _roster = new();
     private readonly HashSet<string> _heldInvites = new(StringComparer.OrdinalIgnoreCase);
+    // After a cycle abandoned held in the boss's room: members to invite once they are
+    // in the room with us (the game invites only a player in the same room).
+    private readonly HashSet<string> _inviteOnArrival = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _othersCycling = new(StringComparer.OrdinalIgnoreCase);
     private string? _lastLeader;
     private DateTimeOffset _leftPartyAt = DateTimeOffset.MinValue;
@@ -79,10 +83,12 @@ public sealed class BossDebuffCycle : IDisposable
     private bool _disposed;
 
     // roomAt: the map's room for a key; bossHere: the name a boss (by Monsters number)
-    // shows in this room, null when it isn't listed.
+    // shows in this room, null when it isn't listed; playersHere: the given names of the
+    // players the room lists with us.
     public BossDebuffCycle(RoomTracker tracker, CastCoordinator cast, BossDebuffTimers timers, PartyState party,
         ChatRouter chat, MessageRouter router, Func<RoomKey, Room?> roomAt, Func<int, string?> bossHere,
-        Func<DateTimeOffset>? now = null, LogService? log = null, Func<bool>? isHeld = null)
+        Func<DateTimeOffset>? now = null, LogService? log = null, Func<bool>? isHeld = null,
+        Func<IReadOnlyCollection<string>>? playersHere = null)
     {
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _cast = cast ?? throw new ArgumentNullException(nameof(cast));
@@ -95,6 +101,7 @@ public sealed class BossDebuffCycle : IDisposable
         _now = now ?? (() => DateTimeOffset.Now);
         _log = log;
         _isHeld = isHeld ?? (() => false);
+        _playersHere = playersHere ?? (() => Array.Empty<string>());
         _tracker.StateChanged += OnRoomChanged;
         _tracker.PlayerDeathObserved += OnDeath;
         _chat.EntryClassified += OnChat;
@@ -140,6 +147,7 @@ public sealed class BossDebuffCycle : IDisposable
         _debuffs = debuffs.OrderByDescending(d => d.Lasts).ToList();
         _tries.Clear();
         _heldInvites.Clear();
+        _inviteOnArrival.Clear();
         _current = null;
         _enterTries = 0;
         _step = Step.Outside;
@@ -153,6 +161,8 @@ public sealed class BossDebuffCycle : IDisposable
     // The user stopped it.
     public void Stop()
     {
+        // Also called on a character change, so a wait for members to come in ends too.
+        _inviteOnArrival.Clear();
         if (!Active) return;
         Finish(complete: false, "stopped");
     }
@@ -179,7 +189,7 @@ public sealed class BossDebuffCycle : IDisposable
     private void AbandonHeld()
     {
         _log?.Warn(LogSource, $"held in {_boss}'s room: abandoning the cycle so the usual casts can go");
-        Finish(complete: false, $"held in {_boss}'s room");
+        Finish(complete: false, $"held in {_boss}'s room", held: true);
     }
 
     public void OnCombatTick()
@@ -211,7 +221,8 @@ public sealed class BossDebuffCycle : IDisposable
 
     public string Describe()
     {
-        if (!Active) return $"idle; members seen cycling: {(_othersCycling.Count == 0 ? "none" : string.Join(", ", _othersCycling))}";
+        if (!Active) return $"idle; members seen cycling: {(_othersCycling.Count == 0 ? "none" : string.Join(", ", _othersCycling))}"
+            + $"; to invite when they come into the room: {(_inviteOnArrival.Count == 0 ? "none" : string.Join(", ", _inviteOnArrival))}";
         return $"{Status} — {_boss} from {_outside} (in {_in.ToToken()}, out {_out.ToToken()}), step {_step}, role {Role}, "
             + $"casting {(_current?.Code ?? "(none)")}, tries [{string.Join(", ", _tries.Select(kv => $"{kv.Key} {kv.Value}"))}], "
             + $"roster [{string.Join(", ", _roster)}], invites held [{string.Join(", ", _heldInvites)}], "
@@ -354,7 +365,7 @@ public sealed class BossDebuffCycle : IDisposable
         if (Role != BossDebuffPartyRole.None) Say(DebuffingSignal);
     }
 
-    private void Finish(bool complete, string why)
+    private void Finish(bool complete, string why, bool held = false)
     {
         _step = Step.Idle;
         _current = null;
@@ -362,25 +373,50 @@ public sealed class BossDebuffCycle : IDisposable
         SetStatus(complete ? $"done: {why}" : $"stopped: {why}");
         if (Role == BossDebuffPartyRole.None) return;
         Say(complete ? CompleteLine : StoppedLine);
-        if (Role == BossDebuffPartyRole.Leader) Reinvite();
+        if (Role == BossDebuffPartyRole.Leader) Reinvite(held);
         else AskForReinvite();
     }
 
-    private void Reinvite()
+    // The game invites only a player in the room with us (user, 2026-12-25). Done or
+    // stopped, a member who isn't here is left to the user; held in the boss's room, a
+    // member is invited when they come into the room with us.
+    private void Reinvite(bool held)
     {
         IEnumerable<string> wanted = _roster.Concat(_heldInvites).Distinct(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> here = new(_playersHere(), StringComparer.OrdinalIgnoreCase);
         List<string> invited = new();
-        List<string> left = new();
+        List<string> cycling = new();
+        List<string> away = new();
         foreach (string given in wanted)
         {
-            if (_othersCycling.Contains(given)) { left.Add(given); continue; }
-            Send($"invite {given}");
-            Send($"/{given} @join");
-            invited.Add(given);
+            if (_othersCycling.Contains(given)) cycling.Add(given);
+            else if (here.Contains(given)) { Invite(given); invited.Add(given); }
+            else if (held) _inviteOnArrival.Add(given);
+            else away.Add(given);
         }
         _heldInvites.Clear();
         _log?.Info(LogSource, $"re-invited {(invited.Count == 0 ? "nobody" : string.Join(", ", invited))}"
-            + (left.Count == 0 ? "" : $"; {string.Join(", ", left)} still debuffing, left to ask"));
+            + (cycling.Count == 0 ? "" : $"; {string.Join(", ", cycling)} still debuffing, left to ask")
+            + (_inviteOnArrival.Count == 0 ? "" : $"; {string.Join(", ", _inviteOnArrival)} invited when they come into the room")
+            + (away.Count == 0 ? "" : $"; {string.Join(", ", away)} not in the room, left to you"));
+    }
+
+    // The room's list of who is here changed: invite a member we are waiting for.
+    public void OnRoomRoster()
+    {
+        if (_inviteOnArrival.Count == 0 || Active) return;
+        foreach (string given in _playersHere())
+        {
+            if (!_inviteOnArrival.Remove(given)) continue;
+            Invite(given);
+            _log?.Info(LogSource, $"{given} came into the room: re-invited");
+        }
+    }
+
+    private void Invite(string given)
+    {
+        Send($"invite {given}");
+        Send($"/{given} @join");
     }
 
     private void AskForReinvite()
