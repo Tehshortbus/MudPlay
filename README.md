@@ -1,16 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.234.0**
+> **Version 3.234.2**
 >
-> - New Debuff Watchdog window (View menu): set up the debuffs you want on each boss once, from a compact boss picker (green when you're next to its room)
-> - Run debuff cycle steps into the boss's room on each round from the next room, casts one debuff (longest-lasting first) and steps out, until all are up
-> - In a party the leader disbands first and re-invites after; a follower asks its leader for a re-invite
-> - While the cycle runs every other between-round cast waits; held in the boss's room, it's abandoned and casting goes on as configured
-> - Keep up during the fight recasts a boss's debuffs in the round before they wear off
-> - Bars show each debuff's time left on the boss and a millisecond countdown to the next round
-> - Log pane → Simulate buttons → Simulate debuffs button: made-up debuffs and rounds to try the window
-> - Auto-sneak now starts off by default
+> - Debuff Watchdog: a party leader re-invites only the members in the room with it
+> - Held in the boss's room, the leader invites each member as they come into the room
+> - The leader checks `par` first and invites each member once, skipping anyone already listed
 <!-- current-version:end -->
 
 

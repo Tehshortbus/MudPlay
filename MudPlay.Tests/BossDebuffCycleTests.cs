@@ -32,6 +32,12 @@ public sealed class BossDebuffCycleTests
         public BossDebuffCycle Cycle { get; }
 
         // Whether the condition tracker reads us as held.
+        // The game's answer to `par`; null for none. A leader's party list after the
+        // disband is the default.
+        public string? ParAnswer { get; set; } = "You are not in a party at the present time.";
+
+        // The players the room lists with us.
+        public HashSet<string> PlayersHere { get; } = new(StringComparer.OrdinalIgnoreCase);
         public bool Held { get; set; }
 
         // Casts the game turns away: their success line never shows.
@@ -50,16 +56,20 @@ public sealed class BossDebuffCycleTests
             Cast = new CastCoordinator(Wire.Router, Wire.Log, now: () => Wire.Clock.Now);
             Cast.SetWireSender(Wire.Send);
             PartyManager = new PartyManager(Wire.Router, Party, Wire.Log) { LocalCharacterName = "Raijin" };
+            PartyManager.AttachLineExtractor(Wire.Lines);
             Chat = new ChatRouter(Wire.Router);
             Timers = new BossDebuffTimers(Wire.Router, () => Wire.Clock.Now, Wire.Log);
             Cycle = new BossDebuffCycle(Wire.Tracker, Cast, Timers, Party, Chat, Wire.Router, Wire.Graph.GetRoom,
-                _ => Wire.Position == BossRoom ? "ancient dragon" : null, () => Wire.Clock.Now, Wire.Log, () => Held);
+                _ => Wire.Position == BossRoom ? "ancient dragon" : null, () => Wire.Clock.Now, Wire.Log, () => Held, () => PlayersHere);
             Cycle.SetWireSender(Wire.Send);
+            Cycle.SetPartyListCheck(_ => { Wire.Send(System.Text.Encoding.Latin1.GetBytes("par\r")); return true; });
+            PartyManager.ParReplyRead += Cycle.OnParReplyRead;
             Wire.GameAnswer = Answer;
         }
 
         private string? Answer(string command)
         {
+            if (command == "par") return ParAnswer;
             foreach (BossDebuffSpell spell in new[] { Slow, Weaken, Fog })
             {
                 if (!command.StartsWith(spell.Code, StringComparison.Ordinal)) continue;
@@ -250,6 +260,7 @@ public sealed class BossDebuffCycleTests
     {
         using Rig rig = new();
         rig.Wire.Show("Bob started to follow you.");
+        rig.PlayersHere.Add("Bob");
         Assert.True(rig.Party.SelfIsLeader);
         int from = rig.Wire.Sent.Count;
 
@@ -259,7 +270,7 @@ public sealed class BossDebuffCycleTests
         rig.Round();
         rig.Round();
 
-        Assert.Equal(new[] { ".Debuffing complete.", "invite Bob", "/Bob @join" }, rig.SentSince(from).TakeLast(3));
+        Assert.Equal(new[] { ".Debuffing complete.", "par", "invite Bob", "/Bob @join" }, rig.SentSince(from).TakeLast(4));
     }
 
     // A member who says it is cycling too is left to ask for its own invite, unless it
@@ -270,6 +281,7 @@ public sealed class BossDebuffCycleTests
         using Rig rig = new();
         rig.Wire.Show("Bob started to follow you.");
         rig.Wire.Show("Ann started to follow you.");
+        rig.PlayersHere.UnionWith(new[] { "Bob", "Ann" });
         rig.Start(Slow);
         ChatLines.Hear(rig.Wire.Router, ChatChannel.Local, "Bob", "@debuffing");
         ChatLines.Hear(rig.Wire.Router, ChatChannel.Local, "Ann", "@debuffing");
@@ -315,12 +327,116 @@ public sealed class BossDebuffCycleTests
     {
         using Rig rig = new();
         rig.Wire.Show("Bob started to follow you.");
+        rig.PlayersHere.Add("Bob");
         rig.Start(Slow);
         int from = rig.Wire.Sent.Count;
 
         rig.Cycle.Stop();
+        rig.Wire.Pump();
 
-        Assert.Equal(new[] { ".Debuffing stopped.", "invite Bob", "/Bob @join" }, rig.SentSince(from));
+        Assert.Equal(new[] { ".Debuffing stopped.", "par", "invite Bob", "/Bob @join" }, rig.SentSince(from));
         Assert.False(rig.Cycle.Active);
+    }
+
+    // The game invites only a player in the same room: done, a member who isn't here is
+    // left to the user, not invited, not later either.
+    [Fact]
+    public void Leader_InvitesOnlyTheMembersInTheRoom()
+    {
+        using Rig rig = new();
+        rig.Wire.Show("Bob started to follow you.");
+        rig.Wire.Show("Ann started to follow you.");
+        rig.PlayersHere.Add("Bob");
+        rig.Start(Slow);
+        int from = rig.Wire.Sent.Count;
+
+        rig.Round();
+        rig.Round();
+        rig.PlayersHere.Add("Ann");
+        rig.Cycle.OnRoomRoster();
+
+        List<string> sent = rig.SentSince(from);
+        Assert.Contains("invite Bob", sent);
+        Assert.DoesNotContain("invite Ann", sent);
+    }
+
+    // Held in the boss's room, the leader invites no one away from it; each member is
+    // invited once they come into the room, and only once.
+    [Fact]
+    public void HeldInTheRoom_InvitesEachMemberAsTheyComeIn()
+    {
+        using Rig rig = new();
+        rig.Wire.Show("Bob started to follow you.");
+        rig.Wire.Show("Ann started to follow you.");
+        rig.Start(Slow);
+        rig.Wire.Clock.Advance(TimeSpan.FromSeconds(5.04));
+        rig.Cycle.OnCombatTick();
+        rig.Wire.Pump(limit: 3);
+        Assert.Equal(BossRoom, rig.Wire.Position);
+        int from = rig.Wire.Sent.Count;
+
+        rig.Held = true;
+        rig.Cycle.CheckHeld();
+        rig.Wire.Pump();
+        Assert.False(rig.Cycle.Active);
+        Assert.DoesNotContain(rig.SentSince(from), c => c.StartsWith("invite ", StringComparison.Ordinal));
+
+        rig.PlayersHere.Add("Bob");
+        rig.Cycle.OnRoomRoster();
+        rig.Cycle.OnRoomRoster();
+
+        List<string> sent = rig.SentSince(from);
+        Assert.Single(sent, c => c == "invite Bob");
+        Assert.DoesNotContain("invite Ann", sent);
+        Assert.Contains("Ann", rig.Cycle.Describe());
+    }
+
+    // Before it invites, a leader asks `par`: a member the list already holds (here
+    // invited and not yet joined) isn't invited and told to join again.
+    [Fact]
+    public void Leader_AsksParFirst_AndLeavesAMemberAlreadyListed()
+    {
+        using Rig rig = new();
+        rig.Wire.Show("Bob started to follow you.");
+        rig.Wire.Show("Ann started to follow you.");
+        rig.PlayersHere.UnionWith(new[] { "Bob", "Ann" });
+        // The rig's prompt isn't read as a statline, so a blank line closes the list.
+        rig.ParAnswer = "The following people are in your travel party:\r\n"
+            + $"  {"Bob",-30} {"(Warrior)",-12} [Invited]\r\n"
+            + $"  {"Raijin",-30} {"(Mage)",-12}          [H:100%]  - Frontrank\r\n";
+        rig.Start(Slow);
+        int from = rig.Wire.Sent.Count;
+
+        rig.Round();
+        rig.Round();
+
+        List<string> sent = rig.SentSince(from);
+        Assert.True(sent.IndexOf("par") < sent.IndexOf("invite Ann"));
+        Assert.Contains("/Ann @join", sent);
+        Assert.DoesNotContain("invite Bob", sent);
+        Assert.DoesNotContain("/Bob @join", sent);
+    }
+
+    // A `par` that never comes back doesn't strand the party: after the wait the
+    // members in the room are invited, once.
+    [Fact]
+    public void NoParReply_InvitesTheMembersInTheRoomAfterTheWait_Once()
+    {
+        using Rig rig = new();
+        rig.Wire.Show("Bob started to follow you.");
+        rig.PlayersHere.Add("Bob");
+        rig.ParAnswer = null;
+        rig.Start(Slow);
+        rig.Round();
+        rig.Round();
+        Assert.False(rig.Cycle.Active);
+        Assert.DoesNotContain("invite Bob", rig.Wire.Sent);
+
+        rig.Wire.Clock.Advance(BossDebuffCycle.ParAnswerWait);
+        rig.Cycle.OnCombatTick();
+        rig.Cycle.OnCombatTick();
+        rig.Cycle.OnRoomRoster();
+
+        Assert.Single(rig.Wire.Sent, c => c == "invite Bob");
     }
 }

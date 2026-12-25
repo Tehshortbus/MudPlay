@@ -1,5 +1,11 @@
 # Version history
 
+## 3.234.2
+
+- Debuff Watchdog: a party leader re-invites only the members in the room with it
+- Held in the boss's room, the leader invites each member as they come into the room
+- The leader checks `par` first and invites each member once, skipping anyone already listed
+
 ## 3.234.0
 
 - New Debuff Watchdog window (View menu): set up the debuffs you want on each boss once, from a compact boss picker (green when you're next to its room)
