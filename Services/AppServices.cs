@@ -6410,6 +6410,8 @@ public sealed partial class AppServices
             capAtHp: () => ReadSection<Models.Profile.CombatSettings>(Profile.Current, "Combat").CapRoundTotalsAtMonsterHp);
         RoundDamage.SetDamageShieldCheck(number =>
             MonsterCatalog.Get(number) is { } monster && monster.Abilities.Any(a => a.Code == 137));
+        RoundDamage.SetHitSpellCheck(number =>
+            MonsterCatalog.Get(number) is { } monster && monster.Attacks.Any(a => a.HitSpell > 0 && a.Percent > 0));
         RoundDamage.Attributed += line =>
         {
             if (line.Foes > 0) MonsterHpEstimates.NoteAreaDamage(line.Sides.Amount);

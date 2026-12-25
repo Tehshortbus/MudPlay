@@ -4952,16 +4952,17 @@ All of these reset with the rest of the session (connect, character switch, **Re
 Open the **Combat Round Meter** from the **View** menu (or a toolbar button once you add one; it has no default hotkey, and you can assign one on **Settings → Toolbar + Shortcuts**). It shows a fight's damage as bars, one per combatant, the way a raid damage meter does.
 
 - **An encounter is one fight.** It runs from the fight's first round until the room is clear of hostiles (or, for a fight you only stood by for, until a quiet spell of a few seconds). The title says what it was against: *Current: tsunami squid*, with how many rounds it has lasted (*3 rds*). It is named after the boss you fought, else the monster that took the most damage.
-- **The bars.** Each bar shows the combatant's total, its share of its side in brackets (the players' share of all players' damage; a monster's share of all monsters'), and its damage per round (*dpr*) over the rounds it was in the room. The longest bar on each side is full width. Under the bars, **Total** is all the players' damage and **Monsters** all the monsters', each with its dpr over the whole encounter.
-- **Colours.** The edge and fill of a bar say whose it is: **cyan** for you and your party, **green** for other players, **red** for monsters. A **boss** on the Player Workshop boss list gets a **★** and a yellow edge. Your own name is bold.
+- **The bars.** Each bar shows the combatant's total, its share of its side in brackets (the players' share of all players' damage; a monster's share of all monsters'), and its damage per round (*rnd*) over the rounds it was in the room. The longest bar on each side is full width. Under the bars, **Total** is all the players' damage and **Monsters** all the monsters', each with its damage per round over the whole encounter (**☰ → Totals** hides them).
+- **Colours.** The edge and fill of a bar say whose it is: **amber** for you, **cyan** for your party, **green** for other players in the room, **red** for monsters. A **boss** on the Player Workshop boss list gets a **★** and a yellow edge. Your own name is bold. **Settings → Display → Combat Round Meter appearance** changes each of these colours and the meter's font and size, for every character.
 - **Hover a bar** to see each attack that combatant used: the words its damage lines used for it (*slash*, *casts a fireball at*), how many lines, and the least, most and average damage a line printed.
-- **Unknown.** Damage no line could credit to anyone gets its own grey **Unknown** bar. Hover it to read those lines (the first 40 of the fight, with a count of the rest).
-- **▼ picks the encounter.** **Current Encounter** follows the fight in progress, or the last one between fights. Below it are the encounters kept for this character, newest first: pick one to show it, and pick **Current Encounter** to go back. The last **50** are kept, and stay after a restart.
+- **Unknown.** Damage no line could credit to anyone gets its own grey **Unknown** bar. Hover it to read those lines (the first 40 of the fight, with a count of the rest). A line that hurts you with no attacker named, right after a monster that carries an on-hit spell hit you (an acid slime's `Acid burns you for 3 damage!`), counts as that monster's.
+- **▼ picks the encounter** (so does clicking the title). **Current Encounter** follows the fight in progress, or the last one between fights. Below it are the encounters kept for this character, newest first: pick one to show it, and pick **Current Encounter** to go back. The last **50** are kept, and stay after a restart.
 - **☰ is the options menu**, saved for the character:
   - **Damage done** / **Damage taken** — what the bars count.
   - **Me**, **Party**, **Other players**, **Monsters** — which rows show. The totals still count every row.
   - **One row per monster** — off: same-named monsters share a bar (`muckworm x3`); on: `muckworm #1`, `#2`, ….
   - **Cap at monster HP** — on, a monster's damage taken (and its attacker's damage dealt) counts only up to the HP it had left. It applies to past encounters too. (Session Stats follows the Settings → Combat cap.)
+  - **Totals** — shows or hides the **Total** and **Monsters** lines under the bars.
   - **Keep every encounter** / **Keep boss encounters only** — with boss encounters only, a fight with no boss from the Player Workshop boss list still shows while it lasts, but isn't kept.
   - **Print each round in the terminal** — the same switch as **Settings → Combat → Show combat round totals**: the terminal's own per-round table, which keeps its own row choices.
 - **Out of your way.** It opens without taking the keyboard from the terminal, and it remembers where you put it. If it was open when you closed MudPlay, it comes back open.
@@ -6019,6 +6020,14 @@ Each of the three made choices keeps every colour near its usual hue, so red is 
 **What it does:** Sets the color and line thickness for each of the six distinct route lines the Navigation map draws — the active walk-to path, an active loop's route, a queued go-to preview, the in-progress loop-builder preview line, an Auto-Lair run's route, and a party leader's route you're following (from their `@path` reply, or their reply to your `@goto`).
 **When you might change it:** Make the lines thicker or higher-contrast if you find the default map lines hard to see; give each route type a color you can tell apart at a glance.
 **Important notes:** This is a **Global-tier** setting — changing it changes the map for every character on the install, not just the current one. "Restore Defaults" resets every line at once, and each row has its own **Reset** button. Applies live — the Navigation map repaints immediately with no restart.
+
+### Combat Round Meter appearance (font + bar colours)
+
+**Default:** IBM Plex Sans at 11; you `#D4A24C` (amber), party members `#5FB3D9` (cyan), other players in the room `#7AB870` (green), monsters `#E06060` (red), boss monsters `#E0B040` (yellow).
+**Available options:** Any text font the picker lists, sizes 8–32, and any RGB colour per kind of bar.
+**What it does:** Sets the font the **Combat Round Meter** draws its names and numbers in, and the colour of each kind of bar: its edge, and its fill in the same colour, faint.
+**When you might change it:** Pick colours you can tell apart at a glance, or a larger font for a meter across the room.
+**Important notes:** **Global-tier**, so every character gets the same look. Each colour has its own **Reset** button. Applies on Apply: an open meter redraws at once.
 
 ### Channel colors (per-channel Accent / Text)
 
@@ -8180,6 +8189,7 @@ This section is a compact, technical lookup table for every setting documented a
 | Visual impairment: terminal colours | `null` (Default) | Default / Deuteranopia / Protanopia / Tritanopia / Custom, and a background colour off Default (Global) | `GlobalSettings.TerminalColors` | Models/Settings/GlobalSettings.cs |
 | Nav line appearance | factory pens | hex colour + 1.0–8.0 px thickness, per line | `GlobalSettings.NavLines` (`NavLineStyles`) | Models/Settings/NavLineStyles.cs; Models/Settings/GlobalSettings.cs |
 | Conversation channel colours | theme colours | hex per channel, Accent and Text (Character; saved with the Talk settings) | `TalkSettings.ChannelColors` | Models/Profile/TalkSettings.cs |
+| Combat Round Meter appearance | IBM Plex Sans 11; you `#D4A24C`, party `#5FB3D9`, other players `#7AB870`, monsters `#E06060`, bosses `#E0B040` | font, size 8–32, hex colour per bar kind (Global) | `GlobalSettings.CombatMeter` (`CombatMeterLook`) | Models/Settings/CombatMeterLook.cs |
 
 ### Combat
 

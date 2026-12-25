@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using MudPlay.Models.Profile;
@@ -22,12 +23,13 @@ public partial class CombatRoundMeterWindow : Window
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    // The ▼ picker: the encounter in progress, then this character's history.
+    // The ▼ picker, also opened by clicking the title: the encounter in progress, then
+    // this character's history.
     private void OnPickClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button || DataContext is not CombatRoundMeterViewModel vm) return;
 
-        MenuFlyout menu = new();
+        MenuFlyout menu = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
         menu.Items.Add(Pick("Current Encounter", !vm.IsHistory, () => vm.Show(null)));
         if (vm.History.Count > 0) menu.Items.Add(new Separator());
         foreach (CombatEncounter encounter in vm.History)
@@ -51,6 +53,7 @@ public partial class CombatRoundMeterWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(Tick("One row per monster", vm.EachMonster, on => vm.EachMonster = on));
         menu.Items.Add(Tick("Cap at monster HP", vm.CapAtMonsterHp, on => vm.CapAtMonsterHp = on));
+        menu.Items.Add(Tick("Totals", vm.ShowTotals, on => vm.ShowTotals = on));
         menu.Items.Add(new Separator());
         menu.Items.Add(Pick("Keep every encounter", !vm.BossEncountersOnly, () => vm.BossEncountersOnly = false));
         menu.Items.Add(Pick("Keep boss encounters only", vm.BossEncountersOnly, () => vm.BossEncountersOnly = true));

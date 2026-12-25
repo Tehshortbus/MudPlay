@@ -788,8 +788,8 @@ How to keep it current:
 - Why: the "won't re-engage after buffing/healing" stall.
 
 ### CombatEncounterLogTests.cs
-- Covers: Game/Combat/CombatEncounterLog, DamageAttackLabel, RoundDamageTracker's hits, unknown lines and FightEnded, ViewModels/CombatRoundMeterViewModel.
-- Checks: game damage lines fed through the round tracker add a fight's rounds into one encounter, kept on the profile when the room clears; each attack's hits, min, max and total; the meter's bars give total, share of the side, dpr over the rounds in the room, party colouring and an attack tooltip, and flip to damage taken; unknown damage is its own bar carrying its lines; keeping boss fights only drops an ordinary fight and names a kept one after the boss; a fight ended on a lull is kept when the next starts, and a past one can be shown and left; the history keeps the newest fifty; an attack is the line without its sides and damage.
+- Covers: Game/Combat/CombatEncounterLog, DamageAttackLabel, RoundDamageTracker's hits, unknown lines and FightEnded, ViewModels/CombatRoundMeterViewModel, the Settings → Display meter look (DisplaySectionViewModel, CombatMeterLook).
+- Checks: game damage lines fed through the round tracker add a fight's rounds into one encounter, kept on the profile when the room clears; each attack's hits, min, max and total; the meter's bars give total, share of the side, damage per round ("rnd") over the rounds in the room, your and your party's colours and an attack tooltip, and flip to damage taken; the totals lines show and hide; a colour and font size applied on the Display tab reach an open meter and save as a delta; unknown damage is its own bar carrying its lines; keeping boss fights only drops an ordinary fight and names a kept one after the boss; a fight ended on a lull is kept when the next starts, and a past one can be shown and left; the history keeps the newest fifty; an attack is the line without its sides and damage.
 - Why: the meter's numbers, history and hover details are what a player reads a fight by, and a boss-only history that kept the wrong fights would lose the ones they care about.
 
 ### CombatEntryRefusalHandlerTests.cs
@@ -3975,8 +3975,8 @@ How to keep it current:
 
 ### RoundDamageTrackerTests.cs
 - Covers: Game/Combat/RoundDamageTracker, RoundTotalsFormatter, DamageLineAttributor
-- Checks: Attribution of each damage line to dealer and taker: swings, monster hits, party spells, room spells spread over every foe, shield and spine reflects, weapon procs, caster-eye spell lines, and casterless or unknown damage. Damage capped at monster HP, with both cap choices kept per round. Round boundaries (tick, settle timer, Combat Off, room clearing, fight-round numbering), Reset, the recent-round ring, and the terminal table and line formats.
-- Why: Reports `paradigm-20260929-063213`, `paradigm-20261006-051627`, `paradigm-20260929-161536`, `paradigm-20261009-023430`, `paradigm-20260929-003750`, `paradigm-20261009-120757`, `paradigm-20260929-043055`, `paradigm-20260928-231225`, `paradigm-20260928-232024`; user, 2026-09-29 (HP cap).
+- Checks: Attribution of each damage line to dealer and taker: swings, monster hits, party spells, room spells spread over every foe, shield and spine reflects, weapon procs, caster-eye spell lines, and casterless or unknown damage. A no-dealer line on you right after a hit from a monster that carries an on-hit spell is that monster's, and stays Unknown when it carries none. Damage capped at monster HP, with both cap choices kept per round. Round boundaries (tick, settle timer, Combat Off, room clearing, fight-round numbering), Reset, the recent-round ring, and the terminal table and line formats.
+- Why: Reports `paradigm-20260929-063213`, `paradigm-20261006-051627`, `paradigm-20260929-161536`, `paradigm-20261009-023430`, `paradigm-20260929-003750`, `paradigm-20261009-120757`, `paradigm-20260929-043055`, `paradigm-20260928-231225`, `paradigm-20260928-232024`; user, 2026-09-29 (HP cap). User, 2026-12-24 (an acid slime's `Acid burns you` read as Unknown).
 
 ### RoundsToKillTests.cs
 - Covers: Game/Combat/CombatSessionTracker.OnMonsterDied (with RoundDamageTracker, CombatStateTracker, MonsterDeathWatcher).

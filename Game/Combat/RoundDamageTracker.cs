@@ -228,6 +228,14 @@ public sealed class RoundDamageTracker : IDisposable
     private Func<int, bool>? _wearsDamageShield;
     public void SetDamageShieldCheck(Func<int, bool> wears) => _wearsDamageShield = wears;
 
+    // Whether a monster (by game-data number) has an attack that carries an on-hit spell.
+    // The spell's line names only its victim ("Acid burns you"), and lands right behind
+    // the hit that fired it (GAME_MECHANICS "Monster on-hit procs (`AttHitSpell-N`) are
+    // physical attacks, not casts"), so a line on us just after such a monster hit us is
+    // that monster's. Unbound, such a line stays unknown.
+    private Func<int, bool>? _carriesHitSpell;
+    public void SetHitSpellCheck(Func<int, bool> carries) => _carriesHitSpell = carries;
+
     // The room's occupants changed (a fresh "Also here:", an arrival, a death).
     public void NoteRoomEntities(RoomEntitiesObservation obs)
     {
@@ -305,6 +313,15 @@ public sealed class RoundDamageTracker : IDisposable
             && now - hit.At <= ProcWindow)
         {
             source = hit.Source;
+            proc = true;
+        }
+        if (source is null && !a.NoDealer && target == DamageLineAttributor.Self
+            && _lastHit is { } struckUs && struckUs.Target == DamageLineAttributor.Self
+            && now - struckUs.At <= ProcWindow
+            && _foeNumbers.TryGetValue(struckUs.Source, out int hitterNumber)
+            && _carriesHitSpell?.Invoke(hitterNumber) == true)
+        {
+            source = struckUs.Source;
             proc = true;
         }
         bool othersRoomSpell = false;

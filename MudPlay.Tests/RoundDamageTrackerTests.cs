@@ -559,6 +559,27 @@ public sealed class RoundDamageTrackerTests
         Assert.Equal(5, Row(r, DamageLineAttributor.Self).Taken);
     }
 
+    // A monster's on-hit spell names only us ("Acid burns you") and lands behind the hit
+    // that fired it: it is that monster's when the game data gives one of its attacks a
+    // hit spell, and stays unknown when it doesn't.
+    [Theory]
+    [InlineData(true, 8, 0)]
+    [InlineData(false, 5, 3)]
+    public void AMonstersOnHitSpell_OnUs_IsThatMonsters(bool carriesHitSpell, int goblinDealt, int unknown)
+    {
+        using Harness h = new();
+        h.Tracker.SetHitSpellCheck(number => carriesHitSpell && number == 2);   // the goblin
+        h.State.InCombat = true;
+        h.Feed("The goblin whips you with its pseudopod for 5 damage!");
+        h.Feed("Acid burns you for 3 damage!");
+        RoundSummary r = h.CloseRound();
+
+        Assert.Equal(goblinDealt, Row(r, "goblin").Dealt);
+        Assert.Equal(8, Row(r, DamageLineAttributor.Self).Taken);
+        Assert.Equal(unknown, r.UnknownDealt);
+        Assert.Equal(unknown == 0 ? Array.Empty<string>() : new[] { "Acid burns you for 3 damage!" }, r.UnknownLines);
+    }
+
     [Fact]
     public void AnUnknownWording_NotDirectlyAfterTheHit_IsNotTheShields()
     {

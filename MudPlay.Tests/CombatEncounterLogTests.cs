@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using MudPlay.Game;
 using MudPlay.Game.Combat;
+using Avalonia.Media;
 using MudPlay.Models.Profile;
+using MudPlay.Models.Settings;
 using MudPlay.Services;
 using MudPlay.Services.Patterns;
 using MudPlay.ViewModels;
+using MudPlay.ViewModels.Settings;
 using Xunit;
 
 namespace MudPlay.Tests;
@@ -23,6 +26,7 @@ public sealed class CombatEncounterLogTests : IDisposable
     private readonly ServerFeed _feed;
     private readonly ProfileService _profile = TestProfiles.Loaded();
     private readonly RoundTotalsWindowSettings _options = new();
+    private readonly SettingsService _settings = new();
     private readonly CombatEncounterLog _log;
     private DateTimeOffset _now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -62,7 +66,7 @@ public sealed class CombatEncounterLogTests : IDisposable
     }
 
     private CombatRoundMeterViewModel Meter() =>
-        new(_log, _profile, printsRounds: () => false, setPrintsRounds: _ => { });
+        new(_log, _profile, _settings, printsRounds: () => false, setPrintsRounds: _ => { });
 
     private static CombatMeterBarViewModel Bar(CombatRoundMeterViewModel meter, string name) =>
         meter.Bars.Single(b => b.Name == name);
@@ -93,12 +97,15 @@ public sealed class CombatEncounterLogTests : IDisposable
         Assert.Equal("Current: goblin", meter.Title);
         Assert.Equal("2 rds", meter.RoundsText);
         Assert.Equal("36 (90%)", Bar(meter, "You").ValueText);
-        Assert.Equal("18 dpr", Bar(meter, "You").DprText);
-        Assert.True(Bar(meter, "You").IsParty);
-        Assert.True(Bar(meter, "Bob").IsParty);
+        Assert.Equal("18 rnd", Bar(meter, "You").PerRoundText);
+        Assert.True(Bar(meter, "You").Bold);
+        Assert.Equal(Color.Parse(CombatMeterLook.DefaultSelfColor), ((ISolidColorBrush)Bar(meter, "You").Edge).Color);
+        Assert.Equal(Color.Parse(CombatMeterLook.DefaultPartyColor), ((ISolidColorBrush)Bar(meter, "Bob").Edge).Color);
         Assert.Contains("slash: 2 hits, min 10, max 20, avg 15", Bar(meter, "You").Tip);
-        Assert.Equal("40", meter.PlayersTotalText);
-        Assert.Equal("3", meter.MonstersTotalText);
+        Assert.Equal(new[] { "40", "3" }, meter.Totals.Select(t => t.ValueText));
+        Assert.True(meter.TotalsShown);
+        meter.ShowTotals = false;
+        Assert.False(meter.TotalsShown);
 
         meter.ShowTaken = true;
         Assert.Equal("40 (100%)", Bar(meter, "goblin").ValueText);
@@ -114,7 +121,6 @@ public sealed class CombatEncounterLogTests : IDisposable
         CombatEncounter fight = _log.Current!;
         Assert.Equal(new[] { "Acid sears the cave troll for 7 damage!" }, fight.UnknownLines);
         CombatMeterBarViewModel unknown = Bar(Meter(), "Unknown");
-        Assert.True(unknown.IsUnknown);
         Assert.Equal("7", unknown.ValueText);
         Assert.Contains("Acid sears the cave troll for 7 damage!", unknown.Tip);
     }
@@ -137,7 +143,7 @@ public sealed class CombatEncounterLogTests : IDisposable
         CombatEncounter kept = Assert.Single(_log.History);
         Assert.Equal("cave troll", kept.Target);
         Assert.True(kept.Boss);
-        Assert.True(Bar(Meter(), "★ cave troll").IsBoss);
+        Assert.Equal(Color.Parse(CombatMeterLook.DefaultBossColor), ((ISolidColorBrush)Bar(Meter(), "★ cave troll").Edge).Color);
     }
 
     // A fight that ended on a lull, with no room-clear, ends when the next fight starts;
@@ -159,6 +165,25 @@ public sealed class CombatEncounterLogTests : IDisposable
         Assert.Equal("4 (100%)", Bar(meter, "Bob").ValueText);
         meter.Show(null);
         Assert.Equal("Current: cave troll", meter.Title);
+    }
+
+    // The meter's colours and font set in Settings → Display reach an open meter when saved.
+    [Fact]
+    public void TheDisplayTabsLook_ReachesAnOpenMeter_WhenSaved()
+    {
+        _state.InCombat = true;
+        Round("You slash goblin for 10 damage!");
+        CombatRoundMeterViewModel meter = Meter();
+        using DisplaySectionViewModel display = new(_profile, _settings);
+
+        display.MeterMonster.Color = Color.Parse("#112233");
+        display.SelectedMeterFontSize = display.MeterFontSizeOptions.Single(o => o.Value == 14);
+        display.Apply();
+
+        Assert.Equal(Color.Parse("#112233"), ((ISolidColorBrush)Bar(meter, "goblin").Edge).Color);
+        Assert.Equal(14, meter.MeterFontSize);
+        Assert.Equal("#112233", _settings.Current.CombatMeter!.MonsterColor);
+        Assert.Null(_settings.Current.CombatMeter.SelfColor);
     }
 
     [Fact]

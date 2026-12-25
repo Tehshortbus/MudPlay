@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Text;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MudPlay.Game.Combat;
 using MudPlay.Models.Profile;
+using MudPlay.Models.Settings;
 using MudPlay.Services;
 
 namespace MudPlay.ViewModels;
@@ -19,6 +21,7 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
 
     private readonly CombatEncounterLog _log;
     private readonly ProfileService _profile;
+    private readonly SettingsService _settings;
     private readonly Func<bool> _printsRounds;
     private readonly Action<bool> _setPrintsRounds;
     private bool _loading;
@@ -28,14 +31,20 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
 
     [ObservableProperty] private string _title = "Current Encounter";
     [ObservableProperty] private string _roundsText = string.Empty;
-    [ObservableProperty] private bool _hasEncounter;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalsShown))]
+    private bool _hasEncounter;
     [ObservableProperty] private bool _isHistory;
-    [ObservableProperty] private string _playersTotalText = string.Empty;
-    [ObservableProperty] private string _playersDprText = string.Empty;
-    [ObservableProperty] private string _monstersTotalText = string.Empty;
-    [ObservableProperty] private string _monstersDprText = string.Empty;
-
     public ObservableCollection<CombatMeterBarViewModel> Bars { get; } = new();
+
+    // The players' and the monsters' totals over the encounter, under the bars.
+    public ObservableCollection<CombatMeterBarViewModel> Totals { get; } = new();
+    public bool TotalsShown => HasEncounter && ShowTotals;
+
+    // Settings → Display's font for the meter (CombatMeterLook).
+    [ObservableProperty] private FontFamily _meterFont = new(CombatMeterLook.DefaultFontFamily);
+    [ObservableProperty] private double _meterFontSize = CombatMeterLook.DefaultFontSize;
+    private Color _self, _party, _player, _monster, _boss;
 
     // ----- The window's own options (its menu) -------------------------
     [ObservableProperty] private bool _showSelf = true;
@@ -46,6 +55,7 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
     [ObservableProperty] private bool _capAtMonsterHp;
     [ObservableProperty] private bool _showTaken;
     [ObservableProperty] private bool _bossEncountersOnly;
+    [ObservableProperty] private bool _showTotals = true;
 
     // Settings → Combat "Show combat round totals", the terminal's per-round table.
     public bool PrintsRounds
@@ -62,18 +72,48 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
     public IReadOnlyList<CombatEncounter> History => _log.History;
     public CombatEncounter? Picked => _picked;
 
-    public CombatRoundMeterViewModel(CombatEncounterLog log, ProfileService profile,
+    public CombatRoundMeterViewModel(CombatEncounterLog log, ProfileService profile, SettingsService settings,
         Func<bool> printsRounds, Action<bool> setPrintsRounds)
     {
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
         _printsRounds = printsRounds ?? throw new ArgumentNullException(nameof(printsRounds));
         _setPrintsRounds = setPrintsRounds ?? throw new ArgumentNullException(nameof(setPrintsRounds));
         _log.Changed += Refresh;
         _profile.ProfileLoaded += OnProfileLoaded;
+        _settings.GlobalSettingsChanged += OnLookChanged;
+        LoadLook(_settings.Current.CombatMeter);
         LoadOptions();
         Refresh();
     }
+
+    private void OnLookChanged(GlobalSettings g)
+    {
+        LoadLook(g.CombatMeter);
+        Refresh();
+    }
+
+    private void LoadLook(CombatMeterLook? look)
+    {
+        MeterFont = new FontFamily(look?.FontFamily ?? CombatMeterLook.DefaultFontFamily);
+        MeterFontSize = look?.FontSize ?? CombatMeterLook.DefaultFontSize;
+        _self = ColorOf(look?.SelfColor, CombatMeterLook.DefaultSelfColor);
+        _party = ColorOf(look?.PartyColor, CombatMeterLook.DefaultPartyColor);
+        _player = ColorOf(look?.PlayerColor, CombatMeterLook.DefaultPlayerColor);
+        _monster = ColorOf(look?.MonsterColor, CombatMeterLook.DefaultMonsterColor);
+        _boss = ColorOf(look?.BossColor, CombatMeterLook.DefaultBossColor);
+    }
+
+    private static Color ColorOf(string? hex, string fallback) =>
+        hex is not null && Color.TryParse(hex, out Color c) ? c : Color.Parse(fallback);
+
+    // A bar's edge in its kind's colour, and its fill in the same colour, faint.
+    private static (IBrush Edge, IBrush Fill) Paint(Color c) =>
+        (new SolidColorBrush(c), new SolidColorBrush(Color.FromArgb(0x59, c.R, c.G, c.B)));
+
+    private static readonly IBrush Clear = Brushes.Transparent;
+    private static readonly Color UnknownGrey = Color.Parse("#8A8F98");
 
     // Null shows the current encounter.
     public void Show(CombatEncounter? encounter)
@@ -105,6 +145,7 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
         CapAtMonsterHp = saved.CapAtMonsterHp;
         ShowTaken = saved.ShowTaken;
         BossEncountersOnly = saved.BossEncountersOnly;
+        ShowTotals = saved.ShowTotals;
         _loading = false;
         OnPropertyChanged(nameof(PrintsRounds));
     }
@@ -123,6 +164,7 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
             s.CapAtMonsterHp = CapAtMonsterHp;
             s.ShowTaken = ShowTaken;
             s.BossEncountersOnly = BossEncountersOnly;
+            s.ShowTotals = ShowTotals;
         });
         Refresh();
     }
@@ -135,6 +177,11 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
     partial void OnCapAtMonsterHpChanged(bool value) => SaveOptions();
     partial void OnShowTakenChanged(bool value) => SaveOptions();
     partial void OnBossEncountersOnlyChanged(bool value) => SaveOptions();
+    partial void OnShowTotalsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(TotalsShown));
+        SaveOptions();
+    }
 
     private int Value(CombatEncounterRow r) => (ShowTaken, CapAtMonsterHp) switch
     {
@@ -161,11 +208,11 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
         IsHistory = _picked is not null;
         HasEncounter = shown is not null;
         Bars.Clear();
+        Totals.Clear();
         if (shown is null)
         {
             Title = "Current Encounter";
             RoundsText = string.Empty;
-            PlayersTotalText = PlayersDprText = MonstersTotalText = MonstersDprText = string.Empty;
             return;
         }
 
@@ -184,17 +231,20 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
 
         int playersTotal = players.Sum(Value), monstersTotal = monsters.Sum(Value);
         int rounds = Math.Max(1, shown.Rounds);
-        PlayersTotalText = $"{playersTotal:N0}";
-        PlayersDprText = Dpr(playersTotal, rounds);
-        MonstersTotalText = $"{monstersTotal:N0}";
-        MonstersDprText = Dpr(monstersTotal, rounds);
+        Totals.Add(new CombatMeterBarViewModel("Total", $"{playersTotal:N0}", PerRound(playersTotal, rounds), 0,
+            Clear, Clear, Bold: true, Tip: null));
+        Totals.Add(new CombatMeterBarViewModel("Monsters", $"{monstersTotal:N0}", PerRound(monstersTotal, rounds), 0,
+            Paint(_monster).Edge, Clear, Bold: true, Tip: null));
 
         AddSide(players.Where(r => Shown(r.Kind)), playersTotal, shown);
         AddSide(monsters.Where(r => Shown(r.Kind)), monstersTotal, shown);
         if (unknown is not null && Value(unknown) > 0)
-            Bars.Add(new CombatMeterBarViewModel("Unknown", $"{Value(unknown):N0}", Dpr(Value(unknown), unknown.Rounds),
+        {
+            (IBrush edge, IBrush fill) = Paint(UnknownGrey);
+            Bars.Add(new CombatMeterBarViewModel("Unknown", $"{Value(unknown):N0}", PerRound(Value(unknown), unknown.Rounds),
                 BarSpan * Value(unknown) / Math.Max(1, Math.Max(playersTotal, monstersTotal)),
-                false, false, false, false, IsUnknown: true, IsBoss: false, UnknownTip(shown)));
+                edge, fill, Bold: false, UnknownTip(shown)));
+        }
     }
 
     private void AddSide(IEnumerable<CombatEncounterRow> rows, int sideTotal, CombatEncounter shown)
@@ -206,23 +256,28 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
             int v = Value(r);
             string pct = sideTotal > 0 ? $" ({100.0 * v / sideTotal:0}%)" : string.Empty;
             string name = r.Kind == CombatantKind.Monster && r.Count > 1 ? $"{r.Name} x{r.Count}" : r.Name;
+            Color kind = r.Boss ? _boss : r.Kind switch
+            {
+                CombatantKind.Self => _self,
+                CombatantKind.Party => _party,
+                CombatantKind.Player => _player,
+                _ => _monster,
+            };
+            (IBrush edge, IBrush fill) = Paint(kind);
             Bars.Add(new CombatMeterBarViewModel(
                 r.Boss ? "★ " + name : name,
                 $"{v:N0}{pct}",
-                Dpr(v, r.Rounds),
+                PerRound(v, r.Rounds),
                 top > 0 ? BarSpan * v / top : 0,
-                IsSelf: r.Kind == CombatantKind.Self,
-                IsParty: r.Kind is CombatantKind.Self or CombatantKind.Party,
-                IsPlayer: r.Kind == CombatantKind.Player,
-                IsMonster: r.Kind == CombatantKind.Monster,
-                IsUnknown: false,
-                IsBoss: r.Boss,
+                edge,
+                fill,
+                Bold: r.Kind == CombatantKind.Self,
                 AttackTip(r, shown)));
         }
     }
 
-    private static string Dpr(int total, int rounds) =>
-        rounds <= 0 ? string.Empty : $"{FormatShort(Math.Round((double)total / rounds))} dpr";
+    private static string PerRound(int total, int rounds) =>
+        rounds <= 0 ? string.Empty : $"{FormatShort(Math.Round((double)total / rounds))} rnd";
 
     // 2914 → "2.91k", as the meter's narrow column has room for.
     private static string FormatShort(double n) => n >= 1000 ? $"{n / 1000:0.##}k" : $"{n:0}";
@@ -255,5 +310,6 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
     {
         _log.Changed -= Refresh;
         _profile.ProfileLoaded -= OnProfileLoaded;
+        _settings.GlobalSettingsChanged -= OnLookChanged;
     }
 }

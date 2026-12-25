@@ -28,4 +28,7 @@ public sealed class RoundTotalsWindowSettings
     // Keep only fights against a boss on the Player Workshop boss list in the history;
     // the fight in progress shows either way.
     public bool BossEncountersOnly { get; set; }
+
+    // The Total and Monsters lines under the bars.
+    public bool ShowTotals { get; set; } = true;
 }

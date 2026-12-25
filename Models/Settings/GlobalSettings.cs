@@ -80,6 +80,10 @@ public sealed class GlobalSettings
     // which pushes it to MapControl.
     public NavLineStyles? NavLines { get; set; }
 
+    // The Combat Round Meter's font and bar colours (Settings → Display). Null draws the
+    // defaults; install-wide, and read live by the meter.
+    public CombatMeterLook? CombatMeter { get; set; }
+
     // Which colours the 16 base ANSI colours are drawn in: the standard ones, a
     // scheme for a kind of colour blindness, or the user's own (Settings → Display).
     // Null means the standard colours. Install-wide (Global tier), and pushed to

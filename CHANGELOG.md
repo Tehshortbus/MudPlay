@@ -6,7 +6,9 @@
 - Party, other players and monsters each have their own bar colour; a boss on the boss list is starred
 - Hovering a bar lists that combatant's attacks with min, max and average damage; an Unknown bar lists the lines no one was credited for
 - The last 50 encounters are kept per character, every fight or boss fights only, and ▼ shows one or the current encounter
-- The meter's menu also switches damage done or taken, and the terminal's per-round printout
+- The meter's menu also switches damage done or taken, the totals lines, and the terminal's per-round printout; clicking the title picks the encounter
+- Settings → Display sets the meter's font and the colours for you, party, other players, monsters and bosses
+- Damage per round reads "rnd"; a monster's on-hit spell on you (an acid slime's burn) is credited to it, not Unknown
 
 ## 3.232.0
 
