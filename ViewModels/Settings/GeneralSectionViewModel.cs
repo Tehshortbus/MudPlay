@@ -761,7 +761,34 @@ public sealed record BuffLayoutOption(string Label, BuffWatchdogLayout Value);
 // Font-family picker row: the label shown in a font dropdown and the value
 // persisted — a bundled face's avares:// URI or an installed font's family name
 // (both are valid FontFamily inputs).
-public sealed record FontFamilyOption(string Label, string Uri);
+public sealed record FontFamilyOption(string Label, string Uri)
+{
+    // The bundled text faces, then every installed text font, with defaultUri's entry
+    // tagged "{default}" (the Conversation window's and the Combat Round Meter's pickers).
+    public static IReadOnlyList<FontFamilyOption> TextFaces(string defaultUri)
+    {
+        (string Name, string Uri)[] bundled =
+        {
+            ("JetBrains Mono", "avares://MudPlay/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono"),
+            ("IBM Plex Sans", "avares://MudPlay/Assets/Fonts/IBMPlexSans-Regular.ttf#IBM Plex Sans"),
+            ("MX437 IBM VGA", "avares://MudPlay/Assets/Fonts/Mx437_IBM_VGA_8x16.ttf#Mx437 IBM VGA 8x16"),
+        };
+        List<FontFamilyOption> list = bundled
+            .Select(b => new FontFamilyOption(b.Uri == defaultUri ? $"{b.Name} {{default}}" : b.Name, b.Uri))
+            .OrderByDescending(o => o.Uri == defaultUri)
+            .ToList();
+        // Skip an installed copy of a bundled face so no label appears twice.
+        foreach (string name in InstalledFontCatalog.Text)
+        {
+            if (name.Equals("JetBrains Mono", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("IBM Plex Sans", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("Mx437 IBM VGA 8x16", StringComparison.OrdinalIgnoreCase))
+                continue;
+            list.Add(new FontFamilyOption(name, name));
+        }
+        return list;
+    }
+}
 
 // Font-size picker row: the label shown in the dropdown (with a "{default}" tag
 // on the picker's default entry) and the point size persisted.

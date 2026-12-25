@@ -6572,8 +6572,8 @@ public partial class MainWindowViewModel : ObservableObject
         window.Show(main);
     }
 
-    // Singleton handle for the live RoundTotalsWindow (see RaiseOrClose).
-    private RoundTotalsWindow? _roundTotals;
+    // Singleton handle for the live CombatRoundMeterWindow (see RaiseOrClose).
+    private CombatRoundMeterWindow? _roundTotals;
 
     [RelayCommand]
     private void OpenRoundTotals()
@@ -6584,9 +6584,12 @@ public partial class MainWindowViewModel : ObservableObject
         if (_roundTotals is { } existing) { RaiseOrClose(existing); return; }
         Guides.GuideActions.Report(Guides.GuideActions.RoundTotalsOpened);
 
-        RoundTotalsWindow window = new()
+        AppServices svc = AppServices.Current;
+        CombatRoundMeterWindow window = new()
         {
-            DataContext = new RoundTotalsViewModel(AppServices.Current.RoundTotals, AppServices.Current.Profile),
+            DataContext = new CombatRoundMeterViewModel(svc.Encounters, svc.Profile, svc.Settings,
+                printsRounds: () => SettingsSection.Read<Models.Profile.CombatSettings>(svc.Profile.Current, "Combat").ShowCombatRoundTotals,
+                setPrintsRounds: on => svc.Profile.UpdateSection<Models.Profile.CombatSettings>("Combat", c => c.ShowCombatRoundTotals = on)),
         };
         window.Closed += (_, _) => _roundTotals = null;
         _roundTotals = window;

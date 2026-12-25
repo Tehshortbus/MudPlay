@@ -32,7 +32,11 @@ public readonly record struct RoundSummary(
     // opposite numbers (CombatantDamage.DealtOther / TakenOther).
     bool Capped = false,
     int UnknownDealtOther = 0,
-    bool Engaged = false)
+    bool Engaged = false,
+    // Each line credited to a dealer, with what it did, and the lines behind the
+    // unknown tallies.
+    IReadOnlyList<DamageHit>? Hits = null,
+    IReadOnlyList<string>? UnknownLines = null)
 {
     // The round has damage no line named a side for — the totals' "unknown" row.
     public bool HasUnknown => UnknownDealt > 0 || UnknownTaken > 0;

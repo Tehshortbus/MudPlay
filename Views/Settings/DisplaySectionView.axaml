@@ -310,6 +310,68 @@
                         Command="{Binding RestoreNavLineDefaultsCommand}"
                         ToolTip.Tip="Reset every navigation line's colour and thickness to the factory defaults."/>
 
+                <TextBlock Classes="SectionHeader" Text="Combat Round Meter appearance"/>
+                <TextBlock Text="The meter window's font, and the colour of each kind of bar. Applies to every character."
+                           Foreground="{StaticResource ChromeFgSecBrush}"
+                           FontSize="{StaticResource FontSizeSm}"
+                           TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <Grid ColumnDefinitions="210,Auto,Auto" Margin="0,3">
+                    <TextBlock Grid.Column="0" Classes="FieldLabel" Text="Font" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Column="1" Width="220" VerticalAlignment="Center"
+                              ItemsSource="{Binding MeterFontOptions}"
+                              SelectedItem="{Binding SelectedMeterFont, Mode=TwoWay}"
+                              ToolTip.Tip="The font the meter draws its names and numbers in.">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FontFamilyOption">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox Grid.Column="2" Width="110" Margin="8,0,0,0" VerticalAlignment="Center"
+                              ItemsSource="{Binding MeterFontSizeOptions}"
+                              SelectedItem="{Binding SelectedMeterFontSize, Mode=TwoWay}"
+                              ToolTip.Tip="The meter's text size.">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FontSizeOption">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding MeterColorRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CombatMeterColorRowViewModel">
+                            <Grid ColumnDefinitions="210,Auto,Auto" Margin="0,3">
+                                <TextBlock Grid.Column="0" Classes="FieldLabel" Text="{Binding Label}"
+                                           VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Padding="2" VerticalAlignment="Center"
+                                        ToolTip.Tip="Bar colour. Click to pick.">
+                                    <Border Width="46" Height="18"
+                                            Background="{Binding Swatch}"
+                                            BorderBrush="{StaticResource ChromeBorderSoftBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="{StaticResource CornerSm}"/>
+                                    <Button.Flyout>
+                                        <Flyout>
+                                            <LayoutTransformControl>
+                                                <LayoutTransformControl.LayoutTransform>
+                                                    <ScaleTransform ScaleX="0.7" ScaleY="0.7"/>
+                                                </LayoutTransformControl.LayoutTransform>
+                                                <ColorView Color="{Binding Color, Mode=TwoWay}"
+                                                           IsAlphaEnabled="False"/>
+                                            </LayoutTransformControl>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Button Grid.Column="2" Content="Reset" Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding ResetCommand}"
+                                        ToolTip.Tip="Back to this bar's default colour."/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
 
                 <TextBlock Classes="SettingsSectionBanner" Text="Character profile settings"/>
                 <TextBlock Classes="SettingsSectionSub"

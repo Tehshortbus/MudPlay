@@ -126,6 +126,9 @@ public sealed class RoundDamageTracker : IDisposable
     // the MessageRouter's marshalled thread.
     public event Action<RoundSummary>? RoundComplete;
 
+    // The room is clear of hostiles, after the round it closed (if one was open).
+    public event Action? FightEnded;
+
     // Fired for each damage line with how the ledger read it (the line, then its
     // RoundTotalsFormatter.LedgerTag) — the Wire Inspector's Classified view.
     public event Action<string, string>? LineAttributed;
@@ -225,6 +228,14 @@ public sealed class RoundDamageTracker : IDisposable
     private Func<int, bool>? _wearsDamageShield;
     public void SetDamageShieldCheck(Func<int, bool> wears) => _wearsDamageShield = wears;
 
+    // Whether a monster (by game-data number) has an attack that carries an on-hit spell.
+    // The spell's line names only its victim ("Acid burns you"), and lands right behind
+    // the hit that fired it (GAME_MECHANICS "Monster on-hit procs (`AttHitSpell-N`) are
+    // physical attacks, not casts"), so a line on us just after such a monster hit us is
+    // that monster's. Unbound, such a line stays unknown.
+    private Func<int, bool>? _carriesHitSpell;
+    public void SetHitSpellCheck(Func<int, bool> carries) => _carriesHitSpell = carries;
+
     // The room's occupants changed (a fresh "Also here:", an arrival, a death).
     public void NoteRoomEntities(RoomEntitiesObservation obs)
     {
@@ -304,6 +315,15 @@ public sealed class RoundDamageTracker : IDisposable
             source = hit.Source;
             proc = true;
         }
+        if (source is null && !a.NoDealer && target == DamageLineAttributor.Self
+            && _lastHit is { } struckUs && struckUs.Target == DamageLineAttributor.Self
+            && now - struckUs.At <= ProcWindow
+            && _foeNumbers.TryGetValue(struckUs.Source, out int hitterNumber)
+            && _carriesHitSpell?.Invoke(hitterNumber) == true)
+        {
+            source = struckUs.Source;
+            proc = true;
+        }
         bool othersRoomSpell = false;
         if (source is null && target is null && !a.NoDealer && _foes.Count > 0 && HitsTheRoom(text)
             && AnnouncedBy(previous, display) is { } caster)
@@ -378,9 +398,11 @@ public sealed class RoundDamageTracker : IDisposable
             else
             {
                 round.For(source).AddDealt(dealt, dealtOther);
+                round.Hits.Add(new DamageHit(source, DamageAttackLabel.Of(text, a.Source, a.Target), a.Amount));
                 if (dealerId is { } did) round.Monster(did, source).AddDealt(dealt, dealtOther);
             }
         }
+        if ((!a.NoDealer && source is null) || hits.Count == 0) round.UnknownLines.Add(text);
         if (hits.Count == 0) round.UnknownTaken += a.Amount;
         foreach ((string row, int? id, int taken, int other) in hits)
         {
@@ -525,6 +547,7 @@ public sealed class RoundDamageTracker : IDisposable
         if (e.PropertyName != nameof(PlayerState.InCombat) || _state.InCombat) return;
         _fightOver = true;
         if (_current is not null) CloseCurrent(_now());
+        FightEnded?.Invoke();
     }
 
     private void OnCombatStatus(MatchResult match)
@@ -637,7 +660,9 @@ public sealed class RoundDamageTracker : IDisposable
             HpAfter:      _state.Hp,
             MaBefore:     _current.MaStart,
             MaAfter:      _state.Ma,
-            Engaged:      _current.Engaged);
+            Engaged:      _current.Engaged,
+            Hits:         _current.Hits.ToArray(),
+            UnknownLines: _current.UnknownLines.ToArray());
 
         lock (_ringLock)
         {
@@ -701,6 +726,8 @@ public sealed class RoundDamageTracker : IDisposable
         // Kept once set: the kill that clears the room drops InCombat before the
         // round closes.
         public bool Engaged;
+        public readonly List<DamageHit> Hits = new();
+        public readonly List<string> UnknownLines = new();
 
         public Row For(string name)
         {

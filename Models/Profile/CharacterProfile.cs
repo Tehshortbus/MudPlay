@@ -288,6 +288,9 @@ public sealed class CharacterProfile
     // granted for good, so it is kept across sessions and links with no ability list.
     public Dictionary<int, RoostMarkReading>? RoostMarks { get; set; }
 
+    // The fights the Combat Round Meter recorded, newest first (CombatEncounterLog).
+    public List<CombatEncounter>? CombatEncounters { get; set; }
+
     // Rooms the user has flagged as drop-off / stash points. Per-character only.
     // null or empty = no stash rooms flagged.
     public List<RoomRef>? StashRooms { get; set; }

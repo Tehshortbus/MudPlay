@@ -100,7 +100,7 @@ public static class RoundTotalsFormatter
     }
 
     // "muckworm #2" → "muckworm".
-    private static string BaseName(string name)
+    public static string BaseName(string name)
     {
         int hash = name.LastIndexOf(" #", StringComparison.Ordinal);
         return hash > 0 && int.TryParse(name[(hash + 2)..], out _) ? name[..hash] : name;

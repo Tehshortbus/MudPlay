@@ -375,27 +375,7 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
             : $"Imported {defined} emote(s) — Apply to save.";
     }
 
-    private static IReadOnlyList<FontFamilyOption> BuildConvoFontOptions()
-    {
-        List<FontFamilyOption> list = new()
-        {
-            new FontFamilyOption("JetBrains Mono {default}", DefaultConvoFontUri),
-            new FontFamilyOption("IBM Plex Sans",
-                "avares://MudPlay/Assets/Fonts/IBMPlexSans-Regular.ttf#IBM Plex Sans"),
-            new FontFamilyOption("MX437 IBM VGA",
-                "avares://MudPlay/Assets/Fonts/Mx437_IBM_VGA_8x16.ttf#Mx437 IBM VGA 8x16"),
-        };
-        // Skip an installed copy of a bundled face so no label appears twice.
-        foreach (string name in InstalledFontCatalog.Text)
-        {
-            if (name.Equals("JetBrains Mono", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("IBM Plex Sans", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("Mx437 IBM VGA 8x16", StringComparison.OrdinalIgnoreCase))
-                continue;
-            list.Add(new FontFamilyOption(name, name));
-        }
-        return list;
-    }
+    private static IReadOnlyList<FontFamilyOption> BuildConvoFontOptions() => FontFamilyOption.TextFaces(DefaultConvoFontUri);
 
     public TalkSectionViewModel() : this(AppServices.Current.Profile) { }
 

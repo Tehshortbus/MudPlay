@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Game.Map;
 using MudPlay.Models.Profile;
@@ -28,7 +29,7 @@ public sealed partial class DisplaySectionViewModel : SettingsSectionViewModel
     public override bool IsDirty => _dirty;
 
     public override IEnumerable<string> SearchableLabels =>
-        new[] { Title, "Colours", "Colors", "Theme", "Light", "Dark", "Background", "Colour blindness" };
+        new[] { Title, "Colours", "Colors", "Theme", "Light", "Dark", "Background", "Colour blindness", "Combat Round Meter", "Font" };
 
     // The channel colours need a character; the rest doesn't.
     public bool HasProfile => _profile.Current is not null;
@@ -49,6 +50,20 @@ public sealed partial class DisplaySectionViewModel : SettingsSectionViewModel
     // (message-body) colour; blank falls back to the theme colour the
     // ConversationViewModel resolves. Keys mirror ConversationViewModel.GroupKey.
     public ObservableCollection<ChannelColorRowViewModel> ChannelColorRows { get; } = new();
+
+    // The Combat Round Meter's font, size and bar colours (CombatMeterLook), install-wide.
+    // Mutable so a stored font the list doesn't offer is added and shown rather than lost.
+    public ObservableCollection<FontFamilyOption> MeterFontOptions { get; } =
+        new(FontFamilyOption.TextFaces(CombatMeterLook.DefaultFontFamily));
+    public IReadOnlyList<FontSizeOption> MeterFontSizeOptions { get; } = FontSizeOption.Standard(CombatMeterLook.DefaultFontSize);
+    [ObservableProperty] private FontFamilyOption? _selectedMeterFont;
+    [ObservableProperty] private FontSizeOption? _selectedMeterFontSize;
+    public CombatMeterColorRowViewModel MeterSelf { get; }
+    public CombatMeterColorRowViewModel MeterParty { get; }
+    public CombatMeterColorRowViewModel MeterPlayer { get; }
+    public CombatMeterColorRowViewModel MeterMonster { get; }
+    public CombatMeterColorRowViewModel MeterBoss { get; }
+    public IReadOnlyList<CombatMeterColorRowViewModel> MeterColorRows { get; }
 
     public DisplaySectionViewModel(ProfileService profile)
         : this(profile, AppServices.Current.Settings) { }
@@ -73,6 +88,12 @@ public sealed partial class DisplaySectionViewModel : SettingsSectionViewModel
         foreach (NavLineKind kind in NavLineDefaults.All)
             NavLineRows.Add(new NavLineStyleRowViewModel(kind, Dirty));
         BuildChannelColorRows();
+        MeterSelf = new CombatMeterColorRowViewModel("You", CombatMeterLook.DefaultSelfColor, Dirty);
+        MeterParty = new CombatMeterColorRowViewModel("Party members", CombatMeterLook.DefaultPartyColor, Dirty);
+        MeterPlayer = new CombatMeterColorRowViewModel("Other players in the room", CombatMeterLook.DefaultPlayerColor, Dirty);
+        MeterMonster = new CombatMeterColorRowViewModel("Monsters", CombatMeterLook.DefaultMonsterColor, Dirty);
+        MeterBoss = new CombatMeterColorRowViewModel("Boss monsters", CombatMeterLook.DefaultBossColor, Dirty);
+        MeterColorRows = new[] { MeterSelf, MeterParty, MeterPlayer, MeterMonster, MeterBoss };
 
         Load();
         _suppressDirty = false;
@@ -118,6 +139,7 @@ public sealed partial class DisplaySectionViewModel : SettingsSectionViewModel
         _globalSettings.Current.AppTheme = AppTheme.ToSettings();
         _globalSettings.Current.TerminalColors = TerminalColors.ToSettings();
         _globalSettings.Current.NavLines = SnapshotNavLines();
+        _globalSettings.Current.CombatMeter = SnapshotMeterLook();
         _globalSettings.Save();
 
         if (_profile.Current is { } profile)
@@ -162,6 +184,7 @@ public sealed partial class DisplaySectionViewModel : SettingsSectionViewModel
         NavLineStyles? navLines = _globalSettings.Current.NavLines;
         foreach (NavLineStyleRowViewModel row in NavLineRows)
             row.Load(navLines?.Get(row.Kind));
+        LoadMeterLook(_globalSettings.Current.CombatMeter);
 
         TalkSettings talk = SettingsSection.Read<TalkSettings>(_profile.Current, TalkSectionViewModel.TabKey);
         foreach (ChannelColorRowViewModel row in ChannelColorRows)
@@ -171,6 +194,41 @@ public sealed partial class DisplaySectionViewModel : SettingsSectionViewModel
             row.Load(co?.Label, co?.Text);
         }
     }
+
+    private void LoadMeterLook(CombatMeterLook? look)
+    {
+        string font = look?.FontFamily ?? CombatMeterLook.DefaultFontFamily;
+        FontFamilyOption? family = MeterFontOptions.FirstOrDefault(o => o.Uri == font);
+        if (family is null) MeterFontOptions.Add(family = new FontFamilyOption(font, font));
+        SelectedMeterFont = family;
+        double size = look?.FontSize ?? CombatMeterLook.DefaultFontSize;
+        SelectedMeterFontSize = MeterFontSizeOptions.FirstOrDefault(o => o.Value == size)
+            ?? MeterFontSizeOptions.First(o => o.Value == CombatMeterLook.DefaultFontSize);
+        MeterSelf.Load(look?.SelfColor);
+        MeterParty.Load(look?.PartyColor);
+        MeterPlayer.Load(look?.PlayerColor);
+        MeterMonster.Load(look?.MonsterColor);
+        MeterBoss.Load(look?.BossColor);
+    }
+
+    // The meter's look as a delta, or null when all of it is at the defaults.
+    private CombatMeterLook? SnapshotMeterLook()
+    {
+        CombatMeterLook look = new()
+        {
+            FontFamily = SelectedMeterFont is { } f && f.Uri != CombatMeterLook.DefaultFontFamily ? f.Uri : null,
+            FontSize = SelectedMeterFontSize is { } s && s.Value != CombatMeterLook.DefaultFontSize ? s.Value : null,
+            SelfColor = MeterSelf.Override,
+            PartyColor = MeterParty.Override,
+            PlayerColor = MeterPlayer.Override,
+            MonsterColor = MeterMonster.Override,
+            BossColor = MeterBoss.Override,
+        };
+        return look.IsDefault ? null : look;
+    }
+
+    partial void OnSelectedMeterFontChanged(FontFamilyOption? value) => Dirty();
+    partial void OnSelectedMeterFontSizeChanged(FontSizeOption? value) => Dirty();
 
     // The Global-tier delta from the rows, or null when every line is at its default.
     private NavLineStyles? SnapshotNavLines()
