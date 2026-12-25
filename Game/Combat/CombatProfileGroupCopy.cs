@@ -138,6 +138,7 @@ public static class CombatProfileGroupCopy
                 to.Party.MinorPartyHealAoeSpell = from.Party.MinorPartyHealAoeSpell;
                 to.Party.MajorPartyHealSpell = from.Party.MajorPartyHealSpell;
                 to.Party.MajorPartyHealAoeSpell = from.Party.MajorPartyHealAoeSpell;
+                to.Party.PartyHealOverTimeSpell = from.Party.PartyHealOverTimeSpell;
                 to.Party.MinorHealMemberThresholdPercent = from.Party.MinorHealMemberThresholdPercent;
                 to.Party.MajorHealMemberThresholdPercent = from.Party.MajorHealMemberThresholdPercent;
                 to.Party.AoeMinMembers = from.Party.AoeMinMembers;

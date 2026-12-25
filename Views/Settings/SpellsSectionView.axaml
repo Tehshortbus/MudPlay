@@ -34,6 +34,21 @@
         <Style Selector="AutoCompleteBox.unlearnedSpell /template/ TextBox">
             <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/>
         </Style>
+        <!-- A slot that casts on you, holding a spell only another player can take:
+             red outline, and a mark saying why (the slot is passed over). -->
+        <Style Selector="AutoCompleteBox.othersOnlySpell">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="AutoCompleteBox.othersOnlySpell /template/ TextBox">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.othersOnlyMark">
+            <Setter Property="Text" Value="⚠ not on you"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentRedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="ToolTip.Tip" Value="Only another player can take this spell, so it is never cast on you from this slot (a cure slot still cures party members with it). Pick a spell you can cast on yourself, or give a Cast when full slot a target."/>
+        </Style>
         <Style Selector="TextBlock.SectionHeader">
             <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
             <Setter Property="FontSize" Value="11"/>
@@ -125,52 +140,68 @@
                         </DockPanel>
                         <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,Auto,Auto,Auto">
                             <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Minor heal"/>
-                            <AutoCompleteBox Grid.Row="0" Grid.Column="1"
-                                             Text="{Binding MinorHealSpell, Mode=TwoWay}"
-                                             Classes.unlearnedSpell="{Binding MinorHealSpellUnlearned}"
-                                             ItemsSource="{Binding SpellSuggestions}"
-                                             ValueMemberBinding="{ReflectionBinding Short}"
-                                             ItemFilter="{Binding SpellSuggestionFilter}"
-                                             ItemTemplate="{StaticResource SpellPickItem}"
-                                             PlaceholderText="Type code or name…"
-                                             Width="260" HorizontalAlignment="Left"
-                                             ToolTip.Tip="Cheap self-heal — fires when Health → Minor heal (combat) threshold trips, or Health → Heal (rest) during rest. Suggestions come from this class's known spells."/>
+                            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <AutoCompleteBox
+                                                 Text="{Binding MinorHealSpell, Mode=TwoWay}"
+                                                 Classes.unlearnedSpell="{Binding MinorHealSpellUnlearned}"
+                                                 ItemsSource="{Binding SpellSuggestions}"
+                                                 ValueMemberBinding="{ReflectionBinding Short}"
+                                                 ItemFilter="{Binding SpellSuggestionFilter}"
+                                                 ItemTemplate="{StaticResource SpellPickItem}"
+                                                 PlaceholderText="Type code or name…"
+                                                 Width="260" HorizontalAlignment="Left"
+                                                 ToolTip.Tip="Cheap self-heal — fires when Health → Minor heal (combat) threshold trips, or Health → Heal (rest) during rest. Suggestions come from this class's known spells."
+                                                 Classes.othersOnlySpell="{Binding MinorHealSpellOthersOnly}"/>
+                                <TextBlock Classes="othersOnlyMark" IsVisible="{Binding MinorHealSpellOthersOnly}"/>
+                            </StackPanel>
 
                             <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Major heal"/>
-                            <AutoCompleteBox Grid.Row="1" Grid.Column="1"
-                                             Text="{Binding MajorHealSpell, Mode=TwoWay}"
-                                             Classes.unlearnedSpell="{Binding MajorHealSpellUnlearned}"
-                                             ItemsSource="{Binding SpellSuggestions}"
-                                             ValueMemberBinding="{ReflectionBinding Short}"
-                                             ItemFilter="{Binding SpellSuggestionFilter}"
-                                             ItemTemplate="{StaticResource SpellPickItem}"
-                                             PlaceholderText="Type code or name…"
-                                             Width="260" HorizontalAlignment="Left"
-                                             ToolTip.Tip="Expensive self-heal — fires when Health → Major heal (combat) threshold trips."/>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <AutoCompleteBox
+                                                 Text="{Binding MajorHealSpell, Mode=TwoWay}"
+                                                 Classes.unlearnedSpell="{Binding MajorHealSpellUnlearned}"
+                                                 ItemsSource="{Binding SpellSuggestions}"
+                                                 ValueMemberBinding="{ReflectionBinding Short}"
+                                                 ItemFilter="{Binding SpellSuggestionFilter}"
+                                                 ItemTemplate="{StaticResource SpellPickItem}"
+                                                 PlaceholderText="Type code or name…"
+                                                 Width="260" HorizontalAlignment="Left"
+                                                 ToolTip.Tip="Expensive self-heal — fires when Health → Major heal (combat) threshold trips."
+                                                 Classes.othersOnlySpell="{Binding MajorHealSpellOthersOnly}"/>
+                                <TextBlock Classes="othersOnlyMark" IsVisible="{Binding MajorHealSpellOthersOnly}"/>
+                            </StackPanel>
 
                             <TextBlock Grid.Row="2" Grid.Column="0" Classes="FieldLabel" Text="Emergency heal"/>
-                            <AutoCompleteBox Grid.Row="2" Grid.Column="1"
-                                             Text="{Binding EmergencyHealSpell, Mode=TwoWay}"
-                                             Classes.unlearnedSpell="{Binding EmergencyHealSpellUnlearned}"
-                                             ItemsSource="{Binding SpellSuggestions}"
-                                             ValueMemberBinding="{ReflectionBinding Short}"
-                                             ItemFilter="{Binding SpellSuggestionFilter}"
-                                             ItemTemplate="{StaticResource SpellPickItem}"
-                                             PlaceholderText="Type code or name…"
-                                             Width="260" HorizontalAlignment="Left"
-                                             ToolTip.Tip="Last-resort self-save — fires when the Health → Emergency heal threshold trips. It&apos;s a row in the spell-type priority list above, defaulting to slot 1 so it leads by default; reorder it there like any other. Fires in any state (combat/rest/walk) and ignores the mana-floor gate — an emergency spends whatever mana is left (it still won&apos;t attempt a spell it can&apos;t afford). Falls back to Major then Minor heal when left blank."/>
+                            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <AutoCompleteBox
+                                                 Text="{Binding EmergencyHealSpell, Mode=TwoWay}"
+                                                 Classes.unlearnedSpell="{Binding EmergencyHealSpellUnlearned}"
+                                                 ItemsSource="{Binding SpellSuggestions}"
+                                                 ValueMemberBinding="{ReflectionBinding Short}"
+                                                 ItemFilter="{Binding SpellSuggestionFilter}"
+                                                 ItemTemplate="{StaticResource SpellPickItem}"
+                                                 PlaceholderText="Type code or name…"
+                                                 Width="260" HorizontalAlignment="Left"
+                                                 ToolTip.Tip="Last-resort self-save — fires when the Health → Emergency heal threshold trips. It&apos;s a row in the spell-type priority list above, defaulting to slot 1 so it leads by default; reorder it there like any other. Fires in any state (combat/rest/walk) and ignores the mana-floor gate — an emergency spends whatever mana is left (it still won&apos;t attempt a spell it can&apos;t afford). Falls back to Major then Minor heal when left blank."
+                                                 Classes.othersOnlySpell="{Binding EmergencyHealSpellOthersOnly}"/>
+                                <TextBlock Classes="othersOnlyMark" IsVisible="{Binding EmergencyHealSpellOthersOnly}"/>
+                            </StackPanel>
 
                             <TextBlock Grid.Row="3" Grid.Column="0" Classes="FieldLabel" Text="HP Regen"/>
-                            <AutoCompleteBox Grid.Row="3" Grid.Column="1"
-                                             Text="{Binding HpRegenSpell, Mode=TwoWay}"
-                                             Classes.unlearnedSpell="{Binding HpRegenSpellUnlearned}"
-                                             ItemsSource="{Binding SpellSuggestions}"
-                                             ValueMemberBinding="{ReflectionBinding Short}"
-                                             ItemFilter="{Binding SpellSuggestionFilter}"
-                                             ItemTemplate="{StaticResource SpellPickItem}"
-                                             PlaceholderText="Type code or name…"
-                                             Width="260" HorizontalAlignment="Left"
-                                             ToolTip.Tip="HP-regen HoT (e.g. regeneration) used as assisted healing: when the Minor heal threshold trips, this is cast FIRST — ahead of the single-target minor heal — unless HP is already in life-threat range or the HoT is still ticking. Want it kept always-up instead? Add it as a buff in the Buff Watchdog."/>
+                            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <AutoCompleteBox
+                                                 Text="{Binding HpRegenSpell, Mode=TwoWay}"
+                                                 Classes.unlearnedSpell="{Binding HpRegenSpellUnlearned}"
+                                                 ItemsSource="{Binding SpellSuggestions}"
+                                                 ValueMemberBinding="{ReflectionBinding Short}"
+                                                 ItemFilter="{Binding SpellSuggestionFilter}"
+                                                 ItemTemplate="{StaticResource SpellPickItem}"
+                                                 PlaceholderText="Type code or name…"
+                                                 Width="260" HorizontalAlignment="Left"
+                                                 ToolTip.Tip="HP-regen HoT (e.g. regeneration) used as assisted healing: when the Minor heal threshold trips, this is cast FIRST — ahead of the single-target minor heal — unless HP is already in life-threat range or the HoT is still ticking. Want it kept always-up instead? Add it as a buff in the Buff Watchdog."
+                                                 Classes.othersOnlySpell="{Binding HpRegenSpellOthersOnly}"/>
+                                <TextBlock Classes="othersOnlyMark" IsVisible="{Binding HpRegenSpellOthersOnly}"/>
+                            </StackPanel>
                         </Grid>
                     </StackPanel>
                 </Panel>
@@ -179,76 +210,96 @@
                 <TextBlock Classes="SectionHeader" Text="Other spells"/>
                 <Grid ColumnDefinitions="180,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Cure Holds"/>
-                    <AutoCompleteBox Grid.Row="0" Grid.Column="1"
-                                     Text="{Binding CureHoldsSpell, Mode=TwoWay}"
-                                     Classes.unlearnedSpell="{Binding CureHoldsSpellUnlearned}"
-                                     ItemsSource="{Binding SpellSuggestions}"
-                                     ValueMemberBinding="{ReflectionBinding Short}"
-                                     ItemFilter="{Binding SpellSuggestionFilter}"
-                                     ItemTemplate="{StaticResource SpellPickItem}"
-                                     PlaceholderText="Type code or name…"
-                                     Width="260" HorizontalAlignment="Left"
-                                     ToolTip.Tip="Cure-paralyze / cure-hold spell — canonically `freedom` in stock MajorMUD."/>
+                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <AutoCompleteBox
+                                         Text="{Binding CureHoldsSpell, Mode=TwoWay}"
+                                         Classes.unlearnedSpell="{Binding CureHoldsSpellUnlearned}"
+                                         ItemsSource="{Binding SpellSuggestions}"
+                                         ValueMemberBinding="{ReflectionBinding Short}"
+                                         ItemFilter="{Binding SpellSuggestionFilter}"
+                                         ItemTemplate="{StaticResource SpellPickItem}"
+                                         PlaceholderText="Type code or name…"
+                                         Width="260" HorizontalAlignment="Left"
+                                         ToolTip.Tip="Cure-paralyze / cure-hold spell — canonically `freedom` in stock MajorMUD."
+                                         Classes.othersOnlySpell="{Binding CureHoldsSpellOthersOnly}"/>
+                        <TextBlock Classes="othersOnlyMark" IsVisible="{Binding CureHoldsSpellOthersOnly}"/>
+                    </StackPanel>
                     <CheckBox Grid.Row="0" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
                               Content="Cure after combat"
                               IsChecked="{Binding CureHoldsAfterCombat, Mode=TwoWay}"
                               ToolTip.Tip="Ticked: this cure waits until the fight is over (no monster left to fight), on you or a party member, so the round's one between-round cast stays free for healing. Unticked: it is cast between rounds as soon as nothing ranked above Curing is due."/>
 
                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Cure poison"/>
-                    <AutoCompleteBox Grid.Row="1" Grid.Column="1"
-                                     Text="{Binding CurePoisonSpell, Mode=TwoWay}"
-                                     Classes.unlearnedSpell="{Binding CurePoisonSpellUnlearned}"
-                                     ItemsSource="{Binding SpellSuggestions}"
-                                     ValueMemberBinding="{ReflectionBinding Short}"
-                                     ItemFilter="{Binding SpellSuggestionFilter}"
-                                     ItemTemplate="{StaticResource SpellPickItem}"
-                                     PlaceholderText="Type code or name…"
-                                     Width="260" HorizontalAlignment="Left"
-                                     ToolTip.Tip="Cure-poison spell."/>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <AutoCompleteBox
+                                         Text="{Binding CurePoisonSpell, Mode=TwoWay}"
+                                         Classes.unlearnedSpell="{Binding CurePoisonSpellUnlearned}"
+                                         ItemsSource="{Binding SpellSuggestions}"
+                                         ValueMemberBinding="{ReflectionBinding Short}"
+                                         ItemFilter="{Binding SpellSuggestionFilter}"
+                                         ItemTemplate="{StaticResource SpellPickItem}"
+                                         PlaceholderText="Type code or name…"
+                                         Width="260" HorizontalAlignment="Left"
+                                         ToolTip.Tip="Cure-poison spell."
+                                         Classes.othersOnlySpell="{Binding CurePoisonSpellOthersOnly}"/>
+                        <TextBlock Classes="othersOnlyMark" IsVisible="{Binding CurePoisonSpellOthersOnly}"/>
+                    </StackPanel>
                     <CheckBox Grid.Row="1" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
                               Content="Cure after combat"
                               IsChecked="{Binding CurePoisonAfterCombat, Mode=TwoWay}"
                               ToolTip.Tip="Ticked: this cure waits until the fight is over (no monster left to fight), on you or a party member, so the round's one between-round cast stays free for healing. Unticked: it is cast between rounds as soon as nothing ranked above Curing is due."/>
 
                     <TextBlock Grid.Row="2" Grid.Column="0" Classes="FieldLabel" Text="Cure disease"/>
-                    <AutoCompleteBox Grid.Row="2" Grid.Column="1"
-                                     Text="{Binding CureDiseaseSpell, Mode=TwoWay}"
-                                     Classes.unlearnedSpell="{Binding CureDiseaseSpellUnlearned}"
-                                     ItemsSource="{Binding SpellSuggestions}"
-                                     ValueMemberBinding="{ReflectionBinding Short}"
-                                     ItemFilter="{Binding SpellSuggestionFilter}"
-                                     ItemTemplate="{StaticResource SpellPickItem}"
-                                     PlaceholderText="Type code or name…"
-                                     Width="260" HorizontalAlignment="Left"
-                                     ToolTip.Tip="Cure-disease spell (cdes). With Cure major disease also set, the one that removes the disease on you or a party member is cast: see Cure major disease."/>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <AutoCompleteBox
+                                         Text="{Binding CureDiseaseSpell, Mode=TwoWay}"
+                                         Classes.unlearnedSpell="{Binding CureDiseaseSpellUnlearned}"
+                                         ItemsSource="{Binding SpellSuggestions}"
+                                         ValueMemberBinding="{ReflectionBinding Short}"
+                                         ItemFilter="{Binding SpellSuggestionFilter}"
+                                         ItemTemplate="{StaticResource SpellPickItem}"
+                                         PlaceholderText="Type code or name…"
+                                         Width="260" HorizontalAlignment="Left"
+                                         ToolTip.Tip="Cure-disease spell (cdes). With Cure major disease also set, the one that removes the disease on you or a party member is cast: see Cure major disease."
+                                         Classes.othersOnlySpell="{Binding CureDiseaseSpellOthersOnly}"/>
+                        <TextBlock Classes="othersOnlyMark" IsVisible="{Binding CureDiseaseSpellOthersOnly}"/>
+                    </StackPanel>
                     <CheckBox Grid.Row="2" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
                               Content="Cure after combat"
                               IsChecked="{Binding CureDiseaseAfterCombat, Mode=TwoWay}"
                               ToolTip.Tip="Ticked: this cure waits until the fight is over (no monster left to fight), on you or a party member, so the round's one between-round cast stays free for healing. Unticked: it is cast between rounds as soon as nothing ranked above Curing is due."/>
 
                     <TextBlock Grid.Row="3" Grid.Column="0" Classes="FieldLabel" Text="Cure major disease"/>
-                    <AutoCompleteBox Grid.Row="3" Grid.Column="1"
-                                     Text="{Binding CureMajorDiseaseSpell, Mode=TwoWay}"
-                                     Classes.unlearnedSpell="{Binding CureMajorDiseaseSpellUnlearned}"
-                                     ItemsSource="{Binding SpellSuggestions}"
-                                     ValueMemberBinding="{ReflectionBinding Short}"
-                                     ItemFilter="{Binding SpellSuggestionFilter}"
-                                     ItemTemplate="{StaticResource SpellPickItem}"
-                                     PlaceholderText="Type code or name…"
-                                     Width="260" HorizontalAlignment="Left"
-                                     ToolTip.Tip="A second disease cure, for a realm with two (Paradigm and Anomaly: cure major disease, gdes). Each cure removes its own diseases, so the one cast is picked from the disease's line, else from what the monsters around can give; when a cure lands and the disease stays, the other is cast. Cure disease's Cure after combat box covers it too."/>
+                    <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <AutoCompleteBox
+                                         Text="{Binding CureMajorDiseaseSpell, Mode=TwoWay}"
+                                         Classes.unlearnedSpell="{Binding CureMajorDiseaseSpellUnlearned}"
+                                         ItemsSource="{Binding SpellSuggestions}"
+                                         ValueMemberBinding="{ReflectionBinding Short}"
+                                         ItemFilter="{Binding SpellSuggestionFilter}"
+                                         ItemTemplate="{StaticResource SpellPickItem}"
+                                         PlaceholderText="Type code or name…"
+                                         Width="260" HorizontalAlignment="Left"
+                                         ToolTip.Tip="A second disease cure, for a realm with two (Paradigm and Anomaly: cure major disease, gdes). Each cure removes its own diseases, so the one cast is picked from the disease's line, else from what the monsters around can give; when a cure lands and the disease stays, the other is cast. Cure disease's Cure after combat box covers it too."
+                                         Classes.othersOnlySpell="{Binding CureMajorDiseaseSpellOthersOnly}"/>
+                        <TextBlock Classes="othersOnlyMark" IsVisible="{Binding CureMajorDiseaseSpellOthersOnly}"/>
+                    </StackPanel>
 
                     <TextBlock Grid.Row="4" Grid.Column="0" Classes="FieldLabel" Text="Cure blindness"/>
-                    <AutoCompleteBox Grid.Row="4" Grid.Column="1"
-                                     Text="{Binding CureBlindnessSpell, Mode=TwoWay}"
-                                     Classes.unlearnedSpell="{Binding CureBlindnessSpellUnlearned}"
-                                     ItemsSource="{Binding SpellSuggestions}"
-                                     ValueMemberBinding="{ReflectionBinding Short}"
-                                     ItemFilter="{Binding SpellSuggestionFilter}"
-                                     ItemTemplate="{StaticResource SpellPickItem}"
-                                     PlaceholderText="Type code or name…"
-                                     Width="260" HorizontalAlignment="Left"
-                                     ToolTip.Tip="Cure-blindness spell."/>
+                    <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <AutoCompleteBox
+                                         Text="{Binding CureBlindnessSpell, Mode=TwoWay}"
+                                         Classes.unlearnedSpell="{Binding CureBlindnessSpellUnlearned}"
+                                         ItemsSource="{Binding SpellSuggestions}"
+                                         ValueMemberBinding="{ReflectionBinding Short}"
+                                         ItemFilter="{Binding SpellSuggestionFilter}"
+                                         ItemTemplate="{StaticResource SpellPickItem}"
+                                         PlaceholderText="Type code or name…"
+                                         Width="260" HorizontalAlignment="Left"
+                                         ToolTip.Tip="Cure-blindness spell."
+                                         Classes.othersOnlySpell="{Binding CureBlindnessSpellOthersOnly}"/>
+                        <TextBlock Classes="othersOnlyMark" IsVisible="{Binding CureBlindnessSpellOthersOnly}"/>
+                    </StackPanel>
                     <CheckBox Grid.Row="4" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
                               Content="Cure after combat"
                               IsChecked="{Binding CureBlindnessAfterCombat, Mode=TwoWay}"
@@ -277,16 +328,20 @@
                            Text="Any spell (a utility spell, one you're training, a mana burn), cast once out of combat each time HP or mana comes up to full: the Rest-max level on the Health tab. It goes out again only after the pool has dropped and refilled: back to Rest max after a drop under it, or back to the top after a smaller one (a cheap spell's own cost)."/>
                 <Grid ColumnDefinitions="180,Auto,Auto,*" RowDefinitions="Auto,Auto">
                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Cast when HP full"/>
-                    <AutoCompleteBox Grid.Row="0" Grid.Column="1"
-                                     Text="{Binding CastWhenHpFullSpell, Mode=TwoWay}"
-                                     Classes.unlearnedSpell="{Binding CastWhenHpFullSpellUnlearned}"
-                                     ItemsSource="{Binding SpellSuggestions}"
-                                     ValueMemberBinding="{ReflectionBinding Short}"
-                                     ItemFilter="{Binding SpellSuggestionFilter}"
-                                     ItemTemplate="{StaticResource SpellPickItem}"
-                                     PlaceholderText="Type code or name…"
-                                     Width="260" HorizontalAlignment="Left"
-                                     ToolTip.Tip="Cast once, out of combat, when HP comes up to the Health tab's Rest-max level; again only after HP has dropped and refilled (to Rest max after a drop under it, to the top after a smaller one). Unlike a Buff Watchdog buff ticked &quot;when HP full&quot;, nothing is timed or recast on expiry. Only goes out, under Auto-Bless, when no heal, cure, buff or debuff takes the round, and waits while one of them is due but short of mana."/>
+                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <AutoCompleteBox
+                                         Text="{Binding CastWhenHpFullSpell, Mode=TwoWay}"
+                                         Classes.unlearnedSpell="{Binding CastWhenHpFullSpellUnlearned}"
+                                         ItemsSource="{Binding SpellSuggestions}"
+                                         ValueMemberBinding="{ReflectionBinding Short}"
+                                         ItemFilter="{Binding SpellSuggestionFilter}"
+                                         ItemTemplate="{StaticResource SpellPickItem}"
+                                         PlaceholderText="Type code or name…"
+                                         Width="260" HorizontalAlignment="Left"
+                                         ToolTip.Tip="Cast once, out of combat, when HP comes up to the Health tab's Rest-max level; again only after HP has dropped and refilled (to Rest max after a drop under it, to the top after a smaller one). Unlike a Buff Watchdog buff ticked &quot;when HP full&quot;, nothing is timed or recast on expiry. Only goes out, under Auto-Bless, when no heal, cure, buff or debuff takes the round, and waits while one of them is due but short of mana."
+                                         Classes.othersOnlySpell="{Binding CastWhenHpFullSpellOthersOnly}"/>
+                        <TextBlock Classes="othersOnlyMark" IsVisible="{Binding CastWhenHpFullSpellOthersOnly}"/>
+                    </StackPanel>
                     <TextBox Grid.Row="0" Grid.Column="2" Margin="8,0,0,0" Width="96"
                              Text="{Binding CastWhenHpFullTarget, Mode=TwoWay}"
                              PlaceholderText="Target (self)"
@@ -297,16 +352,20 @@
                               ToolTip.Tip="Ticked: cast even while a recovery rest is under way (casting ends the rest; it is taken up again). Unticked: wait until the rest is over."/>
 
                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Cast when mana full"/>
-                    <AutoCompleteBox Grid.Row="1" Grid.Column="1"
-                                     Text="{Binding CastWhenMaFullSpell, Mode=TwoWay}"
-                                     Classes.unlearnedSpell="{Binding CastWhenMaFullSpellUnlearned}"
-                                     ItemsSource="{Binding SpellSuggestions}"
-                                     ValueMemberBinding="{ReflectionBinding Short}"
-                                     ItemFilter="{Binding SpellSuggestionFilter}"
-                                     ItemTemplate="{StaticResource SpellPickItem}"
-                                     PlaceholderText="Type code or name…"
-                                     Width="260" HorizontalAlignment="Left"
-                                     ToolTip.Tip="Cast once, out of combat, when mana comes up to the Health tab's Rest-max level; again each time mana has dropped and refilled (to Rest max after a drop under it, to the top after a smaller one, such as the spell's own cost), so a mana burn goes out on every refill, whatever your HP. Only goes out, under Auto-Bless, when no heal, cure, buff or debuff takes the round, and waits while one of them is due but short of mana."/>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <AutoCompleteBox
+                                         Text="{Binding CastWhenMaFullSpell, Mode=TwoWay}"
+                                         Classes.unlearnedSpell="{Binding CastWhenMaFullSpellUnlearned}"
+                                         ItemsSource="{Binding SpellSuggestions}"
+                                         ValueMemberBinding="{ReflectionBinding Short}"
+                                         ItemFilter="{Binding SpellSuggestionFilter}"
+                                         ItemTemplate="{StaticResource SpellPickItem}"
+                                         PlaceholderText="Type code or name…"
+                                         Width="260" HorizontalAlignment="Left"
+                                         ToolTip.Tip="Cast once, out of combat, when mana comes up to the Health tab's Rest-max level; again each time mana has dropped and refilled (to Rest max after a drop under it, to the top after a smaller one, such as the spell's own cost), so a mana burn goes out on every refill, whatever your HP. Only goes out, under Auto-Bless, when no heal, cure, buff or debuff takes the round, and waits while one of them is due but short of mana."
+                                         Classes.othersOnlySpell="{Binding CastWhenMaFullSpellOthersOnly}"/>
+                        <TextBlock Classes="othersOnlyMark" IsVisible="{Binding CastWhenMaFullSpellOthersOnly}"/>
+                    </StackPanel>
                     <TextBox Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" Width="96"
                              Text="{Binding CastWhenMaFullTarget, Mode=TwoWay}"
                              PlaceholderText="Target (self)"

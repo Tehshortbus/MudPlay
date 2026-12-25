@@ -1838,6 +1838,11 @@ How to keep it current:
 - Checks: the hazard-buff clock (pause/resume, dispel rooms and commands); the refresh window and last call; round refusals and the use refusals that hold; Paradigm's #712 follow-on; master switch; sneak; casting it through the pass; the walker step.
 - Why: user rulings 2026-10-10 (desert waterskin)
 
+### HealOverTimeTests.cs
+- Covers: CastingDirector's party heal over time (PickPartyHealOverTime, its timer armed from the cast line through ServerFeed) and the never-on-us guard (SkipsOthersOnlyOnUs, DescribeOthersOnlySkips) through CastCoordinator.
+- Checks: a member under the Minor threshold gets the heal over time, then the instant heal while it runs, then it again once it has run out; it goes to the lowest member without it; the Major heal under the Major threshold and the AOE heal when due go instead; it is never cast on us. A self heal slot holding a spell only another player can take sends nothing and is said once; an HP Regen slot holding one leaves the round to the Minor heal; a Cast when full slot holding one waits for a target.
+- Why: issue 1309 (heal over time in parties; renewal on Anomaly cast on ourselves).
+
 ### HealCommandHandlerTests.cs
 - Covers: Game/Remote/HealCommandHandler
 - Checks: @heal makes a configured healer poll `par` and acknowledge; a party member's queues a heal on them; one from outside the party on gangpath or broadcast queues a heal (no `par`) unless Answer @heal from outside the party is off, and by telepath queues none; stays silent with no heal configured, in the trainer menu, or for a denied sender; unregisters on dispose.

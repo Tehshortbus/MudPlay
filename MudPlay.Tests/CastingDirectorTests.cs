@@ -5031,7 +5031,7 @@ public sealed class CastingDirectorTests
             Director.SetPartyBuffSource(() => PartyBuffs);
             Director.SetRoomPresenceCheck(g => InRoom.Contains(g));
             Director.SetPartyWideBuffCheck(s => WholeParty.Contains(s));
-            Director.SetOthersOnlyBuffCheck(s => OthersOnly.Contains(s));
+            Director.SetOthersOnlySpellCheck(s => OthersOnly.Contains(s));
             Director.SetSpellNameLookup(code => SpellNames.TryGetValue(code, out string? n) ? n : null);
             // Healthy + full mana so survival categories never pre-empt buffs.
             State.MaxHp = 200; State.Hp = 200;

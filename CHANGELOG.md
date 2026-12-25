@@ -1,5 +1,10 @@
 # Version history
 
+## 3.233.4
+
+- Settings → Party has a Heal over time slot: cast on a member under the Minor threshold before the instant heal, and not again until it runs out
+- A spell only another player can take (renewal on Anomaly) is never cast on you from a heal, HP Regen, cure or Cast when full slot, and Settings → Spells marks the slot
+
 ## 3.233.2
 
 - Settings → Spells has a Cure major disease slot beside Cure disease

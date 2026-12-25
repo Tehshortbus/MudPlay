@@ -5920,7 +5920,7 @@ public sealed partial class AppServices
         // cast once for the whole party; the picker checks this to skip the
         // per-member loop.
         CastDirector.SetPartyWideBuffCheck(IsPartyWideBuff);
-        CastDirector.SetOthersOnlyBuffCheck(IsOthersOnlyBuff);
+        CastDirector.SetOthersOnlySpellCheck(IsOthersOnlySpell);
         // Self-buff supersession: in a party, a configured party-wide buff that removes a
         // self-buff (RemovesSpell) covers us, so the director stops self-casting the
         // removed one — the Buff Watchdog shows that slot "covered by" the party buff.
@@ -13412,8 +13412,8 @@ public sealed partial class AppServices
         return null;
     }
 
-    // A buff only another player can take (Spells.Targets 0, "User"): never cast on us.
-    private bool IsOthersOnlyBuff(string castCode) =>
+    // A spell only another player can take (Spells.Targets 0, "User"): never cast on us.
+    private bool IsOthersOnlySpell(string castCode) =>
         !string.IsNullOrWhiteSpace(castCode) && !Game.Spells.ItemCastToken.IsToken(castCode)
         && Spellbook.FindByCastCode(castCode.Trim()) is { } spell
         && Game.Spells.BuffClassifier.IsOthersOnlyBuff(spell.Targets);
@@ -13491,7 +13491,7 @@ public sealed partial class AppServices
         if (buffs is not null)
             foreach (Models.Profile.BuffSlot pslot in buffs.Slots)
                 if (pslot.CastOnSelf && !IsPartyWideBuff(pslot.Spell ?? string.Empty)
-                    && !IsOthersOnlyBuff(pslot.Spell ?? string.Empty))
+                    && !IsOthersOnlySpell(pslot.Spell ?? string.Empty))
                     AddSelf(pslot.Spell);
         // HP regen still lives on the Spells tab (mana regen is a unified slot, already
         // covered by the CastOnSelf loop above).
@@ -14510,7 +14510,7 @@ public sealed partial class AppServices
 
             System.Collections.Generic.List<string> who = new();
             bool wholeParty = IsPartyWideBuff(s.Spell);
-            if (s.CastOnSelf) who.Add(IsOthersOnlyBuff(s.Spell) ? "self (not cast: only another player can take it)" : "self");
+            if (s.CastOnSelf) who.Add(IsOthersOnlySpell(s.Spell) ? "self (not cast: only another player can take it)" : "self");
             if (s.WholePartyOn && wholeParty)
             {
                 who.Add("party-wide");
