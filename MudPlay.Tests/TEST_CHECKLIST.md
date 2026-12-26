@@ -575,7 +575,7 @@ How to keep it current:
 
 ### BuffWatchdogRowViewModelTests.cs
 - Covers: ViewModels/BuffWatchdogRowViewModel
-- Checks: fill and recast-marker math; covered/conflict states; negative-margin red zone; draw-card name.
+- Checks: fill and recast-marker math; covered/conflict states; negative-margin red zone; draw-card name; the recast column (`at 20s`, `due`, `1m 30s after`, blank when not up).
 - Why: watchdog bar rendering.
 
 ### BugReportAutomationSectionsTests.cs

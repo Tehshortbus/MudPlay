@@ -3,6 +3,7 @@
         xmlns:gt="using:MudPlay.ViewModels.Guides"
         xmlns:gh="using:MudPlay.Controls"
         xmlns:vm="using:MudPlay.ViewModels"
+        xmlns:model="using:MudPlay.Models.Profile"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="380" d:DesignHeight="420"
@@ -162,36 +163,68 @@
             <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
         </Style>
 
-        <!-- Buff active-timer bar frame: a LIGHT-green outline over a very-dark-green
-             track, stretched to the full row width so the outline bounds the real bar
-             exactly (the star-weighted fill fills whatever width it's given). -->
-        <Style Selector="Border.BuffBarFrame">
-            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="2"/>
+        <!-- The Timers / Config / Both tabs: one joined strip, the shown tab lit. -->
+        <Style Selector="Button.Tab">
+            <Setter Property="Padding" Value="9,1"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+        </Style>
+        <Style Selector="Button.Tab.on">
+            <Setter Property="Background" Value="{StaticResource ChromeBorderBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.Muted">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <!-- The elapsed-time fill — a DARKER green than the outline, kept flat across the
-             whole bar (no bright fill); a dark amber once the fill crosses the recast
-             marker. The "due" amber is deliberately DIM — the same darkness as the green,
-             not the bright AccentYellow it used to be — so the light name / grey time
-             overlaid on it stay readable (bright yellow made grey-on-yellow unreadable).
-             The bright accent still lives on the recast MARKER line, not the fill. -->
-        <Style Selector="Border.BuffFill">
-            <Setter Property="Background" Value="#FF456644"/>
-        </Style>
-        <Style Selector="Border.BuffFill.recast">
-            <Setter Property="Background" Value="#FF6E5A2E"/>
         </Style>
 
-        <!-- Remaining-time label inside the bar, offset after the name. -->
+        <!-- A timer bar, in the Combat Round Meter's shape: a coloured left edge (green
+             while up, amber once due, red in conflict, grey when not up) over a sunken
+             track, a faint fill for the time left, the name on the left and the numbers
+             on the right. The fills are faint so the text over them stays readable. -->
+        <Style Selector="Border.BuffBar">
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="BorderThickness" Value="4,0,0,0"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="Background" Value="{StaticResource ChromeBgSunkenBrush}"/>
+        </Style>
+        <Style Selector="Border.BuffBar.active">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
+        </Style>
+        <Style Selector="Border.BuffBar.recast">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentYellowBrush}"/>
+        </Style>
+        <Style Selector="Border.BuffBar.conflict">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/>
+        </Style>
+        <Style Selector="Border.BuffFill">
+            <Setter Property="Background" Value="#387AB870"/>
+        </Style>
+        <Style Selector="Border.BuffFill.recast">
+            <Setter Property="Background" Value="#38E0B040"/>
+        </Style>
+
+        <!-- Time-left and recast columns at the bar's right. -->
         <Style Selector="TextBlock.BarTime">
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextAlignment" Value="Right"/>
             <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="8,0,0,0"/>
-            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.BarRecast">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
         </Style>
 
         <!-- 4-letter buff code / #item label, rendered left-aligned INSIDE the bar. -->
@@ -226,13 +259,40 @@
         </Style>
     </Window.Styles>
 
-    <!-- Two zones — the buff-config table and the live timer bars — split by a
-         user-draggable GridSplitter. Their arrangement (config on top / bottom /
-         left / right) is chosen in Settings → General and applied by the code-behind,
-         which reflows this grid + the splitter whenever BuffWatchdogViewModel.Layout
-         changes (and collapses the splitter for a class with no configurable buffs).
-         Both zones are star-sized so they grow to fill the window. -->
+    <!-- Two zones — the buff-config table and the live timer bars. The header's tabs
+         show one or both; on Both they're split by a draggable GridSplitter, the config
+         on the side picked from the ☰ menu. The code-behind reflows this grid + the
+         splitter whenever BuffWatchdogViewModel.View or .Layout changes (a class with
+         no configurable buffs shows the bars alone, with no tabs). -->
     <DockPanel>
+    <!-- Header, in the Combat Round Meter's shape: the tabs, the timer count, and the
+         ☰ menu for the Both tab's config side. -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6" Margin="8,6,8,4">
+        <Border Grid.Column="0" BorderBrush="{StaticResource ChromeBorderBrush}" BorderThickness="1"
+                CornerRadius="3" ClipToBounds="True" IsVisible="{Binding Buffs.ShowPanel}">
+            <StackPanel Orientation="Horizontal">
+                <Button Classes="Tab" Classes.on="{Binding IsTimersView}" Content="Timers"
+                        Command="{Binding ShowViewCommand}" CommandParameter="{x:Static model:BuffWatchdogView.Timers}"
+                        ToolTip.Tip="Show only the live buff timers."/>
+                <Button Classes="Tab" Classes.on="{Binding IsConfigView}" Content="Config"
+                        Command="{Binding ShowViewCommand}" CommandParameter="{x:Static model:BuffWatchdogView.Config}"
+                        ToolTip.Tip="Show only the buff setup: which buffs to keep up, and on whom."/>
+                <Button Classes="Tab" Classes.on="{Binding IsBothView}" Content="Both"
+                        Command="{Binding ShowViewCommand}" CommandParameter="{x:Static model:BuffWatchdogView.Both}"
+                        ToolTip.Tip="Show the setup and the timers together, split by a drag bar. ☰ picks which side the setup sits on."/>
+            </StackPanel>
+        </Border>
+        <TextBlock Grid.Column="2" Classes="Muted" Text="{Binding TimerSummary}"/>
+        <Button Grid.Column="3" Content="☰" Click="OnLayoutMenuClick" Padding="6,1" MinHeight="0"
+                ToolTip.Tip="Which side of the timers the buff setup sits on in the Both tab.">
+            <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="IsBothView"/>
+                    <Binding Path="Buffs.ShowPanel"/>
+                </MultiBinding>
+            </Button.IsVisible>
+        </Button>
+    </Grid>
     <!-- Token buff-pause banner: shown while a transport-token use is holding buffing
          (its negate magic is about to wipe buffs). Cleared when the token fires or the
          30s window times out. Cyan to match the token route card. -->
@@ -388,8 +448,7 @@
         <GridSplitter x:Name="ZoneSplitter"
                       Background="{StaticResource ChromeBorderBrush}"/>
 
-        <!-- Timer bars fill whatever space the config table doesn't take. A Grid so the
-             collapse/expand toggle can float over the top-right corner, above the scroll. -->
+        <!-- Timer bars fill whatever space the config table doesn't take. -->
         <Grid x:Name="BarsZone">
             <ScrollViewer>
                 <StackPanel>
@@ -443,10 +502,13 @@
                                                  explanation everywhere, not just on the ⚠ (null = normal
                                                  bar, no tooltip). -->
                                             <Border Padding="6,4" ToolTip.Tip="{Binding ConflictTooltip}">
-                                                <!-- ✕ clears this timer (only while up); then the
-                                                     width-capped bar: light-green frame, star-weighted
-                                                     elapsed fill, recast marker on the fill/rest boundary,
-                                                     name + time left-aligned over the dark interior. -->
+                                                <!-- ✕ clears this timer (only while up); then the bar, stretched
+                                                     to the window's width. The fill shows the time left, so it
+                                                     shrinks toward the left edge; a recast lead sits as a yellow
+                                                     line where the fill turns due, and a negative recast adds a red
+                                                     lapse zone after the green one. The star weights come from the
+                                                     row VM as elapsed : remaining, so the columns are taken
+                                                     remaining-first here. -->
                                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
                                                     <Button Grid.Column="0" Content="✕" Width="18" Height="18"
                                                             Padding="0" FontSize="10" VerticalAlignment="Center"
@@ -454,22 +516,21 @@
                                                             ToolTip.Tip="Clear this buff timer (mark it off)"
                                                             Command="{Binding $parent[Window].((vm:BuffWatchdogViewModel)DataContext).ClearTimerCommand}"
                                                             CommandParameter="{Binding}"/>
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                        <Border Classes="BuffBarFrame" MaxWidth="260" HorizontalAlignment="Left">
-                                                        <Grid Height="20" MinWidth="180" Background="#FF1B2A1D" ClipToBounds="True">
-                                                            <!-- Outer zones: green "still up" + (negative-margin only) red lapse
-                                                                 buffer. The zone split is fixed for the buff's life so the red zone
-                                                                 can't drift as the green fill inside it moves. -->
+                                                    <Border Grid.Column="1" Classes="BuffBar"
+                                                            Classes.active="{Binding IsActive}"
+                                                            Classes.recast="{Binding InRecastWindow}"
+                                                            Classes.conflict="{Binding IsConflicted}"
+                                                            ClipToBounds="True">
+                                                        <Panel>
                                                             <Grid>
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="{Binding GreenZoneStar}"/>
                                                                     <ColumnDefinition Width="{Binding RedZoneStar}"/>
                                                                 </Grid.ColumnDefinitions>
-                                                                <!-- Green zone: fill = time consumed, rest = time still up. -->
                                                                 <Grid Grid.Column="0">
                                                                     <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="{Binding FillStar}"/>
                                                                         <ColumnDefinition Width="{Binding FillRestStar}"/>
+                                                                        <ColumnDefinition Width="{Binding FillStar}"/>
                                                                     </Grid.ColumnDefinitions>
                                                                     <Border Grid.Column="0" Classes="BuffFill"
                                                                             Classes.recast="{Binding InRecastWindow}"/>
@@ -481,54 +542,53 @@
                                                                         <ColumnDefinition Width="{Binding RedStar}"/>
                                                                         <ColumnDefinition Width="{Binding RedRestStar}"/>
                                                                     </Grid.ColumnDefinitions>
-                                                                    <Border Grid.Column="0" Background="{StaticResource AccentRedBrush}"/>
-                                                                    <Border Grid.Column="1" Background="#40FF5555"/>
+                                                                    <Border Grid.Column="0" Background="#99E06060"/>
+                                                                    <Border Grid.Column="1" Background="#30E06060"/>
                                                                 </Grid>
                                                             </Grid>
                                                             <Grid IsVisible="{Binding ShowRecastMarker}">
                                                                 <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="{Binding MarkerStar}"/>
                                                                     <ColumnDefinition Width="{Binding MarkerRestStar}"/>
+                                                                    <ColumnDefinition Width="{Binding MarkerStar}"/>
                                                                 </Grid.ColumnDefinitions>
                                                                 <Border Grid.Column="1" Width="2" HorizontalAlignment="Left"
                                                                         Background="{StaticResource AccentYellowBrush}"/>
                                                             </Grid>
-                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"
-                                                                        VerticalAlignment="Center" Margin="6,0,0,0">
-                                                                <!-- Clobbered by a later-cast buff that removes this one: the ⚠
-                                                                     sits at the FRONT and the bar reads "conflict" (see the row VM). -->
-                                                                <TextBlock Text="⚠" Margin="0,0,4,0" VerticalAlignment="Center"
-                                                                           Foreground="{StaticResource AccentRedBrush}"
-                                                                           IsVisible="{Binding IsConflicted}"
-                                                                           ToolTip.Tip="{Binding OverwriteWarningTooltip}"/>
-                                                                <TextBlock Text="★" VerticalAlignment="Center" Margin="0,0,3,0"
-                                                                           Foreground="{StaticResource AccentCyanBrush}"
-                                                                           IsVisible="{Binding IsPriority}"
-                                                                           ToolTip.Tip="Priority buff: cast in the Priority buffs slot of the spell type priority (Settings → Spells), ahead of your other buffs."/>
-                                                                <TextBlock Classes="BarName" Classes.covered="{Binding IsCovered}"
-                                                                           Text="{Binding Name}"/>
-                                                                <Border Classes="UnlearnedChip" IsVisible="{Binding !IsLearned}">
-                                                                    <TextBlock Text="unlearned"/>
-                                                                </Border>
-                                                                <TextBlock Classes="BarTime" Classes.covered="{Binding IsCovered}"
+                                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="6,0,4,0">
+                                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <!-- Clobbered by a later-cast buff that removes this one: the ⚠
+                                                                         sits at the FRONT and the bar reads "conflict" (see the row VM). -->
+                                                                    <TextBlock Text="⚠" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                                               Foreground="{StaticResource AccentRedBrush}"
+                                                                               IsVisible="{Binding IsConflicted}"
+                                                                               ToolTip.Tip="{Binding OverwriteWarningTooltip}"/>
+                                                                    <TextBlock Text="★" VerticalAlignment="Center" Margin="0,0,3,0"
+                                                                               Foreground="{StaticResource AccentCyanBrush}"
+                                                                               IsVisible="{Binding IsPriority}"
+                                                                               ToolTip.Tip="Priority buff: cast in the Priority buffs slot of the spell type priority (Settings → Spells), ahead of your other buffs."/>
+                                                                    <TextBlock Classes="BarName" Classes.covered="{Binding IsCovered}"
+                                                                               Text="{Binding Name}"/>
+                                                                    <!-- Only whole-party buffs need a tag (they land on everyone);
+                                                                         a self / member buff's player is the section header. -->
+                                                                    <TextBlock Classes="BarRecast" Text=" · party" IsVisible="{Binding IsWholeParty}"/>
+                                                                    <Border Classes="UnlearnedChip" IsVisible="{Binding !IsLearned}">
+                                                                        <TextBlock Text="unlearned"/>
+                                                                    </Border>
+                                                                    <!-- Warning marker: another configured buff removes (or is
+                                                                         removed by) this one via RemovesSpell — informational
+                                                                         only, the bar still reflects the real timer. -->
+                                                                    <TextBlock Text="⚠" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                                               Foreground="{StaticResource AccentRedBrush}"
+                                                                               IsVisible="{Binding HasOverwriteWarning}"
+                                                                               ToolTip.Tip="{Binding OverwriteWarningTooltip}"/>
+                                                                </StackPanel>
+                                                                <TextBlock Grid.Column="1" Classes="BarTime" Classes.covered="{Binding IsCovered}"
                                                                            Text="{Binding TimeText}"/>
-                                                                <!-- Warning marker: another configured buff removes (or is
-                                                                     removed by) this one via RemovesSpell — informational
-                                                                     only, the bar above still reflects the real timer. -->
-                                                                <TextBlock Text="⚠" Margin="4,0,0,0" VerticalAlignment="Center"
-                                                                           Foreground="{StaticResource AccentRedBrush}"
-                                                                           IsVisible="{Binding HasOverwriteWarning}"
-                                                                           ToolTip.Tip="{Binding OverwriteWarningTooltip}"/>
-                                                            </StackPanel>
-                                                        </Grid>
-                                                        </Border>
-                                                        <!-- Only whole-party buffs need a caption (they land on
-                                                             everyone); a self / member buff's player is the header. -->
-                                                        <TextBlock Text="whole party" FontSize="9"
-                                                                   IsVisible="{Binding IsWholeParty}"
-                                                                   Margin="2,1,0,0"
-                                                                   Foreground="{StaticResource ChromeFgMutedBrush}"/>
-                                                    </StackPanel>
+                                                                <TextBlock Grid.Column="2" Classes="BarRecast" MinWidth="58"
+                                                                           Text="{Binding RecastText}"/>
+                                                            </Grid>
+                                                        </Panel>
+                                                    </Border>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -541,24 +601,6 @@
 
                 </StackPanel>
             </ScrollViewer>
-
-            <!-- Collapse / expand the config panel. Floats over the bars' top-right
-                 corner; only shown when the class actually HAS a config panel. Styled
-                 like the navigation map's collapse chip (elevated, bordered, rounded);
-                 the arrow points the direction the next click moves the divider. -->
-            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
-                    IsVisible="{Binding Buffs.ShowPanel}"
-                    Command="{Binding ToggleConfigCommand}"
-                    Content="{Binding ConfigToggleGlyph}"
-                    ToolTip.Tip="{Binding ConfigToggleTooltip}"
-                    Background="{StaticResource ChromeBgElevBrush}"
-                    BorderBrush="{StaticResource ChromeBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="3"
-                    Padding="8,2"
-                    MinHeight="24"
-                    Height="24"
-                    FontSize="11"/>
         </Grid>
     </Grid>
     </DockPanel>

@@ -533,14 +533,14 @@ public sealed class CharacterProfile
     // the factory 15 / 45 bands.
     public MonsterHitColorSettings? MonsterHitColors { get; set; }
 
-    // How the Buff Watchdog window arranges its config table vs the timer bars —
-    // stacked (config top / bottom) or side-by-side (config left / right).
+    // How the Buff Watchdog window arranges its config table vs the timer bars when it
+    // shows both — stacked (config top / bottom) or side-by-side (config left / right).
+    // Picked from the window's ☰ menu.
     public BuffWatchdogLayout BuffWatchdogLayout { get; set; } = BuffWatchdogLayout.ConfigTop;
 
-    // Whether the Buff Watchdog's config panel is collapsed (hidden, bars-only), toggled
-    // by the button on the timer-bar side. Sticky per character so the window reopens the
-    // way it was left.
-    public bool BuffWatchdogConfigCollapsed { get; set; }
+    // Which side the Buff Watchdog shows (its Timers / Config / Both tabs). Sticky per
+    // character so the window reopens the way it was left.
+    public BuffWatchdogView BuffWatchdogView { get; set; } = BuffWatchdogView.Both;
 
     // Where the user dragged the Buff Watchdog's config/bars splitter — the config pane's
     // fixed extent in DIPs, plus whether it was a vertical (config top/bottom → a height)
