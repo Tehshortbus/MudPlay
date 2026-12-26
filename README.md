@@ -1,12 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.234.6**
+> **Version 3.234.7**
 >
-> - Anomaly's "You are talking too fast" is read: a dropped party relay or keeper ask is sent again
-> - A leader's party relay goes out alone, its own ask a second behind, so the party never misses a flight
-> - Party checks are said once to the room; Settings → Talk can telepath each one instead
-> - Bug report's Github submit says each step, and shows the issue it opened or why none was
+> - An update stages in MudPlay's data folder when the temp folder is too small (Linux tmpfs /tmp), and says so before downloading when neither has room
 <!-- current-version:end -->
 
 

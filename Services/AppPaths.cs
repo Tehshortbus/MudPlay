@@ -313,6 +313,10 @@ public static class AppPaths
     // Gone again once the import ends, whichever way.
     public static string MdbImportStagingDir => Path.Combine(DataRoot, "Import staging");
 
+    // Where an update stages its download when the temp folder hasn't the room
+    // (UpdateStaging). The swap helper empties it as it finishes.
+    public static string UpdateStagingDir => Path.Combine(DataRoot, "Update staging");
+
     // Per-set Messages catalogue file, scoped INSIDE the game-data set's folder
     // so the catalogue travels with the set. Replaces the older
     // Global/Messages/{set}.json location — pairing the file with the MDB

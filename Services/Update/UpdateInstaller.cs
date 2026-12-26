@@ -43,7 +43,16 @@ public sealed class UpdateInstaller
         string? exe = installInto is null ? Environment.ProcessPath : Path.Combine(installInto, UpdatePlan.ReleaseExeName);
         if (string.IsNullOrEmpty(exe)) return UpdateApplyResult.Fail("couldn't locate the running executable");
 
-        string work = Path.Combine(Path.GetTempPath(), "mudplay-update-" + Guid.NewGuid().ToString("N"));
+        IReadOnlyList<UpdateStaging.Place> places = UpdateStaging.Places();
+        long needed = UpdateStaging.Needed(asset.Size);
+        if (UpdateStaging.Pick(places, needed) is not { } workParent)
+        {
+            string noRoom = UpdateStaging.NoRoom(places, needed);
+            _log?.Warn("Update", noRoom);
+            return UpdateApplyResult.Fail(noRoom);
+        }
+        _log?.Info("Update", $"staging in {workParent} (needs about {needed / (1024 * 1024)} MB; {UpdateStaging.Describe(places)})");
+        string work = Path.Combine(workParent, "mudplay-update-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(work);
@@ -100,9 +109,11 @@ public sealed class UpdateInstaller
 
             // Write the swap helper OUTSIDE the work dir (it deletes work at the end,
             // so `rm -rf work` mustn't remove the helper before it's done). The helper
-            // deletes itself as its final step, so no update leftovers survive in temp.
+            // deletes itself as its final step, so no update leftovers survive. It
+            // goes beside the work dir: a temp folder too full to stage in may not
+            // take even the script.
             bool windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
-            string scriptPath = Path.Combine(Path.GetTempPath(),
+            string scriptPath = Path.Combine(workParent,
                 $"mudplay-swap-{Guid.NewGuid():N}{(windows ? ".cmd" : ".sh")}");
             File.WriteAllText(scriptPath, windows ? SwapScriptBuilder.BuildWindows() : SwapScriptBuilder.BuildPosix());
             if (!windows) TryChmodExec(scriptPath);
