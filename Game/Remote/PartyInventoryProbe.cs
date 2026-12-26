@@ -153,7 +153,7 @@ public sealed partial class PartyInventoryProbe : IDisposable
             return Task.FromResult(PartyItemResult.Empty(itemId));
 
         _pending.Add(pending);
-        _broadcaster.AskParty($"@have {itemName}", skipInvited: true);
+        _broadcaster.AskParty(PartyCheck.Items, $"@have {itemName}", skipInvited: true);
         _armWindow(() => Complete(pending));
         return pending.Tcs.Task;
     }

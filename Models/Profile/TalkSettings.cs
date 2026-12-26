@@ -69,9 +69,13 @@ public sealed class TalkSettings
     // not. Default false (opt-in). Wired to Game.PlayerLookManager.
     public bool LookBackWhenLookedAt { get; set; }
 
-    // Party checks (roost, quest, level, wealth, items) telepathed to every member, in
-    // place of one say to the members in the room. Default off.
-    public bool PartyChecksByTelepath { get; set; }
+    // Each party check telepathed to every member, in place of one say to the members in
+    // the room. All default off.
+    public bool RoostCheckByTelepath { get; set; }
+    public bool QuestCheckByTelepath { get; set; }
+    public bool LevelCheckByTelepath { get; set; }
+    public bool WealthCheckByTelepath { get; set; }
+    public bool ItemsCheckByTelepath { get; set; }
 
     // When true, any non-party player walking into our room triggers a
     // `look <name>` so we learn/refresh their kit. One look per arrival; self

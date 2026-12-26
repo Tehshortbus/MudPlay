@@ -17236,7 +17236,7 @@ public sealed partial class AppServices
         RemoteCommands.DisableBroadcastChannel = dto.DisallowRemoteFromBroadcast;
         RemoteCommands.WarnOnDenial           = dto.WarnOnInvalidRemoteCommand;
         RemoteCommands.FailureMessage         = dto.RemoteCommandFailureMessage ?? string.Empty;
-        PartyBroadcaster.ChecksByTelepath     = dto.PartyChecksByTelepath;
+        PartyBroadcaster.ChecksByTelepath     = ChecksByTelepathFrom(dto);
     }
 
     private void ResetTalkToDefaults()
@@ -17250,7 +17250,19 @@ public sealed partial class AppServices
         RemoteCommands.DisableBroadcastChannel = defaults.DisallowRemoteFromBroadcast;
         RemoteCommands.WarnOnDenial           = defaults.WarnOnInvalidRemoteCommand;
         RemoteCommands.FailureMessage         = defaults.RemoteCommandFailureMessage ?? string.Empty;
-        PartyBroadcaster.ChecksByTelepath     = defaults.PartyChecksByTelepath;
+        PartyBroadcaster.ChecksByTelepath     = ChecksByTelepathFrom(defaults);
+    }
+
+    // The Settings → Talk party-check boxes as the set PartyBroadcaster reads.
+    public static IReadOnlySet<Game.Remote.PartyCheck> ChecksByTelepathFrom(Models.Profile.TalkSettings talk)
+    {
+        HashSet<Game.Remote.PartyCheck> set = new();
+        if (talk.RoostCheckByTelepath) set.Add(Game.Remote.PartyCheck.Roost);
+        if (talk.QuestCheckByTelepath) set.Add(Game.Remote.PartyCheck.Quest);
+        if (talk.LevelCheckByTelepath) set.Add(Game.Remote.PartyCheck.Level);
+        if (talk.WealthCheckByTelepath) set.Add(Game.Remote.PartyCheck.Wealth);
+        if (talk.ItemsCheckByTelepath) set.Add(Game.Remote.PartyCheck.Items);
+        return set;
     }
 
     // Push the loaded character's Models.Profile.OtherSettings

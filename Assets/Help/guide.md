@@ -428,7 +428,7 @@ Anomaly's gryphons fly between its 25 roosts, each staffed by a keeper: `ask <ke
 
 **Which roosts you have stood on.** MudPlay remembers each roost's mark for the character, on their profile. It learns them from the server's list of your abilities when the game sends one. Otherwise, at login, it asks the game about each mark it doesn't know you hold (an `abil <n>` for each, sent once, and never again for a mark you hold). It also learns them from an `abil` you type, and from standing in a roost yourself, which grants its mark. A flight to a roost whose mark isn't known held is never planned. The bug report lists every mark known, where it came from and when.
 
-**Leading a party.** A gryphon carries one rider, so each member asks for their own flight and pays their own fare. At the roost, before anyone asks, your client asks each follower `@roostcheck` whether they hold the mark and the fare. When all of them do, the party flies. Otherwise, or when one doesn't answer within a few seconds, the flight isn't taken: the terminal says `[Roost check: flight to … not taken: Bo: hasn't stood on The Wallfoot; Cy: short 4 platinum]` and the walk goes another way. The check is said once to the members in the room (each answers with a directed say), not telepathed to each one, unless **Ask party checks by telepath instead of say** is ticked on Settings → Talk. Your `.@party` relay goes out on its own, and your own ask follows a second later. On Anomaly, if the game answers either with *You are talking too fast. Please wait a moment.*, that line was never heard, so MudPlay sends it again three seconds later (up to three times). Turned away every time, the flight isn't taken and the walk goes on foot.
+**Leading a party.** A gryphon carries one rider, so each member asks for their own flight and pays their own fare. At the roost, before anyone asks, your client asks each follower `@roostcheck` whether they hold the mark and the fare. When all of them do, the party flies. Otherwise, or when one doesn't answer within a few seconds, the flight isn't taken: the terminal says `[Roost check: flight to … not taken: Bo: hasn't stood on The Wallfoot; Cy: short 4 platinum]` and the walk goes another way. The check is said once to the members in the room (each answers with a directed say), not telepathed to each one, unless **Telepath roost checks** is ticked on Settings → Talk. Your `.@party` relay goes out on its own, and your own ask follows a second later. On Anomaly, if the game answers either with *You are talking too fast. Please wait a moment.*, that line was never heard, so MudPlay sends it again three seconds later (up to three times). Turned away every time, the flight isn't taken and the walk goes on foot.
 
 **Walks the client starts by itself** fly only where **Settings → Teleports** allows it: each flight is a line there, under *Gryphon flights*, with its command and fare.
 
@@ -7162,10 +7162,18 @@ Settings → Talk.
 **Default:** Off
 **What it does:** Automatically looks at any non-party player who walks into your room, so MudPlay can learn/refresh what gear they're carrying.
 
-### Ask party checks by telepath instead of say
+### Party checks: telepath roost / quest / level / wealth / item checks
 
-**Default:** Off
-**What it does:** The checks MudPlay asks of your party (`@roostcheck`, `@quest`, `@level`, `@wealth`, `@have`) are normally said once to the room for the members standing in it, and telepathed only to the members elsewhere. That is one line in place of one per member, and keeps you under a game's talk limit. Tick it to telepath every member instead, for example when a member's client doesn't take commands said aloud (its **Disallow @commands from say (local)** is ticked). Sneaking or hidden, checks are always telepathed, since speaking would give you away.
+**Default:** Off (all five)
+**What it does:** The checks MudPlay asks of your party are normally said once to the room for the members standing in it, and telepathed only to the members elsewhere. That is one line in place of one per member, and keeps you under a game's talk limit. Each check has its own box; tick one to telepath every member for that check instead, for example when a member's client doesn't take commands said aloud (its **Disallow @commands from say (local)** is ticked):
+
+- **Telepath roost checks (`@roostcheck`)**: before a gryphon flight, whether each member holds the roost's mark and the fare.
+- **Telepath quest checks (`@quest`)**: on a party quest or task run, each member's quest step or task.
+- **Telepath level checks (`@level`)**: each member's level, for a route's level gates.
+- **Telepath wealth checks (`@wealth`)**: each member's coin, for tolls and fares.
+- **Telepath item checks (`@have`)**: whether each member carries an item a route or quest needs.
+
+Sneaking or hidden, every check is telepathed, since speaking would give you away.
 
 ### Log conversations / Log transactions
 
@@ -8341,7 +8349,7 @@ This section is a compact, technical lookup table for every setting documented a
 | Disallow all remote / @party / telepaths / gangpaths / local / broadcast | false ×5 / **true** (broadcast) | bool | `DisallowAllRemoteCommands` … `DisallowRemoteFromBroadcast` | Models/Profile/TalkSettings.cs |
 | Warn on invalid remote command / Failure message | true / default text | bool / free text | `WarnOnInvalidRemoteCommand` / `RemoteCommandFailureMessage` | Models/Profile/TalkSettings.cs |
 | Greet / Look back / Look on arrival | false (all) | bool | `GreetPlayersWhenFirstMet`, `LookBackWhenLookedAt`, `LookAtPlayersOnArrival` | Models/Profile/TalkSettings.cs |
-| Ask party checks by telepath instead of say | false | bool | `PartyChecksByTelepath` | Models/Profile/TalkSettings.cs |
+| Telepath roost / quest / level / wealth / item checks | false (all) | bool | `RoostCheckByTelepath`, `QuestCheckByTelepath`, `LevelCheckByTelepath`, `WealthCheckByTelepath`, `ItemsCheckByTelepath` | Models/Profile/TalkSettings.cs |
 | Log conversations / transactions / line limit | true/true/2000 | bool / bool / 100–100,000 | `LogConversations`, `LogTransactions`, `LogMaxLines` | Models/Profile/TalkSettings.cs |
 | Show emoji / emotes in the conversation window | `true` | bool | `ConvoShowEmotes` | Models/Profile/TalkSettings.cs |
 | Conversation font / size (channel colours: see Display) | defaults | bundled + every installed font / 8-32pt | `ConvoFont`, `ConvoFontSize` | Models/Profile/TalkSettings.cs |

@@ -182,7 +182,7 @@ public sealed partial class PartyWealthProbe : IDisposable
         }
 
         _pending.Add(pending);
-        _broadcaster.AskParty("@wealth");
+        _broadcaster.AskParty(PartyCheck.Wealth, "@wealth");
         _armWindow(() => Complete(pending));
         return pending.Tcs.Task;
     }

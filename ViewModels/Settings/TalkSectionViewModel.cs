@@ -74,7 +74,11 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
     // Settings → Talk reactive-look toggles. Char-tier; both default off.
     [ObservableProperty] private bool _lookBackWhenLookedAt;
     [ObservableProperty] private bool _lookAtPlayersOnArrival;
-    [ObservableProperty] private bool _partyChecksByTelepath;
+    [ObservableProperty] private bool _roostCheckByTelepath;
+    [ObservableProperty] private bool _questCheckByTelepath;
+    [ObservableProperty] private bool _levelCheckByTelepath;
+    [ObservableProperty] private bool _wealthCheckByTelepath;
+    [ObservableProperty] private bool _itemsCheckByTelepath;
 
     // Session logging (Char-tier, default on). The two toggles persist the
     // Conversation window / Transaction history to rolling per-character files;
@@ -418,7 +422,11 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
             GreetPlayersWhenFirstMet         = GreetPlayersWhenFirstMet,
             LookBackWhenLookedAt             = LookBackWhenLookedAt,
             LookAtPlayersOnArrival           = LookAtPlayersOnArrival,
-            PartyChecksByTelepath            = PartyChecksByTelepath,
+            RoostCheckByTelepath = RoostCheckByTelepath,
+            QuestCheckByTelepath = QuestCheckByTelepath,
+            LevelCheckByTelepath = LevelCheckByTelepath,
+            WealthCheckByTelepath = WealthCheckByTelepath,
+            ItemsCheckByTelepath = ItemsCheckByTelepath,
             LogConversations                 = LogConversations,
             LogTransactions                  = LogTransactions,
             LogMaxLines                      = LogMaxLines,
@@ -486,7 +494,11 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
         GreetPlayersWhenFirstMet        = dto.GreetPlayersWhenFirstMet;
         LookBackWhenLookedAt            = dto.LookBackWhenLookedAt;
         LookAtPlayersOnArrival          = dto.LookAtPlayersOnArrival;
-        PartyChecksByTelepath           = dto.PartyChecksByTelepath;
+        RoostCheckByTelepath = dto.RoostCheckByTelepath;
+        QuestCheckByTelepath = dto.QuestCheckByTelepath;
+        LevelCheckByTelepath = dto.LevelCheckByTelepath;
+        WealthCheckByTelepath = dto.WealthCheckByTelepath;
+        ItemsCheckByTelepath = dto.ItemsCheckByTelepath;
         LogConversations                = dto.LogConversations;
         LogTransactions                 = dto.LogTransactions;
         LogMaxLines                     = dto.LogMaxLines;
@@ -520,7 +532,7 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
         AppServices.Current.Greet.Enabled = dto.GreetPlayersWhenFirstMet;
         AppServices.Current.PlayerLook.LookBackWhenLookedAt   = dto.LookBackWhenLookedAt;
         AppServices.Current.PlayerLook.LookAtPlayersOnArrival = dto.LookAtPlayersOnArrival;
-        AppServices.Current.PartyBroadcaster.ChecksByTelepath = dto.PartyChecksByTelepath;
+        AppServices.Current.PartyBroadcaster.ChecksByTelepath = AppServices.ChecksByTelepathFrom(dto);
         AppServices.Current.SessionLog.ApplySettings(dto);
 
         // Push the row font + channel colours into the live display channel; an open
@@ -552,7 +564,11 @@ public sealed partial class TalkSectionViewModel : SettingsSectionViewModel
     partial void OnGreetPlayersWhenFirstMetChanged(bool value)        => MarkDirty();
     partial void OnLookBackWhenLookedAtChanged(bool value)            => MarkDirty();
     partial void OnLookAtPlayersOnArrivalChanged(bool value)          => MarkDirty();
-    partial void OnPartyChecksByTelepathChanged(bool value)           => MarkDirty();
+    partial void OnRoostCheckByTelepathChanged(bool value) => MarkDirty();
+    partial void OnQuestCheckByTelepathChanged(bool value) => MarkDirty();
+    partial void OnLevelCheckByTelepathChanged(bool value) => MarkDirty();
+    partial void OnWealthCheckByTelepathChanged(bool value) => MarkDirty();
+    partial void OnItemsCheckByTelepathChanged(bool value) => MarkDirty();
     partial void OnLogConversationsChanged(bool value)                => MarkDirty();
     partial void OnLogTransactionsChanged(bool value)                 => MarkDirty();
     partial void OnLogMaxLinesChanged(int value)                      => MarkDirty();

@@ -139,18 +139,22 @@ public sealed class PartyQuestProbeTests
         Assert.Equal("no mark", result.Answers["Cy"]);
     }
 
-    // Settings → Talk "Ask party checks by telepath", or sneaking, telepaths every member.
+    // A check ticked on Settings → Talk, or any check while sneaking, telepaths every
+    // member; another check's box leaves this one said.
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void ByTelepathOrStealthed_EveryMemberIsTelepathed(bool byTelepath, bool stealthed)
+    [InlineData(PartyCheck.Roost, false, true)]
+    [InlineData(PartyCheck.Quest, true, true)]
+    [InlineData(PartyCheck.Quest, false, false)]
+    public void ByTelepathOrStealthed_EveryMemberIsTelepathed(PartyCheck ticked, bool stealthed, bool telepathed)
     {
         _broadcaster.PlayersHere = () => new[] { "Bo", "Cy" };
-        _broadcaster.ChecksByTelepath = byTelepath;
+        _broadcaster.ChecksByTelepath = new HashSet<PartyCheck> { ticked };
         _broadcaster.Stealthed = () => stealthed;
 
         _ = _probe.QueryRoostAsync(3, 200000, TimeSpan.FromSeconds(6));
 
-        Assert.Equal(new[] { "/Bo @roostcheck 3 200000\r", "/Cy @roostcheck 3 200000\r" }, Sent());
+        Assert.Equal(telepathed
+            ? new[] { "/Bo @roostcheck 3 200000\r", "/Cy @roostcheck 3 200000\r" }
+            : new[] { ".@roostcheck 3 200000\r" }, Sent());
     }
 }
