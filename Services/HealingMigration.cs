@@ -92,6 +92,5 @@ public static class HealingMigration
         EmergencyHealTrigger = health.EmergencyHealTrigger,
         MaThresholdMode = health.MaThresholdMode,
         HealIfAboveMaResting = health.HealIfAboveMaResting,
-        HealIfAboveMaCombat = health.HealIfAboveMaCombat,
     };
 }

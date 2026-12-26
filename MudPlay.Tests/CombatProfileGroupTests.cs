@@ -24,7 +24,7 @@ public sealed class CombatProfileGroupTests
         "Party",
         "Spells.MinorHealSpell", "Spells.MajorHealSpell", "Spells.EmergencyHealSpell", "Spells.HpRegenSpell",
         "Health.HealRestTrigger", "Health.MinorHealCombatTrigger", "Health.MajorHealCombatTrigger",
-        "Health.EmergencyHealTrigger", "Health.HealIfAboveMaResting", "Health.HealIfAboveMaCombat",
+        "Health.EmergencyHealTrigger", "Health.HealIfAboveMaResting",
     };
 
     // Flatten a profile to path → JSON value, descending into the nested settings

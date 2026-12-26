@@ -43,7 +43,7 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         const CombatProfileGroup self = CombatProfileGroup.SelfHealing;
         const CombatProfileGroup party = CombatProfileGroup.PartyHealing;
         const CombatProfileGroup click = CombatProfileGroup.FrameClickHealing;
-        MinorHeal = Slot("Minor heal", "Your cheap self-heal, cast when your HP is under Minor heal below (and under Heal while resting when you rest).", true, self, (h, v) => h.MinorHealSpell = v);
+        MinorHeal = Slot("Minor heal", "Your cheap self-heal, cast when your HP is under Minor heal below (and under Heal while resting if below when you rest).", true, self, (h, v) => h.MinorHealSpell = v);
         MajorHeal = Slot("Major heal", "Your big self-heal, cast when your HP is under Major heal below.", true, self, (h, v) => h.MajorHealSpell = v);
         EmergencyHeal = Slot("Emergency heal", "The last-resort save, cast ahead of everything when your HP is under Emergency below.", true, self, (h, v) => h.EmergencyHealSpell = v);
         HpRegen = Slot("HP regen", "A heal over time on you, kept up before the other heals.", true, self, (h, v) => h.HpRegenSpell = v);
@@ -140,7 +140,6 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private int _majorHealCombatTrigger;
     [ObservableProperty] private int _emergencyHealTrigger;
     [ObservableProperty] private int _healIfAboveMaResting;
-    [ObservableProperty] private int _healIfAboveMaCombat;
 
     // What each value means in the other unit ("120/200 (live)" or "60% (live)").
     public string HealRestConverted => Converted(HealRestTrigger, _previewHp(), HpModePercentage);
@@ -148,7 +147,6 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     public string MajorHealConverted => Converted(MajorHealCombatTrigger, _previewHp(), HpModePercentage);
     public string EmergencyHealConverted => Converted(EmergencyHealTrigger, _previewHp(), HpModePercentage);
     public string ManaRestingConverted => Converted(HealIfAboveMaResting, _previewMa(), MaModePercentage);
-    public string ManaCombatConverted => Converted(HealIfAboveMaCombat, _previewMa(), MaModePercentage);
 
     private static string Converted(int value, (int Max, bool FromDefaultSet) basis, bool percentage) =>
         HealthSectionViewModel.FormatConversion(value, basis, percentage);
@@ -161,7 +159,6 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(nameof(MajorHealConverted));
         OnPropertyChanged(nameof(EmergencyHealConverted));
         OnPropertyChanged(nameof(ManaRestingConverted));
-        OnPropertyChanged(nameof(ManaCombatConverted));
     }
 
     partial void OnHpModePercentageChanged(bool value)
@@ -181,19 +178,18 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     partial void OnMaModePercentageChanged(bool value)
     {
         RefreshConversions();
-        Stage(CombatProfileGroup.SelfHealing, "mana floors as " + (value ? "%" : "values"),
+        Stage(CombatProfileGroup.SelfHealing, "mana floor as " + (value ? "%" : "values"),
             h => h.MaThresholdMode = value ? ThresholdMode.Percentage : ThresholdMode.Absolute);
         if (value && !_loading)
         {
             HealIfAboveMaResting = Math.Min(HealIfAboveMaResting, 100);
-            HealIfAboveMaCombat = Math.Min(HealIfAboveMaCombat, 100);
         }
     }
 
     partial void OnHealRestTriggerChanged(int value)
     {
         OnPropertyChanged(nameof(HealRestConverted));
-        Stage(CombatProfileGroup.SelfHealing, $"heal while resting below {value}", h => h.HealRestTrigger = value);
+        Stage(CombatProfileGroup.SelfHealing, $"heal while resting if below {value}", h => h.HealRestTrigger = value);
     }
     partial void OnMinorHealCombatTriggerChanged(int value)
     {
@@ -214,11 +210,6 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     {
         OnPropertyChanged(nameof(ManaRestingConverted));
         Stage(CombatProfileGroup.SelfHealing, $"heal while resting only above {value} mana", h => h.HealIfAboveMaResting = value);
-    }
-    partial void OnHealIfAboveMaCombatChanged(int value)
-    {
-        OnPropertyChanged(nameof(ManaCombatConverted));
-        Stage(CombatProfileGroup.SelfHealing, $"heal in combat only above {value} mana", h => h.HealIfAboveMaCombat = value);
     }
 
     // ----- Healing the party ----------------------------------------------------
@@ -303,7 +294,6 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
             MajorHealCombatTrigger = h.MajorHealCombatTrigger;
             EmergencyHealTrigger = h.EmergencyHealTrigger;
             HealIfAboveMaResting = h.HealIfAboveMaResting;
-            HealIfAboveMaCombat = h.HealIfAboveMaCombat;
             MinorHealMemberThresholdPercent = h.MinorHealMemberThresholdPercent;
             MajorHealMemberThresholdPercent = h.MajorHealMemberThresholdPercent;
             AoeMinMembers = h.AoeMinMembers;

@@ -31,8 +31,16 @@ public sealed class PartyFrameBar : Control
         AvaloniaProperty.Register<PartyFrameBar, string?>(nameof(HpText));
     public static readonly StyledProperty<string?> MpTextProperty =
         AvaloniaProperty.Register<PartyFrameBar, string?>(nameof(MpText));
-    public static readonly StyledProperty<bool> ShowNumbersProperty =
-        AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(ShowNumbers), true);
+    public static readonly StyledProperty<bool> ShowSubtitleProperty =
+        AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(ShowSubtitle), true);
+    public static readonly StyledProperty<bool> ShowHpNumbersProperty =
+        AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(ShowHpNumbers), true);
+    public static readonly StyledProperty<bool> ShowManaProperty =
+        AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(ShowMana), true);
+    public static readonly StyledProperty<bool> ShowManaNumbersProperty =
+        AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(ShowManaNumbers), true);
+    public static readonly StyledProperty<bool> ColourByBandsProperty =
+        AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(ColourByBands), true);
     public static readonly StyledProperty<int> BaselineHpProperty =
         AvaloniaProperty.Register<PartyFrameBar, int>(nameof(BaselineHp));
 
@@ -59,7 +67,11 @@ public sealed class PartyFrameBar : Control
     public string? Subtitle { get => GetValue(SubtitleProperty); set => SetValue(SubtitleProperty, value); }
     public string? HpText { get => GetValue(HpTextProperty); set => SetValue(HpTextProperty, value); }
     public string? MpText { get => GetValue(MpTextProperty); set => SetValue(MpTextProperty, value); }
-    public bool ShowNumbers { get => GetValue(ShowNumbersProperty); set => SetValue(ShowNumbersProperty, value); }
+    public bool ShowSubtitle { get => GetValue(ShowSubtitleProperty); set => SetValue(ShowSubtitleProperty, value); }
+    public bool ShowHpNumbers { get => GetValue(ShowHpNumbersProperty); set => SetValue(ShowHpNumbersProperty, value); }
+    public bool ShowMana { get => GetValue(ShowManaProperty); set => SetValue(ShowManaProperty, value); }
+    public bool ShowManaNumbers { get => GetValue(ShowManaNumbersProperty); set => SetValue(ShowManaNumbersProperty, value); }
+    public bool ColourByBands { get => GetValue(ColourByBandsProperty); set => SetValue(ColourByBandsProperty, value); }
     public int BaselineHp { get => GetValue(BaselineHpProperty); set => SetValue(BaselineHpProperty, value); }
     public double WaitLine { get => GetValue(WaitLineProperty); set => SetValue(WaitLineProperty, value); }
     public double MinorLine { get => GetValue(MinorLineProperty); set => SetValue(MinorLineProperty, value); }
@@ -82,20 +94,22 @@ public sealed class PartyFrameBar : Control
     {
         AffectsRender<PartyFrameBar>(PaletteProperty, MpPercentProperty, IsKaiProperty, PlayerNameProperty,
             SubtitleProperty, HpTextProperty, MpTextProperty, WaitLineProperty, MinorLineProperty,
-            MajorLineProperty, EmergencyLineProperty, MinorBandProperty, MajorBandProperty);
-        AffectsMeasure<PartyFrameBar>(PaletteProperty, HasManaProperty, ShowNumbersProperty);
+            MajorLineProperty, EmergencyLineProperty, MinorBandProperty, MajorBandProperty,
+            ShowSubtitleProperty, ShowHpNumbersProperty, ColourByBandsProperty);
+        AffectsMeasure<PartyFrameBar>(PaletteProperty, HasManaProperty, ShowManaProperty, ShowManaNumbersProperty);
         HpPercentProperty.Changed.AddClassHandler<PartyFrameBar>((c, e) =>
             c.OnHpChanged(e.GetOldValue<int>(), e.GetNewValue<int>()));
     }
 
     private double HpHeight => Math.Round(Palette.FontSize * 1.9);
-    private double ManaHeight => HasMana ? (ShowNumbers ? Math.Round(Palette.FontSize * 1.35) : 6) : 0;
+    private bool ManaShown => HasMana && ShowMana;
+    private double ManaHeight => ManaShown ? (ShowManaNumbers ? Math.Round(Palette.FontSize * 1.35) : 6) : 0;
     private const double Gap = 2;
 
     protected override Size MeasureOverride(Size availableSize)
     {
         double width = double.IsInfinity(availableSize.Width) ? 160 : availableSize.Width;
-        return new Size(width, HpHeight + (HasMana ? Gap + ManaHeight : 0));
+        return new Size(width, HpHeight + (ManaShown ? Gap + ManaHeight : 0));
     }
 
     private void OnHpChanged(int before, int after)
@@ -146,7 +160,8 @@ public sealed class PartyFrameBar : Control
         int hp = Math.Clamp(HpPercent, 0, 100);
 
         context.DrawRectangle(p.Track, null, hpRect, 2, 2);
-        IBrush fill = MajorBand >= 0 && HpPercent < MajorBand ? p.HpBelowMajor
+        IBrush fill = !ColourByBands ? p.HpHealthy
+            : MajorBand >= 0 && HpPercent < MajorBand ? p.HpBelowMajor
             : MinorBand >= 0 && HpPercent < MinorBand ? p.HpBelowMinor
             : p.HpHealthy;
         if (hp > 0) context.DrawRectangle(fill, null, new Rect(0, 0, w * hp / 100.0, hpRect.Height), 2, 2);
@@ -166,12 +181,12 @@ public sealed class PartyFrameBar : Control
         double nameY = (hpRect.Height - name.Height) / 2;
         Outlined(context, name, new Point(pad, nameY), p.Outline);
         double x = pad + name.Width + 6;
-        if (!string.IsNullOrEmpty(Subtitle))
+        if (ShowSubtitle && !string.IsNullOrEmpty(Subtitle))
         {
             FormattedText sub = Text(Subtitle, p.Typeface, p.FontSize - 1, p.Class);
             Outlined(context, sub, new Point(x, (hpRect.Height - sub.Height) / 2), p.Outline);
         }
-        if (ShowNumbers && !string.IsNullOrEmpty(HpText))
+        if (ShowHpNumbers && !string.IsNullOrEmpty(HpText))
         {
             FormattedText nums = Text(HpText, p.Typeface, p.FontSize - 1, p.Numbers);
             Outlined(context, nums, new Point(Math.Max(x, w - pad - nums.Width), (hpRect.Height - nums.Height) / 2), p.Outline);
@@ -186,12 +201,12 @@ public sealed class PartyFrameBar : Control
             Outlined(context, dmg, new Point(Math.Clamp(at, x, Math.Max(x, w - dmg.Width - pad)), (hpRect.Height - dmg.Height) / 2), p.Outline);
         }
 
-        if (!HasMana) return;
+        if (!ManaShown) return;
         Rect maRect = new(0, hpRect.Bottom + Gap, w, ManaHeight);
         context.DrawRectangle(p.Track, null, maRect, 2, 2);
         int mp = Math.Clamp(MpPercent, 0, 100);
         if (mp > 0) context.DrawRectangle(IsKai ? p.Kai : p.Mana, null, new Rect(0, maRect.Y, w * mp / 100.0, maRect.Height), 2, 2);
-        if (ShowNumbers && !string.IsNullOrEmpty(MpText))
+        if (ShowManaNumbers && !string.IsNullOrEmpty(MpText))
         {
             FormattedText nums = Text(MpText, p.Typeface, p.FontSize - 2, p.Numbers);
             Outlined(context, nums, new Point(w - pad - nums.Width, maRect.Y + (maRect.Height - nums.Height) / 2), p.Outline);

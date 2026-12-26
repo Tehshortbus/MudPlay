@@ -522,35 +522,19 @@ public sealed class CastingDirectorTests
     }
 
     [Fact]
-    public void HealManaFloor_Combat_ZeroFloor_IgnoresRestFloor()
+    public void HealManaFloor_Combat_HasNoFloor()
     {
-        // In combat with the default combat floor (0) — the rest floor (50)
-        // does NOT apply, so a low MA pool (10%) still heals.
+        // Combat heals have no mana floor (user, 2026-12-26): the resting floor
+        // (50) doesn't apply in a fight, so a low MA pool (10%) still heals.
         using Harness h = new();
         h.Healing.MinorHealSpell = "heal";
         h.Healing.MinorHealCombatTrigger = 70;
         h.Healing.HealIfAboveMaResting = 50;
-        h.Healing.HealIfAboveMaCombat = 0;
 
         h.SetPrompt(hp: 65, maxHp: 100, ma: 10, maxMa: 100, inCombat: true);
 
         Assert.Single(h.CastsSent);
         Assert.Equal("heal", h.CastsSent[0]);
-    }
-
-    [Fact]
-    public void HealManaFloor_Combat_BelowFloor_SuppressesHeal()
-    {
-        // A non-zero combat floor (60%) gates combat heals too — MA 30% is
-        // below it, so the routine combat heal is held.
-        using Harness h = new();
-        h.Healing.MinorHealSpell = "heal";
-        h.Healing.MinorHealCombatTrigger = 70;
-        h.Healing.HealIfAboveMaCombat = 60;
-
-        h.SetPrompt(hp: 65, maxHp: 100, ma: 30, maxMa: 100, inCombat: true);
-
-        Assert.Empty(h.CastsSent);
     }
 
     [Fact]
@@ -694,16 +678,18 @@ public sealed class CastingDirectorTests
     [Fact]
     public void EmergencyHeal_IgnoresManaFloor_UnlikeMinorAndMajor()
     {
-        // The same MA-floor setup that HealManaFloor_Combat_BelowFloor_SuppressesHeal
-        // proves suppresses Minor — Emergency must NOT be gated by it. An
+        // The resting mana floor holds Minor and Major back — Emergency must NOT be
+        // gated by it. An
         // emergency spends whatever mana is left rather than conserving the
         // pool for a "later" that might not come.
         using Harness h = new();
         h.Healing.EmergencyHealSpell = "lastresort";
         h.Healing.EmergencyHealTrigger = 20;
-        h.Healing.HealIfAboveMaCombat = 60;
+        h.Healing.HealIfAboveMaResting = 60;
 
-        h.SetPrompt(hp: 15, maxHp: 100, ma: 5, maxMa: 100, inCombat: true);   // MA 5% << 60% floor
+        h.SetPrompt(hp: 15, maxHp: 100, ma: 5, maxMa: 100,
+            inCombat: false, position: PlayerPosition.Resting);   // MA 5% << 60% floor
+        h.Director.OnCombatTick();
 
         Assert.Single(h.CastsSent);
         Assert.Equal("lastresort", h.CastsSent[0]);

@@ -6,7 +6,7 @@
              xmlns:gh="using:MudPlay.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="470" d:DesignHeight="900"
+             mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="900"
              x:Class="MudPlay.Views.HealingPanelView"
              x:DataType="vm:HealingPanelViewModel">
 
@@ -80,7 +80,7 @@
             <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
         <Style Selector="NumericUpDown">
-            <Setter Property="Width" Value="96"/>
+            <Setter Property="Width" Value="130"/>
             <Setter Property="FormatString" Value="0"/>
             <Setter Property="Increment" Value="1"/>
         </Style>
@@ -170,14 +170,14 @@
                     <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="HP regen"/>
                     <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding HpRegen}" ContentTemplate="{StaticResource SpellBox}"/>
 
-                    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Classes="Label" Text="Heal while resting below"/>
+                    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Classes="Label" Text="Heal while resting if below"/>
                     <NumericUpDown Grid.Row="4" Grid.Column="3" Value="{Binding HealRestTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
                                    ToolTip.Tip="While resting, the minor heal tops you up while your HP is under this."/>
                     <TextBlock Grid.Row="4" Grid.Column="4" Classes="Muted" Text="{Binding HealRestConverted}"/>
                 </Grid>
 
                 <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-                    <TextBlock Classes="Label" Text="Mana floors as"/>
+                    <TextBlock Classes="Label" Text="Mana floor as"/>
                     <RadioButton GroupName="HealMaUnit" Content="%" IsChecked="{Binding MaModePercentage, Mode=TwoWay}"
                                  ToolTip.Tip="The mana numbers below are percent of your max mana (or kai)."/>
                     <RadioButton GroupName="HealMaUnit" Content="Values" IsChecked="{Binding MaModeValue, Mode=TwoWay}"
@@ -188,10 +188,6 @@
                     <NumericUpDown Grid.Row="0" Grid.Column="1" Value="{Binding HealIfAboveMaResting, Mode=TwoWay}" Minimum="0" Maximum="{Binding MaThresholdMax}"
                                    ToolTip.Tip="Resting heals wait while your mana is at or under this, so the rest isn't spent healing."/>
                     <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="{Binding ManaRestingConverted}"/>
-                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Heal in combat only above"/>
-                    <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding HealIfAboveMaCombat, Mode=TwoWay}" Minimum="0" Maximum="{Binding MaThresholdMax}"
-                                   ToolTip.Tip="Combat heals wait while your mana is at or under this; 0 heals while you can pay for the spell."/>
-                    <TextBlock Grid.Row="1" Grid.Column="2" Classes="Muted" Text="{Binding ManaCombatConverted}"/>
                 </Grid>
             </StackPanel>
         </Border>
@@ -206,8 +202,8 @@
                     <TextBlock Classes="Group" Text="Healing the party"/>
                 </DockPanel>
                 <Grid ColumnDefinitions="Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
-                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="Muted" Text="One member"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="Whole party"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="Muted" Text="Single target"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="Party Healing"/>
 
                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Minor heal"/>
                     <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding MinorParty}" ContentTemplate="{StaticResource SpellBox}"/>
@@ -227,7 +223,7 @@
                     <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding MajorHealMemberThresholdPercent, Mode=TwoWay}" Minimum="0" Maximum="100"
                                    ToolTip.Tip="A member under this HP % gets the major heal."/>
                     <TextBlock Grid.Row="1" Grid.Column="2" Classes="Muted" Text="%"/>
-                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Whole-party heal when this many are under"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Party Healing when this many are under"/>
                     <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding AoeMinMembers, Mode=TwoWay}" Minimum="2" Maximum="6"
                                    ToolTip.Tip="Cast the whole-party heal instead of a single one once this many members are under the line."/>
                     <TextBlock Grid.Row="2" Grid.Column="2" Classes="Muted" Text="members"/>
@@ -279,9 +275,11 @@
                     <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Cure disease"/>
                     <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding CureDisease}" ContentTemplate="{StaticResource SpellBox}"/>
                     <CheckBox Grid.Row="2" Grid.Column="2" Content="After combat" IsChecked="{Binding CureDiseaseAfterCombat, Mode=TwoWay}"
-                              ToolTip.Tip="Both disease cures wait for the fight to end."/>
+                              ToolTip.Tip="Shared with Cure major disease: both disease cures wait for the fight to end, or neither does."/>
                     <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="Cure major disease"/>
                     <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding CureMajorDisease}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <CheckBox Grid.Row="3" Grid.Column="2" Content="After combat" IsChecked="{Binding CureDiseaseAfterCombat, Mode=TwoWay}"
+                              ToolTip.Tip="Shared with Cure disease: both disease cures wait for the fight to end, or neither does."/>
                     <TextBlock Grid.Row="4" Grid.Column="0" Classes="Label" Text="Cure blindness"/>
                     <ContentControl Grid.Row="4" Grid.Column="1" Content="{Binding CureBlindness}" ContentTemplate="{StaticResource SpellBox}"/>
                     <CheckBox Grid.Row="4" Grid.Column="2" Content="After combat" IsChecked="{Binding CureBlindnessAfterCombat, Mode=TwoWay}"/>

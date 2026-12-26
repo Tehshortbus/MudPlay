@@ -3116,6 +3116,7 @@ How to keep it current:
 ### PartyHealingWindowTests.cs
 - Covers: ViewModels/PartyViewModel, HealingPanelViewModel, PartyFrameRowViewModel, PartyHealingSimulation; Game/Spells/CastingDirector's click casts; Game/Combat/CombatProfileManager.EditHealing.
 - Checks: a Healing tab edit goes live and into the active combat profile after the typing pause, and closing the window sends an edit still waiting; a profile chip switches profile; unticking In profile shares the group; the HP lines show what each value means (own lines on our row, emergency on ours only, the wait line on members only while we lead); a mana bar stays at 0% once seen; a frame click casts the click spell on that member, and does nothing with no spell set; a waiting click lights its frame; an ailment chip casts its cure; a party heal chip queues the whole-party heal; Simulate brings stand-ins when solo and sends nothing, keeps its own round, and heals the lowest member.
+- Checks also: the ☰ frame options save into the character, and the next window opened starts from them.
 - Why: issue 1289 — the window is the only place healing is configured now, and its clicks cast on the wire.
 
 ### PartyHpEstimatorTests.cs

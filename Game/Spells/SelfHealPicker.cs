@@ -98,14 +98,15 @@ public static class SelfHealPicker
         return string.IsNullOrWhiteSpace(healing.MinorHealSpell) ? null : healing.MinorHealSpell;
     }
 
-    // Mana-floor gate for self heals: only cast a heal when the caster pool sits at
-    // or above HealIfAboveMaCombat (in combat) or HealIfAboveMaResting (resting /
-    // idle), so a low pool regenerates instead of being drained on heal healing. A
-    // floor of 0 disables the gate. An unknown pool (MaxMa 0, percentage mode)
+    // Mana-floor gate for self heals out of combat: resting or idle, a heal goes out
+    // only with the pool at or above HealIfAboveMaResting, so a low pool regenerates
+    // instead of being drained on heals. In a fight there is no floor: a due heal
+    // always goes out (user, 2026-12-26). A floor of 0 disables the gate. An unknown pool (MaxMa 0, percentage mode)
     // resolves to 0, so a heal is never blocked before prompt data loads.
     public static bool ManaClearsHealFloor(HealingSettings healing, in SelfHealInputs s)
     {
-        int floorValue = s.InCombat ? healing.HealIfAboveMaCombat : healing.HealIfAboveMaResting;
+        if (s.InCombat) return true;
+        int floorValue = healing.HealIfAboveMaResting;
         if (floorValue <= 0) return true;
         return s.Ma >= PoolThreshold.Resolve(healing.MaThresholdMode, floorValue, s.MaxMa);
     }

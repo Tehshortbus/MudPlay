@@ -21,7 +21,6 @@ public sealed class CombatProfileHealing
     [SettingRange(0, 100_000)]
     public int HealIfAboveMaResting { get; set; } = 50;
     [SettingRange(0, 100_000)]
-    public int HealIfAboveMaCombat { get; set; }
     public string? MinorHealSpell { get; set; }
     public string? MajorHealSpell { get; set; }
     public string? EmergencyHealSpell { get; set; }
@@ -62,7 +61,6 @@ public sealed class CombatProfileHealing
         dst.EmergencyHealTrigger = EmergencyHealTrigger;
         dst.MaThresholdMode = MaThresholdMode;
         dst.HealIfAboveMaResting = HealIfAboveMaResting;
-        dst.HealIfAboveMaCombat = HealIfAboveMaCombat;
         dst.MinorHealSpell = MinorHealSpell;
         dst.MajorHealSpell = MajorHealSpell;
         dst.EmergencyHealSpell = EmergencyHealSpell;
@@ -90,7 +88,6 @@ public sealed class CombatProfileHealing
         EmergencyHealTrigger = from.EmergencyHealTrigger;
         MaThresholdMode = from.MaThresholdMode;
         HealIfAboveMaResting = from.HealIfAboveMaResting;
-        HealIfAboveMaCombat = from.HealIfAboveMaCombat;
         MinorHealSpell = from.MinorHealSpell;
         MajorHealSpell = from.MajorHealSpell;
         EmergencyHealSpell = from.EmergencyHealSpell;
@@ -126,7 +123,6 @@ public sealed class CombatProfileHealing
         dst.EmergencyHealTrigger = src.EmergencyHealTrigger;
         dst.MaThresholdMode = src.MaThresholdMode;
         dst.HealIfAboveMaResting = src.HealIfAboveMaResting;
-        dst.HealIfAboveMaCombat = src.HealIfAboveMaCombat;
         dst.MinorHealSpell = src.MinorHealSpell;
         dst.MajorHealSpell = src.MajorHealSpell;
         dst.EmergencyHealSpell = src.EmergencyHealSpell;

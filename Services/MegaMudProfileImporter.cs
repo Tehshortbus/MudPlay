@@ -192,7 +192,6 @@ public static class MegaMudProfileImporter
         p.Int(s, "ManaFull%", g, "Rest until mana is at", v => h.RestMaxMa = v, unit: "%");
         p.Int(s, "ManaRest%", g, "Rest if mana is below", v => h.RestIfBelowMa = v, unit: "%");
         p.Int(s, "ManaHeal%", g, "Heal while resting only if mana is above", v => heal.HealIfAboveMaResting = v, unit: "%");
-        p.Int(s, "ManaHealAtt%", g, "Heal in combat only if mana is above", v => heal.HealIfAboveMaCombat = v, unit: "%");
         p.Int(s, "ManaRun%", g, "Run if mana is below", v => h.RunIfBelowMa = v, unit: "%");
         p.Int(s, "ManaBless%", g, "Bless only if mana is above", v => h.BlessIfAboveMa = v, unit: "%");
         p.Flag(s, "UseMeditate", g, "Use the meditate ability", v => h.UseMeditateAbility = v);

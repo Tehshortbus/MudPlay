@@ -150,12 +150,12 @@ public sealed partial class PartyFrameRowViewModel : ObservableObject, IDisposab
         RefreshNumbers();
     }
 
-    // "779/817 95%" on the HP bar and the same for mana; just the % until the pool's
+    // "779/817   95%" on the HP bar and the same for mana; just the % until the pool's
     // size is known. The mana bar names no pool: a mystic's bar is coloured as kai.
     private void RefreshNumbers()
     {
-        HpText = BaselineHp > 0 ? $"{BaselineHp * HpPercent / 100}/{BaselineHp} {HpPercent}%" : $"{HpPercent}%";
-        MpText = BaselineMp > 0 ? $"{BaselineMp * MpPercent / 100}/{BaselineMp} {MpPercent}%" : $"{MpPercent}%";
+        HpText = BaselineHp > 0 ? $"{BaselineHp * HpPercent / 100}/{BaselineHp}   {HpPercent}%" : $"{HpPercent}%";
+        MpText = BaselineMp > 0 ? $"{BaselineMp * MpPercent / 100}/{BaselineMp}   {MpPercent}%" : $"{MpPercent}%";
     }
 
     partial void OnBaselineMpChanged(int value) => NoteMana(value);

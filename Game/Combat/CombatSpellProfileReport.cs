@@ -95,7 +95,7 @@ public static class CombatSpellProfileReport
     }
 
     // Compact per-profile healing: the self-heal picks with the HP they fire under
-    // (mode first, P%/Value), the mana floors, the party heals and the click spells.
+    // (mode first, P%/Value), the resting mana floor, the party heals and the click spells.
     private static string DescribeHealing(CombatProfileHealing? h)
     {
         if (h is null) return "healing —";
@@ -105,7 +105,7 @@ public static class CombatSpellProfileReport
         return $"healing[HP{hp} minor={C(h.MinorHealSpell)}<{h.MinorHealCombatTrigger}" +
                $" major={C(h.MajorHealSpell)}<{h.MajorHealCombatTrigger}" +
                $" em={C(h.EmergencyHealSpell)}<{h.EmergencyHealTrigger} rest<{h.HealRestTrigger}" +
-               $" hpregen={C(h.HpRegenSpell)} · MA{ma} floor rest{h.HealIfAboveMaResting}/fight{h.HealIfAboveMaCombat}" +
+               $" hpregen={C(h.HpRegenSpell)} · MA{ma} floor rest{h.HealIfAboveMaResting}" +
                $" · party minor={C(h.MinorPartyHealSpell)}/{C(h.MinorPartyHealAoeSpell)}<{h.MinorHealMemberThresholdPercent}%" +
                $" major={C(h.MajorPartyHealSpell)}/{C(h.MajorPartyHealAoeSpell)}<{h.MajorHealMemberThresholdPercent}%" +
                $" hot={C(h.PartyHealOverTimeSpell)} aoe≥{h.AoeMinMembers}" +

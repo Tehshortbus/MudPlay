@@ -550,10 +550,10 @@ public sealed class CharacterProfile
     public double BuffWatchdogConfigExtent { get; set; }
     public bool BuffWatchdogConfigExtentVertical { get; set; }
 
-    // Which tab the Party & Healing window shows, and whether its bars carry the HP /
-    // mana numbers (its menu). Sticky per character, like the Buff Watchdog's.
+    // Which tab the Party & Healing window shows, and what its frames show (its menu).
+    // Sticky per character, like the Buff Watchdog's.
     public PartyHealingView PartyHealingView { get; set; } = PartyHealingView.Party;
-    public bool PartyFrameShowNumbers { get; set; } = true;
+    public PartyFrameShow PartyFrameShow { get; set; } = new();
 
     // Given name of the party leader we were following, remembered so a
     // follower can auto-rejoin after an unexpected drop. Written through by

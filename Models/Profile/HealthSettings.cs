@@ -80,7 +80,7 @@ public sealed class HealthSettings
     // Cast SpellsSettings.EmergencyHealSpell — falling back to Major then Minor
     // when unset — the instant HP drops to or below this value, in ANY state
     // (combat, resting, mid-walk). Unlike every other heal tier, this one
-    // ignores HealIfAboveMaCombat/Resting (see CastingDirector.PickEmergencySelfHeal):
+    // ignores the resting mana floor (see CastingDirector.PickEmergencySelfHeal):
     // an emergency spends whatever mana is left rather than conserving the pool
     // for later — there might not BE a later. Default 20 (%).
     [SettingRange(0, 100_000)]
@@ -119,12 +119,6 @@ public sealed class HealthSettings
     // being drained on heals. 0 disables the gate. Default 50 (%).
     [SettingRange(0, 100_000)]
     public int HealIfAboveMaResting { get; set; } = 50;
-
-    // Mana-floor for heal spells while in combat — same meaning as
-    // HealIfAboveMaResting but applied during combat, where survival usually
-    // outweighs mana conservation. 0 disables the gate (always heal). Default 0.
-    [SettingRange(0, 100_000)]
-    public int HealIfAboveMaCombat { get; set; }
 
     // ----- Resting Options ------------------------------------------
 
@@ -175,7 +169,6 @@ public sealed class HealthSettings
         RunIfBelowMa = RunIfBelowMa,
         BlessIfAboveMa = BlessIfAboveMa,
         HealIfAboveMaResting = HealIfAboveMaResting,
-        HealIfAboveMaCombat = HealIfAboveMaCombat,
         UseMeditateAbility = UseMeditateAbility,
         MeditateBeforeResting = MeditateBeforeResting,
         UtilizeShadowRest = UtilizeShadowRest,

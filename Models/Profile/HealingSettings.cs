@@ -31,22 +31,19 @@ public sealed class HealingSettings
     public int MajorHealCombatTrigger { get; set; } = 40;
 
     // EmergencyHealSpell (falling back to Major then Minor when unset) the moment HP
-    // is at or below this, in any state, ignoring the mana floors below: an
+    // is at or below this, in any state, ignoring the mana floor below: an
     // emergency spends whatever mana is left (CastingDirector.PickEmergencySelfHeal).
     [SettingRange(0, 100_000)]
     public int EmergencyHealTrigger { get; set; } = 20;
 
-    // How the two mana floors below are read.
+    // How the mana floor below is read.
     public ThresholdMode MaThresholdMode { get; set; } = ThresholdMode.Percentage;
 
     // A heal goes out while resting / idle only with mana at or above this, so a low
-    // pool regenerates instead of draining on heals. 0 turns the floor off.
+    // pool regenerates instead of draining on heals. 0 turns the floor off. Combat heals
+    // have no floor: in a fight a due heal always goes out (user, 2026-12-26).
     [SettingRange(0, 100_000)]
     public int HealIfAboveMaResting { get; set; } = 50;
-
-    // The same floor in combat, where staying alive usually outweighs saving mana.
-    [SettingRange(0, 100_000)]
-    public int HealIfAboveMaCombat { get; set; }
 
     public string? MinorHealSpell { get; set; }
     public string? MajorHealSpell { get; set; }

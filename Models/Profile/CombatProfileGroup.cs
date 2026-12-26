@@ -29,7 +29,7 @@ public enum CombatProfileGroup
     PartyHealing,
     // LEGACY: party bless timing moved onto each buff slot too; kept as BlessTiming is.
     PartyBless,
-    // Party & Healing window: healing yourself (the heal triggers, the mana floors and
+    // Party & Healing window: healing yourself (the heal triggers, the mana floor and
     // the self-heal spells) and the frame-click spells.
     SelfHealing,
     FrameClickHealing,

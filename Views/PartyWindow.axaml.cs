@@ -18,15 +18,17 @@ namespace MudPlay.Views;
 // Going back to the Party tab gives the Party tab's own size back.
 public partial class PartyWindow : Window
 {
-    private const double HealingPaneWidth = 472;
+    private const double HealingPaneWidth = 522;
 
     private PartyViewModel? _vm;
     private PartyHealingView _shown = PartyHealingView.Party;
     private Size _partySize;
+    private readonly double _partyMinWidth;
 
     public PartyWindow()
     {
         InitializeComponent();
+        _partyMinWidth = MinWidth;
         GlobalHotkeys.Attach(this);
         MudPlay.Services.AppServices.Current.WindowLayouts.AttachWindow(this, "party");
         Closed += OnClosed;
@@ -56,8 +58,20 @@ public partial class PartyWindow : Window
         Grid.SetColumnSpan(pane, alone ? 2 : 1);
         pane.BorderThickness = new Thickness(alone ? 0 : 1, 0, 0, 0);
 
-        if (!sizeWindow || view == _shown) { _shown = view; return; }
-        if (_shown == PartyHealingView.Party) _partySize = new Size(Width, Height);
+        // The Party tab's own size, taken before a wider minimum can grow the window.
+        bool switching = sizeWindow && view != _shown;
+        if (switching && _shown == PartyHealingView.Party) _partySize = new Size(Width, Height);
+
+        // The setup has a fixed width and never scrolls sideways, so the window is kept
+        // wide enough for it whatever size it was saved at.
+        MinWidth = view switch
+        {
+            PartyHealingView.Healing => HealingPaneWidth + 20,
+            PartyHealingView.Both => _partyMinWidth + HealingPaneWidth,
+            _ => _partyMinWidth,
+        };
+
+        if (!switching) { _shown = view; return; }
         _shown = view;
         if (_partySize.Width <= 0) _partySize = new Size(Width, Height);
 
@@ -68,11 +82,11 @@ public partial class PartyWindow : Window
                 Height = _partySize.Height;
                 break;
             case PartyHealingView.Both:
-                Width = Math.Max(_partySize.Width, MinWidth) + HealingPaneWidth;
+                Width = Math.Max(_partySize.Width, _partyMinWidth) + HealingPaneWidth;
                 Height = _partySize.Height;
                 break;
             case PartyHealingView.Healing:
-                Width = Math.Max(_partySize.Width, HealingPaneWidth + 20);
+                Width = Math.Max(_partySize.Width, MinWidth);
                 // Measure the setup once it's laid out, then grow to it, capped.
                 Dispatcher.UIThread.Post(FitHealing, DispatcherPriority.Loaded);
                 break;

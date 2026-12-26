@@ -692,7 +692,7 @@ public sealed partial class CastingDirector : IDisposable
 
     private Func<bool>? _hpRestDeferredHere;
 
-    // Wire the check for a walk or loop moving us. Heal while resting below is for resting,
+    // Wire the check for a walk or loop moving us. Heal while resting if below is for resting,
     // meditating or idling (user, 2026-10-27): out of combat and standing it goes
     // out only while nothing moves us, so it never stops a walk to heal. Unwired,
     // standing counts as moving.
@@ -2992,12 +2992,12 @@ public sealed partial class CastingDirector : IDisposable
     private string? PickMinorSelfHeal(HealingSettings healing) =>
         SelfHealPicker.Minor(healing, SelfHealState());
 
-    // Heal while resting below is for resting, meditating or idling (user, 2026-10-27); the heal is
+    // Heal while resting if below is for resting, meditating or idling (user, 2026-10-27); the heal is
     // held only while a walk or loop of our own moves us, so it never stops one to
     // heal. A follower is moved by its leader, not by a walk of its own, so it heals
     // standing even while its own loop is held: its recovery rest ends one point over
     // the rest trigger and the leader keeps the fights coming, so it stood at 60-80%
-    // with Heal while resting below at 86% (reports paradigm-20261027-094915,
+    // with Heal while resting if below at 86% (reports paradigm-20261027-094915,
     // paradigm-20261027-123536).
     private SelfHealInputs SelfHealState() => new(
         _state.Hp, _state.MaxHp, _state.Ma, _state.MaxMa, _state.InCombat,
@@ -3011,7 +3011,7 @@ public sealed partial class CastingDirector : IDisposable
 
     // The rest-time heal is due by HP and mana but held because a walk or loop is
     // moving us. Said once per stretch, so a report shows why a character below
-    // Heal while resting below cast nothing.
+    // Heal while resting if below cast nothing.
     private void NoteRestHealHeldForMovement(HealingSettings healing)
     {
         SelfHealInputs s = SelfHealState();
@@ -3019,7 +3019,7 @@ public sealed partial class CastingDirector : IDisposable
             && SelfHealPicker.Minor(healing, s with { Resting = true }) is not null;
         if (held && !RestHealHeldForMovement)
             _log?.Info(LogCategory,
-                $"rest-time heal held: HP {_state.Hp}/{_state.MaxHp} is at or under Heal while resting below, "
+                $"rest-time heal held: HP {_state.Hp}/{_state.MaxHp} is at or under Heal while resting if below, "
                 + "but a walk or loop is moving us — it is cast once we rest or stop");
         RestHealHeldForMovement = held;
     }

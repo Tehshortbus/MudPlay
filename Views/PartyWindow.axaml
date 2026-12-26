@@ -145,8 +145,29 @@
                     ToolTip.Tip="Frame options.">
                 <Button.Flyout>
                     <MenuFlyout>
-                        <MenuItem Header="Show HP / mana numbers" ToggleType="CheckBox"
-                                  IsChecked="{Binding ShowNumbers, Mode=TwoWay}"/>
+                        <MenuItem Header="Rank chips" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowRankChips, Mode=TwoWay}"/>
+                        <MenuItem Header="Class and level" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowClassAndLevel, Mode=TwoWay}"/>
+                        <MenuItem Header="HP numbers" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowHpNumbers, Mode=TwoWay}"/>
+                        <MenuItem Header="Mana / kai bars" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowManaBars, Mode=TwoWay}"/>
+                        <MenuItem Header="Mana / kai numbers" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowManaNumbers, Mode=TwoWay}"/>
+                        <MenuItem Header="HP bar colour follows the heal lines" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding HpColourByHealLines, Mode=TwoWay}"/>
+                        <Separator/>
+                        <MenuItem Header="HELD chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowHeldChip, Mode=TwoWay}"/>
+                        <MenuItem Header="PSN chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowPoisonChip, Mode=TwoWay}"/>
+                        <MenuItem Header="DIS chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowDiseaseChip, Mode=TwoWay}"/>
+                        <MenuItem Header="BLD chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowBlindChip, Mode=TwoWay}"/>
+                        <MenuItem Header="CNF chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowConfusedChip, Mode=TwoWay}"/>
                     </MenuFlyout>
                 </Button.Flyout>
             </Button>
@@ -187,6 +208,7 @@
                                                    IsVisible="{Binding IsLeader}" ToolTip.Tip="Party leader"/>
 
                                         <Border Grid.Column="1" Classes="RankChip" Margin="0,0,6,0"
+                                                IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowRankChips}"
                                                 Background="{StaticResource ChromeBgElevBrush}"
                                                 BorderBrush="{Binding Rank, Converter={x:Static vm:RankBrushConverter.Instance}}">
                                             <TextBlock Text="{Binding Rank, Converter={x:Static vm:RankChipConverter.Instance}}"
@@ -200,7 +222,11 @@
                                                            PointerReleased="OnFramePointerReleased"
                                                            ToolTip.Tip="{Binding ClickTip}"
                                                            Palette="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).Palette}"
-                                                           ShowNumbers="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowNumbers}"
+                                                           ShowSubtitle="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowClassAndLevel}"
+                                                           ShowHpNumbers="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowHpNumbers}"
+                                                           ShowMana="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowManaBars}"
+                                                           ShowManaNumbers="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowManaNumbers}"
+                                                           ColourByBands="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).HpColourByHealLines}"
                                                            PlayerName="{Binding Name}"
                                                            Subtitle="{Binding Subtitle}"
                                                            HpPercent="{Binding HpPercent}"
@@ -233,34 +259,44 @@
                                                     ToolTip.Tip="Meditating">
                                                 <TextBlock Text="MED" Foreground="{StaticResource AccentCyanBrush}"/>
                                             </Border>
-                                            <Button Classes="AilmentChip" Classes.curable="{Binding HeldCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                    BorderBrush="{StaticResource AccentRedBrush}" IsVisible="{Binding Held}"
-                                                    Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureHeldCommand}"
-                                                    CommandParameter="{Binding}" ToolTip.Tip="{Binding HeldTip}">
-                                                <TextBlock Text="HELD" Foreground="{StaticResource AccentRedBrush}"/>
-                                            </Button>
-                                            <Button Classes="AilmentChip" Classes.curable="{Binding PoisonCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                    BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Poisoned}"
-                                                    Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CurePoisonCommand}"
-                                                    CommandParameter="{Binding}" ToolTip.Tip="{Binding PoisonTip}">
-                                                <TextBlock Text="PSN" Foreground="{StaticResource AccentAmberBrush}"/>
-                                            </Button>
-                                            <Button Classes="AilmentChip" Classes.curable="{Binding DiseaseCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                    BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Diseased}"
-                                                    Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureDiseaseCommand}"
-                                                    CommandParameter="{Binding}" ToolTip.Tip="{Binding DiseaseTip}">
-                                                <TextBlock Text="DIS" Foreground="{StaticResource AccentAmberBrush}"/>
-                                            </Button>
-                                            <Button Classes="AilmentChip" Classes.curable="{Binding BlindCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                    BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Blinded}"
-                                                    Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureBlindCommand}"
-                                                    CommandParameter="{Binding}" ToolTip.Tip="{Binding BlindTip}">
-                                                <TextBlock Text="BLD" Foreground="{StaticResource AccentAmberBrush}"/>
-                                            </Button>
-                                            <Border Classes="StatusChip" BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Confused}"
-                                                    ToolTip.Tip="CNF — confused. There is no cure slot for confusion, so this chip only shows.">
-                                                <TextBlock Text="CNF" Foreground="{StaticResource AccentAmberBrush}"/>
-                                            </Border>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowHeldChip}">
+                                                <Button Classes="AilmentChip" Classes.curable="{Binding HeldCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                        BorderBrush="{StaticResource AccentRedBrush}" IsVisible="{Binding Held}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureHeldCommand}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding HeldTip}">
+                                                    <TextBlock Text="HELD" Foreground="{StaticResource AccentRedBrush}"/>
+                                                </Button>
+                                            </Panel>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowPoisonChip}">
+                                                <Button Classes="AilmentChip" Classes.curable="{Binding PoisonCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                        BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Poisoned}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CurePoisonCommand}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding PoisonTip}">
+                                                    <TextBlock Text="PSN" Foreground="{StaticResource AccentAmberBrush}"/>
+                                                </Button>
+                                            </Panel>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowDiseaseChip}">
+                                                <Button Classes="AilmentChip" Classes.curable="{Binding DiseaseCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                        BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Diseased}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureDiseaseCommand}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding DiseaseTip}">
+                                                    <TextBlock Text="DIS" Foreground="{StaticResource AccentAmberBrush}"/>
+                                                </Button>
+                                            </Panel>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowBlindChip}">
+                                                <Button Classes="AilmentChip" Classes.curable="{Binding BlindCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                        BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Blinded}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureBlindCommand}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding BlindTip}">
+                                                    <TextBlock Text="BLD" Foreground="{StaticResource AccentAmberBrush}"/>
+                                                </Button>
+                                            </Panel>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowConfusedChip}">
+                                                <Border Classes="StatusChip" BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Confused}"
+                                                        ToolTip.Tip="CNF — confused. There is no cure slot for confusion, so this chip only shows.">
+                                                    <TextBlock Text="CNF" Foreground="{StaticResource AccentAmberBrush}"/>
+                                                </Border>
+                                            </Panel>
                                             <Border Classes="StatusChip" BorderBrush="{StaticResource AccentCyanBrush}" IsVisible="{Binding IsWaiting}"
                                                     ToolTip.Tip="WAIT — this member asked the party to wait">
                                                 <TextBlock Text="WAIT" Foreground="{StaticResource AccentCyanBrush}"/>
@@ -306,7 +342,7 @@
             <Border Grid.Column="1" x:Name="HealingPane" IsVisible="{Binding ShowHealing}"
                     BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="1,0,0,0">
                 <ScrollViewer x:Name="HealingScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <views:HealingPanelView DataContext="{Binding Healing}" Width="470"/>
+                    <views:HealingPanelView DataContext="{Binding Healing}" Width="520"/>
                 </ScrollViewer>
             </Border>
         </Grid>

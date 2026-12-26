@@ -226,6 +226,28 @@ public sealed class PartyHealingWindowTests
         Assert.Equal(55, Row(vm, "Tank").WaitLine);
     }
 
+    // The ☰ options are kept per character: a toggle goes into the profile, and the
+    // next window opened for it starts from what was saved.
+    [Fact]
+    public void TheFrameOptions_SaveToTheCharacter_AndTheNextWindowStartsFromThem()
+    {
+        using Harness h = new();
+        ProfileService profile = TestProfiles.Loaded();
+        using (PartyViewModel vm = h.Window(profile))
+        {
+            vm.ShowManaBars = false;
+            vm.HpColourByHealLines = false;
+            vm.ShowPoisonChip = false;
+        }
+
+        PartyFrameShow saved = profile.Current!.PartyFrameShow;
+        Assert.Equal((false, false, false), (saved.ManaBars, saved.HpColourByHealLines, saved.PoisonChip));
+        Assert.True(saved.HpNumbers && saved.ManaNumbers && saved.HeldChip && saved.RankChips && saved.ClassAndLevel);
+
+        using PartyViewModel next = h.Window(profile);
+        Assert.Equal((false, false, false, true), (next.ShowManaBars, next.HpColourByHealLines, next.ShowPoisonChip, next.ShowDiseaseChip));
+    }
+
     // A member's pool size comes only from their client; until then mana is a percent.
     // Their bar stays once seen, so a caster drained to 0% keeps it.
     [Fact]

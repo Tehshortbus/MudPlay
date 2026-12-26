@@ -74,8 +74,19 @@ public sealed partial class PartyViewModel : ObservableObject, IDisposable
     public bool ShowFrames => View != PartyHealingView.Healing || !HasHealing;
     public bool ShowHealing => HasHealing && View != PartyHealingView.Party;
 
-    // HP / mana numbers on the bars (the ☰ menu). Saved per character.
-    [ObservableProperty] private bool _showNumbers = true;
+    // What the frames show (the ☰ menu). Saved per character as PartyFrameShow.
+    [ObservableProperty] private bool _showRankChips = true;
+    [ObservableProperty] private bool _showClassAndLevel = true;
+    [ObservableProperty] private bool _showHpNumbers = true;
+    [ObservableProperty] private bool _showManaBars = true;
+    [ObservableProperty] private bool _showManaNumbers = true;
+    [ObservableProperty] private bool _hpColourByHealLines = true;
+    [ObservableProperty] private bool _showHeldChip = true;
+    [ObservableProperty] private bool _showPoisonChip = true;
+    [ObservableProperty] private bool _showDiseaseChip = true;
+    [ObservableProperty] private bool _showBlindChip = true;
+    [ObservableProperty] private bool _showConfusedChip = true;
+    private bool _loadingShow;
 
     [ObservableProperty] private PartyFramePalette _palette = PartyFramePalette.Default;
 
@@ -140,7 +151,7 @@ public sealed partial class PartyViewModel : ObservableObject, IDisposable
             _profile.ProfileMutated += OnProfileMutated;
             _profile.ProfileClosed += OnProfileClosed;
             _view = _profile.Current?.PartyHealingView ?? PartyHealingView.Party;
-            _showNumbers = _profile.Current?.PartyFrameShowNumbers ?? true;
+            if (_profile.Current is { } current) LoadShow(current.PartyFrameShow);
         }
         RebuildRows();
         RefreshFromPartySettings();
@@ -191,13 +202,39 @@ public sealed partial class PartyViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnShowNumbersChanged(bool value)
+    private void LoadShow(PartyFrameShow s)
     {
-        if (_profile?.Current is { } p && p.PartyFrameShowNumbers != value)
+        _loadingShow = true;
+        ShowRankChips = s.RankChips;
+        ShowClassAndLevel = s.ClassAndLevel;
+        ShowHpNumbers = s.HpNumbers;
+        ShowManaBars = s.ManaBars;
+        ShowManaNumbers = s.ManaNumbers;
+        HpColourByHealLines = s.HpColourByHealLines;
+        ShowHeldChip = s.HeldChip;
+        ShowPoisonChip = s.PoisonChip;
+        ShowDiseaseChip = s.DiseaseChip;
+        ShowBlindChip = s.BlindChip;
+        ShowConfusedChip = s.ConfusedChip;
+        _loadingShow = false;
+    }
+
+    // Any ☰ toggle saves the whole set; a profile load sets them without saving back.
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (_loadingShow || _profile?.Current is not { } p) return;
+        if (e.PropertyName is not (nameof(ShowRankChips) or nameof(ShowClassAndLevel) or nameof(ShowHpNumbers)
+            or nameof(ShowManaBars) or nameof(ShowManaNumbers) or nameof(HpColourByHealLines) or nameof(ShowHeldChip)
+            or nameof(ShowPoisonChip) or nameof(ShowDiseaseChip) or nameof(ShowBlindChip) or nameof(ShowConfusedChip))) return;
+        p.PartyFrameShow = new PartyFrameShow
         {
-            p.PartyFrameShowNumbers = value;
-            _profile.Save();
-        }
+            RankChips = ShowRankChips, ClassAndLevel = ShowClassAndLevel, HpNumbers = ShowHpNumbers,
+            ManaBars = ShowManaBars, ManaNumbers = ShowManaNumbers, HpColourByHealLines = HpColourByHealLines,
+            HeldChip = ShowHeldChip, PoisonChip = ShowPoisonChip, DiseaseChip = ShowDiseaseChip,
+            BlindChip = ShowBlindChip, ConfusedChip = ShowConfusedChip,
+        };
+        _profile.Save();
     }
 
     private void OnLookChanged(GlobalSettings g) => Palette = PartyFramePalette.From(g.PartyFrame);
@@ -260,7 +297,7 @@ public sealed partial class PartyViewModel : ObservableObject, IDisposable
     private void OnProfileLoaded(CharacterProfile p)
     {
         View = p.PartyHealingView;
-        ShowNumbers = p.PartyFrameShowNumbers;
+        LoadShow(p.PartyFrameShow);
         Healing?.Reload();
         RefreshFromPartySettings();
     }

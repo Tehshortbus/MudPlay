@@ -1121,9 +1121,17 @@ One row per member, updated as their health and status broadcasts arrive:
 - **chips** to the right of the bars — **REST** resting · **MED** meditating · **HELD** held · **PSN** poisoned · **DIS** diseased · **BLD** blinded · **CNF** confused · **WAIT** waiting · **INVITED** invite pending;
 - an **uninvite (⨯)** button — active only when *you* lead — that kicks a follower or withdraws a pending invitation.
 
-**☰ → Show HP / mana numbers** puts each pool's `current/max percent` on its bar (just the percent until the member's max is known); untick it for bare bars. The bars stretch as you resize the window.
+**The ☰ menu** picks what the frames show, saved for each character; everything is on until you untick it:
 
-**The HP bar's colour** follows the heal lines: healthy above the minor heal line, a warning colour under it, and red under the major heal line. **A hit** leaves the HP it took lit in a pale strip for a moment, with the amount (`−24`, or `−12%` before the member's max is known) shown over it, then the strip shrinks away. Heals just fill the bar.
+- **Rank chips** and **Class and level**;
+- **HP numbers** and **Mana / kai numbers**, each pool's `current/max   percent` on its bar (just the percent until the member's max is known);
+- **Mana / kai bars**: untick for HP bars alone;
+- **HP bar colour follows the heal lines**: untick to keep every HP bar its healthy colour at any HP;
+- **HELD**, **PSN**, **DIS**, **BLD** and **CNF chip**, one each: an unticked chip never shows, and can't be clicked for its cure.
+
+The bars stretch as you resize the window.
+
+**The HP bar's colour** follows the heal lines, not whether a spell is ready: healthy above the minor heal line, a warning colour under it, and red under the major heal line. Your own row uses your **Minor / Major heal** lines; other members use **Minor / Major heal a member below**. The colours follow those numbers even with no spell set; the marker lines draw only for a slot with a spell. **A hit** leaves the HP it took lit in a pale strip for a moment, with the amount (`−24`, or `−12%` before the member's max is known) shown over it, then the strip shrinks away. Heals just fill the bar.
 
 **Even while solo**, the window shows **your own entry** — the same row, live-updating your HP / mana and chips from your state — so you can watch the client recognize an ailment applying and clearing in real time without needing a party. A blindness clears by itself once a move or a `look` shows you a room (blind, the game shows only *You are blind.* for either) or a cure blindness lands on you, since that cure prints no wear-off line; a hold whose wear-off line was missed clears on your next move that lands. How your own ailments end otherwise is under **Your own ailments**. It's display-only: your lone self row is never treated as a party (automation that only runs in a real party stays off), and the row folds into the roster seamlessly the moment a party forms.
 
@@ -1145,7 +1153,7 @@ A click makes one cast the **next between-round cast**. Only a due **emergency h
 
 - **Left- or right-click a frame** — that click's spell (*Frame Click Healing*) on that member, or on you on your own row. A click with no spell set does nothing. Hover a frame to see what each click casts.
 - **An ailment chip** — **HELD**, **PSN**, **DIS** or **BLD**, with its cure set, casts that cure on that member. **DIS** sends the disease cure MudPlay would pick for the room (see *Cure disease*). Hover a chip to see what it casts, or which cure spell is missing. **CNF** has no cure slot, and **REST / MED / WAIT / INVITED** only show.
-- **Party · Minor / Major** in the header — the whole-party heal, shown only while that spell is set. Lit while it waits; click again to take it back.
+- **Party · Minor / Major** in the header — the Party Healing spell, shown only while that spell is set. Lit while it waits; click again to take it back.
 
 Each click is in the program log (`Click cast queued: …`, `click cast fired …`, and why one was dropped), and a bug report's Party section shows the one waiting.
 
@@ -1162,8 +1170,8 @@ To try the frames without a fight, tick **Program Log → Simulate buttons → S
 Every heal and cure setting, applied as you make it (a moment after you stop typing) — there's no Save. Four groups, after the combat profile chips:
 
 - **Combat profile** — one chip per combat profile; the lit one is being edited. Clicking another switches to it, as Action → Combat Profiles does: its healing (and the rest of its setup) goes live and shows here. Each of the first three groups below has an **In profile** box: ticked, the group is kept per combat profile; unticked, every profile shares one copy (the one you see when you untick it). The cures and the @heal fields are the character's own.
-- **Healing yourself** — Minor, Major and Emergency heal with their lines, HP regen, Heal while resting below, and the mana floors. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
-- **Healing the party** — One member and Whole party heals for the minor and major lines, the heal over time, the member lines, when the whole-party heal takes over, and the @heal fields.
+- **Healing yourself** — Minor, Major and Emergency heal with their lines, HP regen, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
+- **Healing the party** — Single target and Party Healing heals for the minor and major lines, the heal over time, the member lines, when the party heal takes over, and the @heal fields.
 - **Frame Click Healing** — the Left click and Right click spells.
 - **Cures** — each cure spell with its **After combat** box.
 
@@ -1181,7 +1189,7 @@ Moving here from Settings: the Health, Spells + Ailments and Party pages used to
 If you can't afford the Major heal, it falls back to Minor rather than skipping the heal. If you haven't set a Major heal at all, MudPlay uses Minor heal at the Major threshold. The same severity rule applies to the party Minor/Major heal slots.
 
 **Default lines:** Minor below 70%, Major below 40%. During a fight, the Minor heal is cast once HP drops under its line, and the Major heal once it drops under the lower Major line.
-**Important notes:** Both are also gated by a mana floor (the **mana floors**, below) — if your mana is too low, the heal is skipped so mana can regenerate instead, unless that floor is set to 0. Emergency heal (below) ignores this floor.
+**Important notes:** Out of combat both are also gated by the resting mana floor (*Mana floor: Heal while resting only above*, below) — if your mana is too low, the heal is skipped so mana can regenerate instead, unless that floor is set to 0. In a fight there is no mana floor: a due heal always goes out. Emergency heal (below) ignores this floor.
 
 #### Emergency heal
 
@@ -1191,7 +1199,7 @@ If you can't afford the Major heal, it falls back to Minor rather than skipping 
 What stays special no matter where you rank it:
 
 - It fires in **any** state — mid-fight, resting, or walking between rooms — where Minor heal only casts during combat or a rest.
-- It **ignores the mana-floor gate** (the **mana floors**, below) that holds Minor/Major back to conserve mana. It still won't attempt a spell you can't afford (nothing can), but it spends whatever's left rather than conserving, because there might not be a later.
+- It **ignores the mana-floor gate** (the resting mana floor, below) that holds Minor/Major back to conserve mana. It still won't attempt a spell you can't afford (nothing can), but it spends whatever's left rather than conserving, because there might not be a later.
 - It's the only cast that fires **while a round's hits are still landing**. Your HP drops hit by hit through a round, so MudPlay waits for it to settle (a fraction of a second) before picking Minor vs Major heal, a cure, or a buff — otherwise it could spend the round's one cast on a Major heal and leave you with no cast when the round ends much lower. Emergency heal goes out the moment HP crosses its trigger, unless you ranked a cast that's also due above it; then that cast fires once HP settles.
 
 If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor heal, at the Emergency threshold — so a low **Emergency heal** trigger with no spell set still gives your Major/Minor heal a true last-resort trigger point. Set its line below your Major heal line — Emergency is the "if all else has failed" band beneath it.
@@ -1205,15 +1213,15 @@ If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor 
 **What it does:** A heal-over-time spell. When your Minor-heal threshold trips, this is cast *first*, ahead of an instant heal — but only while you're still above the Major/life-threat threshold, and only if it isn't already active. Inside the life-threat band, you always get an instant heal instead.
 **When you might change it:** If you want this HoT kept up permanently rather than only cast reactively, add it as a maintained buff in the **Buff Watchdog** instead.
 
-#### Heal while resting below
+#### Heal while resting if below
 
 **Default:** 80%
 **What it does:** Out of combat, cast the Minor heal spell if HP is still below this while you're resting, meditating or standing idle, so you heal back up between fights rather than waiting on the passive rest tick alone. While one of your own walks or loops is moving you it waits, so a walk never stops to heal; the program log says when it's held for that. A party follower is moved by its leader, not by a walk of its own, so it casts it standing whenever it's out of combat: a follower's rest stops just above its rest trigger so the party isn't held up, so this is how a follower heals back up between fights. In a room whose spell bars resting (**Settings → Room Spell Config**; see *No resting in a room that hurts* under Health), it is cast standing while a rest is owed, even on the move.
 
-#### Mana floors: Heal while resting only above / Heal in combat only above
+#### Mana floor: Heal while resting only above
 
-**Default:** Resting 50%, Combat 0% (disabled — always heal)
-**What it does:** A mana floor that gates self-heal casts — below this, MudPlay skips the heal so mana can regenerate. `0` disables the gate entirely (always heal regardless of mana).
+**Default:** 50%
+**What it does:** Resting or idle, a self heal goes out only with your mana above this, so a low pool regenerates instead of draining on heals. `0` turns the floor off. **In a fight there is no floor**: a heal that is due always goes out, whatever your mana. **Mana floor as** % or values switches how the number reads. (A *Heal in combat only above* floor existed until 3.235.0; it was removed, and a value you had set there no longer holds combat heals back.)
 **Important notes:** This floor gates Minor and Major heal only. **Emergency heal ignores it** — a last-resort save spends whatever mana is left rather than conserving it (it still won't attempt a spell it can't afford the mana for). So even with a high floor set here, your Emergency heal still fires in its band.
 
 #### A spell only another player can take, in a slot that casts on you
@@ -1222,11 +1230,11 @@ Some spells can only be cast on another player (their game data's target is *Use
 
 ### Healing the party
 
-#### Minor heal / Major heal — One member and Whole party
+#### Minor heal / Major heal — Single target and Party Healing
 
 **Default:** all four blank
 **What it does:** The spells MudPlay auto-casts to heal hurt party members — a cheap single-target pick and a group/AOE pick, for both the routine (Minor) and critical (Major) tier.
-**Important notes:** When enough party members are hurt at once, the whole-party pick is used instead of the single-target one — see *Whole-party heal when this many are under*.
+**Important notes:** When enough party members are hurt at once, the Party Healing pick is used instead of the single-target one — see *Party Healing when this many are under*.
 
 #### Heal over time (party)
 
@@ -1238,7 +1246,7 @@ Some spells can only be cast on another player (their game data's target is *Use
 **Default:** Minor 70%, Major 40%.
 **What it does:** Each sets the HP percentage below which that tier fires on a party member.
 
-#### Whole-party heal when this many are under
+#### Party Healing when this many are under
 
 **Default:** `2`
 **Available options:** 2–6
@@ -1276,7 +1284,7 @@ During a fight a cure is cast between rounds like any other spell in the priorit
 2. else the one that removes the disease the game's line named (on you), or the diseases the monsters in the room can give (a plague zombie's fist gives plagued touch, which only the major cure removes);
 3. else *cure disease*.
 
-A refused cast (a fizzle, no mana) doesn't count as landed. When a cure lands on you and your disease stays, MudPlay says `.@diseased` again, so the party member who cast it tries the other cure. Cure disease's **After combat** box holds both cures. The program log shows each pick as `disease cure for <who>: <spell>: <why>`, and the bug report lists the picks under *Disease cures*.
+A refused cast (a fizzle, no mana) doesn't count as landed. When a cure lands on you and your disease stays, MudPlay says `.@diseased` again, so the party member who cast it tries the other cure. The two disease cures share one **After combat** setting: its box shows on both rows, and ticking either ticks both. The program log shows each pick as `disease cure for <who>: <spell>: <why>`, and the bug report lists the picks under *Disease cures*.
 
 #### After combat (one box beside each cure)
 
@@ -3345,7 +3353,7 @@ This is automatic and needs no toggle — it's the only thing that reaches throu
 **No resting in a room that hurts.** Some rooms damage you every six seconds for as long as you stand in them: the volcano's heat, a swamp's poison, a river without a raft, the frozen north without furs. Every hit breaks a rest or a meditation, so resting there recovers nothing. In such a room MudPlay does not rest or meditate, even below *rest if below*:
 
 - A walk, a loop or a followed leader **carries on**, and the rest starts in the **next room that isn't barred**. Nothing holds the walk in the damaging room, and a follower sends no `@wait` there: it keeps following and asks in the next room it can rest in. A follower dragged into such a room with a `@wait` already out (the leader's wait ran out and it walked on) releases the leader with `@ok` and asks again in the next room that isn't barred.
-- **Healing goes on.** The heal cast under *Heal while resting below* is normally held while a walk or loop of yours is moving you (it goes out resting, meditating, idle, or following a party leader); while a rest is owed in such a room it is cast on the move instead, at the same threshold and mana floor. Your combat and emergency heals work as always. So a character with healing spells set up heals and moves on; one without them just moves on.
+- **Healing goes on.** The heal cast under *Heal while resting if below* is normally held while a walk or loop of yours is moving you (it goes out resting, meditating, idle, or following a party leader); while a rest is owed in such a room it is cast on the move instead, at the same threshold and mana floor. Your combat and emergency heals work as always. So a character with healing spells set up heals and moves on; one without them just moves on.
 - A character with nothing moving it **stands and heals**. It is not walked anywhere.
 - **With the room's counter in effect it is an ordinary room**, and you rest as normal. How the counter has to be had depends on how it works. An item that *negates* the room's spell (the phoenix feather or magma amulet in the volcano, the swamp boots, the fish-helm) protects only while it is **worn**; MudPlay puts a carried one on before you step in (see *A counter that has to be worn is put on for you* under Equipment Manager). An item the room simply checks you have (a raft on the river, the rope and grapple in the ice cavern, the sunstone wristband in the desert) only has to be **held**: in the pack is enough, worn or not. A buff (the desert's waterskin) counts while you carry its source, since MudPlay keeps it raised in those rooms.
 - A loop room flagged *rest up here* and a Rest-up event give way to it too.
@@ -6430,7 +6438,7 @@ A flee sends one move per room. A **text exit** on the way (a trail you leave wi
 - on the **Combat tab**: the **action order** (spells-first / physical-first / custom cycle), the **weapons & attack commands** (primary / alternate + off-hands and the normal / alternate verbs), the **backstab options** (including stealth running), the **room thresholds** (min / max monsters, run distance, **kill all engaged**, and **when running away** — go backwards, break before running), and the **spell combat** slots with their per-slot gates (Min enemies, Max casts, Min mana per cast, **Ignore mana**), the mana-threshold mode and the drain settings;
 - the **entire Health tab** — rest / flee / hangup thresholds, meditate / shadowrest, the emergency escape, and the pre-/post-rest commands;
 - on the **Spells tab**: the **between-round spell-type priority order**;
-- in the **Party & Healing** window's Healing tab: **Healing yourself** (the heal spells and lines, HP regen, the mana floors), **Healing the party** (the party heals, the heal over time, the member lines, the whole-party count) and **Frame Click Healing**. Each has its own **In profile** box there, which works as *Include in combat profile* does here, and saves as you edit (see *The Healing tab*).
+- in the **Party & Healing** window's Healing tab: **Healing yourself** (the heal spells and lines, HP regen, the resting mana floor), **Healing the party** (the party heals, the heal over time, the member lines, the whole-party count) and **Frame Click Healing**. Each has its own **In profile** box there, which works as *Include in combat profile* does here, and saves as you edit (see *The Healing tab*).
 
 The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and @heal fields in the Party & Healing window, the ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
 
@@ -6676,7 +6684,7 @@ The self-buff slots (which spells, `#item`-cast buffs, per-slot recast timers) l
 
 ## Health
 
-Settings → Health. **The heal lines and mana floors moved to the Party & Healing window** (View → Party & Healing → Healing, or this page's **Open Party & Healing** button): see *Healing yourself*. A **Combat profile** chip bar sits at the top, then five groups: **Health (HP)**, **Mana / Kai**, **Resting Options**, **Emergency escape** and **Resting commands**. The HP and Mana groups each switch on their own between percentage and raw-number thresholds.
+Settings → Health. **The heal lines and the heal mana floor moved to the Party & Healing window** (View → Party & Healing → Healing, or this page's **Open Party & Healing** button): see *Healing yourself*. A **Combat profile** chip bar sits at the top, then five groups: **Health (HP)**, **Mana / Kai**, **Resting Options**, **Emergency escape** and **Resting commands**. The HP and Mana groups each switch on their own between percentage and raw-number thresholds.
 
 ### Percentage / Value (mode picker)
 
@@ -8359,17 +8367,17 @@ Saved in the character's `"Healing"` section; a combat profile keeps its own cop
 
 | Setting | Default | Allowed Values | Config Key | Location |
 |---|---|---|---|---|
-| HP lines as / Mana floors as | `Percentage` (both) | Percentage / Absolute | `HpThresholdMode` / `MaThresholdMode` | Models/Profile/HealingSettings.cs |
+| HP lines as / Mana floor as | `Percentage` (both) | Percentage / Absolute | `HpThresholdMode` / `MaThresholdMode` | Models/Profile/HealingSettings.cs |
 | Minor / Major / Emergency heal, HP regen | unset | spell code | `MinorHealSpell`, `MajorHealSpell`, `EmergencyHealSpell`, `HpRegenSpell` | Models/Profile/HealingSettings.cs |
-| Heal while resting below / Minor / Major / Emergency heal lines | 80/70/40/20 (%) | 0–100,000 | `HealRestTrigger`, `MinorHealCombatTrigger`, `MajorHealCombatTrigger`, `EmergencyHealTrigger` | Models/Profile/HealingSettings.cs |
-| Mana floors (resting / combat) | 50 / 0 (%) | 0–100,000 (0=off) | `HealIfAboveMaResting` / `HealIfAboveMaCombat` | Models/Profile/HealingSettings.cs |
+| Heal while resting if below / Minor / Major / Emergency heal lines | 80/70/40/20 (%) | 0–100,000 | `HealRestTrigger`, `MinorHealCombatTrigger`, `MajorHealCombatTrigger`, `EmergencyHealTrigger` | Models/Profile/HealingSettings.cs |
+| Mana floor (resting; combat heals have none) | 50 (%) | 0–100,000 (0=off) | `HealIfAboveMaResting` | Models/Profile/HealingSettings.cs |
 | Party heals (one member / whole party, minor and major), heal over time | blank | spell code | `MinorPartyHealSpell`, `MinorPartyHealAoeSpell`, `MajorPartyHealSpell`, `MajorPartyHealAoeSpell`, `PartyHealOverTimeSpell` | Models/Profile/HealingSettings.cs |
-| Member lines %, whole-party count | 70/40/2 | 0–100 / 2–6 | `MinorHealMemberThresholdPercent`, `MajorHealMemberThresholdPercent`, `AoeMinMembers` | Models/Profile/HealingSettings.cs |
+| Member lines %, Party Healing count | 70/40/2 | 0–100 / 2–6 | `MinorHealMemberThresholdPercent`, `MajorHealMemberThresholdPercent`, `AoeMinMembers` | Models/Profile/HealingSettings.cs |
 | @heal requests on / Answer @heal from outside the party | Say / on | Say / Gangpath / Broadcast, bool | `RequestHealChannel` / `AnswerOutsideHealRequests` | Models/Profile/HealingSettings.cs |
 | Left click / Right click | blank | spell code | `LeftClickSpell` / `RightClickSpell` | Models/Profile/HealingSettings.cs |
 | Cures (holds, poison, disease, major disease, blindness) and their After combat boxes | unset / off | spell code / bool | `CureHoldsSpell` etc., `CureHoldsAfterCombat` etc. | Models/Profile/HealingSettings.cs |
 | In profile (per group) | on | bool | `CombatProfileGroup.SelfHealing`, `PartyHealing`, `FrameClickHealing` | Models/Profile/CombatProfileGroup.cs |
-| Window tab / Show HP / mana numbers | Party / on | Party / Healing / Both, bool | `PartyHealingView` / `PartyFrameShowNumbers` | Models/Profile/CharacterProfile.cs |
+| Window tab / ☰ frame options | Party / all on | Party / Healing / Both, bools | `PartyHealingView` / `PartyFrameShow` | Models/Profile/CharacterProfile.cs |
 | Party & Healing appearance | IBM Plex Sans 11, factory colours | font, size, hex colour per bar, line and text (Global) | `GlobalSettings.PartyFrame` | Models/Settings/PartyFrameLook.cs |
 
 ### Party / Cash / Talk

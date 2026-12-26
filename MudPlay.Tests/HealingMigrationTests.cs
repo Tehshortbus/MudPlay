@@ -23,7 +23,7 @@ public sealed class HealingMigrationTests
             RestMaxHp = 300,
             HealRestTrigger = 250, MinorHealCombatTrigger = 200, MajorHealCombatTrigger = 120, EmergencyHealTrigger = 60,
             MaThresholdMode = ThresholdMode.Absolute,
-            HealIfAboveMaResting = 30, HealIfAboveMaCombat = 10,
+            HealIfAboveMaResting = 30,
         }, "a test");
         SettingsSection.Write(profile, "Spells", new SpellsSettings
         {
@@ -55,7 +55,7 @@ public sealed class HealingMigrationTests
         Assert.Equal(ThresholdMode.Absolute, h.HpThresholdMode);
         Assert.Equal((250, 200, 120, 60), (h.HealRestTrigger, h.MinorHealCombatTrigger, h.MajorHealCombatTrigger, h.EmergencyHealTrigger));
         Assert.Equal(ThresholdMode.Absolute, h.MaThresholdMode);
-        Assert.Equal((30, 10), (h.HealIfAboveMaResting, h.HealIfAboveMaCombat));
+        Assert.Equal(30, h.HealIfAboveMaResting);
         Assert.Equal(("mihe", "mahe", "gheal", "rege"), (h.MinorHealSpell, h.MajorHealSpell, h.EmergencyHealSpell, h.HpRegenSpell));
         Assert.Equal(("pmin", "phea", "pmaj", "gphe", "renw"),
             (h.MinorPartyHealSpell, h.MinorPartyHealAoeSpell, h.MajorPartyHealSpell, h.MajorPartyHealAoeSpell, h.PartyHealOverTimeSpell));
@@ -101,7 +101,7 @@ public sealed class HealingMigrationTests
         PartySettings oldParty = new();
         Assert.Equal((oldHealth.HealRestTrigger, oldHealth.MinorHealCombatTrigger, oldHealth.MajorHealCombatTrigger, oldHealth.EmergencyHealTrigger),
             (fresh.HealRestTrigger, fresh.MinorHealCombatTrigger, fresh.MajorHealCombatTrigger, fresh.EmergencyHealTrigger));
-        Assert.Equal((oldHealth.HealIfAboveMaResting, oldHealth.HealIfAboveMaCombat), (fresh.HealIfAboveMaResting, fresh.HealIfAboveMaCombat));
+        Assert.Equal(oldHealth.HealIfAboveMaResting, fresh.HealIfAboveMaResting);
         Assert.Equal((oldParty.MinorHealMemberThresholdPercent, oldParty.MajorHealMemberThresholdPercent, oldParty.AoeMinMembers),
             (fresh.MinorHealMemberThresholdPercent, fresh.MajorHealMemberThresholdPercent, fresh.AoeMinMembers));
         Assert.Equal((oldParty.RequestHealChannel, oldParty.AnswerOutsideHealRequests), (fresh.RequestHealChannel, fresh.AnswerOutsideHealRequests));
