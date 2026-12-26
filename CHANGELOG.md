@@ -1,5 +1,9 @@
 # Version history
 
+## 3.234.7
+
+- An update stages in MudPlay's data folder when the temp folder is too small (Linux tmpfs /tmp), and says so before downloading when neither has room
+
 ## 3.234.6
 
 - Anomaly's "You are talking too fast" is read: a dropped party relay or keeper ask is sent again

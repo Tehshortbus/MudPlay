@@ -4976,6 +4976,11 @@ How to keep it current:
 - Checks: an archive file name that is absolute, climbs with `..`, names a subfolder, carries shell or space characters or isn't a plain name is refused (PathGuard), and release names are taken. A plan hands over the release's executable on its own, under the running executable's name (a renamed `MudPlay (1)` included), lists the download's other files and names what it replaces; a download with a subfolder, an odd name, a link, no release executable, a file where the install has a folder or one with the running program's name, or a running program that isn't there, is refused with the install untouched. The executable is the platform's own (`MudPlay.exe` on Windows); the link case runs where the system lets the test make a link.
 - Why: the updater may only put the release's own files beside the program (user report, 2026-10-19: an update wiped a Downloads folder).
 
+### UpdateStagingTests.cs
+- Covers: Services/Update/UpdateStaging
+- Checks: an update stages in the temp folder when it has room for about six times the download, in the data folder's `Update staging` when temp is too small, is refused naming each folder's free space when neither has room, and tries a folder whose space can't be read; the real temp and data folders are measured on this system.
+- Why: a small tmpfs `/tmp` failed every update with "the disk was full" though the user's own disk had plenty of room (user report, 2026-12-26).
+
 ### UpdateServiceTests.cs
 - Covers: Services/Update (ReleaseParser, UpdatePlatform, ChangelogExtractor)
 - Checks: - Reading the release JSON, the SHA256 file, and comparing versions. - Matching the download to this platform. - Changelog notes between versions. (The swap is in SwapScriptExecutionTests and UpdatePlanTests, the startup clean-up in RetiredFilesTests.)
