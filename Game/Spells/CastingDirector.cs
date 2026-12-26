@@ -3067,7 +3067,7 @@ public sealed partial class CastingDirector : IDisposable
 
         if (_conditions.IsDiseased
          && DiseaseCure(healing, target: null, diseased: true) is { } diseaseCure
-         && SelfCureDue(diseaseCure, healing.CureDiseaseAfterCombat))
+         && SelfCureDue(diseaseCure, DiseaseCureAfterCombat(healing, diseaseCure)))
             return diseaseCure;
 
         if (_conditions.IsBlinded
@@ -3117,7 +3117,7 @@ public sealed partial class CastingDirector : IDisposable
             CastCandidate? cure =
                 PartyCureFor(m, m.Held, healing.CureHoldsSpell, healing.CureHoldsAfterCombat)
                 ?? PartyCureFor(m, m.Poisoned, healing.CurePoisonSpell, healing.CurePoisonAfterCombat)
-                ?? PartyCureFor(m, m.Diseased, DiseaseCure(healing, MemberTarget(m), m.Diseased), healing.CureDiseaseAfterCombat)
+                ?? PartyDiseaseCure(m, healing)
                 ?? PartyCureFor(m, m.Blinded, healing.CureBlindnessSpell, healing.CureBlindnessAfterCombat);
             if (cure is not null) return cure;
         }
@@ -3129,6 +3129,19 @@ public sealed partial class CastingDirector : IDisposable
     // the fight to end (so the picker moves on to their next ailment, then the next
     // member). A chip that has stayed clear since the last cast means the cure took:
     // the back-off record is dropped.
+    private CastCandidate? PartyDiseaseCure(PartyMember m, HealingSettings healing)
+    {
+        string? spell = DiseaseCure(healing, MemberTarget(m), m.Diseased);
+        return PartyCureFor(m, m.Diseased, spell, DiseaseCureAfterCombat(healing, spell));
+    }
+
+    // Each disease cure has its own After combat box; the cure picked for the disease
+    // seen decides which one applies.
+    private static bool DiseaseCureAfterCombat(HealingSettings healing, string? spell) =>
+        SameCode(spell, healing.CureMajorDiseaseSpell) && !SameCode(spell, healing.CureDiseaseSpell)
+            ? healing.CureMajorDiseaseAfterCombat
+            : healing.CureDiseaseAfterCombat;
+
     private CastCandidate? PartyCureFor(PartyMember m, bool afflicted, string? spell, bool afterCombat)
     {
         if (string.IsNullOrWhiteSpace(spell) || MemberTarget(m) is not { } target) return null;

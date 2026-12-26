@@ -274,12 +274,10 @@
                     <CheckBox Grid.Row="1" Grid.Column="2" Content="After combat" IsChecked="{Binding CurePoisonAfterCombat, Mode=TwoWay}"/>
                     <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Cure disease"/>
                     <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding CureDisease}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <CheckBox Grid.Row="2" Grid.Column="2" Content="After combat" IsChecked="{Binding CureDiseaseAfterCombat, Mode=TwoWay}"
-                              ToolTip.Tip="Shared with Cure major disease: both disease cures wait for the fight to end, or neither does."/>
+                    <CheckBox Grid.Row="2" Grid.Column="2" Content="After combat" IsChecked="{Binding CureDiseaseAfterCombat, Mode=TwoWay}"/>
                     <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="Cure major disease"/>
                     <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding CureMajorDisease}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <CheckBox Grid.Row="3" Grid.Column="2" Content="After combat" IsChecked="{Binding CureDiseaseAfterCombat, Mode=TwoWay}"
-                              ToolTip.Tip="Shared with Cure disease: both disease cures wait for the fight to end, or neither does."/>
+                    <CheckBox Grid.Row="3" Grid.Column="2" Content="After combat" IsChecked="{Binding CureMajorDiseaseAfterCombat, Mode=TwoWay}"/>
                     <TextBlock Grid.Row="4" Grid.Column="0" Classes="Label" Text="Cure blindness"/>
                     <ContentControl Grid.Row="4" Grid.Column="1" Content="{Binding CureBlindness}" ContentTemplate="{StaticResource SpellBox}"/>
                     <CheckBox Grid.Row="4" Grid.Column="2" Content="After combat" IsChecked="{Binding CureBlindnessAfterCombat, Mode=TwoWay}"/>

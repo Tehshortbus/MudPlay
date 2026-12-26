@@ -1216,7 +1216,7 @@ If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor 
 #### Heal while resting if below
 
 **Default:** 80%
-**What it does:** Out of combat, cast the Minor heal spell if HP is still below this while you're resting, meditating or standing idle, so you heal back up between fights rather than waiting on the passive rest tick alone. While one of your own walks or loops is moving you it waits, so a walk never stops to heal; the program log says when it's held for that. A party follower is moved by its leader, not by a walk of its own, so it casts it standing whenever it's out of combat: a follower's rest stops just above its rest trigger so the party isn't held up, so this is how a follower heals back up between fights. In a room whose spell bars resting (**Settings → Room Spell Config**; see *No resting in a room that hurts* under Health), it is cast standing while a rest is owed, even on the move.
+**What it does:** Out of combat, cast the Minor heal spell (the Major heal when no Minor is set) if HP is still below this while you're resting, meditating or standing idle, so you heal back up between fights rather than waiting on the passive rest tick alone. While one of your own walks or loops is moving you it waits, so a walk never stops to heal; the program log says when it's held for that. A party follower is moved by its leader, not by a walk of its own, so it casts it standing whenever it's out of combat: a follower's rest stops just above its rest trigger so the party isn't held up, so this is how a follower heals back up between fights. In a room whose spell bars resting (**Settings → Room Spell Config**; see *No resting in a room that hurts* under Health), it is cast standing while a rest is owed, even on the move.
 
 #### Mana floor: Heal while resting only above
 
@@ -1284,7 +1284,7 @@ During a fight a cure is cast between rounds like any other spell in the priorit
 2. else the one that removes the disease the game's line named (on you), or the diseases the monsters in the room can give (a plague zombie's fist gives plagued touch, which only the major cure removes);
 3. else *cure disease*.
 
-A refused cast (a fizzle, no mana) doesn't count as landed. When a cure lands on you and your disease stays, MudPlay says `.@diseased` again, so the party member who cast it tries the other cure. The two disease cures share one **After combat** setting: its box shows on both rows, and ticking either ticks both. The program log shows each pick as `disease cure for <who>: <spell>: <why>`, and the bug report lists the picks under *Disease cures*.
+A refused cast (a fizzle, no mana) doesn't count as landed. When a cure lands on you and your disease stays, MudPlay says `.@diseased` again, so the party member who cast it tries the other cure. Each disease cure has its own **After combat** box; the one that counts is the box of the cure picked for the disease seen. The program log shows each pick as `disease cure for <who>: <spell>: <why>`, and the bug report lists the picks under *Disease cures*.
 
 #### After combat (one box beside each cure)
 

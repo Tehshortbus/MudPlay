@@ -277,6 +277,25 @@ public sealed class CastingDirectorTests
         Assert.Empty(h.CastsSent);
     }
 
+    // Sitting down below the line heals with no round to drive it, and with only a
+    // Major heal set the Major heal goes out.
+    [Fact]
+    public void RoutineRest_SittingDownBelowTheLine_Heals_WithTheMajorWhenNoMinorIsSet()
+    {
+        using Harness h = new();
+        h.Healing.MajorHealSpell = "bigheal";
+        h.Healing.HealRestTrigger = 80;
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.SetPrompt(hp: 70, maxHp: 100, inCombat: false, position: PlayerPosition.Standing);
+        h.Director.SetMovementCheck(() => true);
+        h.Director.OnCombatTick();
+        Assert.Empty(h.CastsSent);
+
+        h.SetPrompt(hp: 70, maxHp: 100, inCombat: false, position: PlayerPosition.Resting);
+
+        Assert.Equal(new[] { "bigheal" }, h.CastsSent);
+    }
+
     [Fact]
     public void RoutineRest_NoCast_WhenWalking()
     {

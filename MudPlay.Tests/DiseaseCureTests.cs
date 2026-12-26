@@ -162,7 +162,7 @@ public sealed class DiseaseCureTests
     public void TheMonsterGone_ItsDiseaseStillPicksTheCure()
     {
         using SelfHarness h = new();
-        h.Healing.CureDiseaseAfterCombat = true;
+        h.Healing.CureMajorDiseaseAfterCombat = true;
         h.Disease("You are plagued");
         h.RoomDiseases.Add(5551);
         h.State.InCombat = true;
@@ -173,6 +173,21 @@ public sealed class DiseaseCureTests
         h.State.InCombat = false;
 
         Assert.Equal(new[] { "gdes" }, h.CastsSent);
+    }
+
+    // Each disease cure has its own After combat box: the major cure held to the fight's
+    // end doesn't hold the lesser one back.
+    [Fact]
+    public void EachDiseaseCure_KeepsItsOwnAfterCombatBox()
+    {
+        using SelfHarness h = new();
+        h.Healing.CureMajorDiseaseAfterCombat = true;
+        h.Disease("You are plagued");
+        h.State.InCombat = true;
+
+        h.Server.Line("You are plagued!");
+
+        Assert.Equal(new[] { "cdes" }, h.CastsSent);
     }
 
     [Fact]

@@ -64,7 +64,7 @@ public sealed class HealingMigrationTests
         Assert.False(h.AnswerOutsideHealRequests);
         Assert.Equal(("frees", "cpoi", "cdis", "gdis", "cbli"),
             (h.CureHoldsSpell, h.CurePoisonSpell, h.CureDiseaseSpell, h.CureMajorDiseaseSpell, h.CureBlindnessSpell));
-        Assert.True(h.CureHoldsAfterCombat && h.CurePoisonAfterCombat && h.CureDiseaseAfterCombat && h.CureBlindnessAfterCombat);
+        Assert.True(h.CureHoldsAfterCombat && h.CurePoisonAfterCombat && h.CureDiseaseAfterCombat && h.CureMajorDiseaseAfterCombat && h.CureBlindnessAfterCombat);
 
         // What stays in Settings is left where it was.
         Assert.Equal(300, SettingsSection.Read<HealthSettings>(profile, "Health").RestMaxHp);

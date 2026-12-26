@@ -1831,7 +1831,7 @@ public static class BugReportBuilder
             (CureLabel("holds", healing.CureHoldsAfterCombat), healing.CureHoldsSpell),
             (CureLabel("poison", healing.CurePoisonAfterCombat), healing.CurePoisonSpell),
             (CureLabel("disease", healing.CureDiseaseAfterCombat), healing.CureDiseaseSpell),
-            (CureLabel("major disease", healing.CureDiseaseAfterCombat), healing.CureMajorDiseaseSpell),
+            (CureLabel("major disease", healing.CureMajorDiseaseAfterCombat), healing.CureMajorDiseaseSpell),
             (CureLabel("blindness", healing.CureBlindnessAfterCombat), healing.CureBlindnessSpell),
         });
         static string WhenFullLabel(string pool, string? target, bool whileResting) =>

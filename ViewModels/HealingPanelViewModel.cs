@@ -236,6 +236,7 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private bool _cureHoldsAfterCombat;
     [ObservableProperty] private bool _curePoisonAfterCombat;
     [ObservableProperty] private bool _cureDiseaseAfterCombat;
+    [ObservableProperty] private bool _cureMajorDiseaseAfterCombat;
     [ObservableProperty] private bool _cureBlindnessAfterCombat;
 
     partial void OnCureHoldsAfterCombatChanged(bool value) =>
@@ -244,6 +245,8 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         Stage(null, "cure poison after combat " + OnOff(value), h => h.CurePoisonAfterCombat = value);
     partial void OnCureDiseaseAfterCombatChanged(bool value) =>
         Stage(null, "cure disease after combat " + OnOff(value), h => h.CureDiseaseAfterCombat = value);
+    partial void OnCureMajorDiseaseAfterCombatChanged(bool value) =>
+        Stage(null, "cure major disease after combat " + OnOff(value), h => h.CureMajorDiseaseAfterCombat = value);
     partial void OnCureBlindnessAfterCombatChanged(bool value) =>
         Stage(null, "cure blindness after combat " + OnOff(value), h => h.CureBlindnessAfterCombat = value);
 
@@ -302,6 +305,7 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
             CureHoldsAfterCombat = h.CureHoldsAfterCombat;
             CurePoisonAfterCombat = h.CurePoisonAfterCombat;
             CureDiseaseAfterCombat = h.CureDiseaseAfterCombat;
+            CureMajorDiseaseAfterCombat = h.CureMajorDiseaseAfterCombat;
             CureBlindnessAfterCombat = h.CureBlindnessAfterCombat;
             MinorHeal.Load(h.MinorHealSpell);
             MajorHeal.Load(h.MajorHealSpell);

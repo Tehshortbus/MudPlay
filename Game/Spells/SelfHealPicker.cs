@@ -95,7 +95,10 @@ public static class SelfHealPicker
             && s.HpRegenRecastDue(healing.HpRegenSpell))
             return healing.HpRegenSpell;
 
-        return string.IsNullOrWhiteSpace(healing.MinorHealSpell) ? null : healing.MinorHealSpell;
+        if (!string.IsNullOrWhiteSpace(healing.MinorHealSpell)) return healing.MinorHealSpell;
+        // Heal while resting if below still heals with only a Major heal set; in a fight
+        // the minor band stays the Minor heal's alone.
+        return !s.InCombat && !string.IsNullOrWhiteSpace(healing.MajorHealSpell) ? healing.MajorHealSpell : null;
     }
 
     // Mana-floor gate for self heals out of combat: resting or idle, a heal goes out

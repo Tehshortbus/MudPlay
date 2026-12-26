@@ -107,10 +107,11 @@ public sealed class HealingSettings
     public string? CureBlindnessSpell { get; set; }
 
     // Hold this cure until no monster is left to fight, so the round's one
-    // between-round cast stays free for healing. Cure disease's covers both disease cures.
+    // between-round cast stays free for healing. Each disease cure has its own.
     public bool CureHoldsAfterCombat { get; set; }
     public bool CurePoisonAfterCombat { get; set; }
     public bool CureDiseaseAfterCombat { get; set; }
+    public bool CureMajorDiseaseAfterCombat { get; set; }
     public bool CureBlindnessAfterCombat { get; set; }
 
     // Every field is a value type or a string, so a member-wise copy is a full clone.

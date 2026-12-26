@@ -38,6 +38,7 @@ public static class HealingMigration
         h.CureHoldsAfterCombat = spells.CureHoldsAfterCombat;
         h.CurePoisonAfterCombat = spells.CurePoisonAfterCombat;
         h.CureDiseaseAfterCombat = spells.CureDiseaseAfterCombat;
+        h.CureMajorDiseaseAfterCombat = spells.CureDiseaseAfterCombat;
         h.CureBlindnessAfterCombat = spells.CureBlindnessAfterCombat;
         return h;
     }

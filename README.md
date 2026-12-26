@@ -10,7 +10,7 @@
 > - Left / right click a frame, an ailment chip or a party heal chip to cast that spell next
 > - Simulate party button (Program Log → Simulate buttons) to try the frames with nothing sent
 > - Settings → Display → Party & Healing appearance: font, size and every colour
-> - Combat heals no longer have a mana floor: a due heal always goes out in a fight
+> - Combat heals no longer have a mana floor; resting heals fall back to the Major heal when no Minor is set
 > - ☰ menu: show or hide rank chips, class and level, HP and mana numbers, mana bars, HP colours, each ailment chip
 > - Visual guide: Party & Healing: set up and use
 <!-- current-version:end -->
