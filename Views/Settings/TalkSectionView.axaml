@@ -108,6 +108,25 @@
                       IsChecked="{Binding LookAtPlayersOnArrival, Mode=TwoWay}"
                       ToolTip.Tip="When a non-party player walks into the room, look at them to learn or refresh their equipment. One look per arrival; self and party members are skipped."/>
 
+            <TextBlock Classes="SectionHeader" Text="Party checks"/>
+            <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource ChromeFgMutedBrush}"
+                       Text="A check is said once to the members in the room and telepathed to the rest. Tick one to telepath every member instead. Sneaking or hidden, checks are always telepathed."/>
+            <CheckBox Content="Telepath roost checks (@roostcheck)"
+                      IsChecked="{Binding RoostCheckByTelepath, Mode=TwoWay}"
+                      ToolTip.Tip="@roostcheck: before a gryphon flight, whether each member holds the roost's mark and the fare. Ticked: telepathed to every member. Off: said once to the members in the room."/>
+            <CheckBox Content="Telepath quest checks (@quest)"
+                      IsChecked="{Binding QuestCheckByTelepath, Mode=TwoWay}"
+                      ToolTip.Tip="@quest: on a party quest or task run, each member's quest step or task. Ticked: telepathed to every member. Off: said once to the members in the room."/>
+            <CheckBox Content="Telepath level checks (@level)"
+                      IsChecked="{Binding LevelCheckByTelepath, Mode=TwoWay}"
+                      ToolTip.Tip="@level: each member's level, for a route's level gates. Ticked: telepathed to every member. Off: said once to the members in the room."/>
+            <CheckBox Content="Telepath wealth checks (@wealth)"
+                      IsChecked="{Binding WealthCheckByTelepath, Mode=TwoWay}"
+                      ToolTip.Tip="@wealth: each member's coin, for tolls and fares. Ticked: telepathed to every member. Off: said once to the members in the room."/>
+            <CheckBox Content="Telepath item checks (@have)"
+                      IsChecked="{Binding ItemsCheckByTelepath, Mode=TwoWay}"
+                      ToolTip.Tip="@have: whether each member carries an item a route or quest needs. Ticked: telepathed to every member. Off: said once to the members in the room."/>
+
             <!-- ============ Session logging (wired) ============ -->
             <TextBlock Classes="SectionHeader" Text="Session logging"/>
             <TextBlock Classes="HelpText"

@@ -182,7 +182,7 @@ public sealed partial class PartyWealthProbe : IDisposable
         }
 
         _pending.Add(pending);
-        _broadcaster.Broadcast("@wealth");
+        _broadcaster.AskParty(PartyCheck.Wealth, "@wealth");
         _armWindow(() => Complete(pending));
         return pending.Tcs.Task;
     }
@@ -205,7 +205,8 @@ public sealed partial class PartyWealthProbe : IDisposable
     private void OnChatEntry(ChatLogEntry entry)
     {
         if (_pending.Count == 0) return;
-        if (entry.Channel != ChatChannel.TelepathIncoming) return;
+        // A telepath, or the directed say that answers a check said to the room.
+        if (entry.Channel != ChatChannel.TelepathIncoming && !(entry.Channel == ChatChannel.Local && entry.DirectedTo is not null)) return;
         if (string.IsNullOrEmpty(entry.Speaker)) return;
         if (string.IsNullOrEmpty(entry.Message)) return;
         // A `@loop send` line names a loop and an @events one an event, and either

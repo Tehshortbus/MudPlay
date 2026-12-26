@@ -122,16 +122,20 @@ public sealed class GitHubBugReporter
 
     // Needs a sign-in (ResumeAsync or FinishSignInAsync first). A sign-in GitHub turns
     // down is let go, so the next try asks for a fresh one.
-    public async Task<Submitted> SubmitAsync(string reportId, string report, string description, CancellationToken ct)
+    // step: told what is being done, for the player to see while it runs.
+    public async Task<Submitted> SubmitAsync(string reportId, string report, string description, CancellationToken ct,
+        Action<string>? step = null)
     {
         if (_signIn is not { } signIn) throw new GitHubException("Not signed in to GitHub.");
         try
         {
+            step?.Invoke($"Uploading the report to GitHub as a secret gist on {signIn.Login}'s account…");
             GitHubClient.Gist gist = await _client.CreateGistAsync(signIn.AccessToken, reportId + ".md", report,
                 $"MudPlay bug report {reportId}", ct);
             GitHubClient.Issue issue;
             try
             {
+                step?.Invoke($"Report uploaded. Opening an issue on {GitHubClient.Repository}…");
                 issue = await _client.CreateIssueAsync(signIn.AccessToken,
                     IssueTitle(description), IssueBody(reportId, description, gist.Url), ct);
             }

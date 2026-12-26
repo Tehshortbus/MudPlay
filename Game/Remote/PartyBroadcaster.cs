@@ -23,6 +23,15 @@ public sealed class PartyBroadcaster
     // Party flips it.
     public bool AutoExpResetEnabled { get; set; } = true;
 
+    // The checks Settings → Talk telepaths to every member. Any other check (AskParty) is
+    // said once to the room for the members standing in it, and telepathed only to the
+    // rest: one line in place of one per member, which also keeps under the game's talk
+    // throttle. Sneaking or hidden a check is always telepathed, since speaking ends either.
+    public IReadOnlySet<PartyCheck> ChecksByTelepath { get; set; } = new HashSet<PartyCheck>();
+    // Given names of the players the room shows; null when the room isn't read.
+    public Func<IReadOnlyCollection<string>>? PlayersHere { get; set; }
+    public Func<bool>? Stealthed { get; set; }
+
     public PartyBroadcaster(PartyState party)
     {
         ArgumentNullException.ThrowIfNull(party);
@@ -72,6 +81,30 @@ public sealed class PartyBroadcaster
             byte[] bytes = Encoding.Latin1.GetBytes($"/{given} {atCommand}\r");
             _wireSender(bytes);
         }
+    }
+
+    // A check that expects each member's answer: said to the room for those in it, telepathed
+    // to the others (see ChecksByTelepath). Their answers come back on the same channel, a
+    // directed say or a telepath.
+    public void AskParty(PartyCheck check, string atCommand, bool skipInvited = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(atCommand);
+        if (_wireSender is null || !_party.IsInParty) return;
+        HashSet<string>? here = ChecksByTelepath.Contains(check) || Stealthed?.Invoke() == true || PlayersHere?.Invoke() is not { } shown
+            ? null
+            : new HashSet<string>(shown, StringComparer.OrdinalIgnoreCase);
+        List<string> away = new();
+        bool anyHere = false;
+        foreach (PartyMember m in _party.Members)
+        {
+            if (m.IsSelf || (skipInvited && m.IsInvited) || string.IsNullOrEmpty(m.Name)) continue;
+            string given = GivenName(m.Name);
+            if (here?.Contains(given) == true) anyHere = true;
+            else away.Add(given);
+        }
+        if (anyHere) _wireSender(Encoding.Latin1.GetBytes($".{atCommand}\r"));
+        foreach (string given in away)
+            _wireSender(Encoding.Latin1.GetBytes($"/{given} {atCommand}\r"));
     }
 
     private static string GivenName(string name)

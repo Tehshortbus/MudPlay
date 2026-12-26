@@ -250,9 +250,13 @@ public sealed class AutoWalkManagerBoatTests : IDisposable
         h.Walker.WalkTo(new RoomKey(1, 11));
         h.Tracker.NoteRoomObserved(Obs("Pier", Direction.S));   // at dock; boat sent
 
-        // Leader path: `.@party <keyword>` relay, then the keyword itself, then
-        // the reform handler fires (recorded as "<reform>" on the wire capture).
+        // Leader path: `.@party <keyword>` relay alone, the keyword itself once the
+        // relay has had RelayGap to be turned away, then the reform handler fires
+        // (recorded as "<reform>" on the wire capture).
         Assert.Contains(".@party secure passage to islea\r", h.Wire);
+        Assert.DoesNotContain("<reform>", h.Wire);
+        Assert.Equal(AutoWalkManager.RelayGap, h.LastVoyageDelay);
+        h.PendingDeadline!();
         Assert.Contains("secure passage to islea\r", h.Wire);
         Assert.Contains("<reform>", h.Wire);
     }

@@ -177,6 +177,25 @@ public sealed class AutoWalkManager : IRecoverableEngine
     // lines and the landing room's render, and is what a refusal costs to wait out.
     private const int FlightArrivalBufferSeconds = 6;
 
+    // A talk line the game turned away for coming too fast ("You are talking too fast.
+    // Please wait a moment.", GAME_MECHANICS "Command rate limit (typing/sending too
+    // fast)") is sent again after TalkBackoff, up to MaxTalkTries sends. The party relay
+    // goes out alone and the step's own command waits RelayGap behind it, so a refusal
+    // is known to be the relay's, and the leader never leaves without the party. A
+    // refusal within AskRefusalWindow of a keeper ask is the ask's: no fare was paid,
+    // so asking again is safe.
+    public static readonly TimeSpan TalkBackoff = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan RelayGap = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan AskRefusalWindow = TimeSpan.FromSeconds(3);
+    public const int MaxTalkTries = 3;
+    private enum BoatTalk { None, Relay, Ask }
+    private BoatTalk _boatTalk;
+    private int _boatTalkTries;
+    private int _boatTalkGen;
+    private bool _boatAskSent;
+    private DateTimeOffset _boatAskAt;
+    private IDisposable? _boatTalkTimer;
+
     // A boat hop weighs this many land hops when the planner's stitched route is
     // compared against a pure land route — the sail itself is one party-split
     // teleport, but it carries fixed board / transit / disembark overhead, so it
@@ -3450,22 +3469,109 @@ public sealed class AutoWalkManager : IRecoverableEngine
                 : $"sail ~{voyageSeconds}s ({passage.VoyageRounds} spell-round(s))")
             + (leaderRelay ? " [party relay]" : ""));
 
-        if (leaderRelay)
-            WriteBytes(Encoding.Latin1.GetBytes($".@party {passage.Keyword}\r"),
-                $"party relay {carrier} '{passage.Keyword}'");
+        _boatTalkTimer?.Dispose();
+        _boatTalkTimer = null;
+        _boatTalkGen++;
+        _boatTalkTries = 0;
+        _boatAskSent = false;
+        _boatTalk = BoatTalk.None;
+        if (leaderRelay && _scheduleDelay is not null) SendBoatRelay(step, voyageSeconds);
+        else
+        {
+            if (leaderRelay)
+                WriteBytes(Encoding.Latin1.GetBytes($".@party {passage.Keyword}\r"),
+                    $"party relay {carrier} '{passage.Keyword}'");
+            SendBoatCommand(step, voyageSeconds, leaderRelay);
+        }
+    }
 
-        EmitMoveBytes(Encoding.Latin1.GetBytes(passage.Keyword + "\r"), $"{carrier} '{passage.Keyword}'");
+    private void SendBoatRelay(BoatStep step, int voyageSeconds)
+    {
+        BoatPassage passage = step.Passage;
+        _boatTalk = BoatTalk.Relay;
+        _boatTalkTries++;
+        WriteBytes(Encoding.Latin1.GetBytes($".@party {passage.Keyword}\r"),
+            $"party relay {(passage.IsFlight ? "flight" : "boat")} '{passage.Keyword}'"
+            + (_boatTalkTries > 1 ? $" (again, send {_boatTalkTries} of {MaxTalkTries})" : string.Empty));
+        int gen = ++_boatTalkGen;
+        _boatTalkTimer = _scheduleDelay!(RelayGap, () =>
+        {
+            if (gen != _boatTalkGen || !OnBoatStep(step)) return;
+            _boatTalkTries = 0;
+            SendBoatCommand(step, voyageSeconds, leaderRelay: true);
+        });
+    }
 
-        if (leaderRelay) _onLeaderPartySplit?.Invoke();
+    private void SendBoatCommand(BoatStep step, int voyageSeconds, bool leaderRelay)
+    {
+        BoatPassage passage = step.Passage;
+        string carrier = passage.IsFlight ? "flight" : "boat";
+        _boatTalk = passage.IsFlight ? BoatTalk.Ask : BoatTalk.None;
+        _boatTalkTries++;
+        _boatAskAt = DateTimeOffset.UtcNow;
+        EmitMoveBytes(Encoding.Latin1.GetBytes(passage.Keyword + "\r"), $"{carrier} '{passage.Keyword}'"
+            + (_boatTalkTries > 1 ? $" (asked again, send {_boatTalkTries} of {MaxTalkTries}: the last was turned away unheard)" : string.Empty));
+
+        bool first = !_boatAskSent;
+        _boatAskSent = true;
+        if (first && leaderRelay) _onLeaderPartySplit?.Invoke();
 
         // Arm the wall-clock backstop last, so the sail bytes are already out. An
         // early arrival observation disposes this in HandleBoatTransition; the one
         // that fires first wins.
+        _sailingEta = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(voyageSeconds);
         _boatTimer?.Dispose();
         _boatTimer = _scheduleDelay?.Invoke(TimeSpan.FromSeconds(voyageSeconds), OnBoatDeadline);
 
-        Raise(new WalkEvent(WalkEventKind.Sailing,
-            $"{(passage.IsFlight ? "flying" : "sailing")} to {passage.Place} (~{voyageSeconds}s)", _destination));
+        if (first)
+            Raise(new WalkEvent(WalkEventKind.Sailing,
+                $"{(passage.IsFlight ? "flying" : "sailing")} to {passage.Place} (~{voyageSeconds}s)", _destination));
+    }
+
+    private bool OnBoatStep(BoatStep step) =>
+        _awaitingBoatArrival && _path is { } path && _index < path.Count && ReferenceEquals(path[_index], step);
+
+    // The game turned a talk line away for coming too fast. When it was this step's
+    // party relay, or its keeper ask, that line is sent again after TalkBackoff; true
+    // when it was ours.
+    public bool TalkThrottled()
+    {
+        if (_path is not { } path || _index >= path.Count || path[_index] is not BoatStep step || !_awaitingBoatArrival)
+            return false;
+        BoatTalk which = _boatTalk;
+        if (which == BoatTalk.Ask && DateTimeOffset.UtcNow - _boatAskAt > AskRefusalWindow) which = BoatTalk.None;
+        if (which == BoatTalk.None) return false;
+
+        BoatPassage passage = step.Passage;
+        string what = which == BoatTalk.Relay ? "party relay" : "keeper ask";
+        _boatTalkTimer?.Dispose();
+        _boatTalkTimer = null;
+        if (_boatTalkTries >= MaxTalkTries)
+        {
+            _boatTalk = BoatTalk.None;
+            string why = $"turned away for talking too fast {MaxTalkTries} times ({what})";
+            if (passage.IsFlight) { _boatTimer?.Dispose(); _boatTimer = null; WalkOnWithoutFlight(passage, why); return true; }
+            _boatTimer?.Dispose();
+            _boatTimer = null;
+            Raise(new WalkEvent(WalkEventKind.Failed, $"boat '{passage.Keyword}' {why}", _destination));
+            Reset();
+            return true;
+        }
+
+        _log?.Warn("Walker", $"{what} for '{passage.Keyword}' turned away for talking too fast; sending it again in {TalkBackoff.TotalSeconds:0}s");
+        if (which == BoatTalk.Ask) { _boatTimer?.Dispose(); _boatTimer = null; }
+        int gen = ++_boatTalkGen;
+        int voyageSeconds = passage.IsFlight
+            ? passage.TripSeconds + FlightArrivalBufferSeconds
+            : passage.VoyageRounds * SpellRoundSeconds + BoatArrivalBufferSeconds;
+        bool relay = which == BoatTalk.Relay;
+        _boatTalkTimer = _scheduleDelay?.Invoke(TalkBackoff, () =>
+        {
+            if (gen != _boatTalkGen || !OnBoatStep(step)) return;
+            if (relay) SendBoatRelay(step, voyageSeconds);
+            else SendBoatCommand(step, voyageSeconds, leaderRelay: false);
+        });
+        return true;
     }
 
     // Put a sys-goto jump on the wire. Fires `sys goto <name>` through

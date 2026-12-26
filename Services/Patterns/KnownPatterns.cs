@@ -39,6 +39,8 @@ public static class KnownPatterns
     // Anomaly's roost keepers turning a flight down: a destination never stood on, and a fare not carried.
     public const string RoostNeverStood     = "movement.roost-never-stood";
     public const string RoostFareShort      = "movement.roost-fare-short";
+    // Anomaly turning a talk line away for coming too fast: "You are talking too fast. Please wait a moment."
+    public const string TalkTooFast         = "wire.talk-too-fast";
     // "You are blind." (period) — a move issued while blinded SUCCEEDS but
     // starves the room display, exactly like a dark room. Distinct from the
     // affliction-onset "You are blind!" (exclamation) and from the refusal
