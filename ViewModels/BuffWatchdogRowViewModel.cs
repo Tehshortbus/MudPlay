@@ -5,8 +5,9 @@ using MudPlay.Game.Spells;
 namespace MudPlay.ViewModels;
 
 // One row of the Buff Watchdog: a configured buff and its live active-timer bar.
-// The bar fills with ELAPSED time (0 at cast → full at wear-off); a vertical
-// marker at (TotalSec - MarginSec) shows where the recast window opens. The row
+// The bar's weights split ELAPSED from remaining time (the window draws the
+// remaining part, so the fill shrinks to wear-off); a marker on the boundary
+// at MarginSec left shows where the recast window opens. The row
 // object is built once from config (Name / target / learned); Update recomputes
 // the bar each heartbeat from the CastingDirector timer snapshot (null = not up).
 //
@@ -56,6 +57,9 @@ public sealed partial class BuffWatchdogRowViewModel : ObservableObject
     [ObservableProperty] private GridLength _markerStar = Empty;
     [ObservableProperty] private GridLength _markerRestStar = Full;
     [ObservableProperty] private string _timeText = "not up";
+    // When the recast comes, beside the time left: "at 30s" before it's due, "due"
+    // once it is, "20s after" for a recast set to wait past wear-off; blank when not up.
+    [ObservableProperty] private string _recastText = string.Empty;
     // When set, a configured party buff supersedes this self-buff (RemovesSpell) while
     // in a party, so we don't self-cast it — the row shows "covered by <code>".
     [ObservableProperty] private bool _isCovered;
@@ -149,6 +153,7 @@ public sealed partial class BuffWatchdogRowViewModel : ObservableObject
             ? OutcomeLabel(card)
             : _configuredName;
         IsConflicted = false;
+        RecastText = string.Empty;
         if (negated)
         {
             // The member negated this buff (their box in the config panel shows red), so
@@ -217,6 +222,9 @@ public sealed partial class BuffWatchdogRowViewModel : ObservableObject
         IsActive = true;
         double signedRemaining = (e.Until - now).TotalSeconds;   // may go negative (expired)
         InRecastWindow = signedRemaining <= e.MarginSec;         // recast is due
+        RecastText = InRecastWindow ? "due"
+            : e.MarginSec < 0 ? $"{FormatRemaining(-e.MarginSec)} after"
+            : $"at {FormatRemaining(e.MarginSec)}";
 
         if (e.MarginSec < 0)
         {

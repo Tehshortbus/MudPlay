@@ -56,6 +56,27 @@ public sealed class BuffWatchdogRowViewModelTests
         Assert.True(row.InRecastWindow);
     }
 
+    // The bar's right-hand column says when the recast comes: its lead while the buff
+    // is up, "due" once inside it, the wait for a recast set past wear-off, and nothing
+    // for a buff that isn't up.
+    [Fact]
+    public void Update_RecastColumn_SaysWhenTheRecastComes()
+    {
+        BuffWatchdogRowViewModel row = NewRow();
+
+        row.Update(new ActiveBuffTimer("", "mshi", T0.AddSeconds(150), 20, 200), T0);
+        Assert.Equal("at 20s", row.RecastText);
+
+        row.Update(new ActiveBuffTimer("", "mshi", T0.AddSeconds(150), 20, 200), T0.AddSeconds(140));
+        Assert.Equal("due", row.RecastText);
+
+        row.Update(new ActiveBuffTimer("", "mshi", T0.AddSeconds(150), -90, 200), T0);
+        Assert.Equal("1m 30s after", row.RecastText);
+
+        row.Update(null, T0);
+        Assert.Equal("", row.RecastText);
+    }
+
     [Fact]
     public void Update_ZeroMargin_HidesMarker()
     {

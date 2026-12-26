@@ -160,26 +160,6 @@
                           Content="Tab-complete inventory item names while typing"
                           ToolTip.Tip="When checked (default), pressing Tab while composing a command in the terminal or the Conversation window completes the word under the caret against your carried, worn, and key-ring item names — press Tab again (or Shift+Tab) to cycle through the other matches. When unchecked, Tab keeps its old behaviour in both places. Never active while a full-screen form (e.g. the trainer stats screen) owns the keyboard."/>
 
-                <TextBlock Classes="SectionHeader" Text="Buff Watchdog layout"/>
-                <Grid ColumnDefinitions="120,*">
-                    <TextBlock Grid.Column="0" Text="Config panel:"
-                               Foreground="{StaticResource ChromeFgSecBrush}"
-                               FontSize="{StaticResource FontSizeMd}"
-                               VerticalAlignment="Center"/>
-                    <ComboBox Grid.Column="1"
-                              Width="240"
-                              HorizontalAlignment="Left"
-                              ItemsSource="{Binding BuffWatchdogLayoutOptions}"
-                              SelectedItem="{Binding SelectedBuffWatchdogLayout, Mode=TwoWay}"
-                              ToolTip.Tip="Where the buff-config table sits in the Buff Watchdog window relative to the live timer bars — on top, on the bottom, or docked to the left / right. Applies on Save; an open Buff Watchdog reflows immediately.">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:BuffLayoutOption">
-                                <TextBlock Text="{Binding Label}"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </Grid>
-
                 <TextBlock Classes="SectionHeader" Text="Initial"/>
 
                 <Grid ColumnDefinitions="120,*">

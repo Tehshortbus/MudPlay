@@ -14,10 +14,10 @@ namespace MudPlay.Views;
 // Modeless Buff Watchdog window. Bound to ViewModels.BuffWatchdogViewModel;
 // code-behind attaches the persisted window-layout + the global-hotkeys handler (so
 // chord forwards still work when this window has focus), disposes the VM on close,
-// and arranges the two zones (config table + timer bars) around a drag splitter per
-// the layout chosen in Settings → General. The layout lives in the VM (reloaded live
-// on a Settings Apply), so we reflow whenever VM.Layout — or the config panel's
-// visibility — changes rather than binding a fixed dock in XAML.
+// and arranges the two zones (config table + timer bars) per the header's tab: one
+// zone alone, or both around a drag splitter on the side picked from the ☰ menu. We
+// reflow whenever VM.View, VM.Layout or the config panel's availability changes
+// rather than binding a fixed dock in XAML.
 public partial class BuffWatchdogWindow : Window
 {
     private readonly Grid? _zonesGrid;
@@ -42,7 +42,7 @@ public partial class BuffWatchdogWindow : Window
     // row Height when vertical, a column Width when not); _configExtentVertical is the
     // orientation it's for, so a persisted height isn't reused as a width after a layout
     // change. Seeded from the profile on open, saved back on close (per character).
-    private bool _appliedShowConfig;
+    private Zones _appliedZones = Zones.BarsOnly;
     private bool _appliedVertical;
     private double _configExtent;
     private bool _configExtentVertical;
@@ -214,55 +214,58 @@ public partial class BuffWatchdogWindow : Window
         ApplyZoneLayout();
     }
 
-    // The config zone shows only when the class HAS configurable buffs (ShowPanel) and
-    // the user hasn't collapsed it with the timer-bar-side toggle (ConfigCollapsed).
-    private bool EffectiveShowConfig =>
-        (_vm?.Buffs?.ShowPanel ?? false) && !(_vm?.ConfigCollapsed ?? false);
+    private enum Zones { BarsOnly, ConfigOnly, Split }
 
-    // The splitter's fixed thickness (kept in step with ApplyZoneLayout's 4px splitter).
-    private const double SplitterThickness = 4;
+    // A class with no configurable buffs (ShowPanel off) has no config zone and no
+    // tabs: the bars take the window. Otherwise the tab decides.
+    private Zones EffectiveZones =>
+        _vm is not { Buffs.ShowPanel: true } vm ? Zones.BarsOnly
+        : vm.View switch
+        {
+            BuffWatchdogView.Timers => Zones.BarsOnly,
+            BuffWatchdogView.Config => Zones.ConfigOnly,
+            _ => Zones.Split,
+        };
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BuffWatchdogViewModel.Layout))
+        if (e.PropertyName is nameof(BuffWatchdogViewModel.Layout) or nameof(BuffWatchdogViewModel.View))
             ApplyZoneLayout();
-        else if (e.PropertyName == nameof(BuffWatchdogViewModel.ConfigCollapsed))
-            ToggleConfigWithResize();
-    }
-
-    // Collapsing / expanding the config panel also resizes the WINDOW along the split
-    // axis, so the panel's space is handed back on collapse and reclaimed on expand —
-    // the divider edge lands where the separator was, no manual resize needed. Keeps
-    // the top-left corner fixed (the far edge moves), which is exactly right for the
-    // config-on-right / config-on-bottom layouts and harmless for the others.
-    private void ToggleConfigWithResize()
-    {
-        bool collapsing = !EffectiveShowConfig;
-        ApplyZoneLayout();   // captures the config extent on collapse, restores it on expand
-        bool vertical = _vm?.Layout is BuffWatchdogLayout.ConfigTop or BuffWatchdogLayout.ConfigBottom;
-        double extent = _configExtent > 0 ? _configExtent : (vertical ? 180 : 300);
-        double delta = extent + SplitterThickness;
-        if (vertical)
-            Height = collapsing ? System.Math.Max(MinHeight, Height - delta) : Height + delta;
-        else
-            Width = collapsing ? System.Math.Max(MinWidth, Width - delta) : Width + delta;
     }
 
     private void OnBuffsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // ShowPanel toggles the config zone (a non-caster has no configurable buffs);
-        // reflow so the splitter + zone sizing collapse / restore to match — but ONLY
-        // when the effective visibility actually flips. It re-raises on every add /
-        // remove / toggle even when unchanged, and a reflow rebuilds the zone grid, which
-        // would snap the splitter back to its default division and undo the user's drag.
+        // ShowPanel turns the config zone on / off (a non-caster has no configurable
+        // buffs); reflow — but ONLY when the zones actually change. It re-raises on every
+        // add / remove / toggle even when unchanged, and a reflow rebuilds the zone grid,
+        // which would snap the splitter back to its default division and undo the drag.
         if (e.PropertyName == nameof(ViewModels.BuffPanelViewModel.ShowPanel)
-            && EffectiveShowConfig != _appliedShowConfig)
+            && EffectiveZones != _appliedZones)
             ApplyZoneLayout();
     }
 
-    // Rebuild the zone grid: config table + timer bars split by a draggable
-    // GridSplitter, oriented per the chosen layout. Both content zones are star-sized
-    // so they fill the window; with no configurable buffs the bars take everything.
+    // The ☰ menu: which side of the timers the config sits on in the Both tab.
+    private void OnLayoutMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || _vm is not { } vm) return;
+        MenuFlyout menu = new();
+        menu.Items.Add(new MenuItem { Header = "Buff setup sits…", IsEnabled = false });
+        menu.Items.Add(Side("On top", BuffWatchdogLayout.ConfigTop));
+        menu.Items.Add(Side("On the bottom", BuffWatchdogLayout.ConfigBottom));
+        menu.Items.Add(Side("On the left", BuffWatchdogLayout.ConfigLeft));
+        menu.Items.Add(Side("On the right", BuffWatchdogLayout.ConfigRight));
+        menu.ShowAt(button);
+
+        MenuItem Side(string header, BuffWatchdogLayout layout)
+        {
+            MenuItem item = new() { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = vm.Layout == layout };
+            item.Click += (_, _) => vm.SetLayout(layout);
+            return item;
+        }
+    }
+
+    // Rebuild the zone grid: one zone filling the window, or config table + timer bars
+    // split by a draggable GridSplitter, oriented per the chosen layout.
     private void ApplyZoneLayout()
     {
         if (_zonesGrid is null || _configZone is null || _zoneSplitter is null || _barsZone is null)
@@ -272,7 +275,7 @@ public partial class BuffWatchdogWindow : Window
         // so a legitimate reflow (panel show/hide, layout orientation change) re-applies
         // it instead of snapping back to the default division. Only meaningful when the
         // pane was showing in the SAME orientation — a height can't carry to a width.
-        if (_appliedShowConfig)
+        if (_appliedZones == Zones.Split)
         {
             double cur = CurrentConfigExtent();
             if (cur > 0) { _configExtent = cur; _configExtentVertical = _appliedVertical; }
@@ -281,21 +284,21 @@ public partial class BuffWatchdogWindow : Window
         _zonesGrid.RowDefinitions.Clear();
         _zonesGrid.ColumnDefinitions.Clear();
 
-        // Config shows only when the class has buffs to configure AND the user hasn't
-        // collapsed the panel with the bar-side toggle. Own the zone + splitter visibility
-        // here (no XAML IsVisible binding) so the two can't fight this reflow.
-        bool showConfig = EffectiveShowConfig;
-        _appliedShowConfig = showConfig;
-        _configZone.IsVisible = showConfig;
-        if (!showConfig)
+        // Own the zone + splitter visibility here (no XAML IsVisible binding) so the two
+        // can't fight this reflow.
+        Zones zones = EffectiveZones;
+        _appliedZones = zones;
+        _configZone.IsVisible = zones != Zones.BarsOnly;
+        _barsZone.IsVisible = zones != Zones.ConfigOnly;
+        if (zones != Zones.Split)
         {
             _zoneSplitter.IsVisible = false;
             _zonesGrid.RowDefinitions.Add(new RowDefinition(GridLength.Star));
             // Reset EVERY child to the single cell (0,0). The config zone and splitter
-            // keep whatever row/column they were assigned in the expanded layout (1, 2,
-            // …); collapsing to one cell leaves those indices pointing past the grid, and
-            // Avalonia's Grid.MeasureCellsGroup then indexes its definition arrays out of
-            // range and crashes — even though those two are IsVisible=false.
+            // keep whatever row/column they were assigned in the split layout (1, 2, …);
+            // one cell leaves those indices pointing past the grid, and Avalonia's
+            // Grid.MeasureCellsGroup then indexes its definition arrays out of range and
+            // crashes — even for a child that is IsVisible=false.
             Grid.SetRow(_configZone, 0);
             Grid.SetColumn(_configZone, 0);
             Grid.SetRow(_zoneSplitter, 0);
@@ -395,7 +398,7 @@ public partial class BuffWatchdogWindow : Window
     // splitter drag — which doesn't reflow the grid — is still captured (e.g. on close).
     private double CurrentConfigExtent()
     {
-        if (_zonesGrid is null || _configZone is null || !_appliedShowConfig) return 0;
+        if (_zonesGrid is null || _configZone is null || _appliedZones != Zones.Split) return 0;
         if (_appliedVertical)
         {
             int r = Grid.GetRow(_configZone);
@@ -425,7 +428,7 @@ public partial class BuffWatchdogWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         // Persist the splitter position (a live drag doesn't reflow, so read it now).
-        // Collapsed → no live def, and _configExtent already holds the last-shown value.
+        // Not split → no live def, and _configExtent already holds the last-shown value.
         if (_vm is { } vm)
         {
             double cur = CurrentConfigExtent();

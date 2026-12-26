@@ -61,50 +61,51 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private bool _tokenPauseActive;
     public string TokenPauseStatus => "Paused by token usage";
 
-    // Window layout: whether the config table sits above / below / left / right of the
-    // timer bars. Chosen in Settings → General (persisted on
-    // CharacterProfile.BuffWatchdogLayout); the window's code-behind reads this to
-    // arrange the two zones + the drag splitter. Reloaded live on profile load /
-    // mutate so a Settings Apply reflows the open window at once.
+    // Where the config table sits beside the timer bars on the Both tab (above / below /
+    // left / right), picked from the window's ☰ menu. The code-behind reads this to
+    // arrange the two zones + the drag splitter. Saved per character.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConfigToggleGlyph))]
+    [NotifyPropertyChangedFor(nameof(IsConfigTop), nameof(IsConfigBottom), nameof(IsConfigLeft), nameof(IsConfigRight))]
     private BuffWatchdogLayout _layout = BuffWatchdogLayout.ConfigTop;
 
-    // Whether the config panel is collapsed (bars-only), toggled by the button on the
-    // timer-bar side. The code-behind watches this to reflow the zones; persisted per
-    // character (CharacterProfile.BuffWatchdogConfigCollapsed) so it reopens as left.
+    public bool IsConfigTop => Layout == BuffWatchdogLayout.ConfigTop;
+    public bool IsConfigBottom => Layout == BuffWatchdogLayout.ConfigBottom;
+    public bool IsConfigLeft => Layout == BuffWatchdogLayout.ConfigLeft;
+    public bool IsConfigRight => Layout == BuffWatchdogLayout.ConfigRight;
+
+    // Which tab shows: the timer bars, the config table, or both. The code-behind
+    // watches this to reflow the zones. Saved per character.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConfigToggleGlyph))]
-    [NotifyPropertyChangedFor(nameof(ConfigToggleTooltip))]
-    private bool _configCollapsed;
+    [NotifyPropertyChangedFor(nameof(IsTimersView), nameof(IsConfigView), nameof(IsBothView))]
+    private BuffWatchdogView _view = BuffWatchdogView.Both;
 
-    // An arrow that points the direction the divider moves on the next click (same
-    // convention as the nav map's collapse chip): while the config panel is SHOWN the
-    // arrow points toward it (collapse it away); while COLLAPSED it points back toward
-    // where it'll reappear (expand it). Depends on which side the panel is on.
-    public string ConfigToggleGlyph => Layout switch
-    {
-        BuffWatchdogLayout.ConfigTop    => ConfigCollapsed ? "▼" : "▲",
-        BuffWatchdogLayout.ConfigBottom => ConfigCollapsed ? "▲" : "▼",
-        BuffWatchdogLayout.ConfigLeft   => ConfigCollapsed ? "▶" : "◀",
-        BuffWatchdogLayout.ConfigRight  => ConfigCollapsed ? "◀" : "▶",
-        _                               => ConfigCollapsed ? "▼" : "▲",
-    };
-    public string ConfigToggleTooltip => ConfigCollapsed
-        ? "Show the buff-config panel"
-        : "Hide the buff-config panel (bars only)";
+    public bool IsTimersView => View == BuffWatchdogView.Timers;
+    public bool IsConfigView => View == BuffWatchdogView.Config;
+    public bool IsBothView => View == BuffWatchdogView.Both;
 
-    // Flip the config panel's collapsed state and remember it on the character.
     [RelayCommand]
-    private void ToggleConfig()
+    private void ShowView(BuffWatchdogView view)
     {
-        ConfigCollapsed = !ConfigCollapsed;
-        if (_profile.Current is { } p && p.BuffWatchdogConfigCollapsed != ConfigCollapsed)
+        View = view;
+        if (_profile.Current is { } p && p.BuffWatchdogView != view)
         {
-            p.BuffWatchdogConfigCollapsed = ConfigCollapsed;
+            p.BuffWatchdogView = view;
             _profile.Save();
         }
     }
+
+    public void SetLayout(BuffWatchdogLayout layout)
+    {
+        Layout = layout;
+        if (_profile.Current is { } p && p.BuffWatchdogLayout != layout)
+        {
+            p.BuffWatchdogLayout = layout;
+            _profile.Save();
+        }
+    }
+
+    // The header's count of the buffs up and the ones due a recast.
+    [ObservableProperty] private string _timerSummary = string.Empty;
 
     // Where the user last dragged the config/bars splitter (the config pane's fixed
     // extent in DIPs) and which orientation it was for — loaded from the character so the
@@ -165,7 +166,6 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
 
         _spellbook.Changed += OnSpellbookChanged;
         _profile.ProfileLoaded += OnProfileLoaded;
-        _profile.ProfileMutated += OnProfileMutated;
         _tick.HeartbeatElapsed += OnHeartbeat;
         _castDirector.TimersResumed += OnTimersResumed;
         if (_party is not null) _party.Members.CollectionChanged += OnPartyMembersChanged;
@@ -176,7 +176,7 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
         }
 
         _layout = _profile.Current?.BuffWatchdogLayout ?? BuffWatchdogLayout.ConfigTop;
-        _configCollapsed = _profile.Current?.BuffWatchdogConfigCollapsed ?? false;
+        _view = _profile.Current?.BuffWatchdogView ?? BuffWatchdogView.Both;
         ConfigExtent = _profile.Current?.BuffWatchdogConfigExtent ?? 0;
         ConfigExtentVertical = _profile.Current?.BuffWatchdogConfigExtentVertical ?? false;
         Refresh();
@@ -210,14 +210,10 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
     private void OnProfileLoaded(CharacterProfile p)
     {
         Layout = p.BuffWatchdogLayout;
-        ConfigCollapsed = p.BuffWatchdogConfigCollapsed;
+        View = p.BuffWatchdogView;
         _wholePartyCoverage.Clear();   // a new character starts with no tracked coverage
         MarkRebuildAndRefresh();
     }
-
-    // A Settings Apply mutates the loaded profile in place (no ProfileLoaded), so
-    // pick up a layout change chosen in Settings → General while this window is open.
-    private void OnProfileMutated(CharacterProfile p) => Layout = p.BuffWatchdogLayout;
 
     // Keep _wholePartyCoverage in step with the live whole-party timers: snapshot the
     // party roster when a whole-party buff's timer first appears or jumps forward (a
@@ -322,6 +318,14 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
             _needsRebuild = false;
         }
         UpdateTimers();
+        int up = 0, due = 0;
+        foreach (BuffWatchdogPlayerGroup g in Groups)
+            foreach (BuffWatchdogRowViewModel r in g.Rows)
+            {
+                if (r.IsActive && !r.IsConflicted) up++;
+                if (r.IsActive && r.InRecastWindow) due++;
+            }
+        TimerSummary = due > 0 ? $"{up} up · {due} due" : $"{up} up";
     }
 
     private void UpdateTimers()
@@ -736,7 +740,6 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
         _disposed = true;
         _spellbook.Changed -= OnSpellbookChanged;
         _profile.ProfileLoaded -= OnProfileLoaded;
-        _profile.ProfileMutated -= OnProfileMutated;
         _tick.HeartbeatElapsed -= OnHeartbeat;
         _castDirector.TimersResumed -= OnTimersResumed;
         if (_party is not null) _party.Members.CollectionChanged -= OnPartyMembersChanged;

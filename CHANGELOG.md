@@ -1,5 +1,10 @@
 # Version history
 
+## 3.234.8
+
+- Buff Watchdog: Timers / Config / Both tabs, and timer bars in the Combat Round Meter's style
+- Buff Watchdog's config side is picked from its ☰ menu; Settings → General no longer has it
+
 ## 3.234.7
 
 - An update stages in MudPlay's data folder when the temp folder is too small (Linux tmpfs /tmp), and says so before downloading when neither has room
