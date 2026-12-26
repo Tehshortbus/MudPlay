@@ -59,7 +59,7 @@
             <Setter Property="Margin" Value="4,0,0,0"/>
             <Setter Property="CornerRadius" Value="2"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Background" Value="{StaticResource AccentPrimaryBrush}"/>
+            <Setter Property="Background" Value="{StaticResource AccentCyanBrush}"/>
         </Style>
 
         <!-- The Party / Healing / Both tabs: one joined strip, the shown tab lit. -->
@@ -154,7 +154,7 @@
 
         <!-- What a click has waiting. -->
         <TextBlock DockPanel.Dock="Top" Margin="10,0,10,4" Classes="Muted"
-                   Foreground="{StaticResource AccentPrimaryBrush}"
+                   Foreground="{StaticResource AccentCyanBrush}"
                    Text="{Binding PendingText}"
                    IsVisible="{Binding PendingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
@@ -183,7 +183,7 @@
                                          The chips sit after the bars so they never cover them. -->
                                     <Grid ColumnDefinitions="16,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
                                         <TextBlock Grid.Column="0" Text="★" FontSize="13" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource AccentPrimaryBrush}"
+                                                   Foreground="{StaticResource AccentCyanBrush}"
                                                    IsVisible="{Binding IsLeader}" ToolTip.Tip="Party leader"/>
 
                                         <Border Grid.Column="1" Classes="RankChip" Margin="0,0,6,0"
@@ -261,9 +261,9 @@
                                                     ToolTip.Tip="CNF — confused. There is no cure slot for confusion, so this chip only shows.">
                                                 <TextBlock Text="CNF" Foreground="{StaticResource AccentAmberBrush}"/>
                                             </Border>
-                                            <Border Classes="StatusChip" BorderBrush="{StaticResource AccentPrimaryBrush}" IsVisible="{Binding IsWaiting}"
+                                            <Border Classes="StatusChip" BorderBrush="{StaticResource AccentCyanBrush}" IsVisible="{Binding IsWaiting}"
                                                     ToolTip.Tip="WAIT — this member asked the party to wait">
-                                                <TextBlock Text="WAIT" Foreground="{StaticResource AccentPrimaryBrush}"/>
+                                                <TextBlock Text="WAIT" Foreground="{StaticResource AccentCyanBrush}"/>
                                             </Border>
                                             <Border Classes="StatusChip" BorderBrush="{StaticResource AccentCyanBrush}" IsVisible="{Binding IsInvited}"
                                                     ToolTip.Tip="INVITED — waiting for them to follow you">

@@ -226,6 +226,26 @@ public sealed class PartyHealingWindowTests
         Assert.Equal(55, Row(vm, "Tank").WaitLine);
     }
 
+    // A member's pool size comes only from their client; until then mana is a percent.
+    // Their bar stays once seen, so a caster drained to 0% keeps it.
+    [Fact]
+    public void AManaBar_StaysAtZero_OnceSeen()
+    {
+        using Harness h = new();
+        PartyMember caster = h.AddMember("Mage", 90);
+        caster.BaselineMp = 0;
+        caster.MpPercent = 40;
+        PartyMember fighter = h.AddMember("Tank", 90);
+        fighter.BaselineMp = 0;
+        fighter.MpPercent = 0;
+        using PartyViewModel vm = h.Window();
+
+        caster.MpPercent = 0;
+
+        Assert.True(Row(vm, "Mage").HasMana);
+        Assert.False(Row(vm, "Tank").HasMana);
+    }
+
     // ----- clicks -------------------------------------------------------------------
 
     [Fact]

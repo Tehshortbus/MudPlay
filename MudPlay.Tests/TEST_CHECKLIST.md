@@ -3115,7 +3115,7 @@ How to keep it current:
 
 ### PartyHealingWindowTests.cs
 - Covers: ViewModels/PartyViewModel, HealingPanelViewModel, PartyFrameRowViewModel, PartyHealingSimulation; Game/Spells/CastingDirector's click casts; Game/Combat/CombatProfileManager.EditHealing.
-- Checks: a Healing tab edit goes live and into the active combat profile after the typing pause, and closing the window sends an edit still waiting; a profile chip switches profile; unticking In profile shares the group; the HP lines show what each value means (own lines on our row, emergency on ours only, the wait line on members only while we lead); a frame click casts the click spell on that member, and does nothing with no spell set; a waiting click lights its frame; an ailment chip casts its cure; a party heal chip queues the whole-party heal; Simulate brings stand-ins when solo and sends nothing, keeps its own round, and heals the lowest member.
+- Checks: a Healing tab edit goes live and into the active combat profile after the typing pause, and closing the window sends an edit still waiting; a profile chip switches profile; unticking In profile shares the group; the HP lines show what each value means (own lines on our row, emergency on ours only, the wait line on members only while we lead); a mana bar stays at 0% once seen; a frame click casts the click spell on that member, and does nothing with no spell set; a waiting click lights its frame; an ailment chip casts its cure; a party heal chip queues the whole-party heal; Simulate brings stand-ins when solo and sends nothing, keeps its own round, and heals the lowest member.
 - Why: issue 1289 — the window is the only place healing is configured now, and its clicks cast on the wire.
 
 ### PartyHpEstimatorTests.cs
@@ -4503,6 +4503,11 @@ How to keep it current:
 - Covers: Game/Calculators/StatEffects (+ CharacterCalculator crit/stealth/spellcasting)
 - Checks: realm split on accuracy, stealth rounding, melee damage, crit bonus and cap; delegation to the calculators; CP-tab tooltip contents per stat/class; the advertised "next at" breakpoint really ticks
 - Why: CP tab tooltips and Level Projection columns
+
+### StaticResourceKeysTests.cs
+- Covers: every view's XAML (Views/, Controls/, Themes/, App.axaml).
+- Checks: each key a view takes by StaticResource is defined by an x:Key somewhere in the client's XAML.
+- Why: a missing key throws while its window loads, crashing the client the moment the window opens (the Party & Healing window's AccentPrimaryBrush, Crash-20261226-122508); inside a template it throws only once that template is built.
 
 ### StatParserPersistenceTests.cs
 - Covers: Game/StatParser (Snapshot / Hydrate / ScreenParsed)

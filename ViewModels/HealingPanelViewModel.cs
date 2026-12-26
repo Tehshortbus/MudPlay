@@ -353,7 +353,8 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         Load();
     }
 
-    // The character loaded or closed: drop nothing typed for the one before.
+    // The character loaded or closed: what was typed in the last moment for the one
+    // before is dropped, never written into the next one.
     public void Reload()
     {
         _pending.Clear();

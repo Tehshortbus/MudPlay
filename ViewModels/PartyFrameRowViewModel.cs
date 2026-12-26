@@ -62,11 +62,14 @@ public sealed partial class PartyFrameRowViewModel : ObservableObject, IDisposab
     // What a click queued on this member, while it waits ("mhea queued").
     [ObservableProperty] private string? _pendingText;
 
-    public bool HasMana => BaselineMp > 0 || MpPercent > 0;
+    // A pool once seen keeps its bar: a member whose size isn't known yet shows mana
+    // only as a percent, and the frame mustn't lose its bar (and jump) at 0%.
+    public bool HasMana => _manaSeen;
     public bool HasTrainInfo => TrainInfo.Length > 0;
     public bool HasPending => PendingText is not null;
 
     private bool _simulated;
+    private bool _manaSeen;
 
     public PartyFrameRowViewModel(PartyMember member)
     {
@@ -155,8 +158,15 @@ public sealed partial class PartyFrameRowViewModel : ObservableObject, IDisposab
         MpText = BaselineMp > 0 ? $"{BaselineMp * MpPercent / 100}/{BaselineMp} {MpPercent}%" : $"{MpPercent}%";
     }
 
-    partial void OnBaselineMpChanged(int value) => OnPropertyChanged(nameof(HasMana));
-    partial void OnMpPercentChanged(int value) => OnPropertyChanged(nameof(HasMana));
+    partial void OnBaselineMpChanged(int value) => NoteMana(value);
+    partial void OnMpPercentChanged(int value) => NoteMana(value);
+
+    private void NoteMana(int value)
+    {
+        if (value <= 0 || _manaSeen) return;
+        _manaSeen = true;
+        OnPropertyChanged(nameof(HasMana));
+    }
     partial void OnTrainInfoChanged(string value) => OnPropertyChanged(nameof(HasTrainInfo));
     partial void OnPendingTextChanged(string? value) => OnPropertyChanged(nameof(HasPending));
 }
