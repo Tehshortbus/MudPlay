@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Services;
+using Avalonia.Threading;
 using MudPlay.Services.GitHub;
 
 namespace MudPlay.ViewModels;
@@ -63,8 +64,22 @@ public sealed partial class BugReportDialogViewModel : ObservableObject, IDialog
     [ObservableProperty]
     private string _ownToken = string.Empty;
 
-    // Submit is enabled only once the user has typed something.
-    public bool CanSubmit => !string.IsNullOrWhiteSpace(Description) && !Busy;
+    // The issue a GitHub submit opened; once there is one the window stays open to show
+    // it, and nothing more can be sent from it.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSubmit), nameof(HasIssue), nameof(IssueLinkText), nameof(CloseText))]
+    private string _issueUrl = string.Empty;
+    private int _issueNumber;
+
+    public bool HasIssue => IssueUrl.Length > 0;
+    public string IssueLinkText => $"Open issue #{_issueNumber}";
+    public string CloseText => HasIssue ? "Close" : "Cancel";
+    // A failed submit sets it, so the line reads as the warning it is.
+    [ObservableProperty]
+    private bool _statusIsError;
+
+    // Submit is enabled only once the user has typed something, and not after an issue opened.
+    public bool CanSubmit => !string.IsNullOrWhiteSpace(Description) && !Busy && !HasIssue;
     public bool CanChangeSignIn => !Busy;
     public bool OffersGitHub => _github is not null && _render is not null;
     public bool HasStatus => Status.Length > 0;
@@ -107,6 +122,20 @@ public sealed partial class BugReportDialogViewModel : ObservableObject, IDialog
         CloseRequested?.Invoke(result);
     }
 
+    private async Task FailedAsync(string description, string reason)
+    {
+        StatusIsError = true;
+        string? path = _writeToDesktop is null ? null : await _writeToDesktop(description);
+        Status = $"No issue was opened. {reason}"
+            + (path is null ? string.Empty : $" The report was written to {path} instead; you can attach it to an issue yourself.");
+    }
+
+    [RelayCommand]
+    private void OpenIssue()
+    {
+        if (HasIssue) ShellLaunch.OpenUrl(IssueUrl);
+    }
+
     [RelayCommand]
     private async Task GitHubSubmitAsync()
     {
@@ -117,12 +146,20 @@ public sealed partial class BugReportDialogViewModel : ObservableObject, IDialog
         Busy = true;
         try
         {
+            StatusIsError = false;
+            Status = "Checking your GitHub sign-in…";
             if (!await _github.ResumeAsync(work.Token)) await SignInAsync(work.Token);
-            Status = "Uploading the report to GitHub…";
+            Status = "Building the report…";
             (string reportId, string content) = _render(description);
-            GitHubBugReporter.Submitted sent = await _github.SubmitAsync(reportId, content, description, work.Token);
+            GitHubBugReporter.Submitted sent = await _github.SubmitAsync(reportId, content, description, work.Token,
+                step => Dispatcher.UIThread.Post(() => { if (Busy) Status = step; }));
+            // The window stays open with the link: a browser that doesn't open would
+            // otherwise leave the player with no sign the issue exists.
+            _issueNumber = sent.Number;
+            IssueUrl = sent.IssueUrl;
+            Status = $"Done: issue #{sent.Number} is open on {GitHubClient.Repository}, with the report attached. "
+                + "It should open in your browser; if it didn't, use the button below.";
             ShellLaunch.OpenUrl(sent.IssueUrl);
-            Close(null);
         }
         catch (OperationCanceledException) when (work.IsCancellationRequested)
         {
@@ -133,8 +170,12 @@ public sealed partial class BugReportDialogViewModel : ObservableObject, IDialog
             // HttpClient's own timeout surfaces as a cancellation we didn't ask for.
             string reason = ex is GitHubException ? ex.Message
                 : ex is OperationCanceledException ? "GitHub didn't answer in time." : $"Couldn't reach GitHub: {ex.Message}";
-            string? path = _writeToDesktop is null ? null : await _writeToDesktop(description);
-            Status = path is null ? reason : $"{reason} The report was written to {path} instead.";
+            await FailedAsync(description, reason);
+        }
+        catch (Exception ex) when (!work.IsCancellationRequested)
+        {
+            // Anything else would end the submit with no word at all.
+            await FailedAsync(description, $"Something went wrong sending the report ({ex.GetType().Name}: {ex.Message}).");
         }
         finally
         {

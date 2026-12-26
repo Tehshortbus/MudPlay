@@ -3616,6 +3616,8 @@ public sealed partial class AppServices
         // back to the profile name.
         RemoteCommands.SelfNameProvider = () => Party.LocalCharacterName;
         RemoteCommands.StealthedProvider = () => Stealth?.IsStealthed == true;
+        PartyBroadcaster.Stealthed = () => Stealth?.IsStealthed == true;
+        PartyBroadcaster.PlayersHere = PlayersShownHere;
 
         // Rebuild the Spell Book's available list from a class+level
         // snapshot. Unknown / null class resolves to 0 (no class), which
@@ -7162,14 +7164,16 @@ public sealed partial class AppServices
 
         // Rate-limit clobber watcher: the game drops a command when we type too
         // fast — stock says "You are typing too quickly - command ignored",
-        // paradigm "Too many messages sent - please wait …". Either one during a
+        // paradigm "Too many messages sent - please wait …", Anomaly "You are talking too
+        // fast. Please wait a moment.". Either one during a
         // paced @roomba sync / @loop send means the last telepath was lost, so poke
         // the senders to back off and resend it (no-op when nothing is draining).
         Router.LineDispatched += line =>
         {
             string t = line.Text;
             if (t.Contains("typing too quickly", StringComparison.OrdinalIgnoreCase)
-                || t.Contains("Too many messages sent", StringComparison.OrdinalIgnoreCase))
+                || t.Contains("Too many messages sent", StringComparison.OrdinalIgnoreCase)
+                || t.StartsWith("You are talking too fast", StringComparison.OrdinalIgnoreCase))
             {
                 RoombaQuery.NoteRateLimitClobber();
                 LoopShare?.NoteRateLimitClobber();   // built later in this constructor
@@ -17232,6 +17236,7 @@ public sealed partial class AppServices
         RemoteCommands.DisableBroadcastChannel = dto.DisallowRemoteFromBroadcast;
         RemoteCommands.WarnOnDenial           = dto.WarnOnInvalidRemoteCommand;
         RemoteCommands.FailureMessage         = dto.RemoteCommandFailureMessage ?? string.Empty;
+        PartyBroadcaster.ChecksByTelepath     = dto.PartyChecksByTelepath;
     }
 
     private void ResetTalkToDefaults()
@@ -17245,6 +17250,7 @@ public sealed partial class AppServices
         RemoteCommands.DisableBroadcastChannel = defaults.DisallowRemoteFromBroadcast;
         RemoteCommands.WarnOnDenial           = defaults.WarnOnInvalidRemoteCommand;
         RemoteCommands.FailureMessage         = defaults.RemoteCommandFailureMessage ?? string.Empty;
+        PartyBroadcaster.ChecksByTelepath     = defaults.PartyChecksByTelepath;
     }
 
     // Push the loaded character's Models.Profile.OtherSettings

@@ -283,6 +283,72 @@ public sealed class RoostFlightTests : IDisposable
         Assert.DoesNotContain(h.Events, e => e.Kind == WalkEventKind.Failed);
     }
 
+    // A leader's party relay goes out alone; turned away for talking too fast it is
+    // sent again after the back-off, and the keeper is asked once, only after a relay
+    // the game let through.
+    [Fact]
+    public void ARelayTurnedAwayForTalkingTooFast_IsSentAgain_BeforeTheAsk()
+    {
+        Harness h = NewHarness(markHeld: 1);
+        h.Walker.SetPartyLeaderCheck(() => true);
+        MessageRouter router = new();
+        DefaultPatterns.Seed(router);
+        _ = new RoostRefusals(router, h.Walker, marks: null);
+        ServerFeed feed = new(router);
+        const string relay = ".@party ask roost keeper fly sigrun\r";
+
+        h.Walker.WalkTo(TownB);
+        h.Tracker.NoteRoomObserved(Obs("Roost A", Direction.S));
+        Assert.Equal(relay, h.Lines[^1]);
+        Assert.Equal(AutoWalkManager.RelayGap, h.LastDelay);
+
+        feed.Line("You are talking too fast. Please wait a moment.");
+        Assert.Equal(AutoWalkManager.TalkBackoff, h.LastDelay);
+        Assert.Equal(0, h.Asks);
+
+        h.PendingDeadline!();
+        Assert.Equal(relay, h.Lines[^1]);
+        Assert.Equal(2, h.Lines.Count(l => l == relay));
+        h.PendingDeadline!();
+
+        Assert.Equal("ask roost keeper fly sigrun\r", h.Lines[^1]);
+        Assert.Equal(1, h.Asks);
+        Assert.Equal(TimeSpan.FromSeconds(2 + 6), h.LastDelay);
+        Assert.True(h.Walker.IsFlying);
+    }
+
+    // A keeper ask turned away for talking too fast was never heard, so no fare was paid:
+    // it is asked again after the back-off. Turned away every time, the walk goes on foot.
+    [Fact]
+    public void AnAskTurnedAwayForTalkingTooFast_IsAskedAgain_ThenWalksOnFoot()
+    {
+        Harness h = NewHarness(markHeld: 1);
+        MessageRouter router = new();
+        DefaultPatterns.Seed(router);
+        _ = new RoostRefusals(router, h.Walker, marks: null);
+        ServerFeed feed = new(router);
+
+        h.Walker.WalkTo(TownB);
+        h.Tracker.NoteRoomObserved(Obs("Roost A", Direction.S));
+        Assert.Equal(1, h.Asks);
+
+        feed.Line("You are talking too fast. Please wait a moment.");
+        Assert.Equal(AutoWalkManager.TalkBackoff, h.LastDelay);
+        h.PendingDeadline!();
+        Assert.Equal(2, h.Asks);
+        Assert.True(h.Walker.IsFlying);
+
+        feed.Line("You are talking too fast. Please wait a moment.");
+        h.PendingDeadline!();
+        Assert.Equal(AutoWalkManager.MaxTalkTries, h.Asks);
+        feed.Line("You are talking too fast. Please wait a moment.");
+
+        Assert.False(h.Walker.IsFlying);
+        Assert.Contains((RoostA, RoostB), h.Walker.ClosedFlights);
+        Assert.Equal("s\r", h.Lines[^1]);
+        Assert.Equal(AutoWalkManager.MaxTalkTries, h.Asks);
+    }
+
     // A player repeating the keeper's words is no refusal: speech opens on the speaker.
     [Fact]
     public void AQuotedRefusalInChat_LeavesTheFlightAlone()

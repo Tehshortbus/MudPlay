@@ -166,7 +166,7 @@ public sealed partial class PartyLevelProbe : IDisposable
             return Task.FromResult(PartyLevelResult.Empty);
 
         _pending.Add(pending);
-        _broadcaster.Broadcast("@level", skipInvited: true);
+        _broadcaster.AskParty("@level", skipInvited: true);
         _armWindow(() => Complete(pending));
         return pending.Tcs.Task;
     }

@@ -108,6 +108,10 @@
                       IsChecked="{Binding LookAtPlayersOnArrival, Mode=TwoWay}"
                       ToolTip.Tip="When a non-party player walks into the room, look at them to learn or refresh their equipment. One look per arrival; self and party members are skipped."/>
 
+            <CheckBox Content="Ask party checks by telepath instead of say"
+                      IsChecked="{Binding PartyChecksByTelepath, Mode=TwoWay}"
+                      ToolTip.Tip="Off: a party check (roost, quest, level, wealth, items) is said once to the members in the room, and telepathed only to the rest. On: every member is telepathed. Sneaking or hidden, checks are always telepathed."/>
+
             <!-- ============ Session logging (wired) ============ -->
             <TextBlock Classes="SectionHeader" Text="Session logging"/>
             <TextBlock Classes="HelpText"

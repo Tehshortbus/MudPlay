@@ -153,7 +153,7 @@ public sealed partial class PartyInventoryProbe : IDisposable
             return Task.FromResult(PartyItemResult.Empty(itemId));
 
         _pending.Add(pending);
-        _broadcaster.Broadcast($"@have {itemName}", skipInvited: true);
+        _broadcaster.AskParty($"@have {itemName}", skipInvited: true);
         _armWindow(() => Complete(pending));
         return pending.Tcs.Task;
     }
@@ -174,7 +174,8 @@ public sealed partial class PartyInventoryProbe : IDisposable
     private void OnChatEntry(ChatLogEntry entry)
     {
         if (_pending.Count == 0) return;
-        if (entry.Channel != ChatChannel.TelepathIncoming) return;
+        // A telepath, or the directed say that answers a check said to the room.
+        if (entry.Channel != ChatChannel.TelepathIncoming && !(entry.Channel == ChatChannel.Local && entry.DirectedTo is not null)) return;
         if (string.IsNullOrEmpty(entry.Speaker)) return;
         if (string.IsNullOrEmpty(entry.Message)) return;
         string given = GivenName(entry.Speaker);

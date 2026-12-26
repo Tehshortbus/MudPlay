@@ -10,7 +10,7 @@ namespace MudPlay.Game.Remote;
 // Asks every joined party member where they stand on a quest, and whether they can take a
 // gryphon flight (`@roostcheck`, see QueryRoostAsync): `@quest <flag>` for a quest
 // flag (`… Abil: 134 step 7`) or `@quest task` for the task ledger (QuestTaskReport),
-// telepathed to each (PartyBroadcaster) and answered by their QuestQueryHandler. A party
+// asked of each (PartyBroadcaster.AskParty: said to the room, or telepathed) and answered by their QuestQueryHandler. A party
 // run uses it to see that each member has the step the leader just passed before it goes
 // on. A member answers only when they grant the asker Query quests; one who doesn't answer,
 // or can't read the flag (`Abil: 134 unavailable`), is listed as unanswered.
@@ -133,7 +133,7 @@ public sealed partial class PartyQuestProbe : IDisposable
         foreach (string member in Joined()) pending.Expect(member);
         if (pending.Remaining.Count == 0) return Task.FromResult(Result<T>.Empty);
         _pending.Add(pending);
-        _broadcaster.Broadcast(asked, skipInvited: true);
+        _broadcaster.AskParty(asked, skipInvited: true);
         _armWindow(window, () => Complete(pending));
         return pending.Tcs.Task;
     }
@@ -149,7 +149,10 @@ public sealed partial class PartyQuestProbe : IDisposable
 
     private void OnChatEntry(ChatLogEntry entry)
     {
-        if (_pending.Count == 0 || entry.Channel != ChatChannel.TelepathIncoming) return;
+        // A telepath, or a directed say: a check said to the room is answered `Bob says (to
+        // you) "{…}"` (PartyBroadcaster.AskParty).
+        bool directedSay = entry.Channel == ChatChannel.Local && entry.DirectedTo is not null;
+        if (_pending.Count == 0 || (entry.Channel != ChatChannel.TelepathIncoming && !directedSay)) return;
         if (string.IsNullOrEmpty(entry.Speaker) || string.IsNullOrEmpty(entry.Message)) return;
         string given = GivenName(entry.Speaker);
         foreach (IPending p in _pending.ToArray())

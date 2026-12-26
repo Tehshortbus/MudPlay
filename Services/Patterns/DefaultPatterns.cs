@@ -148,6 +148,10 @@ public static class DefaultPatterns
             @"^""You've never stood on that roost,"" the keeper says\.");
         yield return new RegexPattern(KnownPatterns.RoostFareShort,
             @"^""Twenty platinum,"" the keeper says, holding out a hand\.");
+        // Anomaly's talk throttle (GAME_MECHANICS "Command rate limit (typing/sending too
+        // fast)"): the line it turns away is never said.
+        yield return new RegexPattern(KnownPatterns.TalkTooFast,
+            @"^You are talking too fast\. Please wait a moment\.\s*$");
         // The game's own line only. Our telepath echo ("[HP=…]:/Boss @wait (too heavy
         // to move)") and a party member's unquoted telepath carry the phrase too, and
         // read as a refusal they restarted the wait each time it was sent, a flood

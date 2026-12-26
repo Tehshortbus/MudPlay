@@ -21,12 +21,14 @@ public sealed class PartyQuestProbeTests
     private readonly List<byte[]> _wire = new();
     private readonly List<Action> _windows = new();
     private readonly PartyQuestProbe _probe;
+    private readonly PartyBroadcaster _broadcaster;
 
     public PartyQuestProbeTests()
     {
         DefaultPatterns.Seed(_router);
         ChatRouter chat = new(_router);
         PartyBroadcaster broadcaster = new(_party);
+        _broadcaster = broadcaster;
         broadcaster.SetWireSender(_wire.Add);
         _probe = new PartyQuestProbe(broadcaster, chat, _party, armWindow: (_, elapsed) => _windows.Add(elapsed), log: null);
         _party.Members.Add(new PartyMember { Name = "Leader", IsSelf = true });
@@ -111,5 +113,44 @@ public sealed class PartyQuestProbeTests
             under.Goals.Select(g => (g.Label, g.Done, g.Wanted)));
         Assert.Null(result.Answers["Cy"].Under);
         Assert.Empty(result.Unanswered);
+    }
+
+    private void Say(string line) => _router.Dispatch(new Terminal.LineExtractor.EmittedLine(
+        line, new Terminal.CellAttributes[line.Length], DateTimeOffset.UnixEpoch, IsPromptLine: false));
+
+    private List<string> Sent() => _wire.Select(b => Encoding.Latin1.GetString(b)).ToList();
+
+    // A check is said once to the members in the room and telepathed to the rest; a
+    // directed-say answer and a telepathed one are both read.
+    [Fact]
+    public async Task ACheck_IsSaidToTheRoom_TelepathedToTheRest_AndBothAnswersRead()
+    {
+        _broadcaster.PlayersHere = () => new[] { "Bo", "Stranger" };
+
+        Task<PartyQuestProbe.Result<string>> asked = _probe.QueryRoostAsync(3, 200000, TimeSpan.FromSeconds(6));
+
+        Assert.Equal(new[] { ".@roostcheck 3 200000\r", "/Cy @roostcheck 3 200000\r" }, Sent());
+        Say("Bo says (to you) \"{Roost 3: ok}\"");
+        Reply("Cy", "{Roost 3: no mark}");
+
+        Assert.True(asked.IsCompleted);
+        PartyQuestProbe.Result<string> result = await asked;
+        Assert.Equal("ok", result.Answers["Bo"]);
+        Assert.Equal("no mark", result.Answers["Cy"]);
+    }
+
+    // Settings → Talk "Ask party checks by telepath", or sneaking, telepaths every member.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ByTelepathOrStealthed_EveryMemberIsTelepathed(bool byTelepath, bool stealthed)
+    {
+        _broadcaster.PlayersHere = () => new[] { "Bo", "Cy" };
+        _broadcaster.ChecksByTelepath = byTelepath;
+        _broadcaster.Stealthed = () => stealthed;
+
+        _ = _probe.QueryRoostAsync(3, 200000, TimeSpan.FromSeconds(6));
+
+        Assert.Equal(new[] { "/Bo @roostcheck 3 200000\r", "/Cy @roostcheck 3 200000\r" }, Sent());
     }
 }
