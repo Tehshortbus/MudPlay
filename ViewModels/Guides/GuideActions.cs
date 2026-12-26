@@ -65,6 +65,9 @@ public static class GuideActions
     public const string PlayersShown = "PlayersShown";
     public const string PlayerPermissionsSaved = "PlayerPermissionsSaved";
     public const string BuffWatchdogOpened = "BuffWatchdogOpened";
+    public const string PartyHealingOpened = "PartyHealingOpened";
+    public const string PartyHealingTabShown = "PartyHealingTabShown";
+    public const string PartyHealingEdited = "PartyHealingEdited";
     public const string BuffAdded = "BuffAdded";
     public const string CpAllocationShown = "CpAllocationShown";
     public const string QuestStatusShown = "QuestStatusShown";

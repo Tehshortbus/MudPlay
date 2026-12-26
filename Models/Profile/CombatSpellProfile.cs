@@ -105,8 +105,13 @@ public sealed class CombatSpellProfile
     // fields).
     public CombatProfileSpells Spells { get; set; } = new();
 
-    // The Party-tab subset a profile carries (party healing + party bless).
+    // LEGACY: the Party-tab subset profiles carried before healing moved to the Party
+    // & Healing window. Only the one-time healing migration reads it.
     public CombatProfileParty Party { get; set; } = new();
+
+    // The healing this profile carries (the Party & Healing window's healing
+    // yourself, healing the party and frame-click spells).
+    public CombatProfileHealing Healing { get; set; } = new();
 
     // Snapshot the Combat-tab + Health-tab fields into a fresh profile. Weapons are
     // NOT captured here — they live in the gear set, so the caller (the manager)
@@ -290,13 +295,13 @@ public sealed class CombatSpellProfile
         Health = Health.Clone(),
         Spells = Spells.Clone(),
         Party = Party.Clone(),
+        Healing = Healing.Clone(),
     };
 }
 
 // The Spells-tab subset a combat profile carries: the between-round category
-// priority order and the self-heal / HP-regen picks (plus the legacy self-bless
-// timing, unread now that each buff slot carries its own).
-// Everything else on the Spells tab (cures, ailment gates) and the Buff Watchdog
+// priority order (plus the legacy self-heal picks and self-bless timing, unread).
+// Everything else on the Spells tab (ailment gates) and the Buff Watchdog
 // self-bless slots stay per-character — WriteInto touches only these fields, so a
 // switch never disturbs them.
 public sealed class CombatProfileSpells
@@ -323,10 +328,11 @@ public sealed class CombatProfileSpells
     [SettingRange(1, 10)]
     public int PriorityDebuffing { get; set; } = 10;
 
+    // LEGACY: the self-heal picks profiles carried before healing moved to the Party &
+    // Healing window (CombatSpellProfile.Healing). Only the one-time healing migration
+    // reads them, so a switch no longer copies them.
     public string? MinorHealSpell { get; set; }
     public string? MajorHealSpell { get; set; }
-    // Reorderable via PriorityEmergencyHeal (defaults to slot 1, so it leads).
-    // See SpellsSettings.EmergencyHealSpell.
     public string? EmergencyHealSpell { get; set; }
     public string? HpRegenSpell { get; set; }
 
@@ -349,10 +355,6 @@ public sealed class CombatProfileSpells
         PriorityBuffing = src.PriorityBuffing;
         PriorityPriorityBuffs = src.PriorityPriorityBuffs;
         PriorityDebuffing = src.PriorityDebuffing;
-        MinorHealSpell = src.MinorHealSpell;
-        MajorHealSpell = src.MajorHealSpell;
-        EmergencyHealSpell = src.EmergencyHealSpell;
-        HpRegenSpell = src.HpRegenSpell;
         SelfBlessWhileResting = src.SelfBlessWhileResting;
         SelfBlessDuringCombat = src.SelfBlessDuringCombat;
     }
@@ -372,10 +374,6 @@ public sealed class CombatProfileSpells
         dst.PriorityBuffing = PriorityBuffing;
         dst.PriorityPriorityBuffs = PriorityPriorityBuffs;
         dst.PriorityDebuffing = PriorityDebuffing;
-        dst.MinorHealSpell = MinorHealSpell;
-        dst.MajorHealSpell = MajorHealSpell;
-        dst.EmergencyHealSpell = EmergencyHealSpell;
-        dst.HpRegenSpell = HpRegenSpell;
         dst.SelfBlessWhileResting = SelfBlessWhileResting;
         dst.SelfBlessDuringCombat = SelfBlessDuringCombat;
     }

@@ -209,6 +209,12 @@ public sealed partial class AppServices
     public void SetOpenProfileManager(Action open) => _openProfileManager = open;
     public void OpenProfileManager() => _openProfileManager?.Invoke();
 
+    // The Settings pages' "Open Party & Healing" buttons, the same way: the main VM opens
+    // the window at its Healing tab. No-op until it binds this.
+    private Action? _openPartyHealing;
+    public void SetOpenPartyHealing(Action open) => _openPartyHealing = open;
+    public void OpenPartyHealing() => _openPartyHealing?.Invoke();
+
     // A status bar that draws a layout with sample values, for the preview in
     // Settings → BBS + Status Bar. The bar's chip and connection light read the main
     // VM's state, so the main VM makes it; null until it binds this.
@@ -3525,7 +3531,7 @@ public sealed partial class AppServices
         // / leave a rest state. Wire-sender hookup in MainWindowVM.
         PartyRest = new Game.PartyRestSync(PartyState, Log)
         {
-            HealChannel = () => ReadSection<Models.Profile.PartySettings>(Profile.Current, "Party").RequestHealChannel,
+            HealChannel = () => ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing").RequestHealChannel,
         };
         // One-to-many @-command sender: the @Reset on loop start (LoopRunner's
         // ReachedFirstWaypoint handler below) and the @have / @level / @wealth
@@ -4978,7 +4984,7 @@ public sealed partial class AppServices
         // provider wired below. Gated on AutoHeal (shared party-heal master).
         AllyDropped = new Game.AllyDroppedHandler(
             Router, PartyState, Party, Chat, MovementCoordinator,
-            readParty: () => ReadSection<Models.Profile.PartySettings>(Profile.Current, "Party"),
+            readHealing: () => ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing"),
             isEnabled: () => ReadAutoModeFlag(d => d.AutoHeal),
             log: Log,
             // A member's level isn't known here, so on a realm whose death HP goes by
@@ -5826,7 +5832,7 @@ public sealed partial class AppServices
             PlayerState, Cast, Conditions, PartyState,
             readSpells: () => ReadSection<Models.Profile.SpellsSettings>(Profile.Current, "Spells"),
             readHealth: () => ReadSection<Models.Profile.HealthSettings>(Profile.Current, "Health"),
-            readPartySettings: () => ReadSection<Models.Profile.PartySettings>(Profile.Current, "Party"),
+            readHealing: () => ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing"),
             isEnabled: () => ReadAutoModeFlag(d => d.AutoHeal),
             log: Log);
         // Survival casts (heal / cure / buff / party heal) skip any spell the
@@ -7235,7 +7241,7 @@ public sealed partial class AppServices
         // MainWindowVM.
         Heal = new Game.Remote.HealCommandHandler(
             RemoteCommands,
-            readParty: () => ReadSection<Models.Profile.PartySettings>(Profile.Current, "Party"),
+            readHealing: () => ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing"),
             queueHeal: (sender, member) => CastDirector.RequestHeal(sender, member),
             isPartyMember: sender => PartyState.IsInParty && PartyState.Members.Any(m => !m.IsSelf
                 && string.Equals(m.Name.Split(' ')[0], sender.Split(' ')[0], StringComparison.OrdinalIgnoreCase)))
@@ -7432,12 +7438,12 @@ public sealed partial class AppServices
             },
             save: () => Profile.Save(),
             log: Log,
-            // The Party-tab subset (party healing + bless) a profile can carry.
+            // The legacy Party-tab healing, read only by a one-time back-fill.
             readParty: () => ReadSection<Models.Profile.PartySettings>(Profile.Current, "Party"),
-            writeParty: party =>
+            readHealing: () => ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing"),
+            writeHealing: healing =>
             {
-                if (Profile.Current is not { } p) return;
-                if (SettingsSection.Write(p, "Party", party, "a combat-profile switch")) Profile.Save();
+                if (Profile.Current is { } p) SettingsSection.Write(p, "Healing", healing, "a healing edit");
             });
         CombatProfiles.EnsureSeeded();
         // Saving Settings → Combat is announced here, not as a profile change.
@@ -12968,6 +12974,7 @@ public sealed partial class AppServices
             HangupsDisabled = ReadSection<Models.Profile.GeneralSettings>(profile, "General").DisableHangups,
             Backstab = backstab,
             BackstabHitMagic = backstabMagic,
+            Healing = ReadSection<Models.Profile.HealingSettings>(profile, "Healing"),
         };
         var world = new Game.Simulation.SimWorld(
             MonsterCatalog.Get, MonsterMagic, SpellReqLevel, MonsterResist, SpellAttackType, SpellTargetType, MonsterLife,
@@ -13563,8 +13570,6 @@ public sealed partial class AppServices
         Dictionary<string, string> map = new(StringComparer.OrdinalIgnoreCase);
         if (!PartyState.IsInParty) return map;
 
-        Models.Profile.SpellsSettings spells = Resolver.Resolve<Models.Profile.SpellsSettings>("Spells");
-
         // Configured self-buffs → (cast code, spell number). #item-cast tokens resolve to
         // no spell and are skipped (an item buff isn't a RemovesSpell target).
         List<(string Code, int Number)> selfBuffs = new();
@@ -13582,9 +13587,9 @@ public sealed partial class AppServices
                 if (pslot.CastOnSelf && !IsPartyWideBuff(pslot.Spell ?? string.Empty)
                     && !IsOthersOnlySpell(pslot.Spell ?? string.Empty))
                     AddSelf(pslot.Spell);
-        // HP regen still lives on the Spells tab (mana regen is a unified slot, already
-        // covered by the CastOnSelf loop above).
-        AddSelf(spells.HpRegenSpell);
+        // HP regen is a healing setting (mana regen is a unified slot, already covered
+        // by the CastOnSelf loop above).
+        AddSelf(ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing").HpRegenSpell);
         if (selfBuffs.Count == 0) return map;
 
         if (buffs is null) return map;
@@ -13903,7 +13908,7 @@ public sealed partial class AppServices
     }
 
     // Whether the player has a cure spell configured (a non-blank cast code
-    // in Models.Profile.SpellsSettings) for
+    // in Models.Profile.HealingSettings) for
     // ailment. The Game.Conditions.AilmentSyncEngine
     // say-announce gate consults this — if we can self-cure an ailment we
     // clear it silently rather than broadcasting .@poisoned /
@@ -13911,8 +13916,8 @@ public sealed partial class AppServices
     // reports unconfigured.
     private bool HasCureConfigured(Models.GameData.MessageFlags ailment)
     {
-        Models.Profile.SpellsSettings spells =
-            ReadSection<Models.Profile.SpellsSettings>(Profile.Current, "Spells");
+        Models.Profile.HealingSettings spells =
+            ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing");
         string? code = ailment switch
         {
             Models.GameData.MessageFlags.Poisoned          => spells.CurePoisonSpell,

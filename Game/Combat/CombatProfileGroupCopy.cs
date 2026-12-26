@@ -82,10 +82,6 @@ public static class CombatProfileGroupCopy
                 to.Health.HpThresholdMode = from.Health.HpThresholdMode;
                 to.Health.RestMaxHp = from.Health.RestMaxHp;
                 to.Health.RestIfBelowHp = from.Health.RestIfBelowHp;
-                to.Health.HealRestTrigger = from.Health.HealRestTrigger;
-                to.Health.MinorHealCombatTrigger = from.Health.MinorHealCombatTrigger;
-                to.Health.MajorHealCombatTrigger = from.Health.MajorHealCombatTrigger;
-                to.Health.EmergencyHealTrigger = from.Health.EmergencyHealTrigger;
                 to.Health.RunIfBelowHp = from.Health.RunIfBelowHp;
                 to.Health.HangIfBelowHp = from.Health.HangIfBelowHp;
                 break;
@@ -93,8 +89,6 @@ public static class CombatProfileGroupCopy
                 to.Health.MaThresholdMode = from.Health.MaThresholdMode;
                 to.Health.RestMaxMa = from.Health.RestMaxMa;
                 to.Health.RestIfBelowMa = from.Health.RestIfBelowMa;
-                to.Health.HealIfAboveMaResting = from.Health.HealIfAboveMaResting;
-                to.Health.HealIfAboveMaCombat = from.Health.HealIfAboveMaCombat;
                 to.Health.RunIfBelowMa = from.Health.RunIfBelowMa;
                 to.Health.BlessIfAboveMa = from.Health.BlessIfAboveMa;
                 break;
@@ -123,29 +117,22 @@ public static class CombatProfileGroupCopy
                 to.Spells.PriorityPriorityBuffs = from.Spells.PriorityPriorityBuffs;
                 to.Spells.PriorityDebuffing = from.Spells.PriorityDebuffing;
                 break;
-            case CombatProfileGroup.HealingRegen:
-                to.Spells.MinorHealSpell = from.Spells.MinorHealSpell;
-                to.Spells.MajorHealSpell = from.Spells.MajorHealSpell;
-                to.Spells.EmergencyHealSpell = from.Spells.EmergencyHealSpell;
-                to.Spells.HpRegenSpell = from.Spells.HpRegenSpell;
+            case CombatProfileGroup.SelfHealing:
+                to.Healing.CopySelfFrom(from.Healing);
+                break;
+            case CombatProfileGroup.FrameClickHealing:
+                to.Healing.CopyClickFrom(from.Healing);
                 break;
             case CombatProfileGroup.BlessTiming:
                 to.Spells.SelfBlessWhileResting = from.Spells.SelfBlessWhileResting;
                 to.Spells.SelfBlessDuringCombat = from.Spells.SelfBlessDuringCombat;
                 break;
             case CombatProfileGroup.PartyHealing:
-                to.Party.MinorPartyHealSpell = from.Party.MinorPartyHealSpell;
-                to.Party.MinorPartyHealAoeSpell = from.Party.MinorPartyHealAoeSpell;
-                to.Party.MajorPartyHealSpell = from.Party.MajorPartyHealSpell;
-                to.Party.MajorPartyHealAoeSpell = from.Party.MajorPartyHealAoeSpell;
-                to.Party.PartyHealOverTimeSpell = from.Party.PartyHealOverTimeSpell;
-                to.Party.MinorHealMemberThresholdPercent = from.Party.MinorHealMemberThresholdPercent;
-                to.Party.MajorHealMemberThresholdPercent = from.Party.MajorHealMemberThresholdPercent;
-                to.Party.AoeMinMembers = from.Party.AoeMinMembers;
+                to.Healing.CopyPartyFrom(from.Healing);
                 break;
+            // LEGACY groups: their fields are unread, so there is nothing to keep in step.
+            case CombatProfileGroup.HealingRegen:
             case CombatProfileGroup.PartyBless:
-                to.Party.BlessWhileResting = from.Party.BlessWhileResting;
-                to.Party.BlessDuringCombat = from.Party.BlessDuringCombat;
                 break;
         }
     }

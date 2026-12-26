@@ -1025,6 +1025,7 @@ public sealed class HazardBuffRefreshTests : IDisposable
         public CastingDirector Director { get; }
         public SpellsSettings Spells { get; } = new();
         public HealthSettings Health { get; } = new();
+        public HealingSettings Healing { get; set; } = new();
         public List<string> SpellsCast { get; } = new();
         public bool AutoHeal;
         public bool AutoBless;
@@ -1038,7 +1039,7 @@ public sealed class HazardBuffRefreshTests : IDisposable
             Cast.SetWireSender(_ => { });
             Cast.CastSent += SpellsCast.Add;
             Director = new CastingDirector(State, Cast,
-                readSpells: () => Spells, readHealth: () => Health, isEnabled: () => AutoHeal, log: new LogService());
+                readSpells: () => Spells, readHealth: () => Health, readHealing: () => Healing, isEnabled: () => AutoHeal, log: new LogService());
             Director.SetAutoBlessGate(() => AutoBless);
             Director.SetStealthMaintenanceDeferGate(() => SneakKept);
             Director.CastFired += () => CastFired++;
@@ -1207,8 +1208,8 @@ public sealed class HazardBuffRefreshTests : IDisposable
     public void Pass_AnEmergencyHealGoesFirst()
     {
         using Pass p = new() { AutoHeal = true };
-        p.Spells.EmergencyHealSpell = "lastresort";
-        p.Health.EmergencyHealTrigger = 20;
+        p.Healing.EmergencyHealSpell = "lastresort";
+        p.Healing.EmergencyHealTrigger = 20;
         p.State.Hp = 20;                            // 10% of 200
 
         p.Director.Evaluate();
@@ -1223,8 +1224,8 @@ public sealed class HazardBuffRefreshTests : IDisposable
     public void UseSentAtTheStep_TakesTheRoundsCast()
     {
         using Pass p = new() { AutoHeal = true };
-        p.Spells.MinorHealSpell = "heal";
-        p.Health.MinorHealCombatTrigger = 90;
+        p.Healing.MinorHealSpell = "heal";
+        p.Healing.MinorHealCombatTrigger = 90;
         p.Field.RoomsAhead = new() { Oasis };       // nothing on offer to the pass itself
 
         p.Field.Engine.OnApproachingRoom(Dunes);

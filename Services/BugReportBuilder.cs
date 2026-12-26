@@ -805,6 +805,13 @@ public static class BugReportBuilder
         // out and what the game said to it.
         Kv(sb, "Rank wanted (Settings → Party)", svc.Party.LocalRankPreference.ToString());
         Kv(sb, "Last rank decision", svc.Party.LastRankDecision ?? "(none this session)");
+        // The Party & Healing window's click casts: a "my click didn't heal" report turns
+        // on whether one was waiting, on whom, and for how long.
+        Kv(sb, "Click cast waiting", svc.CastDirector.PendingOverride is { } click
+            ? $"{click.What} — {click.Spell} on {click.Target ?? "us / the party"}, queued {click.Age.TotalSeconds:0} s ago (lapses at {Game.Spells.CastingDirector.OverrideWindow.TotalSeconds:0} s)"
+            : "(none)");
+        Kv(sb, "Party & Healing simulation button", svc.LogDiagnostics.ShowSimulateParty ? "shown" : "hidden");
+        Kv(sb, "Party & Healing appearance", svc.Settings.Current.PartyFrame is null ? "defaults" : "customised in Settings → Display");
         // Stock: a follower an exit turned away stops following and stays on the
         // leader's member list. A "why didn't I rejoin" report turns on whether the
         // client still counted itself as listed.
@@ -1640,7 +1647,7 @@ public static class BugReportBuilder
     {
         var combat = svc.Resolver.Resolve<Models.Profile.CombatSettings>("Combat");
         var spells = svc.Resolver.Resolve<Models.Profile.SpellsSettings>("Spells");
-        var party = svc.Resolver.Resolve<Models.Profile.PartySettings>("Party");
+        var healing = svc.Resolver.Resolve<Models.Profile.HealingSettings>("Healing");
 
         StringBuilder sb = new();
         Kv(sb, "Current mana", $"{svc.PlayerState.Ma}/{svc.PlayerState.MaxMa}");
@@ -1813,19 +1820,19 @@ public static class BugReportBuilder
         });
         Group("Heal & regen", new (string, string?)[]
         {
-            ("minor-heal", spells.MinorHealSpell),
-            ("major-heal", spells.MajorHealSpell),
-            ("emergency-heal", spells.EmergencyHealSpell),
-            ("hp-regen", spells.HpRegenSpell),
+            ("minor-heal", healing.MinorHealSpell),
+            ("major-heal", healing.MajorHealSpell),
+            ("emergency-heal", healing.EmergencyHealSpell),
+            ("hp-regen", healing.HpRegenSpell),
             ("ma-regen", spells.MaRegenSpell),
         });
         Group("Cures", new (string, string?)[]
         {
-            (CureLabel("holds", spells.CureHoldsAfterCombat), spells.CureHoldsSpell),
-            (CureLabel("poison", spells.CurePoisonAfterCombat), spells.CurePoisonSpell),
-            (CureLabel("disease", spells.CureDiseaseAfterCombat), spells.CureDiseaseSpell),
-            (CureLabel("major disease", spells.CureDiseaseAfterCombat), spells.CureMajorDiseaseSpell),
-            (CureLabel("blindness", spells.CureBlindnessAfterCombat), spells.CureBlindnessSpell),
+            (CureLabel("holds", healing.CureHoldsAfterCombat), healing.CureHoldsSpell),
+            (CureLabel("poison", healing.CurePoisonAfterCombat), healing.CurePoisonSpell),
+            (CureLabel("disease", healing.CureDiseaseAfterCombat), healing.CureDiseaseSpell),
+            (CureLabel("major disease", healing.CureDiseaseAfterCombat), healing.CureMajorDiseaseSpell),
+            (CureLabel("blindness", healing.CureBlindnessAfterCombat), healing.CureBlindnessSpell),
         });
         static string WhenFullLabel(string pool, string? target, bool whileResting) =>
             $"{pool} (target {(string.IsNullOrWhiteSpace(target) ? "self" : target.Trim())}"
@@ -1837,11 +1844,16 @@ public static class BugReportBuilder
         });
         Group("Party heal", new (string, string?)[]
         {
-            ("minor-party-heal", party.MinorPartyHealSpell),
-            ("minor-party-heal-aoe", party.MinorPartyHealAoeSpell),
-            ("major-party-heal", party.MajorPartyHealSpell),
-            ("major-party-heal-aoe", party.MajorPartyHealAoeSpell),
-            ("party-heal-over-time", party.PartyHealOverTimeSpell),
+            ("minor-party-heal", healing.MinorPartyHealSpell),
+            ("minor-party-heal-aoe", healing.MinorPartyHealAoeSpell),
+            ("major-party-heal", healing.MajorPartyHealSpell),
+            ("major-party-heal-aoe", healing.MajorPartyHealAoeSpell),
+            ("party-heal-over-time", healing.PartyHealOverTimeSpell),
+        });
+        Group("Frame click healing", new (string, string?)[]
+        {
+            ("left-click", healing.LeftClickSpell),
+            ("right-click", healing.RightClickSpell),
         });
 
         // The one unified buff list (self bless + when-full + party buffs). Each slot's
@@ -3479,6 +3491,7 @@ public static class BugReportBuilder
         AppendResolved<Models.Profile.PartySettings>(sb, svc, "Party");
         AppendResolved<Models.Profile.HealthSettings>(sb, svc, "Health");
         AppendResolved<Models.Profile.SpellsSettings>(sb, svc, "Spells");
+        AppendResolved<Models.Profile.HealingSettings>(sb, svc, "Healing");
         AppendResolved<Models.Profile.GeneralSettings>(sb, svc, "General");
         AppendResolved<Models.Profile.OtherSettings>(sb, svc, "Other");
         AppendResolved<Models.Profile.CashSettings>(sb, svc, "Cash");

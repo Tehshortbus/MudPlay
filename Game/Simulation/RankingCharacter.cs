@@ -18,7 +18,7 @@ namespace MudPlay.Game.Simulation;
 //                     the Default-gear basis, the backstab opener, and magic resist
 //                     with the spells worn gear negates
 //   spells            every spell known, with its figures at that level
-//   settings          the Combat, Health and Spells sections, the buff list, and
+//   settings          the Combat, Health, Spells and Healing sections, the buff list, and
 //                     the hang-up switch
 // Two are handed in, being about the game data and the map and not the character
 // record:
@@ -78,7 +78,7 @@ public sealed record RankingCharacter(IReadOnlyDictionary<string, string> Groups
                     : null,
             }),
             [Spells] = HashOf(c.Spells.OrderBy(s => s.Key, StringComparer.OrdinalIgnoreCase).Select(s => s.Value).ToList()),
-            [Settings] = HashOf(new { c.Combat, c.Health, c.SpellSlots, c.Buffs, c.HangupsDisabled }),
+            [Settings] = HashOf(new { c.Combat, c.Health, c.SpellSlots, c.Healing, c.Buffs, c.HangupsDisabled }),
             [GameDataEdits] = gameDataEdits,
             [Reach] = reach,
         });

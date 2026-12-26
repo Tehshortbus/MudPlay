@@ -1,5 +1,16 @@
 # Version history
 
+## 3.235.0
+
+- Party window is now Party & Healing, with Party / Healing / Both tabs
+- Every heal and cure setting moved there from Settings → Health, Spells and Party; profiles and combat profiles migrate as they were
+- Healing tab: combat profile chips, In profile boxes, Healing yourself / the party, Frame Click Healing, Cures
+- New frames: name, class and level on the HP bar, violet kai bar, heal and wait lines, a brief damage animation, numbers toggle
+- Left / right click a frame, an ailment chip or a party heal chip to cast that spell next
+- Simulate party button (Program Log → Simulate buttons) to try the frames with nothing sent
+- Settings → Display → Party & Healing appearance: font, size and every colour
+- Visual guide: Party & Healing: set up and use
+
 ## 3.234.8
 
 - Buff Watchdog: Timers / Config / Both tabs, and timer bars in the Combat Round Meter's style

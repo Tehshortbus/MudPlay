@@ -1170,6 +1170,7 @@ public partial class MainWindowViewModel : ObservableObject
                 () => WriteTerminalStatus(text, TerminalStatusKind.Notice)));
         // Let non-main surfaces (Settings → BBS + Status Bar) open the Profile Management window.
         AppServices.Current.SetOpenProfileManager(OpenProfileManager);
+        AppServices.Current.SetOpenPartyHealing(OpenPartyHealingAtHealing);
         AppServices.Current.SetStatusBarPreviewFactory(() => new ViewModels.StatusBar.StatusBarViewModel(this, preview: true));
         RebuildCombatProfilesMenu();
         AppServices.Current.CombatProfiles.Changed += RebuildCombatProfilesMenu;
@@ -4895,31 +4896,59 @@ public partial class MainWindowViewModel : ObservableObject
         window.Show(main);
     }
 
-    // Singleton handle for the live PartyWindow (see RaiseOrClose).
+    // Singleton handle for the live Party & Healing window (see RaiseOrClose).
     private PartyWindow? _partyWindow;
 
     [RelayCommand]
     private void OpenParty()
     {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
-            return;
-
         if (_partyWindow is { } existing) { RaiseOrClose(existing); return; }
+        ShowPartyWindow();
+    }
 
-        using PerformanceMonitor.Scope open = AppServices.Current.Performance.Measure("open Party window");
+    // The Settings pages' "Open Party & Healing" buttons: the window at its Healing
+    // tab, opened or raised (a deep link: it only closes when already showing that
+    // tab in front).
+    public void OpenPartyHealingAtHealing()
+    {
+        if (_partyWindow is { DataContext: PartyViewModel vm } existing)
+        {
+            if (vm.View != Models.Profile.PartyHealingView.Party && existing.IsActive) { existing.Close(); return; }
+            if (vm.View == Models.Profile.PartyHealingView.Party) vm.ShowViewCommand.Execute(Models.Profile.PartyHealingView.Healing);
+            DialogService.RaiseExisting(existing);
+            return;
+        }
+        if (ShowPartyWindow() is { DataContext: PartyViewModel shown } && shown.View == Models.Profile.PartyHealingView.Party)
+            shown.ShowViewCommand.Execute(Models.Profile.PartyHealingView.Healing);
+    }
+
+    private PartyWindow? ShowPartyWindow()
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
+            return null;
+
+        Guide.NotifyActionDone(GuideActions.PartyHealingOpened);
+        using PerformanceMonitor.Scope open = AppServices.Current.Performance.Measure("open Party & Healing window");
+        AppServices svc = AppServices.Current;
         PartyWindow window = new()
         {
             DataContext = new PartyViewModel(
-                AppServices.Current.PartyState,
-                data => SendUserInputAs(SentCommandTrail.Origin.Window, data)),
+                svc.PartyState,
+                data => SendUserInputAs(SentCommandTrail.Origin.Window, data),
+                svc.Profile,
+                new PartyHealingServices(svc.CastDirector, svc.CombatProfiles, svc.PlayerState, svc.Spellbook,
+                    svc.Log, svc.LogDiagnostics, svc.Settings, svc.Tick,
+                    (delay, tick) => DispatcherTimer.RunOnce(tick, delay),
+                    svc.RestPreviewMaxHp, svc.RestPreviewMaxMa)),
         };
         window.Closed += (_, _) =>
         {
-            using PerformanceMonitor.Scope close = AppServices.Current.Performance.Measure("close Party window");
+            using PerformanceMonitor.Scope close = AppServices.Current.Performance.Measure("close Party & Healing window");
             _partyWindow = null;
         };
         _partyWindow = window;
         window.Show(main);
+        return window;
     }
 
     // Singleton handle for the live Buff Watchdog window (see RaiseOrClose).

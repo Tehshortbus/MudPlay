@@ -47,7 +47,7 @@ public sealed class CastWhenFullTests : IDisposable
         _cast = new CastCoordinator(_router, _log, () => _clock.Now);
         _cast.SetWireSender(bytes => _wire.Add(Encoding.Latin1.GetString(bytes).TrimEnd('\r')));
         _director = new CastingDirector(_state, _cast,
-            readSpells: () => _spells, readHealth: () => _health, isEnabled: () => true,
+            readSpells: () => _spells, readHealth: () => _health, readHealing: () => new HealingSettings(), isEnabled: () => true,
             log: _log, now: () => _clock.Now.UtcDateTime);
         _director.SetAutoBlessGate(() => _autoBless);
         _director.SetTriggeredRestGate(() => _triggeredRest);

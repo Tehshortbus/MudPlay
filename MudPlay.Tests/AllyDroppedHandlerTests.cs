@@ -24,7 +24,7 @@ public sealed class AllyDroppedHandlerTests
         public PartyManager Manager { get; }
         public ChatRouter Chat { get; }
         public MovementCoordinator Coordinator { get; } = new();
-        public PartySettings Cfg { get; } = new() { MinorPartyHealSpell = "mihe" };
+        public HealingSettings Cfg { get; } = new() { MinorPartyHealSpell = "mihe" };
         public AllyDroppedHandler Handler { get; }
         public List<byte[]> Wire { get; } = new();
         public List<byte[]> ManagerWire { get; } = new();
@@ -43,7 +43,7 @@ public sealed class AllyDroppedHandlerTests
             Chat = new ChatRouter(Router);
             Handler = new AllyDroppedHandler(
                 Router, Party, Manager, Chat, Coordinator,
-                readParty: () => Cfg,
+                readHealing: () => Cfg,
                 isEnabled: () => Enabled,
                 log: null,
                 readDeathFloor: () => DeathFloor,

@@ -677,7 +677,7 @@ How to keep it current:
 
 ### CastingDirectorTests.cs
 - Covers: Game/Spells/CastingDirector (+ CastCoordinator, ConditionTracker, TickEngine)
-- Checks: a boss debuff kept up in its fight takes the Debuffing rank, behind a heal ranked above it and ahead of one ranked below; heal tiers and priorities; mana gates; cures; buff slot walk, timers and margins; burst-settle; pause/resume and restore; party heal, cure and bless; a requested heal: a party member's Major heal once whatever `par` shows, a stranger's only once the party (us included) needs none and they're in the room, the Minor when the Major is whole-party, dropped after its window; an others-only buff (Targets 0) with self ticked cast on the member only; negates; draw items; item casts; a between-round cast sent just ahead of a projected round leaves the slot doubted (BetweenRoundSlotMayBeSpent) until the next tick, on a real TickEngine; a between-round cast sent while our move is unanswered spends the round the move lands in (a round tick before the landing doesn't free it, and the landing restarts its count), and with no landing reported it frees at the next tick past three seconds; the rest-time heal goes out while resting, meditating or idle, and standing it is held only while our own walk or loop moves us (logged once, flagged RestHealHeldForMovement), never for a follower. Paradigm one-way removals, wired as AppServices wires them (`WireOneWayRemovals`, from `CastingDirector.CastingBuffs`): the loser is skipped only on the characters the winner is cast on now: a winner ticked for no one or for a member who left covers nothing, a self-only winner leaves a whole-party loser cast for the members (and skipped solo), a single-target loser skips us or the covered member only, and an others-only winner with Self ticked doesn't cover us. A self buff a party buff knocks off (greater zeal under unholy fanaticism, user 2026-11-18) is recast on its shared wear-off line, with a record sharing that line set aside by the clobber guard. A heal on another refused for a boss mark (`A dark force prevents your healing magic here!`) is not cast again in that room, and goes again after a room change. While the Debuff Watchdog's cycle runs (SetDebuffCycleHold) a due buff waits, and goes once it ends.
+- Checks: a frame click cast is the next between-round cast, ahead of a due party heal and behind only a due emergency heal, taken back by the same click and replaced by another, dropped after its window or when its member leaves, and sent with Auto-Heal and Auto-Bless off; a boss debuff kept up in its fight takes the Debuffing rank, behind a heal ranked above it and ahead of one ranked below; heal tiers and priorities; mana gates; cures; buff slot walk, timers and margins; burst-settle; pause/resume and restore; party heal, cure and bless; a requested heal: a party member's Major heal once whatever `par` shows, a stranger's only once the party (us included) needs none and they're in the room, the Minor when the Major is whole-party, dropped after its window; an others-only buff (Targets 0) with self ticked cast on the member only; negates; draw items; item casts; a between-round cast sent just ahead of a projected round leaves the slot doubted (BetweenRoundSlotMayBeSpent) until the next tick, on a real TickEngine; a between-round cast sent while our move is unanswered spends the round the move lands in (a round tick before the landing doesn't free it, and the landing restarts its count), and with no landing reported it frees at the next tick past three seconds; the rest-time heal goes out while resting, meditating or idle, and standing it is held only while our own walk or loop moves us (logged once, flagged RestHealHeldForMovement), never for a follower. Paradigm one-way removals, wired as AppServices wires them (`WireOneWayRemovals`, from `CastingDirector.CastingBuffs`): the loser is skipped only on the characters the winner is cast on now: a winner ticked for no one or for a member who left covers nothing, a self-only winner leaves a whole-party loser cast for the members (and skipped solo), a single-target loser skips us or the covered member only, and an others-only winner with Self ticked doesn't cover us. A self buff a party buff knocks off (greater zeal under unholy fanaticism, user 2026-11-18) is recast on its shared wear-off line, with a record sharing that line set aside by the clobber guard. A heal on another refused for a boss mark (`A dark force prevents your healing magic here!`) is not cast again in that room, and goes again after a room change. While the Debuff Watchdog's cycle runs (SetDebuffCycleHold) a due buff waits, and goes once it ends.
 - Why: dozens of reports cited inline (unholy fanaticism "covered by" a greater zeal ticked off everywhere: user, 2026-11-04; the doubted slot: paradigm-20261023-001124; the cast behind a move: paradigm-20261113-141913, paradigm-20261113-140650; the follower's standing heal: paradigm-20261027-094915, paradigm-20261027-123536); user rulings 2026-10-10 and 2026-10-17.
 
 ### CharacterCalculatorMatchupProfileTests.cs
@@ -844,7 +844,7 @@ How to keep it current:
 
 ### CombatProfileGroupTests.cs
 - Covers: Game/Combat/CombatProfileGroupCopy, CombatProfileManager; ViewModels/Settings/CombatProfileStagingSession.
-- Checks: every profile field belongs to exactly one "include in profile" group, and copying every group reproduces a profile exactly, each spell slot's own fields (Min enemies, Max casts, Min mana, Ignore mana) included; shared groups survive a profile switch; Settings staging of the shared flags and the Party tab.
+- Checks: every profile field belongs to exactly one "include in profile" group, and copying every group reproduces a profile exactly, each spell slot's own fields (Min enemies, Max casts, Min mana, Ignore mana) included; shared groups survive a profile switch; a Party & Healing edit reaches every profile when its group is shared and stays with the active profile when it isn't; the cures aren't swapped by a switch; sharing a healing group copies the active profile's to every profile; Settings staging of the shared flags.
 - Why: a field that no group copies would silently stop switching with profiles; Spell combat's Ignore mana column sits under the profile badge, so it has to switch with the profile.
 
 ### CombatProfileStagingSessionTests.cs
@@ -879,7 +879,7 @@ How to keep it current:
 
 ### CombatSpellProfileTests.cs
 - Covers: Game/Combat/CombatSpellProfileMatcher, CombatSpellProfileReport, CombatProfileManager; Models/Profile/CombatSpellProfile; Game/Inventory/EquipmentWeaponSync.
-- Checks: @profile name matching, roster/report text, capture/apply/clone deep copies, Default-set weapon sync, schema back-fill, engage-log dedupe.
+- Checks: @profile name matching, roster/report text, capture/apply/clone deep copies (the healing copy included), Default-set weapon sync, schema back-fill, engage-log dedupe.
 - Why: profile switches must carry every slot; log noise (paradigm-20261010-145330).
 
 ### CombatStateTrackerTests.cs
@@ -1848,6 +1848,11 @@ How to keep it current:
 - Checks: the hazard-buff clock (pause/resume, dispel rooms and commands); the refresh window and last call; round refusals and the use refusals that hold; Paradigm's #712 follow-on; master switch; sneak; casting it through the pass; the walker step.
 - Why: user rulings 2026-10-10 (desert waterskin)
 
+### HealingMigrationTests.cs
+- Covers: Services/HealingMigration, ProfileMigrations (v10 → v11), Game/Combat/CombatProfileManager's healing back-fill; Models/Profile/HealingSettings.
+- Checks: a profile load moves every heal and cure setting from the Health, Spells and Party sections into Healing as it was, once, so an edit made in the new window is never overwritten; a new character gets no Healing section and the old defaults; each combat profile keeps its own healing, and a store from before full loadouts gives every profile the shared one; an import isn't back-filled again; Healing yourself is shared only when everything it came from was; the moved section survives a save and reload.
+- Why: issue 1289 moves every healing setting out of Settings into the Party & Healing window; a character must keep exactly the heals it had.
+
 ### HealOverTimeTests.cs
 - Covers: CastingDirector's party heal over time (PickPartyHealOverTime, its timer armed from the cast line through ServerFeed) and the never-on-us guard (SkipsOthersOnlyOnUs, DescribeOthersOnlySkips) through CastCoordinator.
 - Checks: a member under the Minor threshold gets the heal over time, then the instant heal while it runs, then it again once it has run out; it goes to the lowest member without it; the Major heal under the Major threshold and the AOE heal when due go instead; it is never cast on us. A self heal slot holding a spell only another player can take sends nothing and is said once; an HP Regen slot holding one leaves the round to the Minor heal; a Cast when full slot holding one waits for a target.
@@ -1870,7 +1875,7 @@ How to keep it current:
 
 ### HealthSettingsTests.cs
 - Covers: Models/Profile/HealthSettings
-- Checks: the default thresholds.
+- Checks: the default rest, run and hang-up thresholds.
 - Why: what a fresh character starts with on the Health tab
 
 ### HeldEventsPromptViewModelTests.cs
@@ -3108,6 +3113,11 @@ How to keep it current:
 - Checks: Follower gate asserted and cleared by role.
 - Why: Followers don't drive movement.
 
+### PartyHealingWindowTests.cs
+- Covers: ViewModels/PartyViewModel, HealingPanelViewModel, PartyFrameRowViewModel, PartyHealingSimulation; Game/Spells/CastingDirector's click casts; Game/Combat/CombatProfileManager.EditHealing.
+- Checks: a Healing tab edit goes live and into the active combat profile after the typing pause, and closing the window sends an edit still waiting; a profile chip switches profile; unticking In profile shares the group; the HP lines show what each value means (own lines on our row, emergency on ours only, the wait line on members only while we lead); a frame click casts the click spell on that member, and does nothing with no spell set; a waiting click lights its frame; an ailment chip casts its cure; a party heal chip queues the whole-party heal; Simulate brings stand-ins when solo and sends nothing, keeps its own round, and heals the lowest member.
+- Why: issue 1289 — the window is the only place healing is configured now, and its clicks cast on the wire.
+
 ### PartyHpEstimatorTests.cs
 - Covers: Game/PartyManager.AdjustMemberHp, Game/PartyHpEstimator
 - Checks: Absolute HP estimate; clamp; par correction; damage, heals and drains seen on members.
@@ -3212,7 +3222,7 @@ How to keep it current:
 
 ### PartyViewModelTests.cs
 - Covers: ViewModels/PartyViewModel
-- Checks: Header text and live HP; LocalRank follows the loaded character's Party rank as it's edited; uninvite command.
+- Checks: Header text ("Party & Healing — …") and live HP; LocalRank follows the loaded character's Party rank as it's edited; uninvite command.
 - Why: PartyWindow header showing the leader instead of us.
 
 ### PartyVitalsWatcherTests.cs
@@ -4425,7 +4435,7 @@ How to keep it current:
 
 ### SpellsSettingsTests.cs
 - Covers: Models/Profile/SpellsSettings
-- Checks: default priority order 1..10 and empty spell slots; the cast-when-full slots start empty with "Cast while resting" on, also read from a save that predates them; bless slots serialise sparsely and keep a slot out of the realm's range.
+- Checks: default priority order 1..10; the cast-when-full slots start empty with "Cast while resting" on, also read from a save that predates them; bless slots serialise sparsely and keep a slot out of the realm's range.
 - Why: CastingDirector's between-round order (user, 2026-10-06)
 
 ### SplashSceneTests.cs

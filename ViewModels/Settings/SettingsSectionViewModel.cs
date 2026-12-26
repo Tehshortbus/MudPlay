@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MudPlay.Game.Spells;
+using CommunityToolkit.Mvvm.Input;
 using MudPlay.Services;
 
 namespace MudPlay.ViewModels.Settings;
@@ -87,11 +88,18 @@ public abstract partial class SettingsSectionViewModel : ObservableObject, IDisp
     // Drop pending edits and re-read from the underlying store.
     public virtual void Discard() { }
 
+    // The pointer buttons on the pages whose healing moved out: the Party & Healing
+    // window, at its Healing tab.
+    [RelayCommand]
+    private static void OpenPartyHealing() => AppServices.CurrentOrNull?.OpenPartyHealing();
+
     // Shared typeahead filter for the spell-picker boxes: matches the typed
     // text against either the 4-letter cast-code or the full spell name, so a
     // slot can be found by code or by name even though the box commits the code.
     // Bound as ItemFilter on each AutoCompleteBox.
-    public AutoCompleteFilterPredicate<object?> SpellSuggestionFilter { get; } =
+    public AutoCompleteFilterPredicate<object?> SpellSuggestionFilter { get; } = SpellFilter;
+
+    internal static readonly AutoCompleteFilterPredicate<object?> SpellFilter =
         static (search, item) =>
             item is SpellPick pick &&
             (string.IsNullOrEmpty(search)
@@ -103,7 +111,7 @@ public abstract partial class SettingsSectionViewModel : ObservableObject, IDisp
     // A code that matches no suggestion (a freeform / other-class value) is NOT
     // flagged, and when the obtained set is unknown every pick reports Learned =
     // true, so the whole class never lights up red before the spell list is parsed.
-    protected static bool IsSpellUnlearned(IReadOnlyList<SpellPick> picks, string? code)
+    internal static bool IsSpellUnlearned(IReadOnlyList<SpellPick> picks, string? code)
     {
         if (string.IsNullOrWhiteSpace(code)) return false;
         string c = code.Trim();

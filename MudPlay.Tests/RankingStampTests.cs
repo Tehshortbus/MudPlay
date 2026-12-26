@@ -316,7 +316,8 @@ public sealed class RankingStampTests : IDisposable
     }
 
     // The simulator doesn't play the cast-when-full slots, so filling them in doesn't
-    // mark a ranking; a cure spell, which the settings group does hold, does.
+    // mark a ranking; a cure spell, which the settings group holds in the healing
+    // section, does.
     [Fact]
     public void TheCastWhenFullSlots_LeaveTheSettingsAsTheyWere()
     {
@@ -328,7 +329,7 @@ public sealed class RankingStampTests : IDisposable
             CastWhenMaFullSpell = "mmis", CastWhenMaFullTarget = "orc", CastWhenMaFullWhileResting = false,
         })).ChangedSince(made));
         Assert.Equal(new[] { RankingCharacter.Settings },
-            Of(Character(spellSlots: new SpellsSettings { CurePoisonSpell = "cure" })).ChangedSince(made));
+            Of(Character() with { Healing = new HealingSettings { CurePoisonSpell = "cure" } }).ChangedSince(made));
     }
 
     [Fact]

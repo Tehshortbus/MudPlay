@@ -163,11 +163,16 @@ public sealed class MegaMudProfileImporterTests
         HealthSettings health = Section<HealthSettings>(made, "Health");
         Assert.Equal(90, health.RestMaxHp);              // Health.P2
         Assert.Equal(50, health.RestIfBelowHp);          // Health.P2
-        Assert.Equal(77, health.MajorHealCombatTrigger); // not in P2: the value in play
-        Assert.Equal(85, health.MinorHealCombatTrigger);
         Assert.Equal(0, health.RunIfBelowHp);
         Assert.True(health.UseMeditateAbility);
         Assert.Equal("rem bala^Meq chal^M", health.PreRestCommand);
+
+        HealingSettings healing = Section<HealingSettings>(made, "Healing");
+        Assert.Equal(77, healing.MajorHealCombatTrigger); // not in P2: the value in play
+        Assert.Equal(85, healing.MinorHealCombatTrigger);
+        Assert.Equal("grhe", healing.MajorHealSpell);
+        Assert.Equal("mahe", healing.MinorHealSpell);
+        Assert.Equal("curp", healing.CureHoldsSpell);
 
         CombatSettings combat = Section<CombatSettings>(made, "Combat");
         Assert.Equal("bash", combat.NormalAttackCommand);
@@ -179,9 +184,6 @@ public sealed class MegaMudProfileImporterTests
         Assert.Equal(RunDirection.Backward, combat.RunDirection);
 
         SpellsSettings spells = Section<SpellsSettings>(made, "Spells");
-        Assert.Equal("grhe", spells.MajorHealSpell);
-        Assert.Equal("mahe", spells.MinorHealSpell);
-        Assert.Equal("curp", spells.CureHoldsSpell);
         Assert.True(spells.IgnoreBlindness);
     }
 
@@ -197,7 +199,7 @@ public sealed class MegaMudProfileImporterTests
         Assert.Equal("bash", profiles.Profiles[1].NormalAttackCommand);
         Assert.Equal(90, profiles.Profiles[1].Health.RestMaxHp);
         Assert.Equal(profiles.Profiles[1].Id, profiles.ActiveId);
-        Assert.Equal("grhe", profiles.Profiles[0].Spells.MajorHealSpell);
+        Assert.Equal("grhe", profiles.Profiles[0].Healing.MajorHealSpell);
     }
 
     [Fact]
@@ -243,13 +245,13 @@ public sealed class MegaMudProfileImporterTests
         Assert.True(talk.DisallowRemoteFromGangpaths);
         Assert.Equal("command invalid or not allowed", talk.RemoteCommandFailureMessage);
 
-        PartySettings party = Section<PartySettings>(made, "Party");
-        Assert.Equal("mahe", party.MinorPartyHealSpell);
-        Assert.Equal(80, party.MinorHealMemberThresholdPercent);
-        Assert.Equal("mrai", party.MinorPartyHealAoeSpell);   // MegaMUD's one area heal is our minor
-        Assert.Null(party.MajorPartyHealAoeSpell);
-        Assert.Equal(2, party.AoeMinMembers);
-        Assert.Equal(PartyRank.Front, party.Rank);            // MegaMUD's 0
+        HealingSettings partyHealing = Section<HealingSettings>(made, "Healing");
+        Assert.Equal("mahe", partyHealing.MinorPartyHealSpell);
+        Assert.Equal(80, partyHealing.MinorHealMemberThresholdPercent);
+        Assert.Equal("mrai", partyHealing.MinorPartyHealAoeSpell);   // MegaMUD's one area heal is our minor
+        Assert.Null(partyHealing.MajorPartyHealAoeSpell);
+        Assert.Equal(2, partyHealing.AoeMinMembers);
+        Assert.Equal(PartyRank.Front, Section<PartySettings>(made, "Party").Rank);   // MegaMUD's 0
 
         Assert.Equal(3, Section<OtherSettings>(made, "Other").MaxPickAttempts);
     }
@@ -448,7 +450,7 @@ public sealed class MegaMudProfileImporterTests
         Assert.Equal(50, health.RestIfBelowHp);                       // untouched
         Assert.True(string.IsNullOrEmpty(health.PreRestCommand));     // cleared in the review
         Assert.False(Section<GeneralSettings>(made, "General").AutoMode.AutoCombat);
-        Assert.Equal("heal", Section<SpellsSettings>(made, "Spells").MajorHealSpell);
+        Assert.Equal("heal", Section<HealingSettings>(made, "Healing").MajorHealSpell);
         Assert.Equal("bles", made.PartyBuffs!.Slots[0].Spell);
         Assert.Equal("2/14", Section<CashSettings>(made, "Cash").BankRoomKey);
         Assert.Equal("no", Section<TalkSettings>(made, "Talk").RemoteCommandFailureMessage);
@@ -459,8 +461,8 @@ public sealed class MegaMudProfileImporterTests
         CombatProfileSettings profiles = made.CombatProfiles!;
         Assert.Equal(95, profiles.Profiles[1].Health.RestMaxHp);
         Assert.Equal(86, profiles.Profiles[0].Health.RestMaxHp);
-        Assert.Equal("heal", profiles.Profiles[1].Spells.MajorHealSpell);
-        Assert.Equal("grhe", profiles.Profiles[0].Spells.MajorHealSpell);
+        Assert.Equal("heal", profiles.Profiles[1].Healing.MajorHealSpell);
+        Assert.Equal("grhe", profiles.Profiles[0].Healing.MajorHealSpell);
 
         var bbs = new MudPlay.Models.Settings.BbsProfile();
         plan.ApplyToBbs(bbs, edits);

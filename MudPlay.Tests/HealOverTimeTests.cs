@@ -29,7 +29,7 @@ public sealed class HealOverTimeTests
         public List<string> Warnings { get; } = new();
         public SpellsSettings Spells { get; } = new();
         public HealthSettings Health { get; } = new();
-        public PartySettings PartySettings { get; } = new()
+        public HealingSettings Healing { get; } = new()
         {
             MinorPartyHealSpell = "mend",
             PartyHealOverTimeSpell = "renw",
@@ -49,7 +49,7 @@ public sealed class HealOverTimeTests
                 conditions: null, party: Party,
                 readSpells: () => Spells,
                 readHealth: () => Health,
-                readPartySettings: () => PartySettings,
+                readHealing: () => Healing,
                 isEnabled: () => true,
                 log: Log,
                 now: () => Now);
@@ -122,7 +122,7 @@ public sealed class HealOverTimeTests
         using Rig r = new();
         r.Member("Tank", hpPercent: 50);
         r.Member("Bard", hpPercent: 65);
-        r.PartySettings.AoeMinMembers = 3;
+        r.Healing.AoeMinMembers = 3;
 
         r.Director.Evaluate();
         r.Server.Line("You cast renewal on Tank!");
@@ -135,7 +135,7 @@ public sealed class HealOverTimeTests
     public void UnderTheMajorThreshold_TheMajorHealGoesInstead()
     {
         using Rig r = new();
-        r.PartySettings.MajorPartyHealSpell = "grme";
+        r.Healing.MajorPartyHealSpell = "grme";
         r.Member("Tank", hpPercent: 30);
 
         r.Director.Evaluate();
@@ -147,7 +147,7 @@ public sealed class HealOverTimeTests
     public void WithTheAoeHealDue_TheAoeHealGoesInstead()
     {
         using Rig r = new();
-        r.PartySettings.MinorPartyHealAoeSpell = "hrai";
+        r.Healing.MinorPartyHealAoeSpell = "hrai";
         r.Member("Tank", hpPercent: 60);
         r.Member("Bard", hpPercent: 60);
 
@@ -174,7 +174,7 @@ public sealed class HealOverTimeTests
     public void ASelfHealSlotHoldingRenewal_IsPassedOver_AndSaidOnce()
     {
         using Rig r = new();
-        r.Spells.MinorHealSpell = "renw";
+        r.Healing.MinorHealSpell = "renw";
         r.State.InCombat = true;
         r.State.Hp = 100;   // under the minor combat trigger
 
@@ -190,8 +190,8 @@ public sealed class HealOverTimeTests
     public void AnHpRegenSlotHoldingRenewal_LeavesTheRoundToTheMinorHeal()
     {
         using Rig r = new();
-        r.Spells.HpRegenSpell = "renw";
-        r.Spells.MinorHealSpell = "mend";
+        r.Healing.HpRegenSpell = "renw";
+        r.Healing.MinorHealSpell = "mend";
         r.State.InCombat = true;
         r.State.Hp = 100;
 

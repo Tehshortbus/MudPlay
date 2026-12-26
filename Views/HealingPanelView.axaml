@@ -1,0 +1,292 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MudPlay.ViewModels"
+             xmlns:spells="using:MudPlay.Game.Spells"
+             xmlns:gt="using:MudPlay.ViewModels.Guides"
+             xmlns:gh="using:MudPlay.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="470" d:DesignHeight="900"
+             x:Class="MudPlay.Views.HealingPanelView"
+             x:DataType="vm:HealingPanelViewModel">
+
+    <UserControl.Resources>
+        <!-- Dropdown row: "code — name"; spells this character hasn't learned are
+             struck through. The box commits the cast code. -->
+        <DataTemplate x:Key="SpellPickItem" x:DataType="spells:SpellPick">
+            <TextBlock Text="{Binding Display}" Classes.unlearnedPick="{Binding !Learned}"/>
+        </DataTemplate>
+
+        <!-- One spell box: red outline for an unlearned spell, and the mark for a spell
+             only another player can take in a slot that casts on you. -->
+        <DataTemplate x:Key="SpellBox" x:DataType="vm:HealSpellSlotViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <AutoCompleteBox Text="{Binding Spell, Mode=TwoWay}"
+                                 Classes.unlearnedSpell="{Binding Unlearned}"
+                                 Classes.othersOnlySpell="{Binding OthersOnly}"
+                                 ItemsSource="{Binding SpellSuggestions}"
+                                 ValueMemberBinding="{ReflectionBinding Short}"
+                                 ItemFilter="{Binding SpellSuggestionFilter}"
+                                 ItemTemplate="{StaticResource SpellPickItem}"
+                                 PlaceholderText="Type code or name…"
+                                 Width="150"
+                                 ToolTip.Tip="{Binding Tip}"/>
+                <TextBlock Classes="othersOnlyMark" IsVisible="{Binding OthersOnly}"/>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.unlearnedPick">
+            <Setter Property="TextDecorations" Value="Strikethrough"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+        </Style>
+        <Style Selector="AutoCompleteBox.unlearnedSpell, AutoCompleteBox.othersOnlySpell">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="AutoCompleteBox.unlearnedSpell /template/ TextBox, AutoCompleteBox.othersOnlySpell /template/ TextBox">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.othersOnlyMark">
+            <Setter Property="Text" Value="⚠ not on you"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentRedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="ToolTip.Tip" Value="Only another player can take this spell, so it is never cast on you from this slot. Pick a spell you can cast on yourself."/>
+        </Style>
+        <Style Selector="TextBlock.Group">
+            <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.Label">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.Muted">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="Border.Section">
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderSoftBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style Selector="NumericUpDown">
+            <Setter Property="Width" Value="96"/>
+            <Setter Property="FormatString" Value="0"/>
+            <Setter Property="Increment" Value="1"/>
+        </Style>
+        <Style Selector="Button.ProfileChip">
+            <Setter Property="Padding" Value="8,1"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ChromeBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+        </Style>
+        <Style Selector="Button.ProfileChip.on">
+            <Setter Property="Background" Value="{StaticResource ChromeBorderBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Margin="10,6,10,10">
+
+        <!-- ===== Combat profile ===== -->
+        <Border Classes="Section" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.HealingProfileChips}">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="Group" Text="Combat profile"/>
+                <TextBlock Classes="Muted" IsVisible="{Binding !HasProfiles}"
+                           Text="No combat profiles yet (Settings → Combat). Healing is the character's own until there are."/>
+                <ItemsControl ItemsSource="{Binding ProfileChips}" IsVisible="{Binding HasProfiles}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HealingProfileChip">
+                            <Button Classes="ProfileChip" Classes.on="{Binding IsActive}" Content="{Binding Name}"
+                                    Command="{Binding $parent[ItemsControl].((vm:HealingPanelViewModel)DataContext).PickProfileCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="Switch to this combat profile: its healing (and the rest of its setup) goes live and shows here."/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="Muted" Text="{Binding ActiveProfileText}" IsVisible="{Binding HasProfiles}"/>
+                <TextBlock Classes="Muted"
+                           Text="A group with In profile ticked is kept per combat profile; unticked, every profile shares one copy. Cures and @heal requests are the character's own."/>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Healing yourself ===== -->
+        <Border Classes="Section" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SelfHealingSection}">
+            <StackPanel Spacing="6">
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11"
+                              IsChecked="{Binding SelfInProfile, Mode=TwoWay}" IsVisible="{Binding HasProfiles}"
+                              ToolTip.Tip="Keep healing yourself per combat profile. Unticked, every profile shares the one you see now."/>
+                    <TextBlock Classes="Group" Text="Healing yourself"/>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Classes="Label" Text="HP lines as"/>
+                    <RadioButton GroupName="HealHpUnit" Content="%" IsChecked="{Binding HpModePercentage, Mode=TwoWay}"
+                                 ToolTip.Tip="The HP numbers below are percent of your max HP."/>
+                    <RadioButton GroupName="HealHpUnit" Content="HP values" IsChecked="{Binding HpModeValue, Mode=TwoWay}"
+                                 ToolTip.Tip="The HP numbers below are hit points."/>
+                </StackPanel>
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Minor heal"/>
+                    <ContentControl Grid.Row="0" Grid.Column="1" Content="{Binding MinorHeal}" ContentTemplate="{StaticResource SpellBox}"
+                                    gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MinorHealBox}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Label" Text="below"/>
+                    <NumericUpDown Grid.Row="0" Grid.Column="3" Value="{Binding MinorHealCombatTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                                   ToolTip.Tip="Cast the minor heal on you when your HP is under this, in combat or out."/>
+                    <TextBlock Grid.Row="0" Grid.Column="4" Classes="Muted" Text="{Binding MinorHealConverted}"/>
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Major heal"/>
+                    <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding MajorHeal}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Classes="Label" Text="below"/>
+                    <NumericUpDown Grid.Row="1" Grid.Column="3" Value="{Binding MajorHealCombatTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                                   ToolTip.Tip="Cast the major heal on you when your HP is under this."/>
+                    <TextBlock Grid.Row="1" Grid.Column="4" Classes="Muted" Text="{Binding MajorHealConverted}"/>
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Emergency"/>
+                    <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding EmergencyHeal}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="2" Classes="Label" Text="below"/>
+                    <NumericUpDown Grid.Row="2" Grid.Column="3" Value="{Binding EmergencyHealTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                                   ToolTip.Tip="The last-resort save: cast ahead of everything, a click cast included, when your HP is under this."/>
+                    <TextBlock Grid.Row="2" Grid.Column="4" Classes="Muted" Text="{Binding EmergencyHealConverted}"/>
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="HP regen"/>
+                    <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding HpRegen}" ContentTemplate="{StaticResource SpellBox}"/>
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Classes="Label" Text="Heal while resting below"/>
+                    <NumericUpDown Grid.Row="4" Grid.Column="3" Value="{Binding HealRestTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                                   ToolTip.Tip="While resting, the minor heal tops you up while your HP is under this."/>
+                    <TextBlock Grid.Row="4" Grid.Column="4" Classes="Muted" Text="{Binding HealRestConverted}"/>
+                </Grid>
+
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                    <TextBlock Classes="Label" Text="Mana floors as"/>
+                    <RadioButton GroupName="HealMaUnit" Content="%" IsChecked="{Binding MaModePercentage, Mode=TwoWay}"
+                                 ToolTip.Tip="The mana numbers below are percent of your max mana (or kai)."/>
+                    <RadioButton GroupName="HealMaUnit" Content="Values" IsChecked="{Binding MaModeValue, Mode=TwoWay}"
+                                 ToolTip.Tip="The mana numbers below are points of mana (or kai)."/>
+                </StackPanel>
+                <Grid ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Heal while resting only above"/>
+                    <NumericUpDown Grid.Row="0" Grid.Column="1" Value="{Binding HealIfAboveMaResting, Mode=TwoWay}" Minimum="0" Maximum="{Binding MaThresholdMax}"
+                                   ToolTip.Tip="Resting heals wait while your mana is at or under this, so the rest isn't spent healing."/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="{Binding ManaRestingConverted}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Heal in combat only above"/>
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding HealIfAboveMaCombat, Mode=TwoWay}" Minimum="0" Maximum="{Binding MaThresholdMax}"
+                                   ToolTip.Tip="Combat heals wait while your mana is at or under this; 0 heals while you can pay for the spell."/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Classes="Muted" Text="{Binding ManaCombatConverted}"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Healing the party ===== -->
+        <Border Classes="Section" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PartyHealingSection}">
+            <StackPanel Spacing="6">
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11"
+                              IsChecked="{Binding PartyInProfile, Mode=TwoWay}" IsVisible="{Binding HasProfiles}"
+                              ToolTip.Tip="Keep healing the party per combat profile. Unticked, every profile shares the one you see now."/>
+                    <TextBlock Classes="Group" Text="Healing the party"/>
+                </DockPanel>
+                <Grid ColumnDefinitions="Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="Muted" Text="One member"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="Whole party"/>
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Minor heal"/>
+                    <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding MinorParty}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <ContentControl Grid.Row="1" Grid.Column="2" Content="{Binding MinorPartyAoe}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Major heal"/>
+                    <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding MajorParty}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <ContentControl Grid.Row="2" Grid.Column="2" Content="{Binding MajorPartyAoe}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="Heal over time"/>
+                    <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding PartyHot}" ContentTemplate="{StaticResource SpellBox}"/>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Minor heal a member below"/>
+                    <NumericUpDown Grid.Row="0" Grid.Column="1" Value="{Binding MinorHealMemberThresholdPercent, Mode=TwoWay}" Minimum="0" Maximum="100"
+                                   ToolTip.Tip="A member under this HP % gets the minor heal."/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="%"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Major heal a member below"/>
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding MajorHealMemberThresholdPercent, Mode=TwoWay}" Minimum="0" Maximum="100"
+                                   ToolTip.Tip="A member under this HP % gets the major heal."/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Classes="Muted" Text="%"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Whole-party heal when this many are under"/>
+                    <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding AoeMinMembers, Mode=TwoWay}" Minimum="2" Maximum="6"
+                                   ToolTip.Tip="Cast the whole-party heal instead of a single one once this many members are under the line."/>
+                    <TextBlock Grid.Row="2" Grid.Column="2" Classes="Muted" Text="members"/>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="Label" Text="@heal requests on"/>
+                    <ComboBox ItemsSource="{Binding RequestHealChannels}" SelectedItem="{Binding RequestHealChannel, Mode=TwoWay}" MinWidth="110"
+                              ToolTip.Tip="The channel your client asks the party's healers on when you need a heal."/>
+                </StackPanel>
+                <CheckBox Content="Answer @heal from outside the party" IsChecked="{Binding AnswerOutsideHealRequests, Mode=TwoWay}"
+                          ToolTip.Tip="Heal a player in the room who asks with @heal even when they aren't in your party."/>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Frame Click Healing ===== -->
+        <Border Classes="Section" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.FrameClickSection}">
+            <StackPanel Spacing="6">
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11"
+                              IsChecked="{Binding ClickInProfile, Mode=TwoWay}" IsVisible="{Binding HasProfiles}"
+                              ToolTip.Tip="Keep the click spells per combat profile. Unticked, every profile shares them."/>
+                    <TextBlock Classes="Group" Text="Frame Click Healing"/>
+                </DockPanel>
+                <TextBlock Classes="Muted"
+                           Text="Clicking a member's frame on the Party tab makes this spell on them the next between-round cast, behind only your own emergency heal. Click again to take it back. Blank: that click does nothing."/>
+                <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Left click"/>
+                    <ContentControl Grid.Row="0" Grid.Column="1" Content="{Binding LeftClick}" ContentTemplate="{StaticResource SpellBox}"
+                                    gh:GuideHighlight.Key="{x:Static gt:GuideTargets.LeftClickBox}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Right click"/>
+                    <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding RightClick}" ContentTemplate="{StaticResource SpellBox}"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Cures ===== -->
+        <Border Classes="Section" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.CuresSection}">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="Group" Text="Cures"/>
+                <TextBlock Classes="Muted"
+                           Text="You first, then party members. After combat waits for the fight to end. Clicking a member's HELD / PSN / DIS / BLD chip casts its cure next. The Ignore boxes and the between-round order stay in Settings → Spells + Ailments."/>
+                <Grid ColumnDefinitions="Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Cure holds"/>
+                    <ContentControl Grid.Row="0" Grid.Column="1" Content="{Binding CureHolds}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <CheckBox Grid.Row="0" Grid.Column="2" Content="After combat" IsChecked="{Binding CureHoldsAfterCombat, Mode=TwoWay}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Cure poison"/>
+                    <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding CurePoison}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <CheckBox Grid.Row="1" Grid.Column="2" Content="After combat" IsChecked="{Binding CurePoisonAfterCombat, Mode=TwoWay}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Cure disease"/>
+                    <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding CureDisease}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <CheckBox Grid.Row="2" Grid.Column="2" Content="After combat" IsChecked="{Binding CureDiseaseAfterCombat, Mode=TwoWay}"
+                              ToolTip.Tip="Both disease cures wait for the fight to end."/>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="Cure major disease"/>
+                    <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding CureMajorDisease}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="4" Grid.Column="0" Classes="Label" Text="Cure blindness"/>
+                    <ContentControl Grid.Row="4" Grid.Column="1" Content="{Binding CureBlindness}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <CheckBox Grid.Row="4" Grid.Column="2" Content="After combat" IsChecked="{Binding CureBlindnessAfterCombat, Mode=TwoWay}"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

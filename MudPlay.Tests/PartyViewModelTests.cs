@@ -13,7 +13,7 @@ public sealed class PartyViewModelTests
     {
         PartyState state = new();
         PartyViewModel vm = new(state, wireSender: null, profile: null);
-        Assert.Equal("Party — no party active", vm.HeaderText);
+        Assert.Equal("Party & Healing — no party active", vm.HeaderText);
     }
 
     [Fact]
@@ -22,9 +22,9 @@ public sealed class PartyViewModelTests
         PartyState state = new();
         PartyViewModel vm = new(state, wireSender: null, profile: null);
         state.Members.Add(new PartyMember { Name = "Forged" });
-        Assert.Equal("Party (1)", vm.HeaderText);
+        Assert.Equal("Party & Healing (1)", vm.HeaderText);
         state.Members.Add(new PartyMember { Name = "Helper" });
-        Assert.Equal("Party (2)", vm.HeaderText);
+        Assert.Equal("Party & Healing (2)", vm.HeaderText);
     }
 
     // The menu's name, then this character — not the leader (report: Cidir's window
@@ -36,7 +36,7 @@ public sealed class PartyViewModelTests
         PartyViewModel vm = new(state, wireSender: null, profile: null);
         state.Members.Add(new PartyMember { Name = "Nineteen ByNineteen", IsLeader = true, HpPercent = 95 });
         state.Members.Add(new PartyMember { Name = "Cidir", IsSelf = true, HpPercent = 100 });
-        Assert.Equal("Party — Cidir (100%)", vm.HeaderText);
+        Assert.Equal("Party & Healing — Cidir (100%)", vm.HeaderText);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class PartyViewModelTests
         self.HpPercent = 75;
 
         Assert.Contains(nameof(PartyViewModel.HeaderText), changed);
-        Assert.Equal("Party — Cidir (75%)", vm.HeaderText);
+        Assert.Equal("Party & Healing — Cidir (75%)", vm.HeaderText);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class PartyViewModelTests
         self.HpPercent = 50;
 
         Assert.Empty(changed);
-        Assert.Equal("Party (1)", vm.HeaderText);
+        Assert.Equal("Party & Healing (1)", vm.HeaderText);
     }
 
     [Fact]

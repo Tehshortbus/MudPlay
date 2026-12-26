@@ -114,6 +114,10 @@ public sealed partial class LogPaneViewModel : ObservableObject, IDisposable
     // LogDiagnosticState.ShowSimulateDebuffs — session-only, same contract.
     [ObservableProperty] private bool _showSimulateDebuffs;
 
+    // Reveals the Party & Healing window's "Simulate" test button. Mirrors
+    // LogDiagnosticState.ShowSimulateParty — session-only, same contract.
+    [ObservableProperty] private bool _showSimulateParty;
+
     // When true, every appended row scrolls the list to the bottom. The XAML
     // hooks the actual scroll-into-view call; this flag gates it.
     [ObservableProperty] private bool _autoScroll = true;
@@ -157,6 +161,7 @@ public sealed partial class LogPaneViewModel : ObservableObject, IDisposable
             _showSimulateChest = _diagnostics.ShowSimulateChest;
             _showSimulateUnrecognized = _diagnostics.ShowSimulateUnrecognized;
             _showSimulateDebuffs = _diagnostics.ShowSimulateDebuffs;
+            _showSimulateParty = _diagnostics.ShowSimulateParty;
             _suppressDiagnosticEcho = false;
             _diagnostics.Changed += OnDiagnosticsChanged;
         }
@@ -232,6 +237,12 @@ public sealed partial class LogPaneViewModel : ObservableObject, IDisposable
             {
                 _suppressDiagnosticEcho = true;
                 ShowSimulateDebuffs = _diagnostics.ShowSimulateDebuffs;
+                _suppressDiagnosticEcho = false;
+            }
+            if (ShowSimulateParty != _diagnostics.ShowSimulateParty)
+            {
+                _suppressDiagnosticEcho = true;
+                ShowSimulateParty = _diagnostics.ShowSimulateParty;
                 _suppressDiagnosticEcho = false;
             }
         });
@@ -327,6 +338,14 @@ public sealed partial class LogPaneViewModel : ObservableObject, IDisposable
         if (_suppressDiagnosticEcho) return;
         if (_diagnostics is null) return;
         _diagnostics.ShowSimulateDebuffs = value;
+    }
+
+    partial void OnShowSimulatePartyChanged(bool value)
+    {
+        // Only gates the Party & Healing window's test button visibility.
+        if (_suppressDiagnosticEcho) return;
+        if (_diagnostics is null) return;
+        _diagnostics.ShowSimulateParty = value;
     }
 
     private void OnEntryAdded(LogEntry entry)

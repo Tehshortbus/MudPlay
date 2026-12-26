@@ -72,7 +72,8 @@ public sealed class DiseaseCureTests
         public ConditionTracker Conditions { get; }
         public CastingDirector Director { get; }
         public List<string> CastsSent { get; } = new();
-        public SpellsSettings Spells { get; } = new() { CureDiseaseSpell = "cdes", CureMajorDiseaseSpell = "gdes" };
+        public SpellsSettings Spells { get; } = new();
+        public HealingSettings Healing { get; } = new() { CureDiseaseSpell = "cdes", CureMajorDiseaseSpell = "gdes" };
         public HashSet<int> RoomDiseases { get; } = new();
         public DateTime Now { get; set; } = new(2026, 12, 25, 0, 0, 0, DateTimeKind.Utc);
 
@@ -88,6 +89,7 @@ public sealed class DiseaseCureTests
             Director = new CastingDirector(State, Cast, Conditions,
                 readSpells: () => Spells,
                 readHealth: () => new HealthSettings(),
+                readHealing: () => Healing,
                 isEnabled: () => true,
                 log: Log,
                 now: () => Now);
@@ -160,7 +162,7 @@ public sealed class DiseaseCureTests
     public void TheMonsterGone_ItsDiseaseStillPicksTheCure()
     {
         using SelfHarness h = new();
-        h.Spells.CureDiseaseAfterCombat = true;
+        h.Healing.CureDiseaseAfterCombat = true;
         h.Disease("You are plagued");
         h.RoomDiseases.Add(5551);
         h.State.InCombat = true;
@@ -233,7 +235,8 @@ public sealed class DiseaseCureTests
         public CastCoordinator Cast { get; }
         public CastingDirector Director { get; }
         public List<string> CastsSent { get; } = new();
-        public SpellsSettings Spells { get; } = new() { CureDiseaseSpell = "cdes", CureMajorDiseaseSpell = "gdes" };
+        public SpellsSettings Spells { get; } = new();
+        public HealingSettings Healing { get; } = new() { CureDiseaseSpell = "cdes", CureMajorDiseaseSpell = "gdes" };
         public HashSet<int> RoomDiseases { get; } = new();
         public DateTime Now { get; set; } = new(2026, 12, 25, 0, 0, 0, DateTimeKind.Utc);
         public PartyMember Mage { get; }
@@ -248,7 +251,7 @@ public sealed class DiseaseCureTests
                 conditions: null, party: Party,
                 readSpells: () => Spells,
                 readHealth: () => new HealthSettings(),
-                readPartySettings: () => new PartySettings(),
+                readHealing: () => Healing,
                 isEnabled: () => true,
                 log: Log,
                 now: () => Now);

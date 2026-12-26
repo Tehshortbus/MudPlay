@@ -84,6 +84,10 @@ public sealed class GlobalSettings
     // defaults; install-wide, and read live by the meter.
     public CombatMeterLook? CombatMeter { get; set; }
 
+    // How the Party & Healing window draws its frames (Settings → Display): font, bar,
+    // marker and text colours. Null draws the defaults; install-wide, read live.
+    public PartyFrameLook? PartyFrame { get; set; }
+
     // Which colours the 16 base ANSI colours are drawn in: the standard ones, a
     // scheme for a kind of colour blindness, or the user's own (Settings → Display).
     // Null means the standard colours. Install-wide (Global tier), and pushed to

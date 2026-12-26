@@ -10,10 +10,8 @@ namespace MudPlay.Models.Profile;
 // Game.Map.MovementCoordinator when the live HP/MA crosses the configured
 // trigger; clears the gate once recovery passes the "rest until" target.
 //
-// Spell decisions (which heal / bless / regen spell to cast) live on
-// SpellsSettings — the routing CastingDirector reads HealthSettings for the
-// trigger threshold and SpellsSettings for the spell name. The Health tab UI
-// surfaces the threshold inputs; the spell pickers live on the Spells tab.
+// Healing (which heal to cast and when) lives on HealingSettings, edited in the
+// Party & Healing window.
 public sealed class HealthSettings
 {
     // ----- HP -------------------------------------------------------
@@ -60,7 +58,9 @@ public sealed class HealthSettings
     // hangup). Default empty.
     public string SysGotoWimpyLocation { get; set; } = string.Empty;
 
-    // ----- Heal-spell thresholds (CastingDirector triggers) ---------
+    // ----- LEGACY heal-spell thresholds -------------------------------
+    // Moved to HealingSettings (the Party & Healing window). Only the one-time
+    // healing migration reads these; nothing else does.
 
     // Cast the rest-time heal spell (SpellsSettings.MinorHealSpell) during a
     // rest cycle when HP drops below this value. Default 80 (%).
@@ -112,6 +112,7 @@ public sealed class HealthSettings
     [SettingRange(0, 100_000)]
     public int BlessIfAboveMa { get; set; } = 70;
 
+    // LEGACY, moved to HealingSettings like the thresholds above.
     // Mana-floor for heal spells while resting / idle (out of combat):
     // CastingDirector only casts a heal when the caster pool sits at or above
     // this value (per MaThresholdMode), so a low pool regenerates instead of

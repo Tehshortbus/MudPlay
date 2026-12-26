@@ -1,28 +1,114 @@
 using System;
+using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using MudPlay.Models.Profile;
+using MudPlay.ViewModels;
 
 namespace MudPlay.Views;
 
-// Modeless Party window. Bound to ViewModels.PartyViewModel; code-behind
-// attaches the persisted window-layout and the global-hotkeys handler (so
-// the window hotkeys still work while it has focus) and disposes the VM on
-// close.
+// The modeless Party & Healing window, bound to ViewModels.PartyViewModel. Code-behind
+// attaches the saved window layout and the global hotkeys, turns a left / right click
+// on a frame into its click cast, and sizes the window to the tab shown: the Healing
+// tab grows the window to fit its setup but never past twice the Party tab's height
+// (it scrolls beyond that), and Both widens it to put the setup beside the frames.
+// Going back to the Party tab gives the Party tab's own size back.
 public partial class PartyWindow : Window
 {
+    private const double HealingPaneWidth = 472;
+
+    private PartyViewModel? _vm;
+    private PartyHealingView _shown = PartyHealingView.Party;
+    private Size _partySize;
+
     public PartyWindow()
     {
         InitializeComponent();
         GlobalHotkeys.Attach(this);
         MudPlay.Services.AppServices.Current.WindowLayouts.AttachWindow(this, "party");
         Closed += OnClosed;
+        DataContextChanged += OnDataContextChanged;
+        Opened += (_, _) => ApplyView(sizeWindow: false);
     }
 
-    // Dispose the VM so it detaches from app-lifetime PartyState — otherwise the
-    // closed window's VM lingers, re-created fresh on every reopen (a slow leak).
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (_vm is not null) _vm.PropertyChanged -= OnVmChanged;
+        _vm = DataContext as PartyViewModel;
+        if (_vm is not null) _vm.PropertyChanged += OnVmChanged;
+    }
+
+    private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PartyViewModel.View)) ApplyView(sizeWindow: true);
+    }
+
+    // Where the setup sits for the tab shown, and (on a tab switch) the window's size.
+    private void ApplyView(bool sizeWindow)
+    {
+        if (_vm is null || this.FindControl<Border>("HealingPane") is not { } pane) return;
+        PartyHealingView view = _vm.HasHealing ? _vm.View : PartyHealingView.Party;
+        bool alone = view == PartyHealingView.Healing;
+        Grid.SetColumn(pane, alone ? 0 : 1);
+        Grid.SetColumnSpan(pane, alone ? 2 : 1);
+        pane.BorderThickness = new Thickness(alone ? 0 : 1, 0, 0, 0);
+
+        if (!sizeWindow || view == _shown) { _shown = view; return; }
+        if (_shown == PartyHealingView.Party) _partySize = new Size(Width, Height);
+        _shown = view;
+        if (_partySize.Width <= 0) _partySize = new Size(Width, Height);
+
+        switch (view)
+        {
+            case PartyHealingView.Party:
+                Width = _partySize.Width;
+                Height = _partySize.Height;
+                break;
+            case PartyHealingView.Both:
+                Width = Math.Max(_partySize.Width, MinWidth) + HealingPaneWidth;
+                Height = _partySize.Height;
+                break;
+            case PartyHealingView.Healing:
+                Width = Math.Max(_partySize.Width, HealingPaneWidth + 20);
+                // Measure the setup once it's laid out, then grow to it, capped.
+                Dispatcher.UIThread.Post(FitHealing, DispatcherPriority.Loaded);
+                break;
+        }
+    }
+
+    private void FitHealing()
+    {
+        if (_shown != PartyHealingView.Healing || this.FindControl<ScrollViewer>("HealingScroll") is not { } scroll) return;
+        double chrome = Height - scroll.Bounds.Height;
+        double wanted = chrome + scroll.Extent.Height;
+        Height = Math.Max(MinHeight, Math.Min(wanted, 2 * _partySize.Height));
+    }
+
+    // A left or right click on a frame queues that click's spell on the member.
+    private void OnFramePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_vm is null || sender is not Control { DataContext: PartyFrameRowViewModel row }) return;
+        bool? left = e.InitialPressMouseButton switch
+        {
+            MouseButton.Left => true,
+            MouseButton.Right => false,
+            _ => null,
+        };
+        if (left is not { } isLeft) return;
+        _vm.ClickFrame(row, isLeft);
+        e.Handled = true;
+    }
+
+    // Dispose the VM so it detaches from app-lifetime PartyState: otherwise the closed
+    // window's VM lingers, re-created fresh on every reopen (a slow leak). Disposing
+    // also sends any Healing tab edit still waiting.
     private void OnClosed(object? sender, EventArgs e)
     {
-        if (DataContext is ViewModels.PartyViewModel vm) vm.Dispose();
+        if (_vm is not null) _vm.PropertyChanged -= OnVmChanged;
+        if (DataContext is PartyViewModel vm) vm.Dispose();
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

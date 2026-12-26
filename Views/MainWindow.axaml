@@ -114,7 +114,7 @@
                 <MenuItem Header="Backscroll"    InputGesture="{Binding BackscrollGesture}" Command="{Binding OpenBackscrollCommand}"/>
                 <Separator/>
                 <MenuItem Header="Conversation"  InputGesture="{Binding ConversationGesture}"  Command="{Binding OpenConversationCommand}"/>
-                <MenuItem Header="Party"         InputGesture="{Binding PartyGesture}"  Command="{Binding OpenPartyCommand}"/>
+                <MenuItem Header="Party &amp; Healing" InputGesture="{Binding PartyGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PartyHealingMenu}" Command="{Binding OpenPartyCommand}"/>
                 <MenuItem Header="Buff Watchdog" InputGesture="{Binding BuffWatchdogGesture}" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BuffWatchdogMenu}" Command="{Binding OpenBuffWatchdogCommand}"/>
                 <MenuItem Header="Debuff Watchdog" InputGesture="{Binding DebuffWatchdogGesture}" Command="{Binding OpenDebuffWatchdogCommand}"/>
                 <MenuItem Header="Profile Management" InputGesture="{Binding ProfileManagerGesture}" Command="{Binding OpenProfileManagerCommand}"/>

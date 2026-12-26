@@ -208,6 +208,21 @@ public sealed class LogDiagnosticState
         }
     }
 
+    // Reveals the Party & Healing window's "Simulate" button, which plays made-up hits
+    // and heals on the frames without sending or saving anything. Same contract as
+    // the others: off by default, session-only, never persisted.
+    private bool _showSimulateParty;
+    public bool ShowSimulateParty
+    {
+        get => _showSimulateParty;
+        set
+        {
+            if (_showSimulateParty == value) return;
+            _showSimulateParty = value;
+            Changed?.Invoke();
+        }
+    }
+
     // Fires after any flag change so observers (the LogPane VM mirroring
     // state across windows; AppServices saving it to the global settings) can
     // refresh.

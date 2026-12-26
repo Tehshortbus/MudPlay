@@ -10,11 +10,12 @@ namespace MudPlay.ViewModels.Settings;
 
 // The Settings window's shared staging buffer for the combat-profile list. A combat
 // profile spans several Settings tabs — Combat, Health and Spells edit ONE staged
-// working list through this session instead of each keeping its own; so does the
-// Party tab for its party healing / bless, and it writes the rest of its section
-// ahead of the commit (Committing). Nothing here touches the character profile until Commit;
-// the window's Cancel path drops the edits (DiscardAndReset re-clones the persisted
-// state).
+// working list through this session instead of each keeping its own. Healing is the
+// Party & Healing window's, edited live: the commit carries every profile's stored
+// healing (and whether each healing group is shared) through as it is then, so
+// Settings never writes an older copy over an edit made there. Nothing here touches
+// the character profile until Commit; the window's Cancel path drops the edits
+// (DiscardAndReset re-clones the persisted state).
 //
 // Each participating tab wires a Capture handler (fold its own boxes into the active
 // working profile) and Load handlers (load the active working profile into its
@@ -22,11 +23,11 @@ namespace MudPlay.ViewModels.Settings;
 // profile, moves the active pointer, then reloads every tab from the incoming one.
 // Commit folds once and persists all of it — Settings["Combat"], ["Health"] and
 // ["Spells"], the CombatProfiles blob, the Default-set weapons and the active
-// profile's party healing — in a single Save, guarded so calling it from each
+// profile's healing — in a single Save, guarded so calling it from each
 // dirty tab's Apply commits only once.
 //
 // Lives for one Settings-window lifetime: created + owned by SettingsWindowViewModel
-// and passed to the Combat, Health, Spells and Party section VMs. It subscribes to
+// and passed to the Combat, Health and Spells section VMs. It subscribes to
 // ProfileLoaded so a mid-window character swap re-seeds and reloads every tab (its
 // handler runs before the section VMs' because it is constructed first).
 public sealed class CombatProfileStagingSession : IDisposable
@@ -48,8 +49,8 @@ public sealed class CombatProfileStagingSession : IDisposable
     public Func<CombatSettings>? BuildFullCombat { get; set; }
 
     // Set by the Spells tab: builds the FULL Settings["Spells"] DTO — the
-    // per-character fields (cures / bless timing / ailment gates) plus the active
-    // profile's priority + heal subset — from its live boxes. Null when the Spells
+    // per-character fields (cast when full / ailment gates) plus the active
+    // profile's priority order — from its live boxes. Null when the Spells
     // tab isn't wired (standalone session); the commit then leaves Settings["Spells"].
     public Func<SpellsSettings>? BuildFullSpells { get; set; }
 
@@ -66,9 +67,6 @@ public sealed class CombatProfileStagingSession : IDisposable
     public event Action? ChipsChanged;
     // A group's "Include in combat profile" state changed (or was reseeded).
     public event Action? SharedGroupsChanged;
-    // About to commit — a tab outside the staged list (Party) writes its pending
-    // edits first, so the commit folds them into the right profile.
-    public event Action? Committing;
     // Committed — tabs clear their own dirty flags.
     public event Action? Committed;
 
@@ -104,9 +102,8 @@ public sealed class CombatProfileStagingSession : IDisposable
         if (_profiles.Count == 0) _profiles.Add(new CombatSpellProfile());
         int active = _mgr.ActiveIndex;
         _active = Math.Clamp(active < 0 ? 0 : active, 0, _profiles.Count - 1);
-        // The Party tab loads from the live Settings["Party"]; start the active
-        // profile's party healing / bless from those same values.
-        _mgr.CapturePartyInto(_profiles[_active]);
+        // The active profile's healing is the live section's.
+        _mgr.CaptureHealingInto(_profiles[_active]);
         _shared = new HashSet<CombatProfileGroup>(_profile.Current?.CombatProfiles?.SharedGroups ?? new());
         _dirty = false;
     }
@@ -205,8 +202,8 @@ public sealed class CombatProfileStagingSession : IDisposable
         if (!_dirty) return;
         if (_profile.Current is not { } profile) { _dirty = false; return; }
 
-        Committing?.Invoke();
         CaptureRequested?.Invoke();   // fold every tab into the working profiles
+        CarryHealingThrough();
 
         // Keep every shared group identical across profiles, from the active one.
         CombatProfileGroupCopy.SyncShared(_shared, Active, _profiles);
@@ -230,15 +227,32 @@ public sealed class CombatProfileStagingSession : IDisposable
             SharedGroups = _shared.Count > 0 ? _shared.OrderBy(g => g).ToList() : null,
         };
         if (_equipment() is { } eq) EquipmentWeaponSync.WriteProfileWeapons(eq, Active);
-        // The active profile's party healing / bless go live, the way a switch from
-        // the toolbar does it.
-        _mgr.WritePartyFrom(Active);
+        // The active profile's healing goes live, the way a switch from the toolbar
+        // does it (a no-op unless the active profile changed here).
+        _mgr.WriteHealingFrom(Active);
         _profile.Save();
         if (sharedChanged) _mgr.LogSharedGroups();
 
         _dirty = false;
         _mgr.RaiseChanged();      // refresh Action-menu / toolbar / Workshop marking from the committed state
         Committed?.Invoke();
+    }
+
+    // Healing groups and their values as stored now: the Party & Healing window may
+    // have changed them since this session cloned the list.
+    private static readonly CombatProfileGroup[] HealingGroups =
+        { CombatProfileGroup.SelfHealing, CombatProfileGroup.PartyHealing, CombatProfileGroup.FrameClickHealing };
+
+    private void CarryHealingThrough()
+    {
+        Dictionary<string, CombatSpellProfile> stored = _mgr.Profiles.ToDictionary(p => p.Id);
+        foreach (CombatSpellProfile p in _profiles)
+            if (stored.TryGetValue(p.Id, out CombatSpellProfile? s)) p.Healing = s.Healing.Clone();
+        foreach (CombatProfileGroup g in HealingGroups)
+        {
+            if (_mgr.IsShared(g)) _shared.Add(g);
+            else _shared.Remove(g);
+        }
     }
 
     // Drop staged edits — re-clone from persisted and reload every tab.

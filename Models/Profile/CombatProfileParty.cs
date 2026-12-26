@@ -2,11 +2,10 @@ using MudPlay.Services;
 
 namespace MudPlay.Models.Profile;
 
-// The Party-tab subset a combat profile carries: party healing (the minor / major
-// single-target and AOE heals, the heal over time, their member thresholds, the AOE member count). Rank
-// and the rest of Settings["Party"] stay per-character. The two bless switches are
-// legacy: each buff slot carries its own now, and these are only stored and copied
-// so an older profile round-trips.
+// LEGACY: the Party-tab subset combat profiles carried, party healing and the two
+// party bless switches. Party healing moved to CombatSpellProfile.Healing (the Party
+// & Healing window) and each buff slot carries its own bless switches, so only the
+// one-time back-fills read this.
 public sealed class CombatProfileParty
 {
     public string? MinorPartyHealSpell { get; set; }
@@ -37,22 +36,6 @@ public sealed class CombatProfileParty
         AoeMinMembers = src.AoeMinMembers;
         BlessWhileResting = src.BlessWhileResting;
         BlessDuringCombat = src.BlessDuringCombat;
-    }
-
-    // Overlay onto a live PartySettings, leaving Rank and every other party field.
-    public void WriteInto(PartySettings dst)
-    {
-        ArgumentNullException.ThrowIfNull(dst);
-        dst.MinorPartyHealSpell = MinorPartyHealSpell;
-        dst.MinorPartyHealAoeSpell = MinorPartyHealAoeSpell;
-        dst.MajorPartyHealSpell = MajorPartyHealSpell;
-        dst.MajorPartyHealAoeSpell = MajorPartyHealAoeSpell;
-        dst.PartyHealOverTimeSpell = PartyHealOverTimeSpell;
-        dst.MinorHealMemberThresholdPercent = MinorHealMemberThresholdPercent;
-        dst.MajorHealMemberThresholdPercent = MajorHealMemberThresholdPercent;
-        dst.AoeMinMembers = AoeMinMembers;
-        dst.BlessWhileResting = BlessWhileResting;
-        dst.BlessDuringCombat = BlessDuringCombat;
     }
 
     public CombatProfileParty Clone() => (CombatProfileParty)MemberwiseClone();

@@ -31,9 +31,6 @@ public sealed class SpellsSettingsTests
         Assert.Equal(10, dto.PriorityDebuffing);
 
         // All spell-name slots empty by default (user configures per character).
-        Assert.Null(dto.MinorHealSpell);
-        Assert.Null(dto.MajorHealSpell);
-        Assert.Null(dto.HpRegenSpell);
         Assert.Null(dto.MaRegenSpell);
         Assert.Null(dto.WhenHpFullSpell);
         Assert.Null(dto.WhenMaFullSpell);
@@ -42,11 +39,6 @@ public sealed class SpellsSettingsTests
         // rerolling so nothing fires until the user sets one; cap defaults to 3.
         Assert.Null(dto.ManaRegenRerollThreshold);
         Assert.Equal(3, dto.ManaRegenRerollCap);
-
-        Assert.Null(dto.CureHoldsSpell);
-        Assert.Null(dto.CurePoisonSpell);
-        Assert.Null(dto.CureDiseaseSpell);
-        Assert.Null(dto.CureBlindnessSpell);
 
         Assert.Null(dto.RoomLightSpell);
 

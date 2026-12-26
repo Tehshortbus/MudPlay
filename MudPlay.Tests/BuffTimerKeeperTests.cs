@@ -66,7 +66,7 @@ public sealed class BuffTimerKeeperTests : IDisposable
             Cast.CastSent += CastsSent.Add;
             PlayerState state = new() { MaxHp = 200, Hp = 200, HasPromptData = true };
             Director = new CastingDirector(state, Cast,
-                readSpells: () => new SpellsSettings(), readHealth: () => new HealthSettings(),
+                readSpells: () => new SpellsSettings(), readHealth: () => new HealthSettings(), readHealing: () => new HealingSettings(),
                 isEnabled: () => true, log: new LogService(),
                 now: () => Now);
             Hazard = new AutoHazardCounterProvisioner(

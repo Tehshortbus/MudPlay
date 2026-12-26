@@ -34,7 +34,7 @@ namespace MudPlay.Tests;
 public sealed class SimulatorVersionPinTests(ITestOutputHelper output)
 {
     // The SimulatorVersion the figures below were taken at.
-    private const int PinnedAt = 4;
+    private const int PinnedAt = 5;
 
     private const string Bump =
         "The simulation gives a different result for the same character, lap and game data. If that is intended, " +
@@ -145,9 +145,8 @@ public sealed class SimulatorVersionPinTests(ITestOutputHelper output)
         Health = new HealthSettings
         {
             UseMeditateAbility = true, RestIfBelowMa = 35, RestMaxMa = 90, RestIfBelowHp = 45, RestMaxHp = 90,
-            MinorHealCombatTrigger = 75,
         },
-        SpellSlots = new SpellsSettings { MinorHealSpell = "mend" },
+        Healing = new HealingSettings { MinorHealCombatTrigger = 75, MinorHealSpell = "mend" },
         Buffs = new[] { new SimBuff("bles", 10, false, false, false, null, 0, false, BlessIfAboveMa: 20) },
         Backstab = new PlayerMatchupProfile(RealmType.ParaMud, NormalAccuracy: 140, AvgWeaponDamage: 70,
             SwingsPerRound: 1, HasWeapon: true, DamageResist: 3, BackstabMin: 55, BackstabMax: 85),
@@ -224,6 +223,6 @@ public sealed class SimulatorVersionPinTests(ITestOutputHelper output)
     }
 
     private const string PinnedGroups =
-        "stats or gear=53982896f1d9e806 spells=ab646fd58ac771c1 settings=51cf8ff1d8c1a414 game-data edits=edits " +
+        "stats or gear=53982896f1d9e806 spells=ab646fd58ac771c1 settings=f5bbdb59d21987d1 game-data edits=edits " +
         "reach=e4155c9c19ec28b1 loops=c40c5515bd5b1716b6113fd87190266786f9cdca2ad48af747afce130533d5a3";
 }
