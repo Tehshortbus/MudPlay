@@ -1,5 +1,9 @@
 # Version history
 
+## 3.236.4
+
+- Heal over time Below tickers are full width, so their numbers aren't clipped
+
 ## 3.236.3
 
 - Each heal over time slot has its own "below" line, as the direct heals do
