@@ -319,7 +319,7 @@ public sealed class PartyPollerTests
     [Fact]
     public void NothingTicked_NothingSendsPar()
     {
-        var (poller, wire) = InParty(new PartySettings { ParPollOnTimer = false });
+        var (poller, wire) = InParty(new PartySettings { ParPollOnTimer = false, ParPollOnUnknownDamage = false });
         _pollerTimers.RunDue(poller.ParCadence);
         poller.NoteRoundComplete(Round(engaged: true, unknownDealt: 6, unknownTaken: 20));
         Assert.Empty(wire);

@@ -41,6 +41,8 @@ public sealed class PartyFrameBar : Control
         AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(ShowManaNumbers), true);
     public static readonly StyledProperty<bool> ColourByBandsProperty =
         AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(ColourByBands), true);
+    public static readonly StyledProperty<bool> AnimateHitsProperty =
+        AvaloniaProperty.Register<PartyFrameBar, bool>(nameof(AnimateHits), true);
     public static readonly StyledProperty<int> BaselineHpProperty =
         AvaloniaProperty.Register<PartyFrameBar, int>(nameof(BaselineHp));
 
@@ -72,6 +74,7 @@ public sealed class PartyFrameBar : Control
     public bool ShowMana { get => GetValue(ShowManaProperty); set => SetValue(ShowManaProperty, value); }
     public bool ShowManaNumbers { get => GetValue(ShowManaNumbersProperty); set => SetValue(ShowManaNumbersProperty, value); }
     public bool ColourByBands { get => GetValue(ColourByBandsProperty); set => SetValue(ColourByBandsProperty, value); }
+    public bool AnimateHits { get => GetValue(AnimateHitsProperty); set => SetValue(AnimateHitsProperty, value); }
     public int BaselineHp { get => GetValue(BaselineHpProperty); set => SetValue(BaselineHpProperty, value); }
     public double WaitLine { get => GetValue(WaitLineProperty); set => SetValue(WaitLineProperty, value); }
     public double MinorLine { get => GetValue(MinorLineProperty); set => SetValue(MinorLineProperty, value); }
@@ -82,8 +85,8 @@ public sealed class PartyFrameBar : Control
 
     // The damage strip: lit for Hold, then shrinks to the new HP over Shrink; the amount
     // stays up for Hold + Shrink.
-    private static readonly TimeSpan Hold = TimeSpan.FromMilliseconds(450);
-    private static readonly TimeSpan Shrink = TimeSpan.FromMilliseconds(550);
+    private static readonly TimeSpan Hold = TimeSpan.FromMilliseconds(550);
+    private static readonly TimeSpan Shrink = TimeSpan.FromMilliseconds(800);
 
     private double _ghostFrom = -1;
     private int _ghostLost;
@@ -99,6 +102,12 @@ public sealed class PartyFrameBar : Control
         AffectsMeasure<PartyFrameBar>(PaletteProperty, HasManaProperty, ShowManaProperty, ShowManaNumbersProperty);
         HpPercentProperty.Changed.AddClassHandler<PartyFrameBar>((c, e) =>
             c.OnHpChanged(e.GetOldValue<int>(), e.GetNewValue<int>()));
+        AnimateHitsProperty.Changed.AddClassHandler<PartyFrameBar>((c, e) =>
+        {
+            if (e.GetNewValue<bool>()) return;
+            c.StopGhost();
+            c.InvalidateVisual();
+        });
     }
 
     private double HpHeight => Math.Round(Palette.FontSize * 1.9);
@@ -115,7 +124,7 @@ public sealed class PartyFrameBar : Control
     private void OnHpChanged(int before, int after)
     {
         int from = Math.Clamp(before, 0, 100), to = Math.Clamp(after, 0, 100);
-        if (to < from && IsAttachedToVisualTree())
+        if (to < from && AnimateHits && IsAttachedToVisualTree())
         {
             // A second hit while the strip is still lit grows it from its old top.
             double top = _ghostFrom > from ? _ghostFrom : from;
@@ -186,10 +195,13 @@ public sealed class PartyFrameBar : Control
             FormattedText sub = Text(Subtitle, p.Typeface, p.FontSize - 1, p.Class);
             Outlined(context, sub, new Point(x, (hpRect.Height - sub.Height) / 2), p.Outline);
         }
+        double right = w - pad;
         if (ShowHpNumbers && !string.IsNullOrEmpty(HpText))
         {
             FormattedText nums = Text(HpText, p.Typeface, p.FontSize - 1, p.Numbers);
-            Outlined(context, nums, new Point(Math.Max(x, w - pad - nums.Width), (hpRect.Height - nums.Height) / 2), p.Outline);
+            double numsX = Math.Max(x, w - pad - nums.Width);
+            Outlined(context, nums, new Point(numsX, (hpRect.Height - nums.Height) / 2), p.Outline);
+            right = numsX - 6;
         }
         if (_ghostLost > 0)
         {
@@ -198,7 +210,8 @@ public sealed class PartyFrameBar : Control
                 : "−" + _ghostLost.ToString(CultureInfo.InvariantCulture) + "%";
             FormattedText dmg = Text(amount, p.Typeface, p.FontSize, p.DamageNumber);
             double at = w * Math.Max(hp, ghost) / 100.0 - dmg.Width - 3;
-            Outlined(context, dmg, new Point(Math.Clamp(at, x, Math.Max(x, w - dmg.Width - pad)), (hpRect.Height - dmg.Height) / 2), p.Outline);
+            // Kept left of the HP numbers: a hit near full HP would otherwise land on them.
+            Outlined(context, dmg, new Point(Math.Clamp(at, x, Math.Max(x, right - dmg.Width)), (hpRect.Height - dmg.Height) / 2), p.Outline);
         }
 
         if (!ManaShown) return;

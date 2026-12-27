@@ -157,6 +157,8 @@
                                   IsChecked="{Binding ShowManaNumbers, Mode=TwoWay}"/>
                         <MenuItem Header="HP bar colour follows the heal lines" ToggleType="CheckBox" StaysOpenOnClick="True"
                                   IsChecked="{Binding HpColourByHealLines, Mode=TwoWay}"/>
+                        <MenuItem Header="Animate HP bar hits" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding AnimateHits, Mode=TwoWay}"/>
                         <Separator/>
                         <MenuItem Header="HELD chip" ToggleType="CheckBox" StaysOpenOnClick="True"
                                   IsChecked="{Binding ShowHeldChip, Mode=TwoWay}"/>
@@ -227,6 +229,7 @@
                                                            ShowMana="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowManaBars}"
                                                            ShowManaNumbers="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowManaNumbers}"
                                                            ColourByBands="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).HpColourByHealLines}"
+                                                           AnimateHits="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).AnimateHits}"
                                                            PlayerName="{Binding Name}"
                                                            Subtitle="{Binding Subtitle}"
                                                            HpPercent="{Binding HpPercent}"

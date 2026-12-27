@@ -113,12 +113,13 @@ public sealed partial class PartyFrameRowViewModel : ObservableObject, IDisposab
         RefreshNumbers();
     }
 
-    public void SimulateAilments(bool held, bool poisoned, bool diseased, bool blinded)
+    public void SimulateAilments(bool held, bool poisoned, bool diseased, bool blinded, bool confused)
     {
         Held = held;
         Poisoned = poisoned;
         Diseased = diseased;
         Blinded = blinded;
+        Confused = confused;
     }
 
     private void OnMemberChanged(object? sender, PropertyChangedEventArgs e) => SyncFromMember();
@@ -134,7 +135,6 @@ public sealed partial class PartyFrameRowViewModel : ObservableObject, IDisposab
         TrainInfo = m.TrainInfo;
         Resting = m.Resting;
         Meditating = m.Meditating;
-        Confused = m.Confused;
         IsWaiting = m.IsWaiting;
         IsInvited = m.IsInvited;
         if (_simulated) return;
@@ -147,6 +147,7 @@ public sealed partial class PartyFrameRowViewModel : ObservableObject, IDisposab
         Poisoned = m.Poisoned;
         Diseased = m.Diseased;
         Blinded = m.Blinded;
+        Confused = m.Confused;
         RefreshNumbers();
     }
 

@@ -10,9 +10,12 @@ public sealed class PartyHealingSimulation
 {
     private const int HealCostPercent = 8;
     private const int ManaRegenPercent = 3;
+    private static readonly string[] Ailments = { "held", "poisoned", "diseased", "blinded", "confused" };
 
     private readonly Random _random;
-    private readonly Dictionary<PartyFrameRowViewModel, int> _ailmentRounds = new();
+    // Rounds left on each ailment a row carries; each wears off on its own.
+    private readonly Dictionary<PartyFrameRowViewModel, Dictionary<string, int>> _ailments = new();
+    private bool _started;
     private SimulatedClick? _click;
 
     public PartyHealingSimulation(int seed) => _random = new Random(seed);
@@ -45,7 +48,7 @@ public sealed class PartyHealingSimulation
 
     public void Forget(PartyFrameRowViewModel row)
     {
-        _ailmentRounds.Remove(row);
+        _ailments.Remove(row);
         if (_click?.Target == row) _click = null;
     }
 
@@ -72,7 +75,10 @@ public sealed class PartyHealingSimulation
         }
 
         AgeAilments(events);
-        if (_random.NextDouble() < 0.12) Afflict(rows[_random.Next(rows.Count)], events);
+        // Two members start afflicted so the chips show at once; after that one lands most rounds.
+        int afflictions = _started ? (_random.NextDouble() < 0.4 ? 1 : 0) : Math.Min(2, rows.Count);
+        _started = true;
+        foreach (PartyFrameRowViewModel row in rows.OrderBy(_ => _random.Next()).Take(afflictions)) Afflict(row, events);
 
         bool cast = false;
         if (_click is { } click)
@@ -123,27 +129,41 @@ public sealed class PartyHealingSimulation
 
     private void Afflict(PartyFrameRowViewModel row, List<string> events)
     {
-        string ailment = _random.Next(4) switch { 0 => "held", 1 => "poisoned", 2 => "diseased", _ => "blinded" };
-        row.SimulateAilments(row.Held || ailment == "held", row.Poisoned || ailment == "poisoned",
-            row.Diseased || ailment == "diseased", row.Blinded || ailment == "blinded");
-        _ailmentRounds[row] = 4;
+        string ailment = Ailments[_random.Next(Ailments.Length)];
+        if (!_ailments.TryGetValue(row, out Dictionary<string, int>? carried)) _ailments[row] = carried = new();
+        carried[ailment] = _random.Next(6, 10);
+        Show(row);
         events.Add($"{row.Name} is {ailment}");
     }
 
     // An ailment nobody cures wears off after a few rounds.
     private void AgeAilments(List<string> events)
     {
-        foreach (PartyFrameRowViewModel row in _ailmentRounds.Keys.ToList())
+        foreach ((PartyFrameRowViewModel row, Dictionary<string, int> carried) in _ailments.ToList())
         {
-            if (--_ailmentRounds[row] > 0) continue;
-            _ailmentRounds.Remove(row);
-            row.SimulateAilments(false, false, false, false);
-            events.Add($"{row.Name}'s ailments wear off");
+            foreach (string ailment in carried.Keys.ToList())
+            {
+                if (--carried[ailment] > 0) continue;
+                carried.Remove(ailment);
+                events.Add($"{row.Name}'s {ailment} wears off");
+            }
+            if (carried.Count == 0) _ailments.Remove(row);
+            Show(row);
         }
     }
 
-    private static void Cure(PartyFrameRowViewModel row, string ailment) =>
-        row.SimulateAilments(row.Held && ailment != "held", row.Poisoned && ailment != "poisoned",
-            row.Diseased && ailment != "diseased", row.Blinded && ailment != "blinded");
+    private void Cure(PartyFrameRowViewModel row, string ailment)
+    {
+        if (_ailments.TryGetValue(row, out Dictionary<string, int>? carried) && carried.Remove(ailment) && carried.Count == 0)
+            _ailments.Remove(row);
+        Show(row);
+    }
+
+    private void Show(PartyFrameRowViewModel row)
+    {
+        Dictionary<string, int>? carried = _ailments.GetValueOrDefault(row);
+        bool Has(string ailment) => carried?.ContainsKey(ailment) == true;
+        row.SimulateAilments(Has("held"), Has("poisoned"), Has("diseased"), Has("blinded"), Has("confused"));
+    }
 }
 

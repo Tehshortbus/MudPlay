@@ -14,6 +14,9 @@ public sealed class PartyFrameShow
     // below-minor / below-major colours under the heal lines.
     public bool HpColourByHealLines { get; set; } = true;
 
+    // Off, a hit just moves the HP bar: no lit strip easing down, no amount shown.
+    public bool AnimateHits { get; set; } = true;
+
     public bool HeldChip { get; set; } = true;
     public bool PoisonChip { get; set; } = true;
     public bool DiseaseChip { get; set; } = true;

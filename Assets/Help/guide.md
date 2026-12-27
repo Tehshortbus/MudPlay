@@ -1127,6 +1127,7 @@ One row per member, updated as their health and status broadcasts arrive:
 - **HP numbers** and **Mana / kai numbers**, each pool's `current/max   percent` on its bar (just the percent until the member's max is known);
 - **Mana / kai bars**: untick for HP bars alone;
 - **HP bar colour follows the heal lines**: untick to keep every HP bar its healthy colour at any HP;
+- **Animate HP bar hits**: untick and a hit just moves the bar, with no lit strip easing down and no amount shown;
 - **HELD**, **PSN**, **DIS**, **BLD** and **CNF chip**, one each: an unticked chip never shows, and can't be clicked for its cure.
 
 The bars stretch as you resize the window.
@@ -1159,7 +1160,7 @@ Each click is in the program log (`Click cast queued: …`, `click cast fired �
 
 ### Simulate
 
-To try the frames without a fight, tick **Program Log → Simulate buttons → Simulate party button** (off again at every launch). A **Simulate** button appears in the window's header. While it runs, made-up hits, heals and ailments play on the frames each round (its own five-second-or-so round when the game sends none), and a stand-in party of four joins when you're solo. Clicks queue and go out on the next made-up round. **Nothing is sent to the game or saved.** Each event is logged at Debug. Click **End simulation** to stop; the frames go back to the real party.
+To try the frames without a fight, tick **Program Log → Simulate buttons → Simulate party button** (off again at every launch). A **Simulate** button appears in the window's header. While it runs, made-up hits, heals and ailments play on the frames each round (its own five-second-or-so round when the game sends none), and a stand-in party of four joins when you're solo. Two members start with an ailment chip, and more come and wear off as it runs. Clicks queue and go out on the next made-up round. **Nothing is sent to the game or saved.** Each event is logged at Debug. Click **End simulation** to stop; the frames go back to the real party.
 
 ### Appearance
 
@@ -6909,10 +6910,10 @@ The program log says each time which of the two was done (`told to join by @join
 
 `par` is the game's party screen: each member's HP and mana percentage, whether they're resting, and who is still in the party. This list picks what makes MudPlay send it. Tick any mix of the three, or none; they all apply at once.
 
-- **every N seconds** — **Default:** on, `5` seconds (1–60). `par` on a timer, as MegaMUD does.
+- **every N seconds** — **Default:** on, `15` seconds (1–60). `par` on a timer, as MegaMUD does.
 - **after each combat round** — **Default:** off. `par` as soon as a combat round you fought in ends, when its round totals are worked out. A round you only stood by for (a member's fight in the room) doesn't count.
   - **including combat I only witness** — **Default:** off. Widens the box above to every combat round seen in the room, whether or not you took part: a member's fight while you stand by, or any fight while **Auto Combat** is off. It does nothing unless *after each combat round* is ticked.
-- **when a combat round has unknown damage** — **Default:** off. `par` when a round's totals have an **unknown** row: damage no line named a dealer or a victim for, so it may have landed on a member without MudPlay seeing whom. This one doesn't need you in the fight.
+- **when a combat round has unknown damage** — **Default:** on. `par` when a round's totals have an **unknown** row: damage no line named a dealer or a victim for, so it may have landed on a member without MudPlay seeing whom. This one doesn't need you in the fight.
 
 A round sends one `par` at most, whichever of the two round boxes asked for it, and a round's `par` starts the timer's count over, so the timer and the rounds together don't send two in a row. In a fight whose rounds come as fast as the timer, the timer stays quiet and takes over again between fights.
 
@@ -8394,8 +8395,8 @@ Saved in the character's `"Healing"` section; a combat profile keeps its own cop
 | Wait if members below % | `0` | 0–100 | `WaitIfMemberBelowPercent` | Models/Profile/PartySettings.cs |
 | If leading, wait only (s) / Return distance (rooms) | 90 / 30 | 0–3600 / 1–500 | `IfLeadingWaitTotalSec` / `ReturnDistanceRooms` | Models/Profile/PartySettings.cs |
 | If leading, accept @comeback for (min) | 2 | 0–60 | `AcceptComebackMinutes` | Models/Profile/PartySettings.cs |
-| Send par: every N seconds | `true`, `5` | bool, 1–60 | `ParPollOnTimer`, `ParPollFrequencySec` | Models/Profile/PartySettings.cs |
-| Send par: after each combat round / including combat I only witness / when a round has unknown damage | `false` (all) | bool | `ParPollAfterCombatRound` / `ParPollIncludeWitnessedRounds` / `ParPollOnUnknownDamage` | Models/Profile/PartySettings.cs |
+| Send par: every N seconds | `true`, `15` | bool, 1–60 | `ParPollOnTimer`, `ParPollFrequencySec` | Models/Profile/PartySettings.cs |
+| Send par: after each combat round / including combat I only witness / when a round has unknown damage | `false` / `false` / `true` | bool | `ParPollAfterCombatRound` / `ParPollIncludeWitnessedRounds` / `ParPollOnUnknownDamage` | Models/Profile/PartySettings.cs |
 | PvP action | `HangUp` | HangUp / FleeThenHangUp / Flee / Attack / ChaseAttack | `Action` | Models/Profile/PvpSettings.cs |
 | PvP flee to / rooms to flee | none / `10` | a favourite room / 1–99 | `FleeTo` / `RoomsToFlee` | Models/Profile/PvpSettings.cs |
 | PvP flee hangup delay / come back after (s) | `30` / `60` | 0–600 / 0–3600 | `FleeHangupDelaySeconds` / `ComeBackAfterSeconds` | Models/Profile/PvpSettings.cs |

@@ -238,14 +238,15 @@ public sealed class PartyHealingWindowTests
             vm.ShowManaBars = false;
             vm.HpColourByHealLines = false;
             vm.ShowPoisonChip = false;
+            vm.AnimateHits = false;
         }
 
         PartyFrameShow saved = profile.Current!.PartyFrameShow;
-        Assert.Equal((false, false, false), (saved.ManaBars, saved.HpColourByHealLines, saved.PoisonChip));
+        Assert.Equal((false, false, false, false), (saved.ManaBars, saved.HpColourByHealLines, saved.PoisonChip, saved.AnimateHits));
         Assert.True(saved.HpNumbers && saved.ManaNumbers && saved.HeldChip && saved.RankChips && saved.ClassAndLevel);
 
         using PartyViewModel next = h.Window(profile);
-        Assert.Equal((false, false, false, true), (next.ShowManaBars, next.HpColourByHealLines, next.ShowPoisonChip, next.ShowDiseaseChip));
+        Assert.Equal((false, false, false, false, true), (next.ShowManaBars, next.HpColourByHealLines, next.ShowPoisonChip, next.AnimateHits, next.ShowDiseaseChip));
     }
 
     // A member's pool size comes only from their client; until then mana is a percent.
@@ -410,5 +411,16 @@ public sealed class PartyHealingWindowTests
         IReadOnlyList<string> events = sim.PlayRound(rows, new HealingSettings { MinorPartyHealSpell = "mihe" });
 
         Assert.Contains(events, e => e.StartsWith($"minor heal mihe on {rows[1].Name}"));
+    }
+
+    [Fact]
+    public void TheSimulation_ShowsAilmentChips_FromItsFirstRound()
+    {
+        PartyHealingSimulation sim = new(seed: 3);
+        IReadOnlyList<PartyFrameRowViewModel> rows = PartyHealingSimulation.StandIns(withSelf: true);
+
+        sim.PlayRound(rows, new HealingSettings());
+
+        Assert.Equal(2, rows.Count(r => r.Held || r.Poisoned || r.Diseased || r.Blinded || r.Confused));
     }
 }

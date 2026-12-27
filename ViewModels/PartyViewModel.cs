@@ -81,6 +81,7 @@ public sealed partial class PartyViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _showManaBars = true;
     [ObservableProperty] private bool _showManaNumbers = true;
     [ObservableProperty] private bool _hpColourByHealLines = true;
+    [ObservableProperty] private bool _animateHits = true;
     [ObservableProperty] private bool _showHeldChip = true;
     [ObservableProperty] private bool _showPoisonChip = true;
     [ObservableProperty] private bool _showDiseaseChip = true;
@@ -211,6 +212,7 @@ public sealed partial class PartyViewModel : ObservableObject, IDisposable
         ShowManaBars = s.ManaBars;
         ShowManaNumbers = s.ManaNumbers;
         HpColourByHealLines = s.HpColourByHealLines;
+        AnimateHits = s.AnimateHits;
         ShowHeldChip = s.HeldChip;
         ShowPoisonChip = s.PoisonChip;
         ShowDiseaseChip = s.DiseaseChip;
@@ -225,12 +227,13 @@ public sealed partial class PartyViewModel : ObservableObject, IDisposable
         base.OnPropertyChanged(e);
         if (_loadingShow || _profile?.Current is not { } p) return;
         if (e.PropertyName is not (nameof(ShowRankChips) or nameof(ShowClassAndLevel) or nameof(ShowHpNumbers)
-            or nameof(ShowManaBars) or nameof(ShowManaNumbers) or nameof(HpColourByHealLines) or nameof(ShowHeldChip)
+            or nameof(ShowManaBars) or nameof(ShowManaNumbers) or nameof(HpColourByHealLines) or nameof(AnimateHits) or nameof(ShowHeldChip)
             or nameof(ShowPoisonChip) or nameof(ShowDiseaseChip) or nameof(ShowBlindChip) or nameof(ShowConfusedChip))) return;
         p.PartyFrameShow = new PartyFrameShow
         {
             RankChips = ShowRankChips, ClassAndLevel = ShowClassAndLevel, HpNumbers = ShowHpNumbers,
             ManaBars = ShowManaBars, ManaNumbers = ShowManaNumbers, HpColourByHealLines = HpColourByHealLines,
+            AnimateHits = AnimateHits,
             HeldChip = ShowHeldChip, PoisonChip = ShowPoisonChip, DiseaseChip = ShowDiseaseChip,
             BlindChip = ShowBlindChip, ConfusedChip = ShowConfusedChip,
         };

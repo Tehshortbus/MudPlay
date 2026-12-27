@@ -14,9 +14,9 @@ public sealed class PartySettings
     // On a timer, every ParPollFrequencySec. On by default (MegaMUD parity).
     public bool ParPollOnTimer { get; set; } = true;
 
-    // Cadence for the timed par, in seconds. MegaMUD default is 5; range 1..60.
+    // Cadence for the timed par, in seconds; range 1..60.
     [SettingRange(1, 60)]
-    public int ParPollFrequencySec { get; set; } = 5;
+    public int ParPollFrequencySec { get; set; } = 15;
 
     // When a combat round we fought in closes.
     public bool ParPollAfterCombatRound { get; set; }
@@ -26,8 +26,8 @@ public sealed class PartySettings
     public bool ParPollIncludeWitnessedRounds { get; set; }
 
     // When a round's totals carry damage no line named a dealer or a victim for —
-    // the "unknown" row — so the ledger's read of members' HP can't be trusted.
-    public bool ParPollOnUnknownDamage { get; set; }
+    // the "unknown" row — so the ledger's read of members' HP can't be trusted. On by default.
+    public bool ParPollOnUnknownDamage { get; set; } = true;
 
     // When a party member disconnects and reconnects within the
     // Game.PartyManager.DisconnectGraceWindow, the leader auto-sends

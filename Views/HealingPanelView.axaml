@@ -183,11 +183,12 @@
                     <RadioButton GroupName="HealMaUnit" Content="Values" IsChecked="{Binding MaModeValue, Mode=TwoWay}"
                                  ToolTip.Tip="The mana numbers below are points of mana (or kai)."/>
                 </StackPanel>
-                <Grid ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Heal while resting only above"/>
                     <NumericUpDown Grid.Row="0" Grid.Column="1" Value="{Binding HealIfAboveMaResting, Mode=TwoWay}" Minimum="0" Maximum="{Binding MaThresholdMax}"
                                    ToolTip.Tip="Resting heals wait while your mana is at or under this, so the rest isn't spent healing."/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="{Binding ManaRestingConverted}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Label" Text="mana"/>
+                    <TextBlock Grid.Row="0" Grid.Column="3" Classes="Muted" Text="{Binding ManaRestingConverted}"/>
                 </Grid>
             </StackPanel>
         </Border>
