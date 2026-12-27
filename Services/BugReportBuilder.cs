@@ -1324,6 +1324,9 @@ public static class BugReportBuilder
         Kv(sb, "Disease cures", svc.CastDirector.DescribeDiseaseCures() is { Count: > 0 } diseaseCures
             ? string.Join(" · ", diseaseCures)
             : "(none)");
+        Kv(sb, "Heals over time", svc.CastDirector.DescribeRunningHots() is { Count: > 0 } hots
+            ? string.Join("; ", hots) : "none set");
+        Kv(sb, "Last heal over time held", svc.CastDirector.LastHotHeld ?? "none");
         Kv(sb, "Slots never cast on you", svc.CastDirector.DescribeOthersOnlySkips() is { Count: > 0 } othersOnly
             ? string.Join(" · ", othersOnly) + " (only another player can take the spell)"
             : "(none)");
@@ -1823,7 +1826,8 @@ public static class BugReportBuilder
             ("minor-heal", healing.MinorHealSpell),
             ("major-heal", healing.MajorHealSpell),
             ("emergency-heal", healing.EmergencyHealSpell),
-            ("hp-regen", healing.HpRegenSpell),
+            ("minor-heal-over-time", healing.HpRegenSpell),
+            ("major-heal-over-time", healing.MajorHealOverTimeSpell),
             ("ma-regen", spells.MaRegenSpell),
         });
         Group("Cures", new (string, string?)[]
@@ -1848,7 +1852,10 @@ public static class BugReportBuilder
             ("minor-party-heal-aoe", healing.MinorPartyHealAoeSpell),
             ("major-party-heal", healing.MajorPartyHealSpell),
             ("major-party-heal-aoe", healing.MajorPartyHealAoeSpell),
-            ("party-heal-over-time", healing.PartyHealOverTimeSpell),
+            ("minor-party-heal-over-time", healing.PartyHealOverTimeSpell),
+            ("minor-party-heal-over-time-aoe", healing.MinorPartyHealOverTimeAoeSpell),
+            ("major-party-heal-over-time", healing.MajorPartyHealOverTimeSpell),
+            ("major-party-heal-over-time-aoe", healing.MajorPartyHealOverTimeAoeSpell),
         });
         Group("Frame click healing", new (string, string?)[]
         {

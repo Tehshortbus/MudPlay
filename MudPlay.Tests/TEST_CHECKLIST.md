@@ -1854,9 +1854,14 @@ How to keep it current:
 - Why: issue 1289 moves every healing setting out of Settings into the Party & Healing window; a character must keep exactly the heals it had.
 
 ### HealOverTimeTests.cs
-- Covers: CastingDirector's party heal over time (PickPartyHealOverTime, its timer armed from the cast line through ServerFeed) and the never-on-us guard (SkipsOthersOnlyOnUs, DescribeOthersOnlySkips) through CastCoordinator.
-- Checks: a member under the Minor threshold gets the heal over time, then the instant heal while it runs, then it again once it has run out; it goes to the lowest member without it; the Major heal under the Major threshold and the AOE heal when due go instead; it is never cast on us. A self heal slot holding a spell only another player can take sends nothing and is said once; an HP Regen slot holding one leaves the round to the Minor heal; a Cast when full slot holding one waits for a target.
+- Covers: CastingDirector's party Minor heal over time, single target (PickPartyHot, its timer armed from the cast line through ServerFeed) and the never-on-us guard (SkipsOthersOnlyOnUs, DescribeOthersOnlySkips) through CastCoordinator.
+- Checks: a member under the Minor threshold gets the heal over time, then the instant heal while it runs, then it again once it has run out; it goes to the lowest member without it; the Major heal under the Major threshold and the AOE heal when due go instead; it is never cast on us. A self heal slot holding a spell only another player can take sends nothing and is said once; a Minor heal over time slot holding one leaves the round to the Minor heal; a Cast when full slot holding one waits for a target.
 - Why: issue 1309 (heal over time in parties; renewal on Anomaly cast on ourselves).
+
+### HealOverTimeTierTests.cs
+- Covers: the Minor and Major heals over time for us (SelfHealPicker.Minor / Major through CastingDirector, their timers from the applied line through ConditionTracker) and for the party (CastingDirector.PickPartyHot, StripsRunningMajorHot, PartyAoeHotLandsOnUs, DescribeRunningHots, LastHotHeld), through ServerFeed and CastCoordinator.
+- Checks: the Major heal over time goes first in the major band, then the Major heal while it runs; under the Emergency line only the direct heal goes; a running Major one leaves the minor band to the Minor heal; our heal over time waits a round for the party's AoE one that lands on us; the party's AoE one goes ahead of the Party Healing heal and isn't recast while it runs; a Minor AoE one that would strip our running Major one is held, and the hold is recorded; a Major AoE one is cast over a running Minor one it strips; the Major single one goes on the lowest member under the Major line, then the Major heal; a member with the Major one running gets the Minor heal, not the Minor heal over time.
+- Why: the user's heal-over-time tiers (2026-12-26): a HoT first in each band, a lesser never cutting a higher short, the party's before ours.
 
 ### HealCommandHandlerTests.cs
 - Covers: Game/Remote/HealCommandHandler
@@ -3115,7 +3120,7 @@ How to keep it current:
 
 ### PartyHealingWindowTests.cs
 - Covers: ViewModels/PartyViewModel, HealingPanelViewModel, PartyFrameRowViewModel, PartyHealingSimulation; Game/Spells/CastingDirector's click casts; Game/Combat/CombatProfileManager.EditHealing.
-- Checks: a Healing tab edit goes live and into the active combat profile after the typing pause, and closing the window sends an edit still waiting; a profile chip switches profile; unticking In profile shares the group; the HP lines show what each value means (own lines on our row, emergency on ours only, the wait line on members only while we lead); a mana bar stays at 0% once seen; a frame click casts the click spell on that member, and does nothing with no spell set; a waiting click lights its frame; an ailment chip casts its cure; a party heal chip queues the whole-party heal; Simulate brings stand-ins when solo and sends nothing, keeps its own round, heals the lowest member, and shows ailment chips on two members from its first round.
+- Checks: a Healing tab edit goes live and into the active combat profile after the typing pause, the six heal over time boxes too, and closing the window sends an edit still waiting; a profile chip switches profile; unticking In profile shares the group; the HP lines show what each value means (own lines on our row, emergency on ours only, the wait line on members only while we lead); a mana bar stays at 0% once seen; a frame click casts the click spell on that member, and does nothing with no spell set; a waiting click lights its frame; an ailment chip casts its cure; a party heal chip queues the whole-party heal; Simulate brings stand-ins when solo and sends nothing, keeps its own round, heals the lowest member, and shows ailment chips on two members from its first round.
 - Checks also: the ☰ frame options save into the character, and the next window opened starts from them.
 - Why: issue 1289 — the window is the only place healing is configured now, and its clicks cast on the wire.
 

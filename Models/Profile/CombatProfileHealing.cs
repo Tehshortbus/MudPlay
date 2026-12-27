@@ -25,12 +25,16 @@ public sealed class CombatProfileHealing
     public string? MajorHealSpell { get; set; }
     public string? EmergencyHealSpell { get; set; }
     public string? HpRegenSpell { get; set; }
+    public string? MajorHealOverTimeSpell { get; set; }
 
     public string? MinorPartyHealSpell { get; set; }
     public string? MinorPartyHealAoeSpell { get; set; }
     public string? MajorPartyHealSpell { get; set; }
     public string? MajorPartyHealAoeSpell { get; set; }
     public string? PartyHealOverTimeSpell { get; set; }
+    public string? MinorPartyHealOverTimeAoeSpell { get; set; }
+    public string? MajorPartyHealOverTimeSpell { get; set; }
+    public string? MajorPartyHealOverTimeAoeSpell { get; set; }
     [SettingRange(0, 100)]
     public int MinorHealMemberThresholdPercent { get; set; } = 70;
     [SettingRange(0, 100)]
@@ -65,11 +69,15 @@ public sealed class CombatProfileHealing
         dst.MajorHealSpell = MajorHealSpell;
         dst.EmergencyHealSpell = EmergencyHealSpell;
         dst.HpRegenSpell = HpRegenSpell;
+        dst.MajorHealOverTimeSpell = MajorHealOverTimeSpell;
         dst.MinorPartyHealSpell = MinorPartyHealSpell;
         dst.MinorPartyHealAoeSpell = MinorPartyHealAoeSpell;
         dst.MajorPartyHealSpell = MajorPartyHealSpell;
         dst.MajorPartyHealAoeSpell = MajorPartyHealAoeSpell;
         dst.PartyHealOverTimeSpell = PartyHealOverTimeSpell;
+        dst.MinorPartyHealOverTimeAoeSpell = MinorPartyHealOverTimeAoeSpell;
+        dst.MajorPartyHealOverTimeSpell = MajorPartyHealOverTimeSpell;
+        dst.MajorPartyHealOverTimeAoeSpell = MajorPartyHealOverTimeAoeSpell;
         dst.MinorHealMemberThresholdPercent = MinorHealMemberThresholdPercent;
         dst.MajorHealMemberThresholdPercent = MajorHealMemberThresholdPercent;
         dst.AoeMinMembers = AoeMinMembers;
@@ -92,6 +100,7 @@ public sealed class CombatProfileHealing
         MajorHealSpell = from.MajorHealSpell;
         EmergencyHealSpell = from.EmergencyHealSpell;
         HpRegenSpell = from.HpRegenSpell;
+        MajorHealOverTimeSpell = from.MajorHealOverTimeSpell;
     }
 
     public void CopyPartyFrom(CombatProfileHealing from)
@@ -102,6 +111,9 @@ public sealed class CombatProfileHealing
         MajorPartyHealSpell = from.MajorPartyHealSpell;
         MajorPartyHealAoeSpell = from.MajorPartyHealAoeSpell;
         PartyHealOverTimeSpell = from.PartyHealOverTimeSpell;
+        MinorPartyHealOverTimeAoeSpell = from.MinorPartyHealOverTimeAoeSpell;
+        MajorPartyHealOverTimeSpell = from.MajorPartyHealOverTimeSpell;
+        MajorPartyHealOverTimeAoeSpell = from.MajorPartyHealOverTimeAoeSpell;
         MinorHealMemberThresholdPercent = from.MinorHealMemberThresholdPercent;
         MajorHealMemberThresholdPercent = from.MajorHealMemberThresholdPercent;
         AoeMinMembers = from.AoeMinMembers;
@@ -127,6 +139,7 @@ public sealed class CombatProfileHealing
         dst.MajorHealSpell = src.MajorHealSpell;
         dst.EmergencyHealSpell = src.EmergencyHealSpell;
         dst.HpRegenSpell = src.HpRegenSpell;
+        dst.MajorHealOverTimeSpell = src.MajorHealOverTimeSpell;
     }
 
     private static void CopyParty(HealingSettings src, CombatProfileHealing dst)
@@ -136,6 +149,9 @@ public sealed class CombatProfileHealing
         dst.MajorPartyHealSpell = src.MajorPartyHealSpell;
         dst.MajorPartyHealAoeSpell = src.MajorPartyHealAoeSpell;
         dst.PartyHealOverTimeSpell = src.PartyHealOverTimeSpell;
+        dst.MinorPartyHealOverTimeAoeSpell = src.MinorPartyHealOverTimeAoeSpell;
+        dst.MajorPartyHealOverTimeSpell = src.MajorPartyHealOverTimeSpell;
+        dst.MajorPartyHealOverTimeAoeSpell = src.MajorPartyHealOverTimeAoeSpell;
         dst.MinorHealMemberThresholdPercent = src.MinorHealMemberThresholdPercent;
         dst.MajorHealMemberThresholdPercent = src.MajorHealMemberThresholdPercent;
         dst.AoeMinMembers = src.AoeMinMembers;

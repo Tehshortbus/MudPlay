@@ -105,10 +105,11 @@ public static class CombatSpellProfileReport
         return $"healing[HP{hp} minor={C(h.MinorHealSpell)}<{h.MinorHealCombatTrigger}" +
                $" major={C(h.MajorHealSpell)}<{h.MajorHealCombatTrigger}" +
                $" em={C(h.EmergencyHealSpell)}<{h.EmergencyHealTrigger} rest<{h.HealRestTrigger}" +
-               $" hpregen={C(h.HpRegenSpell)} · MA{ma} floor rest{h.HealIfAboveMaResting}" +
+               $" hot={C(h.HpRegenSpell)}/{C(h.MajorHealOverTimeSpell)} · MA{ma} floor rest{h.HealIfAboveMaResting}" +
                $" · party minor={C(h.MinorPartyHealSpell)}/{C(h.MinorPartyHealAoeSpell)}<{h.MinorHealMemberThresholdPercent}%" +
                $" major={C(h.MajorPartyHealSpell)}/{C(h.MajorPartyHealAoeSpell)}<{h.MajorHealMemberThresholdPercent}%" +
-               $" hot={C(h.PartyHealOverTimeSpell)} aoe≥{h.AoeMinMembers}" +
+               $" hot minor={C(h.PartyHealOverTimeSpell)}/{C(h.MinorPartyHealOverTimeAoeSpell)}" +
+               $" major={C(h.MajorPartyHealOverTimeSpell)}/{C(h.MajorPartyHealOverTimeAoeSpell)} aoe≥{h.AoeMinMembers}" +
                $" · click L={C(h.LeftClickSpell)} R={C(h.RightClickSpell)}]";
     }
 

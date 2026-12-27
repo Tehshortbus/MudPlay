@@ -345,7 +345,7 @@
             <Border Grid.Column="1" x:Name="HealingPane" IsVisible="{Binding ShowHealing}"
                     BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="1,0,0,0">
                 <ScrollViewer x:Name="HealingScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <views:HealingPanelView DataContext="{Binding Healing}" Width="520"/>
+                    <views:HealingPanelView DataContext="{Binding Healing}" Width="680"/>
                 </ScrollViewer>
             </Border>
         </Grid>

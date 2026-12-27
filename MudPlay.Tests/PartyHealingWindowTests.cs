@@ -125,6 +125,30 @@ public sealed class PartyHealingWindowTests
     }
 
     [Fact]
+    public void TheHealOverTimeBoxes_GoLiveAndIntoTheActiveProfile()
+    {
+        using Harness h = new();
+        using PartyViewModel vm = h.Window();
+        HealingPanelViewModel tab = vm.Healing!;
+
+        tab.MinorHot.Spell = "rgen";
+        tab.MajorHot.Spell = "grgn";
+        tab.MinorPartyHot.Spell = "renw";
+        tab.MinorPartyHotAoe.Spell = "rejv";
+        tab.MajorPartyHot.Spell = "grnw";
+        tab.MajorPartyHotAoe.Spell = "mrej";
+        h.Timers.Advance(HealingPanelViewModel.EditPause);
+
+        HealingSettings live = h.Healing;
+        Assert.Equal(("rgen", "grgn", "renw", "rejv", "grnw", "mrej"),
+            (live.HpRegenSpell, live.MajorHealOverTimeSpell, live.PartyHealOverTimeSpell,
+             live.MinorPartyHealOverTimeAoeSpell, live.MajorPartyHealOverTimeSpell, live.MajorPartyHealOverTimeAoeSpell));
+        CombatProfileHealing saved = h.Profile.CombatProfiles!.Profiles[0].Healing;
+        Assert.Equal(("grgn", "rejv", "grnw", "mrej"),
+            (saved.MajorHealOverTimeSpell, saved.MinorPartyHealOverTimeAoeSpell, saved.MajorPartyHealOverTimeSpell, saved.MajorPartyHealOverTimeAoeSpell));
+    }
+
+    [Fact]
     public void ClosingTheWindow_SendsTheEditStillWaiting()
     {
         using Harness h = new();

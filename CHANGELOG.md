@@ -1,5 +1,12 @@
 # Version history
 
+## 3.236.0
+
+- Minor and Major heals over time for yourself, one party member and the whole party
+- A heal over time goes ahead of its band's direct heal; while it runs, the direct heal tops up
+- A lesser heal over time is never cast where it would strip a running higher one
+- The party's heal over time goes ahead of your own when it lands on you too
+
 ## 3.235.0
 
 - Party window is now Party & Healing, with Party / Healing / Both tabs

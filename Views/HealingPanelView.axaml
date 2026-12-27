@@ -144,36 +144,40 @@
                     <RadioButton GroupName="HealHpUnit" Content="HP values" IsChecked="{Binding HpModeValue, Mode=TwoWay}"
                                  ToolTip.Tip="The HP numbers below are hit points."/>
                 </StackPanel>
-                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
-                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Minor heal"/>
-                    <ContentControl Grid.Row="0" Grid.Column="1" Content="{Binding MinorHeal}" ContentTemplate="{StaticResource SpellBox}"
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="Muted" Text="Direct"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="Over time"/>
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Minor heal"/>
+                    <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding MinorHeal}" ContentTemplate="{StaticResource SpellBox}"
                                     gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MinorHealBox}"/>
-                    <TextBlock Grid.Row="0" Grid.Column="2" Classes="Label" Text="below"/>
-                    <NumericUpDown Grid.Row="0" Grid.Column="3" Value="{Binding MinorHealCombatTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                    <ContentControl Grid.Row="1" Grid.Column="2" Content="{Binding MinorHot}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="3" Classes="Label" Text="below"/>
+                    <NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding MinorHealCombatTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
                                    ToolTip.Tip="Cast the minor heal on you when your HP is under this, in combat or out."/>
-                    <TextBlock Grid.Row="0" Grid.Column="4" Classes="Muted" Text="{Binding MinorHealConverted}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="5" Classes="Muted" Text="{Binding MinorHealConverted}"/>
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Major heal"/>
-                    <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding MajorHeal}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <TextBlock Grid.Row="1" Grid.Column="2" Classes="Label" Text="below"/>
-                    <NumericUpDown Grid.Row="1" Grid.Column="3" Value="{Binding MajorHealCombatTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Major heal"/>
+                    <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding MajorHeal}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <ContentControl Grid.Row="2" Grid.Column="2" Content="{Binding MajorHot}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="3" Classes="Label" Text="below"/>
+                    <NumericUpDown Grid.Row="2" Grid.Column="4" Value="{Binding MajorHealCombatTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
                                    ToolTip.Tip="Cast the major heal on you when your HP is under this."/>
-                    <TextBlock Grid.Row="1" Grid.Column="4" Classes="Muted" Text="{Binding MajorHealConverted}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="5" Classes="Muted" Text="{Binding MajorHealConverted}"/>
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Emergency"/>
-                    <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding EmergencyHeal}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <TextBlock Grid.Row="2" Grid.Column="2" Classes="Label" Text="below"/>
-                    <NumericUpDown Grid.Row="2" Grid.Column="3" Value="{Binding EmergencyHealTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="Emergency"/>
+                    <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding EmergencyHeal}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="2" Classes="Muted" Text="direct only"
+                               ToolTip.Tip="An emergency is always an instant save, never a heal over time."/>
+                    <TextBlock Grid.Row="3" Grid.Column="3" Classes="Label" Text="below"/>
+                    <NumericUpDown Grid.Row="3" Grid.Column="4" Value="{Binding EmergencyHealTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
                                    ToolTip.Tip="The last-resort save: cast ahead of everything, a click cast included, when your HP is under this."/>
-                    <TextBlock Grid.Row="2" Grid.Column="4" Classes="Muted" Text="{Binding EmergencyHealConverted}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="5" Classes="Muted" Text="{Binding EmergencyHealConverted}"/>
 
-                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="HP regen"/>
-                    <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding HpRegen}" ContentTemplate="{StaticResource SpellBox}"/>
-
-                    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Classes="Label" Text="Heal while resting if below"/>
-                    <NumericUpDown Grid.Row="4" Grid.Column="3" Value="{Binding HealRestTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="4" Classes="Label" Text="Heal while resting if below"/>
+                    <NumericUpDown Grid.Row="4" Grid.Column="4" Value="{Binding HealRestTrigger, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
                                    ToolTip.Tip="While resting, the minor heal tops you up while your HP is under this."/>
-                    <TextBlock Grid.Row="4" Grid.Column="4" Classes="Muted" Text="{Binding HealRestConverted}"/>
+                    <TextBlock Grid.Row="4" Grid.Column="5" Classes="Muted" Text="{Binding HealRestConverted}"/>
                 </Grid>
 
                 <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
@@ -202,18 +206,22 @@
                               ToolTip.Tip="Keep healing the party per combat profile. Unticked, every profile shares the one you see now."/>
                     <TextBlock Classes="Group" Text="Healing the party"/>
                 </DockPanel>
-                <Grid ColumnDefinitions="Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                <Grid ColumnDefinitions="Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
                     <TextBlock Grid.Row="0" Grid.Column="1" Classes="Muted" Text="Single target"/>
                     <TextBlock Grid.Row="0" Grid.Column="2" Classes="Muted" Text="Party Healing"/>
 
                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Minor heal"/>
                     <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding MinorParty}" ContentTemplate="{StaticResource SpellBox}"/>
                     <ContentControl Grid.Row="1" Grid.Column="2" Content="{Binding MinorPartyAoe}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Major heal"/>
-                    <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding MajorParty}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <ContentControl Grid.Row="2" Grid.Column="2" Content="{Binding MajorPartyAoe}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="Heal over time"/>
-                    <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding PartyHot}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Minor heal over time"/>
+                    <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding MinorPartyHot}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <ContentControl Grid.Row="2" Grid.Column="2" Content="{Binding MinorPartyHotAoe}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="Major heal"/>
+                    <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding MajorParty}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <ContentControl Grid.Row="3" Grid.Column="2" Content="{Binding MajorPartyAoe}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <TextBlock Grid.Row="4" Grid.Column="0" Classes="Label" Text="Major heal over time"/>
+                    <ContentControl Grid.Row="4" Grid.Column="1" Content="{Binding MajorPartyHot}" ContentTemplate="{StaticResource SpellBox}"/>
+                    <ContentControl Grid.Row="4" Grid.Column="2" Content="{Binding MajorPartyHotAoe}" ContentTemplate="{StaticResource SpellBox}"/>
                 </Grid>
                 <Grid ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="4">
                     <TextBlock Grid.Row="0" Grid.Column="0" Classes="Label" Text="Minor heal a member below"/>
