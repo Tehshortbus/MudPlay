@@ -46,12 +46,16 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         MinorHeal = Slot("Minor heal", "Your cheap self-heal, cast when your HP is under Minor heal below (and under Heal while resting if below when you rest).", true, self, (h, v) => h.MinorHealSpell = v);
         MajorHeal = Slot("Major heal", "Your big self-heal, cast when your HP is under Major heal below.", true, self, (h, v) => h.MajorHealSpell = v);
         EmergencyHeal = Slot("Emergency heal", "The last-resort save, cast ahead of everything when your HP is under Emergency below.", true, self, (h, v) => h.EmergencyHealSpell = v);
-        HpRegen = Slot("HP regen", "A heal over time on you, kept up before the other heals.", true, self, (h, v) => h.HpRegenSpell = v);
+        MinorHot = Slot("Minor heal over time", "A heal over time on you, cast ahead of the minor heal when your HP is under its line. While it runs (or a Major heal over time does), the minor heal tops you up.", true, self, (h, v) => h.HpRegenSpell = v);
+        MajorHot = Slot("Major heal over time", "A heal over time on you, cast ahead of the major heal when your HP is under its line. While it runs, the major heal tops you up.", true, self, (h, v) => h.MajorHealOverTimeSpell = v);
         MinorParty = Slot("Minor heal", "Single-target heal for a member under Minor heal a member below.", false, party, (h, v) => h.MinorPartyHealSpell = v);
         MinorPartyAoe = Slot("Minor party heal", "Whole-party heal, used instead when enough members are under the minor line.", false, party, (h, v) => h.MinorPartyHealAoeSpell = v);
         MajorParty = Slot("Major heal", "Single-target heal for a member under Major heal a member below.", false, party, (h, v) => h.MajorPartyHealSpell = v);
         MajorPartyAoe = Slot("Major party heal", "Whole-party heal, used instead when enough members are under the major line.", false, party, (h, v) => h.MajorPartyHealAoeSpell = v);
-        PartyHot = Slot("Heal over time", "A heal over time on a hurt member, kept up between the single heals.", false, party, (h, v) => h.PartyHealOverTimeSpell = v);
+        MinorPartyHot = Slot("Minor heal over time", "A heal over time on the lowest member under Minor heal a member below, cast ahead of the minor heal while it isn't running on them.", false, party, (h, v) => h.PartyHealOverTimeSpell = v);
+        MinorPartyHotAoe = Slot("Minor party heal over time", "A whole-party heal over time, cast ahead of the minor heals when enough members are under the minor line. Never cast where it would strip a running Major heal over time.", false, party, (h, v) => h.MinorPartyHealOverTimeAoeSpell = v);
+        MajorPartyHot = Slot("Major heal over time", "A heal over time on the lowest member under Major heal a member below, cast ahead of the major heal while it isn't running on them.", false, party, (h, v) => h.MajorPartyHealOverTimeSpell = v);
+        MajorPartyHotAoe = Slot("Major party heal over time", "A whole-party heal over time, cast ahead of the major heals when enough members are under the major line.", false, party, (h, v) => h.MajorPartyHealOverTimeAoeSpell = v);
         LeftClick = Slot("Left click", "Left-clicking a member's frame makes this spell on them the next between-round cast. Blank: a left click does nothing.", false, click, (h, v) => h.LeftClickSpell = v);
         RightClick = Slot("Right click", "Right-clicking a member's frame makes this spell on them the next between-round cast. Blank: a right click does nothing.", false, click, (h, v) => h.RightClickSpell = v);
         CureHolds = Slot("Cure holds", "Frees you or a member who is held. Clicking a HELD chip casts it at once.", false, null, (h, v) => h.CureHoldsSpell = v);
@@ -59,8 +63,8 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         CureDisease = Slot("Cure disease", "Cures disease. With Cure major disease set too, the one that cures the diseases in the room is picked.", false, null, (h, v) => h.CureDiseaseSpell = v);
         CureMajorDisease = Slot("Cure major disease", "The stronger disease cure, picked when Cure disease can't cure what's in the room. Uses Cure disease's after-combat box.", false, null, (h, v) => h.CureMajorDiseaseSpell = v);
         CureBlindness = Slot("Cure blindness", "Cures blindness on you or a member. Clicking a BLD chip casts it at once.", false, null, (h, v) => h.CureBlindnessSpell = v);
-        _slots = new[] { MinorHeal, MajorHeal, EmergencyHeal, HpRegen, MinorParty, MinorPartyAoe, MajorParty, MajorPartyAoe,
-            PartyHot, LeftClick, RightClick, CureHolds, CurePoison, CureDisease, CureMajorDisease, CureBlindness };
+        _slots = new[] { MinorHeal, MajorHeal, EmergencyHeal, MinorHot, MajorHot, MinorParty, MinorPartyAoe, MajorParty, MajorPartyAoe,
+            MinorPartyHot, MinorPartyHotAoe, MajorPartyHot, MajorPartyHotAoe, LeftClick, RightClick, CureHolds, CurePoison, CureDisease, CureMajorDisease, CureBlindness };
 
         _profiles.Changed += OnProfilesChanged;
         if (_spellbook is not null) _spellbook.Changed += OnSpellbookChanged;
@@ -72,12 +76,16 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     public HealSpellSlotViewModel MinorHeal { get; }
     public HealSpellSlotViewModel MajorHeal { get; }
     public HealSpellSlotViewModel EmergencyHeal { get; }
-    public HealSpellSlotViewModel HpRegen { get; }
+    public HealSpellSlotViewModel MinorHot { get; }
+    public HealSpellSlotViewModel MajorHot { get; }
     public HealSpellSlotViewModel MinorParty { get; }
     public HealSpellSlotViewModel MinorPartyAoe { get; }
     public HealSpellSlotViewModel MajorParty { get; }
     public HealSpellSlotViewModel MajorPartyAoe { get; }
-    public HealSpellSlotViewModel PartyHot { get; }
+    public HealSpellSlotViewModel MinorPartyHot { get; }
+    public HealSpellSlotViewModel MinorPartyHotAoe { get; }
+    public HealSpellSlotViewModel MajorPartyHot { get; }
+    public HealSpellSlotViewModel MajorPartyHotAoe { get; }
     public HealSpellSlotViewModel LeftClick { get; }
     public HealSpellSlotViewModel RightClick { get; }
     public HealSpellSlotViewModel CureHolds { get; }
@@ -310,12 +318,16 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
             MinorHeal.Load(h.MinorHealSpell);
             MajorHeal.Load(h.MajorHealSpell);
             EmergencyHeal.Load(h.EmergencyHealSpell);
-            HpRegen.Load(h.HpRegenSpell);
+            MinorHot.Load(h.HpRegenSpell);
+            MajorHot.Load(h.MajorHealOverTimeSpell);
             MinorParty.Load(h.MinorPartyHealSpell);
             MinorPartyAoe.Load(h.MinorPartyHealAoeSpell);
             MajorParty.Load(h.MajorPartyHealSpell);
             MajorPartyAoe.Load(h.MajorPartyHealAoeSpell);
-            PartyHot.Load(h.PartyHealOverTimeSpell);
+            MinorPartyHot.Load(h.PartyHealOverTimeSpell);
+            MinorPartyHotAoe.Load(h.MinorPartyHealOverTimeAoeSpell);
+            MajorPartyHot.Load(h.MajorPartyHealOverTimeSpell);
+            MajorPartyHotAoe.Load(h.MajorPartyHealOverTimeAoeSpell);
             LeftClick.Load(h.LeftClickSpell);
             RightClick.Load(h.RightClickSpell);
             CureHolds.Load(h.CureHoldsSpell);

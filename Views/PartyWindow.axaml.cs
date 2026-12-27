@@ -18,7 +18,7 @@ namespace MudPlay.Views;
 // Going back to the Party tab gives the Party tab's own size back.
 public partial class PartyWindow : Window
 {
-    private const double HealingPaneWidth = 522;
+    private const double HealingPaneWidth = 682;
 
     private PartyViewModel? _vm;
     private PartyHealingView _shown = PartyHealingView.Party;

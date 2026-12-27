@@ -1,19 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.235.0**
+> **Version 3.236.0**
 >
-> - Party window is now Party & Healing, with Party / Healing / Both tabs
-> - Every heal and cure setting moved there from Settings → Health, Spells and Party; profiles and combat profiles migrate as they were
-> - Healing tab: combat profile chips, In profile boxes, Healing yourself / the party, Frame Click Healing, Cures
-> - New frames: name, class and level on the HP bar, violet kai bar, heal and wait lines, a brief damage animation, numbers toggle
-> - Left / right click a frame, an ailment chip or a party heal chip to cast that spell next
-> - Simulate party button (Program Log → Simulate buttons) to try the frames with nothing sent
-> - Settings → Display → Party & Healing appearance: font, size and every colour
-> - Combat heals no longer have a mana floor; resting heals fall back to the Major heal when no Minor is set
-> - ☰ menu: show or hide rank chips, class and level, HP and mana numbers, mana bars, HP colours, the hit animation, each ailment chip
-> - Send par defaults: every 15 seconds, and after a round with unknown damage
-> - Visual guide: Party & Healing: set up and use
+> - Minor and Major heals over time for yourself, one party member and the whole party
+> - A heal over time goes ahead of its band's direct heal; while it runs, the direct heal tops up
+> - A lesser heal over time is never cast where it would strip a running higher one
+> - The party's heal over time goes ahead of your own when it lands on you too
 <!-- current-version:end -->
 
 

@@ -56,7 +56,7 @@ public static class LoopSimulator
     //   - AreaTours: which lairs make an area and the order its tour takes them in;
     //   - the walk pace (AppServices.LoopSimulationWalkSeconds and the travel models
     //     behind it), which sets how many laps fit in the hour.
-    public const int SimulatorVersion = 6;
+    public const int SimulatorVersion = 7;
 
     public static LoopSimSummary RunMany(
         SimCharacter character, IReadOnlyList<SimRoom> lap, SimWorld world,
@@ -799,7 +799,8 @@ public static class LoopSimulator
                 Resting: _posture == Posture.Resting,
                 HealHpTrigger: (mode, value) => RestThresholds.ResolveValue(mode, value, _ch.DefaultMaxHp, _ch.MaxHp, _ch.MaxHp),
                 Affordable: code => !_ch.Spells.TryGetValue(code, out SimSpell? s) || _ma >= s.ManaPerCast,
-                HpRegenRecastDue: code => !BuffUp(code, 0));
+                HotDue: code => !BuffUp(code, 0),
+                MajorHotRunning: !string.IsNullOrWhiteSpace(healing.MajorHealOverTimeSpell) && BuffUp(healing.MajorHealOverTimeSpell, 0));
 
             (int Priority, int Order, Func<bool> Cast)[] tiers =
             {

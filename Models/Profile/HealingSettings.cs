@@ -49,9 +49,12 @@ public sealed class HealingSettings
     public string? MajorHealSpell { get; set; }
     public string? EmergencyHealSpell { get; set; }
 
-    // A heal over time on ourselves, cast ahead of the minor heal when the minor
-    // threshold trips, unless HP is already in life-threat range or it's still ticking.
+    // Heals over time on ourselves, one per band: cast ahead of that band's direct heal
+    // while it isn't running, then the direct heal tops up while it ticks. The Minor
+    // one (the window's Minor heal over time) keeps its old field name, so saved
+    // profiles read it unchanged.
     public string? HpRegenSpell { get; set; }
+    public string? MajorHealOverTimeSpell { get; set; }
 
     // ----- Healing the party -----------------------------------------
 
@@ -64,9 +67,13 @@ public sealed class HealingSettings
     public string? MajorPartyHealSpell { get; set; }
     public string? MajorPartyHealAoeSpell { get; set; }
 
-    // Heal over time cast on a member under MinorHealMemberThresholdPercent ahead of
-    // the single-target heal, while it isn't already running on them.
+    // Heals over time on members, cast ahead of the band's direct heal while they aren't
+    // already running: single target on the lowest member under the band's line, the
+    // AoE one when AoeMinMembers are under it. The Minor single one keeps its old name.
     public string? PartyHealOverTimeSpell { get; set; }
+    public string? MinorPartyHealOverTimeAoeSpell { get; set; }
+    public string? MajorPartyHealOverTimeSpell { get; set; }
+    public string? MajorPartyHealOverTimeAoeSpell { get; set; }
 
     [SettingRange(0, 100)]
     public int MinorHealMemberThresholdPercent { get; set; } = 70;

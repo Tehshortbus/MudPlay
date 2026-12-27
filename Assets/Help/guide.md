@@ -1171,8 +1171,8 @@ To try the frames without a fight, tick **Program Log → Simulate buttons → S
 Every heal and cure setting, applied as you make it (a moment after you stop typing) — there's no Save. Four groups, after the combat profile chips:
 
 - **Combat profile** — one chip per combat profile; the lit one is being edited. Clicking another switches to it, as Action → Combat Profiles does: its healing (and the rest of its setup) goes live and shows here. Each of the first three groups below has an **In profile** box: ticked, the group is kept per combat profile; unticked, every profile shares one copy (the one you see when you untick it). The cures and the @heal fields are the character's own.
-- **Healing yourself** — Minor, Major and Emergency heal with their lines, HP regen, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
-- **Healing the party** — Single target and Party Healing heals for the minor and major lines, the heal over time, the member lines, when the party heal takes over, and the @heal fields.
+- **Healing yourself** — Minor, Major and Emergency heal with their lines, a **Direct** and an **Over time** spell for Minor and Major, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
+- **Healing the party** — Single target and Party Healing heals for the minor and major lines, a Minor and a Major heal over time (single target and Party Healing), the member lines, when the party heal takes over, and the @heal fields.
 - **Frame Click Healing** — the Left click and Right click spells.
 - **Cures** — each cure spell with its **After combat** box.
 
@@ -1208,11 +1208,15 @@ If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor 
 **Default line:** 20%.
 **When you might change it:** Set it below your Major heal line, close enough to danger that it's a genuine last resort but with enough margin for the cast to land before the next hit. To opt out entirely, leave the Emergency heal spell blank and set this trigger below Major's — with no Emergency spell configured, Major (then Minor) simply won't get a lower band to fall into.
 
-#### HP regen
+#### Minor / Major heal over time (Over time column)
 
-**Default:** unset
-**What it does:** A heal-over-time spell. When your Minor-heal threshold trips, this is cast *first*, ahead of an instant heal — but only while you're still above the Major/life-threat threshold, and only if it isn't already active. Inside the life-threat band, you always get an instant heal instead.
-**When you might change it:** If you want this HoT kept up permanently rather than only cast reactively, add it as a maintained buff in the **Buff Watchdog** instead.
+**Default:** both unset
+**What it does:** A heal-over-time spell for each band. When your HP is under the band's line, its heal over time is cast *first*, ahead of that band's direct heal, unless it's already running on you; while it runs, the direct heal tops you up.
+- **Minor heal over time** (until 3.236.0 the *HP regen* box): the minor band, above the Major line. While a **Major** heal over time is running on you it isn't cast: the running Major one covers the minor band, and the Minor heal goes instead.
+- **Major heal over time**: the major band. It's cast even when it strips a running Minor one.
+- **Emergency** is always the direct heal, never a heal over time.
+- A party heal over time running on you doesn't stand in for yours; both can be up unless one's game data removes the other. When the party's **Party Healing** heal over time for the same band is due and lands on you, it goes first and yours follows on the next round.
+**When you might change it:** If you want a HoT kept up permanently rather than only cast reactively, add it as a maintained buff in the **Buff Watchdog** instead.
 
 #### Heal while resting if below
 
@@ -1227,7 +1231,7 @@ If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor 
 
 #### A spell only another player can take, in a slot that casts on you
 
-Some spells can only be cast on another player (their game data's target is *User*, such as *renewal* on Anomaly); the game refuses them on yourself. A slot that would cast one on you — Minor, Major or Emergency heal, HP Regen, a cure (on you; it still cures party members), or a Cast when full slot with no target — gets a **red outline** and a red **⚠ not on you** mark, and MudPlay passes it over instead of sending it: an HP Regen slot holding one leaves the round to your Minor heal, and a Cast when full slot holding one waits until you give it a target. The program log says so once per spell, and a bug report lists them under **Slots never cast on you**. To heal party members with such a spell, use **Heal over time** under *Healing the party*, or a member box in the Buff Watchdog.
+Some spells can only be cast on another player (their game data's target is *User*, such as *renewal* on Anomaly); the game refuses them on yourself. A slot that would cast one on you — Minor, Major or Emergency heal, a heal over time, a cure (on you; it still cures party members), or a Cast when full slot with no target — gets a **red outline** and a red **⚠ not on you** mark, and MudPlay passes it over instead of sending it: a heal over time slot holding one leaves the round to that band's direct heal, and a Cast when full slot holding one waits until you give it a target. The program log says so once per spell, and a bug report lists them under **Slots never cast on you**. To heal party members with such a spell, use the **heal over time** rows under *Healing the party*, or a member box in the Buff Watchdog.
 
 ### Healing the party
 
@@ -1237,10 +1241,15 @@ Some spells can only be cast on another player (their game data's target is *Use
 **What it does:** The spells MudPlay auto-casts to heal hurt party members — a cheap single-target pick and a group/AOE pick, for both the routine (Minor) and critical (Major) tier.
 **Important notes:** When enough party members are hurt at once, the Party Healing pick is used instead of the single-target one — see *Party Healing when this many are under*.
 
-#### Heal over time (party)
+#### Minor / Major heal over time (party) — Single target and Party Healing
 
-**Default:** blank
-**What it does:** A heal over time (renewal, regeneration) for party members, as **HP regen** is for you. A member below the **Minor** threshold gets it *first*, ahead of the Minor single-target heal, and isn't given it again until it has run out (its duration from the game data, counted from your cast line naming them). While it runs on them, the Minor heal tops them up. It goes to the lowest member below the threshold who doesn't have it yet. It is skipped for a member below the **Major** threshold (the Major heal goes instead), when enough members are hurt for the **AOE** heal (the AOE heal goes instead), or when you're short of the mana for it (the cheaper Minor heal goes instead). It is never cast on you. It is saved with the combat profile's party healing.
+**Default:** all four blank
+**What it does:** Heals over time (renewal, regeneration) for party members, one pair for each band, cast *first*, ahead of that band's direct heals.
+- **Party Healing** (the whole party): once **Party Healing when this many are under** members are below the band's line (you count), it's cast before anything else in the band, and not again until it has run out (its duration from the game data, counted from the cast).
+- **Single target**: otherwise, the lowest member below the band's line who doesn't have it running gets it, and isn't given it again until it has run out (counted from your cast line naming them). It's never cast on you, and it waits while the band's direct Party Healing heal is due, which reaches everyone at once.
+- While a heal over time runs on a member, the band's direct heal tops them up. A member under the **Major** line is left to the Major ones; in the minor band, a member a Major heal over time is running on gets the Minor heal instead of the Minor heal over time.
+- **A higher heal over time is never cut short by a lesser one.** When a Minor one's game data removes (*RemovesSpell*) a Major one still running on anyone it would land on, it's held and the direct heal goes instead; the program log says so once. A Major one is cast even where it strips a running Minor one.
+- Short of the mana for one, the cheaper direct heal goes instead. They're saved with the combat profile's party healing.
 
 #### Minor heal a member below / Major heal a member below
 
@@ -5279,7 +5288,7 @@ The warning is about the two buffs being **configured together**, not about whic
 
 **A party buff that knocks one of your own buffs off you.** Some casts take a buff off you that the game data doesn't say they remove: **unholy fanaticism** cast on the party knocks **greater zeal** off its caster, though the data has it only the other way round. So a priest can keep unholy fanaticism on the group and greater zeal on themselves: tick unholy fanaticism for the party (yourself unticked, since greater zeal strips it off you anyway) and greater zeal for yourself. Each time unholy fanaticism is cast, greater zeal's wear-off line comes, and greater zeal is cast again at the next chance. This works for any such pair, as it rides the self buff's own wear-off line rather than a list of pairs; a pair whose party buff leaves your buff alone (chant beside greater bless) costs nothing.
 
-> **Note:** the **HP-regen** spell is *not* a maintained buff and isn't set here — it's a reactive minor-heal that fires when your HP dips, and it's set in the **Party & Healing** window (Healing → *Healing yourself*) as **HP regen**. Everything else moved to this list.
+> **Note:** the **HP-regen** spell is *not* a maintained buff and isn't set here — it's a reactive minor-heal that fires when your HP dips, and it's set in the **Party & Healing** window (Healing → *Healing yourself*, the **Over time** column) as **HP regen**. Everything else moved to this list.
 
 **The mana budget** is a live readout just under the buttons — **`Mana/Tick gained: N - Mana/Tick to maintain: N`** — both sides measured per 30-second passive-regen tick (the "MP +N after ~30s" cadence) so they compare directly. The instant one number exceeds the other you know whether a buff loadout is self-sustaining before you commit to it in-game. It updates the moment you check or uncheck a box, the party roster changes, your gear changes (an `i`), or you level.
 
@@ -6439,7 +6448,7 @@ A flee sends one move per room. A **text exit** on the way (a trail you leave wi
 - on the **Combat tab**: the **action order** (spells-first / physical-first / custom cycle), the **weapons & attack commands** (primary / alternate + off-hands and the normal / alternate verbs), the **backstab options** (including stealth running), the **room thresholds** (min / max monsters, run distance, **kill all engaged**, and **when running away** — go backwards, break before running), and the **spell combat** slots with their per-slot gates (Min enemies, Max casts, Min mana per cast, **Ignore mana**), the mana-threshold mode and the drain settings;
 - the **entire Health tab** — rest / flee / hangup thresholds, meditate / shadowrest, the emergency escape, and the pre-/post-rest commands;
 - on the **Spells tab**: the **between-round spell-type priority order**;
-- in the **Party & Healing** window's Healing tab: **Healing yourself** (the heal spells and lines, HP regen, the resting mana floor), **Healing the party** (the party heals, the heal over time, the member lines, the whole-party count) and **Frame Click Healing**. Each has its own **In profile** box there, which works as *Include in combat profile* does here, and saves as you edit (see *The Healing tab*).
+- in the **Party & Healing** window's Healing tab: **Healing yourself** (the heal spells and lines, the heals over time, the resting mana floor), **Healing the party** (the party heals, the heals over time, the member lines, the whole-party count) and **Frame Click Healing**. Each has its own **In profile** box there, which works as *Include in combat profile* does here, and saves as you edit (see *The Healing tab*).
 
 The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and @heal fields in the Party & Healing window, the ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
 
@@ -8369,10 +8378,10 @@ Saved in the character's `"Healing"` section; a combat profile keeps its own cop
 | Setting | Default | Allowed Values | Config Key | Location |
 |---|---|---|---|---|
 | HP lines as / Mana floor as | `Percentage` (both) | Percentage / Absolute | `HpThresholdMode` / `MaThresholdMode` | Models/Profile/HealingSettings.cs |
-| Minor / Major / Emergency heal, HP regen | unset | spell code | `MinorHealSpell`, `MajorHealSpell`, `EmergencyHealSpell`, `HpRegenSpell` | Models/Profile/HealingSettings.cs |
+| Minor / Major / Emergency heal, Minor / Major heal over time | unset | spell code | `MinorHealSpell`, `MajorHealSpell`, `EmergencyHealSpell`, `HpRegenSpell`, `MajorHealOverTimeSpell` | Models/Profile/HealingSettings.cs |
 | Heal while resting if below / Minor / Major / Emergency heal lines | 80/70/40/20 (%) | 0–100,000 | `HealRestTrigger`, `MinorHealCombatTrigger`, `MajorHealCombatTrigger`, `EmergencyHealTrigger` | Models/Profile/HealingSettings.cs |
 | Mana floor (resting; combat heals have none) | 50 (%) | 0–100,000 (0=off) | `HealIfAboveMaResting` | Models/Profile/HealingSettings.cs |
-| Party heals (one member / whole party, minor and major), heal over time | blank | spell code | `MinorPartyHealSpell`, `MinorPartyHealAoeSpell`, `MajorPartyHealSpell`, `MajorPartyHealAoeSpell`, `PartyHealOverTimeSpell` | Models/Profile/HealingSettings.cs |
+| Party heals and heals over time (one member / whole party, minor and major) | blank | spell code | `MinorPartyHealSpell`, `MinorPartyHealAoeSpell`, `MajorPartyHealSpell`, `MajorPartyHealAoeSpell`, `PartyHealOverTimeSpell`, `MinorPartyHealOverTimeAoeSpell`, `MajorPartyHealOverTimeSpell`, `MajorPartyHealOverTimeAoeSpell` | Models/Profile/HealingSettings.cs |
 | Member lines %, Party Healing count | 70/40/2 | 0–100 / 2–6 | `MinorHealMemberThresholdPercent`, `MajorHealMemberThresholdPercent`, `AoeMinMembers` | Models/Profile/HealingSettings.cs |
 | @heal requests on / Answer @heal from outside the party | Say / on | Say / Gangpath / Broadcast, bool | `RequestHealChannel` / `AnswerOutsideHealRequests` | Models/Profile/HealingSettings.cs |
 | Left click / Right click | blank | spell code | `LeftClickSpell` / `RightClickSpell` | Models/Profile/HealingSettings.cs |

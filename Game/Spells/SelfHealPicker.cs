@@ -5,13 +5,18 @@ namespace MudPlay.Game.Spells;
 
 // The pools and lookups one self-heal decision reads. HealHpTrigger resolves a
 // heal trigger (per HpThresholdMode) to an absolute HP; Affordable says
-// whether the pool covers a spell (an unknown cost never blocks); HpRegenRecastDue
-// says whether the HP-regen HoT slot is due for a recast.
+// whether the pool covers a spell (an unknown cost never blocks); HotDue says whether
+// a heal over time of ours is due for a cast (not running on us, and castable on us);
+// MajorHotRunning whether a Major heal over time (ours or the party's) is ticking on
+// us; PartyHotFirst whether the party's AoE heal over time of that band (true: Major)
+// is due this pass and lands on us, so ours waits for it.
 public readonly record struct SelfHealInputs(
     int Hp, int MaxHp, int Ma, int MaxMa, bool InCombat, bool Resting,
     Func<ThresholdMode, int, int> HealHpTrigger,
     Func<string, bool> Affordable,
-    Func<string, bool> HpRegenRecastDue);
+    Func<string, bool> HotDue,
+    bool MajorHotRunning = false,
+    Func<bool, bool>? PartyHotFirst = null);
 
 // Which self-heal tier is due, and with which spell — the Emergency / Major / Minor
 // picks CastingDirector ranks against the rest of the between-round queue. Pure:
@@ -41,6 +46,14 @@ public static class SelfHealPicker
         if (s.MaxHp <= 0) return null;
         if (!ManaClearsHealFloor(healing, s)) return null;
         if (s.Hp > s.HealHpTrigger(healing.HpThresholdMode, healing.MajorHealCombatTrigger)) return null;
+        // The party's Major AoE heal over time goes first; ours is cast next pass.
+        if (s.PartyHotFirst?.Invoke(true) == true) return null;
+        // The Major heal over time goes ahead of the direct heal until it's ticking
+        // (user, 2026-12-26); one we can't pay for leaves the round to the direct heal.
+        if (!string.IsNullOrWhiteSpace(healing.MajorHealOverTimeSpell)
+            && s.HotDue(healing.MajorHealOverTimeSpell)
+            && s.Affordable(healing.MajorHealOverTimeSpell))
+            return healing.MajorHealOverTimeSpell;
         // Fall back to minor when the user hasn't configured a major
         // — better to fire something than skip the life-threat path.
         return !string.IsNullOrWhiteSpace(healing.MajorHealSpell)
@@ -64,16 +77,12 @@ public static class SelfHealPicker
         // standing idle, a rest owed in a room that hurts, following a party leader).
         if (!s.InCombat && !s.Resting) return null;
 
-        // Prefer an HP-regen HoT (regeneration / rejuvinating field) over the
-        // single-target heal: once it's ticking it restores far more per mana
-        // than repeated instant heals, so cast it FIRST when the minor-heal
-        // trigger trips. Two gates keep it safe:
-        //  • It's only substituted while HP sits ABOVE the major-heal trigger —
-        //    inside the life-threat band we want the instant top-up, never a
-        //    slow HoT that heals a round later.
-        //  • HpRegenRecastDue is false once the HoT is confirmed active with
-        //    remaining duration, so a running HoT falls through to the instant
-        //    single-target heal for the immediate top-up while it ticks.
+        // The Minor heal over time (regeneration / rejuvinating field) goes FIRST when
+        // the minor-heal trigger trips: once it's ticking it restores far more per mana
+        // than repeated instant heals. It's cast only while HP sits above the major-heal
+        // trigger (that band is the Major heals'), only while it isn't running (HotDue),
+        // and never over a running Major heal over time, which covers the minor band
+        // (user, 2026-12-26): a running one falls through to the direct minor heal.
         int majorTrigger = s.HealHpTrigger(healing.HpThresholdMode, healing.MajorHealCombatTrigger);
 
         // Two exclusive bands. Once HP falls into the major-heal band, yield to
@@ -90,9 +99,13 @@ public static class SelfHealPicker
             && s.Affordable(healing.MajorHealSpell))
             return null;
 
+        // The party's Minor AoE heal over time goes first; ours is cast next pass.
+        if (s.Hp > majorTrigger && s.PartyHotFirst?.Invoke(false) == true) return null;
+
         if (s.Hp > majorTrigger
+            && !s.MajorHotRunning
             && !string.IsNullOrWhiteSpace(healing.HpRegenSpell)
-            && s.HpRegenRecastDue(healing.HpRegenSpell))
+            && s.HotDue(healing.HpRegenSpell))
             return healing.HpRegenSpell;
 
         if (!string.IsNullOrWhiteSpace(healing.MinorHealSpell)) return healing.MinorHealSpell;

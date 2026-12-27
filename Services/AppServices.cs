@@ -13587,9 +13587,11 @@ public sealed partial class AppServices
                 if (pslot.CastOnSelf && !IsPartyWideBuff(pslot.Spell ?? string.Empty)
                     && !IsOthersOnlySpell(pslot.Spell ?? string.Empty))
                     AddSelf(pslot.Spell);
-        // HP regen is a healing setting (mana regen is a unified slot, already covered
-        // by the CastOnSelf loop above).
-        AddSelf(ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing").HpRegenSpell);
+        // Our heals over time are healing settings (mana regen is a unified slot, already
+        // covered by the CastOnSelf loop above).
+        Models.Profile.HealingSettings healing = ReadSection<Models.Profile.HealingSettings>(Profile.Current, "Healing");
+        AddSelf(healing.HpRegenSpell);
+        AddSelf(healing.MajorHealOverTimeSpell);
         if (selfBuffs.Count == 0) return map;
 
         if (buffs is null) return map;

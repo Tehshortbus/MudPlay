@@ -20,14 +20,13 @@ namespace MudPlay.Game.Spells;
 //
 // Per-category meaning:
 //   - Minor / Major party heal — single-target party heal when a member is below
-//     threshold, group AOE party heal when multiple are.
+//     threshold, group AOE party heal when multiple are. Each band's heal over time
+//     (AoE, then single target) goes first while it isn't running (PickPartyHot).
 //   - Minor / Major self heal — MinorHealSpell / MajorHealSpell against the local
 //     player. Thresholds: MinorHealCombatTrigger / MajorHealCombatTrigger while in
-//     combat; HealRestTrigger during rest. When an HP-regen HoT (HpRegenSpell) is
-//     configured, the minor path casts it FIRST — ahead of the single-target heal —
-//     whenever HP trips the minor trigger while still above the major (life-threat)
-//     trigger and the HoT isn't already ticking on us; a running HoT falls through
-//     to the instant single-target heal.
+//     combat; HealRestTrigger during rest. Each band's heal over time (HpRegenSpell,
+//     MajorHealOverTimeSpell) is cast FIRST while it isn't ticking on us; a running
+//     one falls through to the direct heal (SelfHealPicker has the rules).
 //   - Curing — remove an active ailment. The actual ailment state comes from
 //     ConditionTracker (game-data Messages tab owns the patterns). Per-ailment cure
 //     spells are CureHoldsSpell etc. Internal order inside the Curing slot:
@@ -2771,9 +2770,15 @@ public sealed partial class CastingDirector : IDisposable
                 NoteBuffCast(category, cand);
             }
             // The party heal over time runs on the member as a buff would, so it isn't
-            // cast on them again until it has run out (PickPartyHealOverTime).
+            // cast on them again until it has run out (PickPartyHot).
             if (cand.HealsOverTime && cand.Target is { } hotTarget)
                 ArmPartyBuffConfirm(cand.Spell, hotTarget, marginSec: 0);
+            else if (cand.HealsOverTime)
+                StartSelfBuffTimer(cand.Spell, marginSec: 0);   // the AoE one: on everyone
+            if (cand.HealsOverTime)
+                _log?.Info(LogCategory, $"heal over time {cand.Spell} on {cand.Target ?? "the party"} ({category})");
+            else if (isSelfHeal && (SameCode(cand.Spell, healing.HpRegenSpell) || SameCode(cand.Spell, healing.MajorHealOverTimeSpell)))
+                _log?.Info(LogCategory, $"heal over time {cand.Spell} on us ({category})");
 
             _log?.Combat(LogCategory,
                 $"{category} fired spell={cand.Spell} target={cand.Target ?? "<self>"} " +
@@ -3005,7 +3010,9 @@ public sealed partial class CastingDirector : IDisposable
                  || FollowingALeader || _somethingMovesUs?.Invoke() == false,
         HealHpTrigger: ResolveHpThreshold,
         Affordable: SpellAffordable,
-        HpRegenRecastDue: spell => !SkipsOthersOnlyOnUs(spell, "HP Regen") && IsRecastDue("", spell));
+        HotDue: spell => !SkipsOthersOnlyOnUs(spell, "Heal over time") && IsRecastDue("", spell.Trim()),
+        MajorHotRunning: MajorHotRunningOn(_readHealing(), ""),
+        PartyHotFirst: PartyAoeHotLandsOnUs);
 
     private bool FollowingALeader => _party is { IsInParty: true, SelfIsLeader: false };
 
@@ -3563,7 +3570,7 @@ public sealed partial class CastingDirector : IDisposable
 
         // A player outside the party who asked for a heal comes last: only when no
         // one in the party is below a heal threshold or asking for one.
-        return PickPartyHealOverTime(settings)
+        return PickPartyHot(settings, major: false)
             ?? PickPartyHeal(settings,
                 threshold: settings?.MinorHealMemberThresholdPercent ?? 70,
                 singleSpell: settings?.MinorPartyHealSpell,
@@ -3574,43 +3581,150 @@ public sealed partial class CastingDirector : IDisposable
     // Symmetric to PickMinorPartyHeal at the major / critical threshold. A party
     // member's @heal is answered here when no one is below it.
     private CastCandidate? PickMajorPartyHeal(HealingSettings? settings) =>
-        PickPartyHeal(settings,
+        PickPartyHot(settings, major: true)
+        ?? PickPartyHeal(settings,
             threshold: settings?.MajorHealMemberThresholdPercent ?? 40,
             singleSpell: settings?.MajorPartyHealSpell,
             aoeSpell:    settings?.MajorPartyHealAoeSpell)
         ?? PickRequestedHeal(settings, partyMember: true);
 
-    // The party heal over time (HealingSettings.PartyHealOverTimeSpell), as the self HP
-    // Regen slot is for us: a member under the minor party threshold gets it ahead of
-    // the instant heal while it isn't already running on them. Only above the major
-    // threshold (the major party heal takes a life-threat dip), and not when the party
-    // AoE heal is due (it reaches everyone at once). With the HoT running on every
-    // member under the threshold, the instant heal tops them up meanwhile. The caster
-    // is never its target: our own dips are the self slots' job.
-    private CastCandidate? PickPartyHealOverTime(HealingSettings? settings)
+    // ----- Heals over time --------------------------------------------
+
+    // A band's party heal over time, ahead of its direct heal while it isn't running
+    // (user, 2026-12-26). The AoE one when AoeMinMembers are under the band's line (we
+    // count, as for the direct AoE heal); else the single-target one on the lowest member
+    // under it who hasn't got it ticking. Our own row is never the single target: our
+    // dips are the self slots' job. In the minor band a member a Major heal over time is
+    // ticking on gets the direct heals only, and the major band's members are left to the
+    // Major heals. A single-target one waits while the direct AoE heal is due, which
+    // reaches everyone at once. A Minor AoE one that would strip a running Major one off
+    // anyone it reaches is held (StripsRunningMajorHot).
+    private CastCandidate? PickPartyHot(HealingSettings? settings, bool major)
     {
         if (_party is not { IsInParty: true } || settings is null) return null;
-        string? hot = settings.PartyHealOverTimeSpell?.Trim();
-        if (string.IsNullOrEmpty(hot)) return null;
-        int minor = settings.MinorHealMemberThresholdPercent;
-        int major = settings.MajorHealMemberThresholdPercent;
+        string? aoe = SpellCode(major ? settings.MajorPartyHealOverTimeAoeSpell : settings.MinorPartyHealOverTimeAoeSpell);
+        string? single = SpellCode(major ? settings.MajorPartyHealOverTimeSpell : settings.PartyHealOverTimeSpell);
+        if (aoe is null && single is null) return null;
+        int line = major ? settings.MajorHealMemberThresholdPercent : settings.MinorHealMemberThresholdPercent;
+        int majorLine = settings.MajorHealMemberThresholdPercent;
 
-        int below = 0;
+        int below = 0, needing = 0;
+        List<string> reached = new();
         PartyMember? lowest = null;
         foreach (PartyMember m in _party.Members)
         {
-            if (m.IsInvited || m.HpPercent >= minor) continue;
+            if (m.IsInvited) continue;
+            string key = HotKey(m);
+            reached.Add(key);
+            if (m.HpPercent >= line) continue;
             below++;
-            if (m.IsSelf || m.HpPercent < major) continue;
-            if (!IsRecastDue(GivenName(m.Name).ToLowerInvariant(), hot)) continue;
+            if (!major && MajorHotRunningOn(settings, key)) continue;
+            needing++;
+            if (m.IsSelf || single is null) continue;
+            if (!major && m.HpPercent < majorLine) continue;
+            if (HotRunningOn(key, single)) continue;
             if (lowest is null || m.HpPercent < lowest.HpPercent) lowest = m;
         }
-        if (lowest is null) return null;
-        if (below >= Math.Max(2, settings.AoeMinMembers)
-            && !string.IsNullOrWhiteSpace(settings.MinorPartyHealAoeSpell)) return null;
+
+        int aoeMin = Math.Max(2, settings.AoeMinMembers);
+        if (aoe is not null && needing >= aoeMin && !HotRunningOn("", aoe) && SpellAffordable(aoe))
+        {
+            string? stripped = major ? null : StripsRunningMajorHot(settings, aoe, reached);
+            if (stripped is null) return new CastCandidate(aoe, null, RecastMarginSec: 0, HealsOverTime: true);
+            NoteHotHeld(aoe, stripped);
+        }
+
+        if (lowest is null || single is null) return null;
+        string? directAoe = major ? settings.MajorPartyHealAoeSpell : settings.MinorPartyHealAoeSpell;
+        if (below >= aoeMin && !string.IsNullOrWhiteSpace(directAoe)) return null;
         // One short of mana leaves the round to the cheaper instant heal.
-        if (!SpellAffordable(hot)) return null;
-        return new CastCandidate(hot, MemberTarget(lowest), RecastMarginSec: 0, HealsOverTime: true);
+        if (!SpellAffordable(single)) return null;
+        return new CastCandidate(single, MemberTarget(lowest), RecastMarginSec: 0, HealsOverTime: true);
+    }
+
+    // The party's AoE heal over time of that band is what this pass casts, and it lands
+    // on us: our own heal over time waits a pass for it (user, 2026-12-26: the party's
+    // first, then ours once only we need it).
+    private bool PartyAoeHotLandsOnUs(bool major)
+    {
+        HealingSettings healing = _readHealing();
+        if (PickPartyHot(healing, major) is not { Target: null }) return false;
+        int line = major ? healing.MajorHealMemberThresholdPercent : healing.MinorHealMemberThresholdPercent;
+        return _party?.Members.FirstOrDefault(m => m.IsSelf) is { } self && self.HpPercent < line;
+    }
+
+    private static string? SpellCode(string? spell) => string.IsNullOrWhiteSpace(spell) ? null : spell.Trim();
+
+    // Our own row keys "" (as self and whole-party timers do); a member, their given name.
+    private string HotKey(PartyMember m) => m.IsSelf ? "" : GivenName(m.Name).ToLowerInvariant();
+
+    // A heal over time is running on a target when its timer there is: its own, or for a
+    // whole-party one the "" timer, which covers everyone it landed on.
+    private bool HotRunningOn(string targetKey, string? spell)
+    {
+        if (SpellCode(spell) is not { } code) return false;
+        if (!IsRecastDue(targetKey, code)) return true;
+        return targetKey.Length > 0 && _isPartyWideBuff?.Invoke(code) == true && !IsRecastDue("", code);
+    }
+
+    // The Major heals over time that can be on a target: ours on us, the single-target
+    // one on a member, and the AoE one on everyone.
+    private static IEnumerable<string?> MajorHots(HealingSettings healing, string targetKey) =>
+        targetKey.Length == 0
+            ? new[] { healing.MajorHealOverTimeSpell, healing.MajorPartyHealOverTimeAoeSpell }
+            : new[] { healing.MajorPartyHealOverTimeSpell, healing.MajorPartyHealOverTimeAoeSpell };
+
+    private bool MajorHotRunningOn(HealingSettings healing, string targetKey) =>
+        MajorHots(healing, targetKey).Any(hot => HotRunningOn(targetKey, hot));
+
+    // The running Major heal over time that casting minorHot would strip off one of
+    // targetKeys (its RemovesSpell names it), or null. A lesser one never cuts a higher
+    // one short: the higher runs out first (user, 2026-12-26). A Major one is cast even
+    // where it strips a Minor one; ClearTimersForShort drops the stripped timer.
+    private string? StripsRunningMajorHot(HealingSettings healing, string minorHot, IEnumerable<string> targetKeys)
+    {
+        if (_removesShortsFor?.Invoke(minorHot) is not { Count: > 0 } removes) return null;
+        foreach (string key in targetKeys)
+            foreach (string? hot in MajorHots(healing, key))
+                if (SpellCode(hot) is { } code
+                    && removes.Any(r => string.Equals(r, code, StringComparison.OrdinalIgnoreCase))
+                    && HotRunningOn(key, code))
+                    return code;
+        return null;
+    }
+
+    // Said once per held pair, so the log shows why a due heal over time didn't go.
+    private void NoteHotHeld(string hot, string stripped)
+    {
+        string what = $"{hot} held: it would strip {stripped}, which is still running";
+        if (what == LastHotHeld) return;
+        LastHotHeld = what;
+        _log?.Info(LogCategory, what);
+    }
+
+    // The last heal over time held for a higher one, for the bug report.
+    public string? LastHotHeld { get; private set; }
+
+    // Which heals over time are running on whom, for the bug report.
+    public IReadOnlyList<string> DescribeRunningHots()
+    {
+        HealingSettings healing = _readHealing();
+        string?[] hots =
+        {
+            healing.HpRegenSpell, healing.MajorHealOverTimeSpell, healing.PartyHealOverTimeSpell,
+            healing.MinorPartyHealOverTimeAoeSpell, healing.MajorPartyHealOverTimeSpell, healing.MajorPartyHealOverTimeAoeSpell,
+        };
+        List<string> keys = new() { "" };
+        if (_party is { IsInParty: true })
+            keys.AddRange(_party.Members.Where(m => !m.IsSelf && !m.IsInvited).Select(HotKey));
+        List<string> lines = new();
+        foreach (string? hot in hots.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (SpellCode(hot) is not { } code) continue;
+            List<string> on = keys.Where(k => HotRunningOn(k, code)).Select(k => k.Length == 0 ? "us" : k).ToList();
+            lines.Add($"{code}: {(on.Count == 0 ? "not running" : "running on " + string.Join(", ", on))}");
+        }
+        return lines;
     }
 
     // A spell only another player can take (Spells.Targets 0: renewal on Anomaly) is
