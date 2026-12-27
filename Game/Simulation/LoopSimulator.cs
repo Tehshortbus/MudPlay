@@ -56,7 +56,7 @@ public static class LoopSimulator
     //   - AreaTours: which lairs make an area and the order its tour takes them in;
     //   - the walk pace (AppServices.LoopSimulationWalkSeconds and the travel models
     //     behind it), which sets how many laps fit in the hour.
-    public const int SimulatorVersion = 4;
+    public const int SimulatorVersion = 6;
 
     public static LoopSimSummary RunMany(
         SimCharacter character, IReadOnlyList<SimRoom> lap, SimWorld world,
@@ -794,6 +794,7 @@ public static class LoopSimulator
         {
             SpellsSettings spells = _ch.SpellSlots;
             HealthSettings health = _ch.Health;
+            HealingSettings healing = _ch.Healing ?? new HealingSettings();
             var inputs = new SelfHealInputs((int)_hp, _ch.MaxHp, (int)_ma, _ch.MaxMana, inCombat,
                 Resting: _posture == Posture.Resting,
                 HealHpTrigger: (mode, value) => RestThresholds.ResolveValue(mode, value, _ch.DefaultMaxHp, _ch.MaxHp, _ch.MaxHp),
@@ -802,9 +803,9 @@ public static class LoopSimulator
 
             (int Priority, int Order, Func<bool> Cast)[] tiers =
             {
-                (spells.PriorityEmergencyHeal, EmergencyOrder, () => Heal(SelfHealPicker.Emergency(spells, health, inputs))),
-                (spells.PriorityMinorSelfHeal, MinorOrder, () => Heal(SelfHealPicker.Minor(spells, health, inputs))),
-                (spells.PriorityMajorSelfHeal, MajorOrder, () => Heal(SelfHealPicker.Major(spells, health, inputs))),
+                (spells.PriorityEmergencyHeal, EmergencyOrder, () => Heal(SelfHealPicker.Emergency(healing, inputs))),
+                (spells.PriorityMinorSelfHeal, MinorOrder, () => Heal(SelfHealPicker.Minor(healing, inputs))),
+                (spells.PriorityMajorSelfHeal, MajorOrder, () => Heal(SelfHealPicker.Major(healing, inputs))),
                 (spells.PriorityBuffing, BuffOrder, () => Buff(inCombat)),
                 (spells.PriorityDebuffing, DebuffOrder, () => inCombat && Debuff()),
             };

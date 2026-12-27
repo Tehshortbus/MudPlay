@@ -16,13 +16,13 @@ public sealed class PartySettingsDefaultsTests
         // values for every consumer (Settings.Party UI + every party
         // service the VM pushes to).
         PartySettings dto = new();
-        Assert.Equal(5,            dto.ParPollFrequencySec);
+        Assert.Equal(15,            dto.ParPollFrequencySec);
         // par on the timer alone: a profile saved before the round triggers
         // existed keeps polling exactly as it did.
         Assert.True(dto.ParPollOnTimer);
         Assert.False(dto.ParPollAfterCombatRound);
         Assert.False(dto.ParPollIncludeWitnessedRounds);
-        Assert.False(dto.ParPollOnUnknownDamage);
+        Assert.True(dto.ParPollOnUnknownDamage);
         Assert.True(dto.AutoInviteReconnecting);
         Assert.True(dto.ResetStatisticsOnLoopStart);
         Assert.Equal(PartyRank.Mid, dto.Rank);

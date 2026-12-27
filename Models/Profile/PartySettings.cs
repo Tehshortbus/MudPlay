@@ -14,9 +14,9 @@ public sealed class PartySettings
     // On a timer, every ParPollFrequencySec. On by default (MegaMUD parity).
     public bool ParPollOnTimer { get; set; } = true;
 
-    // Cadence for the timed par, in seconds. MegaMUD default is 5; range 1..60.
+    // Cadence for the timed par, in seconds; range 1..60.
     [SettingRange(1, 60)]
-    public int ParPollFrequencySec { get; set; } = 5;
+    public int ParPollFrequencySec { get; set; } = 15;
 
     // When a combat round we fought in closes.
     public bool ParPollAfterCombatRound { get; set; }
@@ -26,8 +26,8 @@ public sealed class PartySettings
     public bool ParPollIncludeWitnessedRounds { get; set; }
 
     // When a round's totals carry damage no line named a dealer or a victim for —
-    // the "unknown" row — so the ledger's read of members' HP can't be trusted.
-    public bool ParPollOnUnknownDamage { get; set; }
+    // the "unknown" row — so the ledger's read of members' HP can't be trusted. On by default.
+    public bool ParPollOnUnknownDamage { get; set; } = true;
 
     // When a party member disconnects and reconnects within the
     // Game.PartyManager.DisconnectGraceWindow, the leader auto-sends
@@ -147,52 +147,21 @@ public sealed class PartySettings
     // @health round-trip above, which fires on every join for live vitals.)
     public bool ProbeStatsOnPartyJoin { get; set; } = true;
 
-    // ----- Party-cast spell pickers (CastingDirector) ---------------
-    // Each Minor / Major slot owns BOTH a single-target spell and an AOE / group
-    // spell. CastingDirector picks single vs AOE at cast time based on how many
-    // party members are below the threshold.
-
-    // Single-target heal cast when one party member drops below
-    // MinorHealMemberThresholdPercent.
+    // ----- LEGACY party healing ---------------------------------------
+    // Moved to HealingSettings (the Party & Healing window). Only the one-time
+    // healing migration reads these.
     public string? MinorPartyHealSpell { get; set; }
-
-    // Group AOE heal cast when AoeMinMembers+ members are below
-    // MinorHealMemberThresholdPercent.
     public string? MinorPartyHealAoeSpell { get; set; }
-
-    // Symmetric major / critical single-target heal.
     public string? MajorPartyHealSpell { get; set; }
-
-    // Symmetric major / critical group AOE heal.
     public string? MajorPartyHealAoeSpell { get; set; }
-
-    // Heal over time (renewal, regeneration) cast on a member under
-    // MinorHealMemberThresholdPercent ahead of the single-target heal, while it isn't
-    // already running on them (CastingDirector.PickPartyHealOverTime).
     public string? PartyHealOverTimeSpell { get; set; }
-
-    // Cast Minor party heal when any party member's HP% falls below this value.
-    // Default 70.
     [SettingRange(0, 100)]
     public int MinorHealMemberThresholdPercent { get; set; } = 70;
-
-    // Cast Major party heal when any party member's HP% falls below this value.
-    // Default 40 — mirrors self-heal's MajorHealCombatTrigger default.
     [SettingRange(0, 100)]
     public int MajorHealMemberThresholdPercent { get; set; } = 40;
-
-    // Minimum number of party members below threshold for the engine to switch
-    // from single-target to AOE / group heal. Default 2. Clamped to ≥ 2 at
-    // engine time so a misconfig can't fire AOE on a single hurt member.
     [SettingRange(2, 6)]
     public int AoeMinMembers { get; set; } = 2;
-
-    // The channel a following party member asks for a heal on (`@heal`) when its HP
-    // reaches the Health tab's Run if below, in place of running. Default Say.
     public HealRequestChannel RequestHealChannel { get; set; } = HealRequestChannel.Say;
-
-    // A healer answers an @heal heard on gangpath or the broadcast channel from a
-    // player outside its party, once no one in the party needs a heal. Default on.
     public bool AnswerOutsideHealRequests { get; set; } = true;
 
     // ----- Capacity --------------------------------------------------

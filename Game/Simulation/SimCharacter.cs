@@ -104,4 +104,5 @@ public sealed record SimCharacter(
     int DefaultMaxMana = 0,
     PlayerMatchupProfile? Backstab = null,
     int BackstabHitMagic = 0,
-    PlayerSpellDefense? SpellDefense = null);
+    PlayerSpellDefense? SpellDefense = null,
+    HealingSettings? Healing = null);

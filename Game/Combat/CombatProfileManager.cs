@@ -16,7 +16,9 @@ namespace MudPlay.Game.Combat;
 //   - Health section (Settings["Health"]): write a clone of the profile's Health.
 //   - Weapons: write the profile's four weapon names into the Workshop Default
 //     gear set, the live surface EquipmentWeaponSync + AutoEquipCoordinator read.
-//   - Spells / Party sections: the profile's Spells-tab and Party-tab subsets.
+//   - Spells section: the profile's Spells-tab subset (the between-round order).
+//   - Healing section (Settings["Healing"]): the profile's healing subset. The
+//     Party & Healing window edits it live through EditHealing.
 // Targeting stays shared. Any group can be taken out of profiles
 // (CombatProfileSettings.SharedGroups): every profile then holds the same copy of it,
 // so the switch — which applies the whole profile — leaves it as it was.
@@ -40,8 +42,9 @@ public sealed class CombatProfileManager
     private readonly Func<SpellsSettings> _readSpells;
     private readonly Action<SpellsSettings> _writeSpells;   // serialize Settings["Spells"] + Save
     private readonly Func<EquipmentSettings?> _equipment;   // the live per-char Equipment blob (mutated in place, persisted by Save)
-    private readonly Func<PartySettings>? _readParty;
-    private readonly Action<PartySettings>? _writeParty;     // serialize Settings["Party"] + Save
+    private readonly Func<PartySettings>? _readParty;         // the legacy party-healing back-fill only
+    private readonly Func<HealingSettings>? _readHealing;
+    private readonly Action<HealingSettings>? _writeHealing; // serialize Settings["Healing"] (no Save: callers save)
     private readonly Action _save;                           // Save only (metadata-only changes)
     private readonly LogService? _log;
 
@@ -64,7 +67,8 @@ public sealed class CombatProfileManager
         Action save,
         LogService? log = null,
         Func<PartySettings>? readParty = null,
-        Action<PartySettings>? writeParty = null)
+        Func<HealingSettings>? readHealing = null,
+        Action<HealingSettings>? writeHealing = null)
     {
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
         _readCombat = readCombat ?? throw new ArgumentNullException(nameof(readCombat));
@@ -77,7 +81,8 @@ public sealed class CombatProfileManager
         _save = save ?? throw new ArgumentNullException(nameof(save));
         _log = log;
         _readParty = readParty;
-        _writeParty = writeParty;
+        _readHealing = readHealing;
+        _writeHealing = writeHealing;
     }
 
     // Seed a first profile from the current combat settings when none exist, and
@@ -87,12 +92,15 @@ public sealed class CombatProfileManager
         if (_profile() is not { } p) return;
         CombatProfileSettings store = p.CombatProfiles ??= new CombatProfileSettings();
         bool changed = false;
+        // A store older than the full loadout has never held its own heal spells.
+        bool healingWasShared = store.Profiles.Count > 0
+            && store.SchemaVersion < CombatProfileSettings.FullLoadoutVersion;
         if (store.Profiles.Count == 0)
         {
             CombatSpellProfile seed = CombatSpellProfile.Capture(string.Empty, _readCombat(), _readHealth());
             if (_equipment() is { } eq) EquipmentWeaponSync.CaptureDefaultWeapons(eq, seed);
             seed.Spells.CaptureFrom(_readSpells());
-            if (_readParty is not null) seed.Party.CaptureFrom(_readParty());
+            if (_readHealing is not null) seed.Healing.CaptureFrom(_readHealing());
             store.Profiles.Add(seed);
             store.ActiveId = seed.Id;
             changed = true;
@@ -109,6 +117,7 @@ public sealed class CombatProfileManager
         if (MigrateToFullLoadout(store)) changed = true;
         if (MigrateActionOrderPerProfile(store)) changed = true;
         if (MigrateRunBlessPartyPerProfile(store)) changed = true;
+        if (MigrateHealingSection(store, healingWasShared)) changed = true;
         if (CaptureActiveWeapons(store)) changed = true;
         if (changed) _save();
         Changed?.Invoke();
@@ -191,6 +200,29 @@ public sealed class CombatProfileManager
         return true;
     }
 
+    // One-time move of each profile's healing off its Health / Spells / Party copies
+    // onto its own Healing subset. The active profile takes the live section, which
+    // ProfileMigrations built from the live sections it mirrors; so does every profile
+    // of a store whose healing was still shared.
+    private bool MigrateHealingSection(CombatProfileSettings store, bool healingWasShared)
+    {
+        if (store.SchemaVersion >= CombatProfileSettings.HealingSectionVersion) return false;
+
+        int active = IndexOfActive(store);
+        HealingSettings? live = _readHealing?.Invoke();
+        for (int i = 0; i < store.Profiles.Count; i++)
+        {
+            CombatSpellProfile prof = store.Profiles[i];
+            if ((i == active || healingWasShared) && live is not null) prof.Healing.CaptureFrom(live);
+            else prof.Healing = HealingMigration.FromProfile(prof);
+        }
+        store.SharedGroups = HealingMigration.SharedGroups(store.SharedGroups);
+        store.SchemaVersion = CombatProfileSettings.HealingSectionVersion;
+        _log?.Log(LogSeverity.Info, "CombatProfiles",
+            $"Moved the healing settings of {store.Profiles.Count} combat profile(s) into their own healing section (the Party & Healing window)");
+        return true;
+    }
+
     // One-time back-fill for profiles created before combat profiles became a full
     // loadout: those carry only the spell config, so their Health / weapon / spell
     // subset default to blank. Before the upgrade all profiles shared the one live
@@ -264,9 +296,9 @@ public sealed class CombatProfileManager
             CombatSpellProfile outgoing = s.Profiles[prev];
             if (eq is not null) EquipmentWeaponSync.CaptureDefaultWeapons(eq, outgoing);
             outgoing.Spells.CaptureFrom(_readSpells());
-            if (_readParty is not null) outgoing.Party.CaptureFrom(_readParty());
+            if (_readHealing is not null) outgoing.Healing.CaptureFrom(_readHealing());
             // Shared groups ride along unchanged: the incoming profile takes the
-            // outgoing one's copy (edits made on the Party / Spells tabs included).
+            // outgoing one's copy (edits made in Settings or the Party & Healing window included).
             CombatProfileGroupCopy.SyncShared(s.SharedGroups, outgoing, new[] { target });
         }
 
@@ -282,11 +314,12 @@ public sealed class CombatProfileManager
         target.Spells.WriteInto(spells);
         _writeSpells(spells);
 
-        if (_readParty is not null && _writeParty is not null)
+        if (_readHealing is not null && _writeHealing is not null)
         {
-            PartySettings party = _readParty();
-            target.Party.WriteInto(party);
-            _writeParty(party);
+            HealingSettings healing = _readHealing();
+            target.Healing.WriteInto(healing);
+            _writeHealing(healing);
+            _save();
         }
 
         if (eq is not null)
@@ -339,24 +372,72 @@ public sealed class CombatProfileManager
             ? "Every settings group is per combat profile"
             : "Shared by every combat profile: " + string.Join(", ", SharedGroups));
 
-    // The live Party-tab subset into a profile (the Settings window's staging never
-    // edits it, so the live section is its source of truth for the active profile).
-    public void CapturePartyInto(CombatSpellProfile profile)
+    // ----- Healing (the Party & Healing window) ----------------------
+
+    // The live healing section; defaults when none is wired.
+    public HealingSettings ReadHealing() => _readHealing?.Invoke() ?? new HealingSettings();
+
+    // A Party & Healing window edit: applied to the live section at once, folded into
+    // the active profile, and copied to every profile when group is shared, then saved.
+    // group is null for a per-character field (the cures, the @heal request fields).
+    public void EditHealing(CombatProfileGroup? group, Action<HealingSettings> edit, string what)
     {
-        ArgumentNullException.ThrowIfNull(profile);
-        if (_readParty is not null) profile.Party.CaptureFrom(_readParty());
+        ArgumentNullException.ThrowIfNull(edit);
+        if (_readHealing is null || _writeHealing is null || _profile() is null) return;
+        HealingSettings healing = _readHealing();
+        edit(healing);
+        _writeHealing(healing);
+        if (Store() is { } s && IndexOfActive(s) is var i and >= 0)
+        {
+            CombatSpellProfile active = s.Profiles[i];
+            active.Healing.CaptureFrom(healing);
+            if (group is { } g && s.SharedGroups?.Contains(g) == true)
+                CombatProfileGroupCopy.SyncShared(new[] { g }, active, s.Profiles);
+        }
+        _save();
+        _log?.Log(LogSeverity.Info, "Healing", "Edited in the Party & Healing window: " + what);
     }
 
-    // A profile's Party-tab subset onto the live section.
-    public void WritePartyFrom(CombatSpellProfile profile)
+    public bool IsShared(CombatProfileGroup group) => SharedGroups.Contains(group);
+
+    // The Party & Healing window's "in profile" toggle for one of its groups. Taking a
+    // group out of profiles makes the active profile's values the one shared value.
+    public void SetShared(CombatProfileGroup group, bool shared)
     {
-        ArgumentNullException.ThrowIfNull(profile);
-        if (_readParty is null || _writeParty is null) return;
-        PartySettings party = _readParty();
-        profile.Party.WriteInto(party);
-        _writeParty(party);
+        if (Store() is not { } s || IsShared(group) == shared) return;
+        List<CombatProfileGroup> groups = s.SharedGroups is { } g ? new(g) : new();
+        if (shared)
+        {
+            groups.Add(group);
+            groups.Sort();
+            if (IndexOfActive(s) is var i and >= 0)
+                CombatProfileGroupCopy.SyncShared(new[] { group }, s.Profiles[i], s.Profiles);
+        }
+        else groups.Remove(group);
+        s.SharedGroups = groups.Count > 0 ? groups : null;
+        _save();
+        LogSharedGroups();
+        Changed?.Invoke();
     }
 
+    // The live healing into a profile: the Settings window's staging never edits
+    // healing, so the live section is the active profile's source of truth.
+    public void CaptureHealingInto(CombatSpellProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (_readHealing is not null) profile.Healing.CaptureFrom(_readHealing());
+    }
+
+    // A profile's healing onto the live section (the Settings window's commit, when
+    // it changed the active profile).
+    public void WriteHealingFrom(CombatSpellProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (_readHealing is null || _writeHealing is null) return;
+        HealingSettings healing = _readHealing();
+        profile.Healing.WriteInto(healing);
+        _writeHealing(healing);
+    }
     // Fire Changed without a state change — the Combat tab calls this after Apply
     // commits its staged profile list, so the Action-menu / toolbar pick up the
     // new set + active profile.

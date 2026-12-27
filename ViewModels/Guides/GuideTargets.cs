@@ -27,6 +27,7 @@ public static class GuideTargets
     public const string WorkshopMenu = "WorkshopMenu";
     public const string MonsterIntelMenu = "MonsterIntelMenu";
     public const string BuffWatchdogMenu = "BuffWatchdogMenu";
+    public const string PartyHealingMenu = "PartyHealingMenu";
     public const string PlayersMenu = "PlayersMenu";
     public const string MacrosMenu = "MacrosMenu";
     public const string TriggersMenu = "TriggersMenu";
@@ -141,6 +142,20 @@ public static class GuideTargets
     public const string AddBuffButton = "AddBuffButton";
     public const string AddAllBlessesButton = "AddAllBlessesButton";
     public const string AddBuffOkButton = "AddBuffOkButton";
+    // ----- Party & Healing window ------------------------------------------
+    public const string PartyHealingTabs = "PartyHealingTabs";
+    public const string PartyFrames = "PartyFrames";
+    public const string PartyHealChips = "PartyHealChips";
+    public const string PartyFrameMenuButton = "PartyFrameMenuButton";
+    public const string PartySimulateButton = "PartySimulateButton";
+    public const string HealingProfileChips = "HealingProfileChips";
+    public const string SelfHealingSection = "SelfHealingSection";
+    public const string MinorHealBox = "MinorHealBox";
+    public const string PartyHealingSection = "PartyHealingSection";
+    public const string FrameClickSection = "FrameClickSection";
+    public const string LeftClickBox = "LeftClickBox";
+    public const string CuresSection = "CuresSection";
+
     public const string BugReportDescription = "BugReportDescription";
     public const string BugReportWriteButton = "BugReportWriteButton";
 

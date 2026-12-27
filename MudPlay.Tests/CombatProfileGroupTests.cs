@@ -17,6 +17,16 @@ public sealed class CombatProfileGroupTests
 {
     // ----- completeness: every profile field belongs to exactly one group -----
 
+    // Fields kept only so the one-time move into the healing section can read an old
+    // profile; nothing reads them after it, so no group carries them.
+    private static readonly string[] Legacy =
+    {
+        "Party",
+        "Spells.MinorHealSpell", "Spells.MajorHealSpell", "Spells.EmergencyHealSpell", "Spells.HpRegenSpell",
+        "Health.HealRestTrigger", "Health.MinorHealCombatTrigger", "Health.MajorHealCombatTrigger",
+        "Health.EmergencyHealTrigger", "Health.HealIfAboveMaResting",
+    };
+
     // Flatten a profile to path → JSON value, descending into the nested settings
     // objects a profile carries.
     private static Dictionary<string, string> Flatten(CombatSpellProfile p)
@@ -29,13 +39,14 @@ public sealed class CombatProfileGroupTests
                 if (!prop.CanWrite || prop.GetIndexParameters().Length > 0) continue;
                 object? v = prop.GetValue(obj);
                 string path = prefix + prop.Name;
-                if (v is HealthSettings or CombatProfileSpells or CombatProfileParty)
+                if (v is HealthSettings or CombatProfileSpells or CombatProfileHealing)
                     Walk(v, path + ".");
                 else
                     map[path] = JsonSerializer.Serialize(v);
             }
         }
         Walk(p, "");
+        foreach (string legacy in Legacy) map.Remove(legacy);
         map.Remove("Id");
         map.Remove("Name");
         return map;
@@ -52,7 +63,7 @@ public sealed class CombatProfileGroupTests
                 if (!prop.CanWrite || prop.Name is "Id" or "Name") continue;
                 Type t = prop.PropertyType;
                 object? cur = prop.GetValue(obj);
-                if (cur is HealthSettings or CombatProfileSpells or CombatProfileParty) { Fill(cur); continue; }
+                if (cur is HealthSettings or CombatProfileSpells or CombatProfileHealing) { Fill(cur); continue; }
                 if (cur is CombatSpellSlot slot) { Fill(slot); continue; }
                 if (t == typeof(bool)) prop.SetValue(obj, !(bool)cur!);
                 else if (t == typeof(int)) prop.SetValue(obj, (int)cur! + 7);
@@ -100,13 +111,13 @@ public sealed class CombatProfileGroupTests
 
     // ----- manager: a live switch -----
 
-    private static (CharacterProfile Profile, CombatProfileManager Mgr, Func<CombatSettings> Live, Func<PartySettings> LiveParty)
+    private static (CharacterProfile Profile, CombatProfileManager Mgr, Func<CombatSettings> Live, Func<HealingSettings> LiveHealing)
         TwoProfiles()
     {
         CombatSettings combat = new();
         HealthSettings health = new();
         SpellsSettings spells = new();
-        PartySettings party = new();
+        HealingSettings healing = new();
         CharacterProfile profile = new()
         {
             CombatProfiles = new CombatProfileSettings
@@ -116,11 +127,11 @@ public sealed class CombatProfileGroupTests
                     new CombatSpellProfile { Name = "melee", DoBackstab = true, KillAllEngaged = true },
                     new CombatSpellProfile { Name = "caster", DoBackstab = false, KillAllEngaged = false },
                 },
-                SchemaVersion = CombatProfileSettings.PerProfileRunBlessPartyVersion,
+                SchemaVersion = CombatProfileSettings.HealingSectionVersion,
             },
         };
-        profile.CombatProfiles.Profiles[0].Party.AoeMinMembers = 2;
-        profile.CombatProfiles.Profiles[1].Party.AoeMinMembers = 4;
+        profile.CombatProfiles.Profiles[0].Healing.AoeMinMembers = 2;
+        profile.CombatProfiles.Profiles[1].Healing.AoeMinMembers = 4;
         profile.CombatProfiles.ActiveId = profile.CombatProfiles.Profiles[0].Id;
         CombatProfileManager mgr = new(
             profile: () => profile,
@@ -128,18 +139,18 @@ public sealed class CombatProfileGroupTests
             readHealth: () => health, writeHealth: h => health = h,
             readSpells: () => spells, writeSpells: s => spells = s,
             equipment: () => null, save: () => { },
-            readParty: () => party, writeParty: p => party = p);
+            readHealing: () => healing, writeHealing: h => healing = h);
         mgr.SwitchToIndex(0);
-        return (profile, mgr, () => combat, () => party);
+        return (profile, mgr, () => combat, () => healing);
     }
 
     [Fact]
     public void Switch_SwapsIncludedGroups()
     {
-        var (_, mgr, live, party) = TwoProfiles();
+        var (_, mgr, live, healing) = TwoProfiles();
         mgr.SwitchToIndex(1);
         Assert.False(live().DoBackstab);
-        Assert.Equal(4, party().AoeMinMembers);
+        Assert.Equal(4, healing().AoeMinMembers);
     }
 
     // What a Settings commit stores for a shared group: the flag, and the active
@@ -154,87 +165,112 @@ public sealed class CombatProfileGroupTests
     [Fact]
     public void SharedGroup_StaysPutAcrossASwitch()
     {
-        var (profile, mgr, live, party) = TwoProfiles();
+        var (profile, mgr, live, healing) = TwoProfiles();
         Share(profile, CombatProfileGroup.Backstab, CombatProfileGroup.PartyHealing);
 
         mgr.SwitchToIndex(1);
         Assert.True(live().DoBackstab);                 // shared: unchanged
-        Assert.Equal(2, party().AoeMinMembers);         // shared: unchanged
+        Assert.Equal(2, healing().AoeMinMembers);       // shared: unchanged
         Assert.False(live().KillAllEngaged);            // Room thresholds still per profile
     }
 
     [Fact]
-    public void SharedGroup_EditedLive_FollowsTheSwitch()
+    public void SharedGroup_EditedInThePartyHealingWindow_ReachesEveryProfile()
     {
-        // An edit made on the Party tab while a shared group is live carries over.
-        var (profile, mgr, _, party) = TwoProfiles();
+        var (profile, mgr, _, healing) = TwoProfiles();
         Share(profile, CombatProfileGroup.PartyHealing);
-        party().AoeMinMembers = 5;
+        mgr.EditHealing(CombatProfileGroup.PartyHealing, h => h.AoeMinMembers = 5, "AOE member count 5");
+
+        Assert.All(profile.CombatProfiles!.Profiles, p => Assert.Equal(5, p.Healing.AoeMinMembers));
+        mgr.SwitchToIndex(1);
+        Assert.Equal(5, healing().AoeMinMembers);
+    }
+
+    [Fact]
+    public void PerProfileGroup_EditedInThePartyHealingWindow_StaysWithTheActiveProfile()
+    {
+        var (profile, mgr, _, healing) = TwoProfiles();
+        mgr.EditHealing(CombatProfileGroup.PartyHealing, h => h.AoeMinMembers = 3, "AOE member count 3");
+
+        Assert.Equal(3, profile.CombatProfiles!.Profiles[0].Healing.AoeMinMembers);
+        Assert.Equal(4, profile.CombatProfiles.Profiles[1].Healing.AoeMinMembers);
+        mgr.SwitchToIndex(1);
+        Assert.Equal(4, healing().AoeMinMembers);
+        mgr.SwitchToIndex(0);
+        Assert.Equal(3, healing().AoeMinMembers);
+    }
+
+    [Fact]
+    public void PerCharacterHealing_IsNotSwappedByAProfileSwitch()
+    {
+        // The cures belong to the character, not to a combat profile.
+        var (_, mgr, _, healing) = TwoProfiles();
+        mgr.EditHealing(null, h => h.CurePoisonSpell = "cpoi", "Cure poison cpoi");
 
         mgr.SwitchToIndex(1);
-        Assert.Equal(5, party().AoeMinMembers);
+        Assert.Equal("cpoi", healing().CurePoisonSpell);
+    }
+
+    [Fact]
+    public void SetShared_CopiesTheActiveProfilesHealingToEveryProfile()
+    {
+        var (profile, mgr, _, _) = TwoProfiles();
+        mgr.SetShared(CombatProfileGroup.PartyHealing, shared: true);
+
+        Assert.True(mgr.IsShared(CombatProfileGroup.PartyHealing));
+        Assert.All(profile.CombatProfiles!.Profiles, p => Assert.Equal(2, p.Healing.AoeMinMembers));
     }
 
     // ----- Settings-window staging -----
 
-    [Fact]
-    public void Staging_SharedFlagsSurviveASave()
+    private static (ProfileService Profile, CombatProfileManager Bound, Func<HealingSettings> Live) Bound(int liveAoe = 2)
     {
         ProfileService profile = TestProfiles.Service();
         profile.LoadDefaultProfile();
-        var (store, mgr, _, _) = TwoProfiles();
+        var (store, _, _, _) = TwoProfiles();
         profile.Current!.CombatProfiles = store.CombatProfiles;
+        HealingSettings live = new() { AoeMinMembers = liveAoe };
         CombatProfileManager bound = new(
             profile: () => profile.Current,
             readCombat: () => new CombatSettings(), writeCombat: _ => { },
             readHealth: () => new HealthSettings(), writeHealth: _ => { },
             readSpells: () => new SpellsSettings(), writeSpells: _ => { },
-            equipment: () => null, save: () => { });
+            equipment: () => null, save: () => { },
+            readHealing: () => live, writeHealing: h => live = h);
+        return (profile, bound, () => live);
+    }
+
+    [Fact]
+    public void Staging_SharedFlagsSurviveASave()
+    {
+        var (profile, bound, _) = Bound();
         using CombatProfileStagingSession session = new(bound, profile, () => null);
 
         session.SetShared(CombatProfileGroup.Backstab, shared: true);
         session.CommitIfDirty();
 
-        Assert.True(profile.Current.CombatProfiles!.SharedGroups?.Contains(CombatProfileGroup.Backstab) == true);
+        Assert.True(profile.Current!.CombatProfiles!.SharedGroups?.Contains(CombatProfileGroup.Backstab) == true);
         Assert.All(profile.Current.CombatProfiles.Profiles, p => Assert.True(p.DoBackstab));
     }
 
     [Fact]
     public void Staging_ReIncluding_StartsEveryProfileFromTheSharedValue()
     {
-        ProfileService profile = TestProfiles.Service();
-        profile.LoadDefaultProfile();
-        var (store, _, _, _) = TwoProfiles();
-        profile.Current!.CombatProfiles = store.CombatProfiles;
-        CombatProfileManager bound = new(
-            profile: () => profile.Current,
-            readCombat: () => new CombatSettings(), writeCombat: _ => { },
-            readHealth: () => new HealthSettings(), writeHealth: _ => { },
-            readSpells: () => new SpellsSettings(), writeSpells: _ => { },
-            equipment: () => null, save: () => { });
+        var (profile, bound, _) = Bound();
         using CombatProfileStagingSession session = new(bound, profile, () => null);
 
         session.SetShared(CombatProfileGroup.Backstab, shared: true);
         session.SetShared(CombatProfileGroup.Backstab, shared: false);
         session.CommitIfDirty();
 
-        Assert.False(profile.Current.CombatProfiles!.SharedGroups?.Contains(CombatProfileGroup.Backstab) == true);
+        Assert.False(profile.Current!.CombatProfiles!.SharedGroups?.Contains(CombatProfileGroup.Backstab) == true);
         Assert.All(profile.Current.CombatProfiles.Profiles, p => Assert.True(p.DoBackstab));
     }
 
     [Fact]
     public void Staging_ChipSwitch_CarriesSharedGroups()
     {
-        ProfileService profile = TestProfiles.Service();
-        profile.LoadDefaultProfile();
-        var (store, _, _, _) = TwoProfiles();
-        profile.Current!.CombatProfiles = store.CombatProfiles;
-        CombatProfileManager bound = new(
-            profile: () => profile.Current,
-            readCombat: () => new CombatSettings(), writeCombat: _ => { },
-            readHealth: () => new HealthSettings(), writeHealth: _ => { },
-            readSpells: () => new SpellsSettings(), writeSpells: _ => { },
-            equipment: () => null, save: () => { });
+        var (profile, bound, _) = Bound();
         using CombatProfileStagingSession session = new(bound, profile, () => null);
 
         session.SetShared(CombatProfileGroup.Backstab, shared: true);
@@ -246,56 +282,43 @@ public sealed class CombatProfileGroupTests
     }
 
     [Fact]
-    public void Staging_PartyTabFollowsTheChips()
+    public void Staging_StartsTheActiveProfileFromTheLiveHealing()
     {
-        // The Party tab stages its party healing like the other tabs: an edit made
-        // before a chip switch stays with that profile, the switch loads the other
-        // profile's value into the tab, and the commit makes the active one live.
-        ProfileService profile = TestProfiles.Service();
-        profile.LoadDefaultProfile();
-        var (store, _, _, _) = TwoProfiles();
-        profile.Current!.CombatProfiles = store.CombatProfiles;
-        PartySettings live = new() { AoeMinMembers = 2 };
-        CombatProfileManager bound = new(
-            profile: () => profile.Current,
-            readCombat: () => new CombatSettings(), writeCombat: _ => { },
-            readHealth: () => new HealthSettings(), writeHealth: _ => { },
-            readSpells: () => new SpellsSettings(), writeSpells: _ => { },
-            equipment: () => null, save: () => { },
-            readParty: () => live, writeParty: p => live = p);
+        var (profile, bound, _) = Bound(liveAoe: 5);
         using CombatProfileStagingSession session = new(bound, profile, () => null);
-        int partyBox = live.AoeMinMembers;                        // the tab's box, loaded from live
-        session.CaptureRequested += () => session.Active.Party.AoeMinMembers = partyBox;
-        session.LoadRequested += () => partyBox = session.Active.Party.AoeMinMembers;
 
-        partyBox = 3;                                             // edited on profile 1
-        session.SwitchTo(1);
-        Assert.Equal(4, partyBox);                                // the tab now shows profile 2's
-
-        session.CommitIfDirty();
-        Assert.Equal(3, profile.Current.CombatProfiles!.Profiles[0].Party.AoeMinMembers);
-        Assert.Equal(4, live.AoeMinMembers);
+        Assert.Equal(5, session.Active.Healing.AoeMinMembers);
     }
 
     [Fact]
-    public void Staging_StartsTheActiveProfileFromTheLiveParty()
+    public void Staging_CommitKeepsHealingEditedInThePartyHealingWindowMeanwhile()
     {
-        // A live Party-tab value the profile copy hasn't caught up with is what the
-        // tab shows, so the working copy starts from it.
-        ProfileService profile = TestProfiles.Service();
-        profile.LoadDefaultProfile();
-        var (store, _, _, _) = TwoProfiles();
-        profile.Current!.CombatProfiles = store.CombatProfiles;
-        PartySettings live = new() { AoeMinMembers = 5 };
-        CombatProfileManager bound = new(
-            profile: () => profile.Current,
-            readCombat: () => new CombatSettings(), writeCombat: _ => { },
-            readHealth: () => new HealthSettings(), writeHealth: _ => { },
-            readSpells: () => new SpellsSettings(), writeSpells: _ => { },
-            equipment: () => null, save: () => { },
-            readParty: () => live, writeParty: p => live = p);
+        // Settings is open while the Party & Healing window edits healing and shares a
+        // group; the Settings Save must not write its older copy back over either.
+        var (profile, bound, live) = Bound();
         using CombatProfileStagingSession session = new(bound, profile, () => null);
 
-        Assert.Equal(5, session.Active.Party.AoeMinMembers);
+        bound.EditHealing(CombatProfileGroup.PartyHealing, h => h.AoeMinMembers = 6, "AOE member count 6");
+        bound.SetShared(CombatProfileGroup.SelfHealing, shared: true);
+        session.SetShared(CombatProfileGroup.Backstab, shared: true);
+        session.CommitIfDirty();
+
+        CombatProfileSettings stored = profile.Current!.CombatProfiles!;
+        Assert.Equal(6, stored.Profiles[0].Healing.AoeMinMembers);
+        Assert.Equal(6, live().AoeMinMembers);
+        Assert.Contains(CombatProfileGroup.SelfHealing, stored.SharedGroups!);
+        Assert.Contains(CombatProfileGroup.Backstab, stored.SharedGroups!);
+    }
+
+    [Fact]
+    public void Staging_ChipSwitchAndSave_MakesTheNewActiveProfilesHealingLive()
+    {
+        var (profile, bound, live) = Bound();
+        using CombatProfileStagingSession session = new(bound, profile, () => null);
+
+        session.SwitchTo(1);
+        session.CommitIfDirty();
+
+        Assert.Equal(4, live().AoeMinMembers);
     }
 }

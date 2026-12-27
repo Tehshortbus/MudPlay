@@ -10,10 +10,8 @@ namespace MudPlay.Models.Profile;
 // Game.Map.MovementCoordinator when the live HP/MA crosses the configured
 // trigger; clears the gate once recovery passes the "rest until" target.
 //
-// Spell decisions (which heal / bless / regen spell to cast) live on
-// SpellsSettings — the routing CastingDirector reads HealthSettings for the
-// trigger threshold and SpellsSettings for the spell name. The Health tab UI
-// surfaces the threshold inputs; the spell pickers live on the Spells tab.
+// Healing (which heal to cast and when) lives on HealingSettings, edited in the
+// Party & Healing window.
 public sealed class HealthSettings
 {
     // ----- HP -------------------------------------------------------
@@ -60,7 +58,9 @@ public sealed class HealthSettings
     // hangup). Default empty.
     public string SysGotoWimpyLocation { get; set; } = string.Empty;
 
-    // ----- Heal-spell thresholds (CastingDirector triggers) ---------
+    // ----- LEGACY heal-spell thresholds -------------------------------
+    // Moved to HealingSettings (the Party & Healing window). Only the one-time
+    // healing migration reads these; nothing else does.
 
     // Cast the rest-time heal spell (SpellsSettings.MinorHealSpell) during a
     // rest cycle when HP drops below this value. Default 80 (%).
@@ -80,7 +80,7 @@ public sealed class HealthSettings
     // Cast SpellsSettings.EmergencyHealSpell — falling back to Major then Minor
     // when unset — the instant HP drops to or below this value, in ANY state
     // (combat, resting, mid-walk). Unlike every other heal tier, this one
-    // ignores HealIfAboveMaCombat/Resting (see CastingDirector.PickEmergencySelfHeal):
+    // ignores the resting mana floor (see CastingDirector.PickEmergencySelfHeal):
     // an emergency spends whatever mana is left rather than conserving the pool
     // for later — there might not BE a later. Default 20 (%).
     [SettingRange(0, 100_000)]
@@ -112,18 +112,13 @@ public sealed class HealthSettings
     [SettingRange(0, 100_000)]
     public int BlessIfAboveMa { get; set; } = 70;
 
+    // LEGACY, moved to HealingSettings like the thresholds above.
     // Mana-floor for heal spells while resting / idle (out of combat):
     // CastingDirector only casts a heal when the caster pool sits at or above
     // this value (per MaThresholdMode), so a low pool regenerates instead of
     // being drained on heals. 0 disables the gate. Default 50 (%).
     [SettingRange(0, 100_000)]
     public int HealIfAboveMaResting { get; set; } = 50;
-
-    // Mana-floor for heal spells while in combat — same meaning as
-    // HealIfAboveMaResting but applied during combat, where survival usually
-    // outweighs mana conservation. 0 disables the gate (always heal). Default 0.
-    [SettingRange(0, 100_000)]
-    public int HealIfAboveMaCombat { get; set; }
 
     // ----- Resting Options ------------------------------------------
 
@@ -174,7 +169,6 @@ public sealed class HealthSettings
         RunIfBelowMa = RunIfBelowMa,
         BlessIfAboveMa = BlessIfAboveMa,
         HealIfAboveMaResting = HealIfAboveMaResting,
-        HealIfAboveMaCombat = HealIfAboveMaCombat,
         UseMeditateAbility = UseMeditateAbility,
         MeditateBeforeResting = MeditateBeforeResting,
         UtilizeShadowRest = UtilizeShadowRest,

@@ -126,7 +126,32 @@ public static class ProfileMigrations
             changed = true;
         }
 
+        // v10 → v11: every healing setting moved off the Health, Spells and Party
+        // sections into its own Healing section, edited in the Party & Healing window.
+        // The values come across as they were; each combat profile's copies move when
+        // CombatProfileManager next seeds (CombatProfileSettings.HealingSectionVersion).
+        if (profile.SchemaVersion < 11)
+        {
+            MoveHealingIntoOwnSection(profile, log);
+            profile.SchemaVersion = 11;
+            changed = true;
+        }
+
         return changed;
+    }
+
+    private static void MoveHealingIntoOwnSection(CharacterProfile profile, LogService? log)
+    {
+        // Nothing stored to move: the healing section's own defaults are the old ones.
+        if (profile.Settings is not { } stored || stored.ContainsKey("Healing")
+            || !(stored.ContainsKey("Health") || stored.ContainsKey("Spells") || stored.ContainsKey("Party"))) return;
+        HealingSettings healing = HealingMigration.FromSections(
+            ReadStored<HealthSettings>(profile, "Health"),
+            ReadStored<SpellsSettings>(profile, "Spells"),
+            ReadStored<PartySettings>(profile, "Party"));
+        if (SettingsSection.Write(profile, "Healing", healing, "the healing migration"))
+            log?.Info("ProfileMigrations",
+                "Healing settings moved from Settings → Health / Spells / Party into the Party & Healing window's own section.");
     }
 
     // Zero what the weapon hit rate is worked out from, hits and misses together:

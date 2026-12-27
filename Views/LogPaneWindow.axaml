@@ -134,6 +134,10 @@
                                           Content="Simulate debuffs button"
                                           FontSize="11"
                                           ToolTip.Tip="Reveal the 'Simulate' test button on the Debuff Watchdog — made-up debuffs and rounds to try the setup and the bars, with nothing saved or sent."/>
+                                <CheckBox IsChecked="{Binding ShowSimulateParty}"
+                                          Content="Simulate party button"
+                                          FontSize="11"
+                                          ToolTip.Tip="Reveal the 'Simulate' test button on the Party &amp; Healing window — made-up hits and heals on the frames each round (a stand-in party of four when you're solo), with nothing saved or sent."/>
                             </StackPanel>
                         </Flyout>
                     </DropDownButton.Flyout>

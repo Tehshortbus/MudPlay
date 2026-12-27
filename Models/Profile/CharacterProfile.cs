@@ -15,7 +15,7 @@ public sealed class CharacterProfile
 {
     // The schema version a freshly-authored (fully-migrated) profile carries.
     // Bump in lockstep with a new Services.ProfileMigrations step.
-    public const int CurrentSchemaVersion = 10;
+    public const int CurrentSchemaVersion = 11;
 
     // JSON schema version (see GlobalSettings.SchemaVersion for the contract).
     // A fresh profile is authored at CurrentSchemaVersion so it never triggers a
@@ -549,6 +549,11 @@ public sealed class CharacterProfile
     [SettingRange(0, 32767)]
     public double BuffWatchdogConfigExtent { get; set; }
     public bool BuffWatchdogConfigExtentVertical { get; set; }
+
+    // Which tab the Party & Healing window shows, and what its frames show (its menu).
+    // Sticky per character, like the Buff Watchdog's.
+    public PartyHealingView PartyHealingView { get; set; } = PartyHealingView.Party;
+    public PartyFrameShow PartyFrameShow { get; set; } = new();
 
     // Given name of the party leader we were following, remembered so a
     // follower can auto-rejoin after an unexpected drop. Written through by

@@ -142,15 +142,16 @@ public static class MegaMudProfileImporter
             HealthSettings health = Section<HealthSettings>(profile, "Health");
             SpellsSettings spells = Section<SpellsSettings>(profile, "Spells");
             PartySettings party = Section<PartySettings>(profile, "Party");
+            HealingSettings healing = Section<HealingSettings>(profile, "Healing");
             MapCombat(each.For("Combat", n), combat);
-            MapHealth(each.For("Health", n), health);
-            MapSpells(each.For("Spells", n), spells);
-            MapParty(each, party);
+            MapHealth(each.For("Health", n), health, healing);
+            MapSpells(each.For("Spells", n), spells, healing);
+            MapParty(each, party, healing);
 
             string name = Clean(p.Ini.Get("Profiles", $"Name{n}")) ?? (n == 0 ? "MegaMUD" : $"Profile {n}");
             CombatSpellProfile made = CombatSpellProfile.Capture(name, combat, health);
             made.Spells.CaptureFrom(spells);
-            made.Party.CaptureFrom(party);
+            made.Healing.CaptureFrom(healing);
             profiles.Add(made);
 
             if (live)
@@ -160,6 +161,7 @@ public static class MegaMudProfileImporter
                 Put(profile, "Health", health);
                 Put(profile, "Spells", spells);
                 Put(profile, "Party", party);
+                Put(profile, "Healing", healing);
             }
             if (numbers.Count > 1)
                 p.Add("Combat profiles", name, live
@@ -170,31 +172,34 @@ public static class MegaMudProfileImporter
         {
             Profiles = profiles,
             ActiveId = activeId,
-            SchemaVersion = CombatProfileSettings.FullLoadoutVersion,
+            // Each profile is built whole from its own sections, so none of the one-time
+            // back-fills that copy the live values onto every profile apply.
+            SchemaVersion = CombatProfileSettings.HealingSectionVersion,
         };
     }
 
-    private static void MapHealth(Pass p, HealthSettings h)
+    private static void MapHealth(Pass p, HealthSettings h, HealingSettings heal)
     {
         const string g = "Health";
         const string s = "Health";
         p.Int(s, "HpFull%", g, "Rest until HP is at", v => h.RestMaxHp = v, unit: "%");
         p.Int(s, "HpRest%", g, "Rest if HP is below", v => h.RestIfBelowHp = v, unit: "%");
-        p.Int(s, "HpHeal%", g, "Heal while resting if HP is below", v => h.HealRestTrigger = v, unit: "%");
-        p.Int(s, "HpHealAtt%", g, "Major heal in combat if HP is below", v => h.MajorHealCombatTrigger = v, unit: "%");
-        p.Int(s, "HpHealMinor%", g, "Minor heal in combat if HP is below", v => h.MinorHealCombatTrigger = v, unit: "%");
+        p.Int(s, "HpHeal%", g, "Heal while resting if HP is below", v => heal.HealRestTrigger = v, unit: "%");
+        p.Int(s, "HpHealAtt%", g, "Major heal in combat if HP is below", v => heal.MajorHealCombatTrigger = v, unit: "%");
+        p.Int(s, "HpHealMinor%", g, "Minor heal in combat if HP is below", v => heal.MinorHealCombatTrigger = v, unit: "%");
         p.Int(s, "HpRun%", g, "Run if HP is below", v => h.RunIfBelowHp = v, unit: "%");
         p.Int(s, "HpLogoff%", g, "Hang up if HP is below", v => h.HangIfBelowHp = v, unit: "%");
         p.Int(s, "ManaFull%", g, "Rest until mana is at", v => h.RestMaxMa = v, unit: "%");
         p.Int(s, "ManaRest%", g, "Rest if mana is below", v => h.RestIfBelowMa = v, unit: "%");
-        p.Int(s, "ManaHeal%", g, "Heal while resting only if mana is above", v => h.HealIfAboveMaResting = v, unit: "%");
-        p.Int(s, "ManaHealAtt%", g, "Heal in combat only if mana is above", v => h.HealIfAboveMaCombat = v, unit: "%");
+        p.Int(s, "ManaHeal%", g, "Heal while resting only if mana is above", v => heal.HealIfAboveMaResting = v, unit: "%");
         p.Int(s, "ManaRun%", g, "Run if mana is below", v => h.RunIfBelowMa = v, unit: "%");
         p.Int(s, "ManaBless%", g, "Bless only if mana is above", v => h.BlessIfAboveMa = v, unit: "%");
         p.Flag(s, "UseMeditate", g, "Use the meditate ability", v => h.UseMeditateAbility = v);
         p.Flag(s, "MeditateB4Rest", g, "Meditate before resting", v => h.MeditateBeforeResting = v);
         h.HpThresholdMode = ThresholdMode.Percentage;
         h.MaThresholdMode = ThresholdMode.Percentage;
+        heal.HpThresholdMode = ThresholdMode.Percentage;
+        heal.MaThresholdMode = ThresholdMode.Percentage;
 
         // MegaMUD only sends these with its own "use pre / post commands" box ticked.
         // MudPlay reads ^M as a carriage return too, so the text goes across as it is.
@@ -238,18 +243,18 @@ public static class MegaMudProfileImporter
         return false;
     }
 
-    private static void MapSpells(Pass p, SpellsSettings sp)
+    private static void MapSpells(Pass p, SpellsSettings sp, HealingSettings heal)
     {
         const string g = "Spells";
         const string s = "Spells";
-        p.Text(s, "HealCmd", g, "Major heal spell", v => sp.MajorHealSpell = v);
-        p.Text(s, "HealCmd2", g, "Minor heal spell", v => sp.MinorHealSpell = v);
-        p.Text(s, "RegenCmd", g, "HP regen spell", v => sp.HpRegenSpell = v);
+        p.Text(s, "HealCmd", g, "Major heal spell", v => heal.MajorHealSpell = v);
+        p.Text(s, "HealCmd2", g, "Minor heal spell", v => heal.MinorHealSpell = v);
+        p.Text(s, "RegenCmd", g, "HP regen spell", v => heal.HpRegenSpell = v);
         p.Text(s, "FluxCmd", g, "Mana regen spell", v => sp.MaRegenSpell = v);
-        p.Text(s, "BlindCmd", g, "Cure blindness spell", v => sp.CureBlindnessSpell = v);
-        p.Text(s, "PoisonCmd", g, "Cure poison spell", v => sp.CurePoisonSpell = v);
-        p.Text(s, "DiseaseCmd", g, "Cure disease spell", v => sp.CureDiseaseSpell = v);
-        p.Text(s, "FreedomCmd", g, "Cure holds spell", v => sp.CureHoldsSpell = v);
+        p.Text(s, "BlindCmd", g, "Cure blindness spell", v => heal.CureBlindnessSpell = v);
+        p.Text(s, "PoisonCmd", g, "Cure poison spell", v => heal.CurePoisonSpell = v);
+        p.Text(s, "DiseaseCmd", g, "Cure disease spell", v => heal.CureDiseaseSpell = v);
+        p.Text(s, "FreedomCmd", g, "Cure holds spell", v => heal.CureHoldsSpell = v);
         p.Text(s, "LightCmd", g, "Room light spell", v => sp.RoomLightSpell = v);
         // MegaMUD casts these once as the pool reaches full and again only after it
         // dips and refills (user, 2026-10-24): the cast-when-full slots, not a buff.
@@ -326,20 +331,20 @@ public static class MegaMudProfileImporter
         }
     }
 
-    private static void MapParty(Pass p, PartySettings pt)
+    private static void MapParty(Pass p, PartySettings pt, HealingSettings heal)
     {
         const string g = "Party";
         const string s = "Party";
         p.Int(s, "ParPeriod", g, "Seconds between `par` polls", v => pt.ParPollFrequencySec = Math.Clamp(v, 1, 60));
-        p.Text(s, "PartyHeal1", g, "Minor party heal spell", v => pt.MinorPartyHealSpell = v);
-        p.Int(s, "PartyHeal1%", g, "Minor party heal if a member is below", v => pt.MinorHealMemberThresholdPercent = v, unit: "%");
-        p.Text(s, "PartyHeal2", g, "Major party heal spell", v => pt.MajorPartyHealSpell = v);
-        p.Int(s, "PartyHeal2%", g, "Major party heal if a member is below", v => pt.MajorHealMemberThresholdPercent = v, unit: "%");
+        p.Text(s, "PartyHeal1", g, "Minor party heal spell", v => heal.MinorPartyHealSpell = v);
+        p.Int(s, "PartyHeal1%", g, "Minor party heal if a member is below", v => heal.MinorHealMemberThresholdPercent = v, unit: "%");
+        p.Text(s, "PartyHeal2", g, "Major party heal spell", v => heal.MajorPartyHealSpell = v);
+        p.Int(s, "PartyHeal2%", g, "Major party heal if a member is below", v => heal.MajorHealMemberThresholdPercent = v, unit: "%");
         // MegaMUD has one area heal; it goes in MudPlay's minor area-heal slot
         // (user, 2026-10-08), which fires on the minor party heal's threshold.
-        if (p.Text(s, "PartyHealArea", g, "Minor party area heal spell", v => pt.MinorPartyHealAoeSpell = v))
+        if (p.Text(s, "PartyHealArea", g, "Minor party area heal spell", v => heal.MinorPartyHealAoeSpell = v))
         {
-            p.Int(s, "PartyHealAreaAt", g, "Area heal: fewest hurt members", v => pt.AoeMinMembers = Math.Max(1, v));
+            p.Int(s, "PartyHealAreaAt", g, "Area heal: fewest hurt members", v => heal.AoeMinMembers = Math.Max(1, v));
             p.Skip(s, "PartyHealArea%", g, "Area heal threshold", "MudPlay's minor area heal fires on the minor party heal's threshold, above");
         }
         p.Int(s, "PartyMaxMstrs", g, "Most monsters in a room when partying", v => pt.MaxMonstersWhenPartying = Math.Clamp(v, 0, 20));

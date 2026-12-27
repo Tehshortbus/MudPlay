@@ -24,6 +24,8 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
     private readonly Game.TickEngine _tick;
     private readonly ProfileService _profile;
     private readonly Func<SpellsSettings> _readSpells;
+    // The HP-regen heal over time, a healing setting the watchdog times like a buff.
+    private readonly Func<string?>? _readHpRegen;
     private readonly Func<BuffSettings?> _readPartyBuffs;
     // Live party roster (non-self), so a single-target party buff can list ONE ROW
     // PER targeted member. Null on the test ctor (no per-member rows there).
@@ -142,7 +144,8 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
                () => AppServices.Current.Profile.Current?.PartyBuffs,
                AppServices.Current.PartyState,
                () => AppServices.Current.PlayerStats.Name,
-               AppServices.Current.Tokens)
+               AppServices.Current.Tokens,
+               () => AppServices.Current.CombatProfiles.ReadHealing().HpRegenSpell)
     {
         Buffs = new BuffPanelViewModel(AppServices.Current.PartyState);
     }
@@ -152,8 +155,9 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
         Game.TickEngine tick, ProfileService profile,
         Func<SpellsSettings> readSpells, Func<BuffSettings?> readPartyBuffs,
         Game.PartyState? party = null, Func<string?>? readSelfName = null,
-        Game.Tokens.TokenTracker? tokens = null)
+        Game.Tokens.TokenTracker? tokens = null, Func<string?>? readHpRegen = null)
     {
+        _readHpRegen = readHpRegen;
         _castDirector = castDirector;
         _spellbook = spellbook;
         _tick = tick;
@@ -310,10 +314,11 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
         // a new member (or a member joining) reflows the rows.
         ReconcileWholePartyCoverage(buffs, snap);
 
-        string sig = BuildSignature(spells, buffs, snap);
+        string? hpRegen = _readHpRegen?.Invoke();
+        string sig = BuildSignature(spells, hpRegen, buffs, snap);
         if (_needsRebuild || sig != _configSignature)
         {
-            RebuildRows(spells, buffs, snap);
+            RebuildRows(spells, hpRegen, buffs, snap);
             _configSignature = sig;
             _needsRebuild = false;
         }
@@ -460,7 +465,7 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private void RebuildRows(SpellsSettings spells, BuffSettings? buffs, IReadOnlyList<ActiveBuffTimer> snap)
+    private void RebuildRows(SpellsSettings spells, string? hpRegen, BuffSettings? buffs, IReadOnlyList<ActiveBuffTimer> snap)
     {
         Groups.Clear();
 
@@ -485,9 +490,10 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
             GetGroup(byName, display);   // seed member section in roster order
         }
 
-        // Mana / HP regen still live on the Spells tab; every other self buff is a
-        // CastOnSelf slot in the unified list. All land on you → your section.
-        AddSelfRow(self, spells.HpRegenSpell);
+        // Mana regen still lives on the Spells tab and HP regen is a healing setting;
+        // every other self buff is a CastOnSelf slot in the unified list. All land on
+        // you → your section.
+        AddSelfRow(self, hpRegen);
         AddSelfRow(self, spells.MaRegenSpell);
 
         if (buffs is not null)
@@ -681,12 +687,12 @@ public sealed partial class BuffWatchdogViewModel : ObservableObject, IDisposabl
     // actually expires (then the key drops → rebuild → row goes away). Only the KEY set
     // (short@target), never the remaining time, so it doesn't churn every second.
     private string BuildSignature(
-        SpellsSettings spells, BuffSettings? buffs, IReadOnlyList<ActiveBuffTimer> snap)
+        SpellsSettings spells, string? hpRegen, BuffSettings? buffs, IReadOnlyList<ActiveBuffTimer> snap)
     {
         StringBuilder sb = new();
         DateTime sigNow = _castDirector.PausedAtUtc ?? DateTime.UtcNow;
-        // Mana / HP regen are the only self buffs still on the Spells tab.
-        sb.Append(spells.HpRegenSpell).Append('|').Append(spells.MaRegenSpell).Append("||");
+        // Mana / HP regen are the only self buffs outside the unified list.
+        sb.Append(hpRegen).Append('|').Append(spells.MaRegenSpell).Append("||");
         if (buffs is not null)
             foreach (BuffSlot p in buffs.Slots)
             {

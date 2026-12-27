@@ -29,7 +29,7 @@ public sealed class HealCommandHandlerTests
     {
         public required RemoteCommandManager Engine { get; init; }
         public required PlayerDatabase Players { get; init; }
-        public required PartySettings Party { get; init; }
+        public required HealingSettings Party { get; init; }
         public required List<byte[]> WireSent { get; init; }
         public required HealCommandHandler Handler { get; init; }
         // The heals the handler queued (sender, party member), and who is in our party.
@@ -47,7 +47,7 @@ public sealed class HealCommandHandlerTests
         RemoteCommandManager engine = new(chat, party, players);
         _routers[engine] = router;
         engine.SetWireSender(_replies.Add);
-        PartySettings settings = new();
+        HealingSettings settings = new();
         List<byte[]> wire = new();
         List<(string, bool)> queued = new();
         HashSet<string> members = new(StringComparer.OrdinalIgnoreCase);
@@ -225,7 +225,7 @@ public sealed class HealCommandHandlerTests
         RemoteCommandManager engine = new(chat, party, players);
         _routers[engine] = router;
         engine.SetWireSender(_replies.Add);
-        PartySettings settings = new() { MinorPartyHealSpell = "mheal" };
+        HealingSettings settings = new() { MinorPartyHealSpell = "mheal" };
         List<byte[]> wire = new();
         HealCommandHandler handler = new(engine, () => settings, queueHeal: (_, _) => { }, isPartyMember: _ => true);
         handler.SetWireSender(wire.Add);

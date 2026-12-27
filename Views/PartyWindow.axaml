@@ -1,289 +1,353 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MudPlay.ViewModels"
-        xmlns:game="using:MudPlay.Game"
+        xmlns:model="using:MudPlay.Models.Profile"
+        xmlns:views="using:MudPlay.Views"
+        xmlns:ctl="using:MudPlay.Controls"
+        xmlns:gt="using:MudPlay.ViewModels.Guides"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="360"
+        mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="320"
         x:Class="MudPlay.Views.PartyWindow"
         x:DataType="vm:PartyViewModel"
         Title="{Binding HeaderText}"
-        Width="560" Height="360"
-        MinWidth="420" MinHeight="120"
+        Width="520" Height="320"
+        MinWidth="380" MinHeight="140"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False">
 
     <Window.Styles>
-        <!-- Rank chip (F/M/B) — rendered per member.
-             Matches the StatusChip style on the same row: dark elevated
-             background with a coloured border + foreground driven by the
-             rank's accent. White-text-on-tinted-fill (the previous
-             style) was unreadable for the amber and cyan ranks. -->
+        <!-- Rank chip (F/M/B): dark background, border and letter in the rank's colour. -->
         <Style Selector="Border.RankChip">
             <Setter Property="Padding" Value="3,0"/>
-            <Setter Property="Margin" Value="0,0,4,0"/>
             <Setter Property="CornerRadius" Value="2"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="MinWidth" Value="16"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
 
-        <!-- Status-flag chip (REST / PSN / WAIT / etc.). -->
+        <!-- Status chips (REST / WAIT / …) and the clickable ailment chips. -->
         <Style Selector="Border.StatusChip">
             <Setter Property="Padding" Value="3,0"/>
             <Setter Property="Margin" Value="2,0,0,0"/>
             <Setter Property="CornerRadius" Value="2"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{StaticResource ChromeBgElevBrush}"/>
         </Style>
-        <Style Selector="Border.StatusChip > TextBlock">
+        <Style Selector="Border.StatusChip > TextBlock, Button.AilmentChip TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource FontMono}"/>
             <Setter Property="FontSize" Value="9"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
+        <Style Selector="Button.AilmentChip">
+            <Setter Property="Padding" Value="3,0"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="CornerRadius" Value="2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{StaticResource ChromeBgElevBrush}"/>
+            <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+        </Style>
+        <Style Selector="Button.AilmentChip.curable">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="2"/>
+        </Style>
+        <Style Selector="Border.PendingChip">
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="CornerRadius" Value="2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{StaticResource AccentCyanBrush}"/>
+        </Style>
 
-        <!-- Compact HP/MA bar. -->
-        <Style Selector="ProgressBar.HpBar">
-            <Setter Property="Height" Value="6"/>
-            <Setter Property="MinWidth" Value="60"/>
+        <!-- The Party / Healing / Both tabs: one joined strip, the shown tab lit. -->
+        <Style Selector="Button.Tab">
+            <Setter Property="Padding" Value="9,1"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+        </Style>
+        <Style Selector="Button.Tab.on">
+            <Setter Property="Background" Value="{StaticResource ChromeBorderBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentAmberBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- Party heal chips in the header. Lit while their heal is the next cast. -->
+        <Style Selector="Button.PartyChip">
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="Background" Value="{StaticResource ChromeBgElevBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}"/>
         </Style>
-        <Style Selector="ProgressBar.MaBar">
-            <Setter Property="Height" Value="6"/>
-            <Setter Property="MinWidth" Value="60"/>
-            <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}"/>
+        <Style Selector="Button.PartyChip.pending">
+            <Setter Property="Background" Value="{StaticResource AccentGreenBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource ChromeBgBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.Muted">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </Window.Styles>
 
-    <DockPanel LastChildFill="True">
+    <DockPanel>
+        <!-- ===== Header: tabs, party heal chips, Simulate, ☰ ===== -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="6" Margin="8,6,8,4">
+            <Border Grid.Column="0" BorderBrush="{StaticResource ChromeBorderBrush}" BorderThickness="1"
+                    CornerRadius="3" ClipToBounds="True" IsVisible="{Binding HasHealing}"
+                    ctl:GuideHighlight.Key="{x:Static gt:GuideTargets.PartyHealingTabs}">
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="Tab" Classes.on="{Binding IsPartyView}" Content="Party"
+                            Command="{Binding ShowViewCommand}" CommandParameter="{x:Static model:PartyHealingView.Party}"
+                            ToolTip.Tip="Show the party's frames."/>
+                    <Button Classes="Tab" Classes.on="{Binding IsHealingView}" Content="Healing"
+                            Command="{Binding ShowViewCommand}" CommandParameter="{x:Static model:PartyHealingView.Healing}"
+                            ToolTip.Tip="Show the heal and cure setup: your heals, the party's, click healing and the cures."/>
+                    <Button Classes="Tab" Classes.on="{Binding IsBothView}" Content="Both"
+                            Command="{Binding ShowViewCommand}" CommandParameter="{x:Static model:PartyHealingView.Both}"
+                            ToolTip.Tip="Show the frames with the healing setup beside them."/>
+                </StackPanel>
+            </Border>
 
-        <!-- ===== Empty-state hint ===== -->
-        <TextBlock DockPanel.Dock="Top"
-                   Margin="10,12,10,0"
-                   Text="Your character appears here once a profile is loaded; party members join the list as they follow you (or you follow them)."
-                   Foreground="{StaticResource ChromeFgMutedBrush}"
-                   FontSize="11"
-                   TextWrapping="Wrap"
-                   IsVisible="{Binding !HasRows}"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                        IsVisible="{Binding ShowPartyChips}"
+                        ctl:GuideHighlight.Key="{x:Static gt:GuideTargets.PartyHealChips}">
+                <TextBlock Classes="Muted" Text="Party ·" Margin="4,0,0,0"/>
+                <Button Classes="PartyChip" Classes.pending="{Binding MinorPartyPending}"
+                        IsVisible="{Binding MinorPartySpell, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Content="{Binding MinorPartySpell, StringFormat='Minor: {0}'}"
+                        Command="{Binding PartyHealCommand}" CommandParameter="minor"
+                        ToolTip.Tip="Cast the minor whole-party heal next, between rounds. Click again to take it back."/>
+                <Button Classes="PartyChip" Classes.pending="{Binding MajorPartyPending}"
+                        IsVisible="{Binding MajorPartySpell, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Content="{Binding MajorPartySpell, StringFormat='Major: {0}'}"
+                        Command="{Binding PartyHealCommand}" CommandParameter="major"
+                        ToolTip.Tip="Cast the major whole-party heal next, between rounds. Click again to take it back."/>
+            </StackPanel>
 
-        <!-- ===== Member rows =====
-             Column header row dropped — column purpose is obvious from
-             the rendered row (star · rank chip · name/class · bars · chips ·
-             uninvite). Leader name + HP% lives in the window Title instead
-             of an internal strip. -->
+            <Button Grid.Column="3" Content="{Binding SimulateText}" Command="{Binding ToggleSimulationCommand}"
+                    IsVisible="{Binding ShowSimulate}" Padding="6,1" MinHeight="0" FontSize="11"
+                    ctl:GuideHighlight.Key="{x:Static gt:GuideTargets.PartySimulateButton}"
+                    ToolTip.Tip="Play made-up hits, heals and ailments on the frames each round (stand-ins join when you're solo). Nothing is sent or saved."/>
+            <Button Grid.Column="4" Content="☰" Padding="6,1" MinHeight="0"
+                    ctl:GuideHighlight.Key="{x:Static gt:GuideTargets.PartyFrameMenuButton}"
+                    ToolTip.Tip="Frame options.">
+                <Button.Flyout>
+                    <MenuFlyout>
+                        <MenuItem Header="Rank chips" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowRankChips, Mode=TwoWay}"/>
+                        <MenuItem Header="Class and level" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowClassAndLevel, Mode=TwoWay}"/>
+                        <MenuItem Header="HP numbers" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowHpNumbers, Mode=TwoWay}"/>
+                        <MenuItem Header="Mana / kai bars" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowManaBars, Mode=TwoWay}"/>
+                        <MenuItem Header="Mana / kai numbers" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowManaNumbers, Mode=TwoWay}"/>
+                        <MenuItem Header="HP bar colour follows the heal lines" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding HpColourByHealLines, Mode=TwoWay}"/>
+                        <MenuItem Header="Animate HP bar hits" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding AnimateHits, Mode=TwoWay}"/>
+                        <Separator/>
+                        <MenuItem Header="HELD chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowHeldChip, Mode=TwoWay}"/>
+                        <MenuItem Header="PSN chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowPoisonChip, Mode=TwoWay}"/>
+                        <MenuItem Header="DIS chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowDiseaseChip, Mode=TwoWay}"/>
+                        <MenuItem Header="BLD chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowBlindChip, Mode=TwoWay}"/>
+                        <MenuItem Header="CNF chip" ToggleType="CheckBox" StaysOpenOnClick="True"
+                                  IsChecked="{Binding ShowConfusedChip, Mode=TwoWay}"/>
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
 
-        <ItemsControl ItemsSource="{Binding State.Members}"
-                      Background="{StaticResource ChromeBgSunkenBrush}"
-                      Padding="2"
-                      IsVisible="{Binding HasRows}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="game:PartyMember">
-                    <Border BorderBrush="{StaticResource ChromeBorderSoftBrush}"
-                            BorderThickness="0,0,0,1"
-                            Padding="6,4">
-                        <!-- Every column LEFT of the bars is fixed-pixel so the
-                             bars land at the same X on every row. The name
-                             column must be fixed too (not *): a flexible column
-                             before the bars flexes against the Auto status-chip
-                             column after them, so adding/removing a chip shifted
-                             the bars sideways. The single * now sits AFTER the
-                             chips as a spacer — it absorbs window slack and pins
-                             the uninvite button to the right edge without ever
-                             touching the bars' position. HP + MA are stacked in
-                             one column (bar + "X:cur/max pct%"); the MA sub-row
-                             hides for no-mana classes. -->
-                        <Grid ColumnDefinitions="20,28,150,190,Auto,*,Auto"
-                              RowDefinitions="Auto,Auto"
-                              VerticalAlignment="Center">
+        <!-- What a click has waiting. -->
+        <TextBlock DockPanel.Dock="Top" Margin="10,0,10,4" Classes="Muted"
+                   Foreground="{StaticResource AccentCyanBrush}"
+                   Text="{Binding PendingText}"
+                   IsVisible="{Binding PendingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
-                            <!-- (0) Leader star — visible only on the leader -->
-                            <TextBlock Grid.Column="0"
-                                       Text="★"
-                                       FontSize="13"
-                                       Margin="0,0,4,0"
-                                       VerticalAlignment="Center"
-                                       Foreground="{StaticResource AccentPrimaryBrush}"
-                                       IsVisible="{Binding IsLeader}"/>
+        <Grid x:Name="Body" ColumnDefinitions="*,Auto">
+            <!-- ===== Frames ===== -->
+            <DockPanel Grid.Column="0" IsVisible="{Binding ShowFrames}">
+                <TextBlock DockPanel.Dock="Top"
+                           Margin="10,8,10,0"
+                           Text="Your character appears here once a profile is loaded; party members join the list as they follow you (or you follow them)."
+                           Foreground="{StaticResource ChromeFgMutedBrush}"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding !HasRows}"/>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="Frames" ItemsSource="{Binding Rows}"
+                                  Background="{StaticResource ChromeBgSunkenBrush}"
+                                  Padding="2"
+                                  IsVisible="{Binding HasRows}"
+                                  ctl:GuideHighlight.Key="{x:Static gt:GuideTargets.PartyFrames}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:PartyFrameRowViewModel">
+                                <Border BorderBrush="{StaticResource ChromeBorderSoftBrush}"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="6,4">
+                                    <!-- Star · rank chip · bars (stretch with the window) · chips · uninvite.
+                                         The chips sit after the bars so they never cover them. -->
+                                    <Grid ColumnDefinitions="16,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
+                                        <TextBlock Grid.Column="0" Text="★" FontSize="13" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource AccentCyanBrush}"
+                                                   IsVisible="{Binding IsLeader}" ToolTip.Tip="Party leader"/>
 
-                            <!-- (1) Rank chip — every row, colour-coded per rank.
-                                 Front = red (melee), Mid = amber (default), Back =
-                                 cyan (caster). Parsed from the par row's last
-                                 column (Frontrank / Midrank / Backrank) into the
-                                 PartyMember.Rank enum. RankBrushConverter drives
-                                 both border + text colour so the chip reads the
-                                 same way as the StatusChip strip on the same row. -->
-                            <Border Grid.Column="1"
-                                    Classes="RankChip"
-                                    Background="{StaticResource ChromeBgElevBrush}"
-                                    BorderBrush="{Binding Rank, Converter={x:Static vm:RankBrushConverter.Instance}}">
-                                <TextBlock Text="{Binding Rank, Converter={x:Static vm:RankChipConverter.Instance}}"
-                                           VerticalAlignment="Center"
-                                           FontFamily="{StaticResource FontMono}"
-                                           FontSize="9"
-                                           FontWeight="SemiBold"
-                                           HorizontalAlignment="Center"
-                                           Foreground="{Binding Rank, Converter={x:Static vm:RankBrushConverter.Instance}}"/>
-                            </Border>
+                                        <Border Grid.Column="1" Classes="RankChip" Margin="0,0,6,0"
+                                                IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowRankChips}"
+                                                Background="{StaticResource ChromeBgElevBrush}"
+                                                BorderBrush="{Binding Rank, Converter={x:Static vm:RankBrushConverter.Instance}}">
+                                            <TextBlock Text="{Binding Rank, Converter={x:Static vm:RankChipConverter.Instance}}"
+                                                       VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                       FontFamily="{StaticResource FontMono}" FontSize="9" FontWeight="SemiBold"
+                                                       Foreground="{Binding Rank, Converter={x:Static vm:RankBrushConverter.Instance}}"/>
+                                        </Border>
 
-                            <!-- (2) Name on top line; class on a small muted
-                                 subtitle below. -->
-                            <StackPanel Grid.Column="2" Orientation="Vertical"
-                                        VerticalAlignment="Center" Margin="6,0,0,0">
-                                <TextBlock Text="{Binding Name}"
-                                           FontSize="12"
-                                           TextTrimming="CharacterEllipsis"
-                                           Foreground="{StaticResource ChromeFgBrush}"/>
-                                <TextBlock Text="{Binding ClassDisplay}"
-                                           FontSize="11"
-                                           Foreground="{StaticResource ChromeFgMutedBrush}"
-                                           IsVisible="{Binding ClassDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                            </StackPanel>
+                                        <ctl:PartyFrameBar Grid.Column="2" MinWidth="140" MaxWidth="460"
+                                                           Cursor="Hand"
+                                                           PointerReleased="OnFramePointerReleased"
+                                                           ToolTip.Tip="{Binding ClickTip}"
+                                                           Palette="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).Palette}"
+                                                           ShowSubtitle="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowClassAndLevel}"
+                                                           ShowHpNumbers="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowHpNumbers}"
+                                                           ShowMana="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowManaBars}"
+                                                           ShowManaNumbers="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowManaNumbers}"
+                                                           ColourByBands="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).HpColourByHealLines}"
+                                                           AnimateHits="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).AnimateHits}"
+                                                           PlayerName="{Binding Name}"
+                                                           Subtitle="{Binding Subtitle}"
+                                                           HpPercent="{Binding HpPercent}"
+                                                           MpPercent="{Binding MpPercent}"
+                                                           HasMana="{Binding HasMana}"
+                                                           IsKai="{Binding IsKai}"
+                                                           BaselineHp="{Binding BaselineHp}"
+                                                           HpText="{Binding HpText}"
+                                                           MpText="{Binding MpText}"
+                                                           WaitLine="{Binding WaitLine}"
+                                                           MinorLine="{Binding MinorLine}"
+                                                           MajorLine="{Binding MajorLine}"
+                                                           EmergencyLine="{Binding EmergencyLine}"
+                                                           MinorBand="{Binding MinorBand}"
+                                                           MajorBand="{Binding MajorBand}"/>
 
-                            <!-- (3) HP + MA stacked, single column (HEALTH · MANA):
-                                 HP bar + "H:cur/max pct%" on top,
-                                 MA bar + "M:cur/max pct%" below. The MA sub-row
-                                 hides when BaselineMp=0 (warrior / no-mana class
-                                 / pre-@health-exchange) so the row collapses to
-                                 HP-only height. -->
-                            <StackPanel Grid.Column="3" Orientation="Vertical"
-                                        Margin="6,0,8,0" VerticalAlignment="Center"
-                                        Width="190" Spacing="2">
-                                <!-- HP sub-row -->
-                                <Grid ColumnDefinitions="60,8,*" VerticalAlignment="Center">
-                                    <ProgressBar Grid.Column="0"
-                                                 Classes="HpBar"
-                                                 Value="{Binding HpPercent}"
-                                                 Maximum="100"
-                                                 VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="2"
-                                               Text="{Binding HpRichDisplay}"
-                                               VerticalAlignment="Center"
-                                               HorizontalAlignment="Left"
-                                               FontFamily="{StaticResource FontMono}"
-                                               FontSize="10"
-                                               Foreground="{StaticResource ChromeFgBrush}"/>
-                                </Grid>
-                                <!-- MA sub-row — hidden when no mana pool. -->
-                                <Grid ColumnDefinitions="60,8,*" VerticalAlignment="Center"
-                                      IsVisible="{Binding BaselineMp, Converter={x:Static vm:GreaterThanZeroConverter.Instance}}">
-                                    <ProgressBar Grid.Column="0"
-                                                 Classes="MaBar"
-                                                 Value="{Binding MpPercent}"
-                                                 Maximum="100"
-                                                 VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="2"
-                                               Text="{Binding MaRichDisplay}"
-                                               VerticalAlignment="Center"
-                                               HorizontalAlignment="Left"
-                                               FontFamily="{StaticResource FontMono}"
-                                               FontSize="10"
-                                               Foreground="{StaticResource ChromeFgBrush}"/>
-                                </Grid>
-                            </StackPanel>
+                                        <!-- Chips: stance and waits show; an ailment chip with a cure set
+                                             casts that cure on this member next when clicked. -->
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                            <Border Classes="PendingChip" IsVisible="{Binding HasPending}"
+                                                    ToolTip.Tip="This member's click cast, waiting for the next gap between rounds. Click the frame again to take it back.">
+                                                <TextBlock Text="{Binding PendingText}" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource ChromeBgBrush}"/>
+                                            </Border>
+                                            <Border Classes="StatusChip" BorderBrush="{StaticResource AccentGreenBrush}" IsVisible="{Binding Resting}"
+                                                    ToolTip.Tip="Resting">
+                                                <TextBlock Text="REST" Foreground="{StaticResource AccentGreenBrush}"/>
+                                            </Border>
+                                            <Border Classes="StatusChip" BorderBrush="{StaticResource AccentCyanBrush}" IsVisible="{Binding Meditating}"
+                                                    ToolTip.Tip="Meditating">
+                                                <TextBlock Text="MED" Foreground="{StaticResource AccentCyanBrush}"/>
+                                            </Border>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowHeldChip}">
+                                                <Button Classes="AilmentChip" Classes.curable="{Binding HeldCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                        BorderBrush="{StaticResource AccentRedBrush}" IsVisible="{Binding Held}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureHeldCommand}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding HeldTip}">
+                                                    <TextBlock Text="HELD" Foreground="{StaticResource AccentRedBrush}"/>
+                                                </Button>
+                                            </Panel>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowPoisonChip}">
+                                                <Button Classes="AilmentChip" Classes.curable="{Binding PoisonCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                        BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Poisoned}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CurePoisonCommand}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding PoisonTip}">
+                                                    <TextBlock Text="PSN" Foreground="{StaticResource AccentAmberBrush}"/>
+                                                </Button>
+                                            </Panel>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowDiseaseChip}">
+                                                <Button Classes="AilmentChip" Classes.curable="{Binding DiseaseCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                        BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Diseased}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureDiseaseCommand}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding DiseaseTip}">
+                                                    <TextBlock Text="DIS" Foreground="{StaticResource AccentAmberBrush}"/>
+                                                </Button>
+                                            </Panel>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowBlindChip}">
+                                                <Button Classes="AilmentChip" Classes.curable="{Binding BlindCure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                        BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Blinded}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).CureBlindCommand}"
+                                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding BlindTip}">
+                                                    <TextBlock Text="BLD" Foreground="{StaticResource AccentAmberBrush}"/>
+                                                </Button>
+                                            </Panel>
+                                            <Panel IsVisible="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).ShowConfusedChip}">
+                                                <Border Classes="StatusChip" BorderBrush="{StaticResource AccentAmberBrush}" IsVisible="{Binding Confused}"
+                                                        ToolTip.Tip="CNF — confused. There is no cure slot for confusion, so this chip only shows.">
+                                                    <TextBlock Text="CNF" Foreground="{StaticResource AccentAmberBrush}"/>
+                                                </Border>
+                                            </Panel>
+                                            <Border Classes="StatusChip" BorderBrush="{StaticResource AccentCyanBrush}" IsVisible="{Binding IsWaiting}"
+                                                    ToolTip.Tip="WAIT — this member asked the party to wait">
+                                                <TextBlock Text="WAIT" Foreground="{StaticResource AccentCyanBrush}"/>
+                                            </Border>
+                                            <Border Classes="StatusChip" BorderBrush="{StaticResource AccentCyanBrush}" IsVisible="{Binding IsInvited}"
+                                                    ToolTip.Tip="INVITED — waiting for them to follow you">
+                                                <TextBlock Text="INVITED" Foreground="{StaticResource AccentCyanBrush}"/>
+                                            </Border>
+                                        </StackPanel>
 
-                            <!-- Auto-train party line under the bars — exp, time to
-                                 next level at the leader's rate, ready state (leader
-                                 side; hidden with no fresh report). Its own row
-                                 spanning the bar + chip columns: too long for the
-                                 fixed-width bar column. -->
-                            <TextBlock Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="3"
-                                       Margin="6,2,8,0"
-                                       Text="{Binding TrainInfo}"
-                                       IsVisible="{Binding HasTrainInfo}"
-                                       ToolTip.Tip="{Binding TrainInfo}"
-                                       TextTrimming="CharacterEllipsis"
-                                       FontFamily="{StaticResource FontMono}"
-                                       FontSize="11"
-                                       Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                                        <!-- Uninvite: enabled when we lead (which also covers withdrawing an invite). -->
+                                        <Button Grid.Column="4"
+                                                Content="⨯"
+                                                Width="22" Height="22"
+                                                Padding="0"
+                                                Margin="4,0,0,0"
+                                                FontSize="13"
+                                                ToolTip.Tip="Uninvite from party (or withdraw a pending invitation)"
+                                                Command="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).UninviteCommand}"
+                                                CommandParameter="{Binding Member}"
+                                                IsVisible="{Binding !IsStandIn}"
+                                                IsEnabled="{Binding $parent[ItemsControl].((vm:PartyViewModel)DataContext).State.SelfIsLeader}"/>
 
-                            <!-- (4) Status-flag chips. Each chip self-collapses when the
-                                 corresponding flag is false. REST / MED communicate
-                                 stance (from par's state column); the ailments
-                                 (BLD / PSN / DIS / CNF / HELD) are set by PartyManager
-                                 from par and the applied / cured messages; WAIT
-                                 fires from the @wait / @ok protocol handlers. -->
-                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentGreenBrush}"
-                                        IsVisible="{Binding Resting}">
-                                    <TextBlock Text="REST" Foreground="{StaticResource AccentGreenBrush}"/>
+                                        <!-- Auto-train line under the bars (leader side; hidden with no fresh report). -->
+                                        <TextBlock Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2"
+                                                   Margin="0,2,0,0"
+                                                   Text="{Binding TrainInfo}"
+                                                   IsVisible="{Binding HasTrainInfo}"
+                                                   ToolTip.Tip="{Binding TrainInfo}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   FontFamily="{StaticResource FontMono}"
+                                                   FontSize="11"
+                                                   Foreground="{StaticResource ChromeFgMutedBrush}"/>
+                                    </Grid>
                                 </Border>
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentCyanBrush}"
-                                        IsVisible="{Binding Meditating}">
-                                    <TextBlock Text="MED" Foreground="{StaticResource AccentCyanBrush}"/>
-                                </Border>
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentAmberBrush}"
-                                        IsVisible="{Binding Blinded}">
-                                    <TextBlock Text="BLD" Foreground="{StaticResource AccentAmberBrush}"/>
-                                </Border>
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentAmberBrush}"
-                                        IsVisible="{Binding Poisoned}">
-                                    <TextBlock Text="PSN" Foreground="{StaticResource AccentAmberBrush}"/>
-                                </Border>
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentAmberBrush}"
-                                        IsVisible="{Binding Diseased}">
-                                    <TextBlock Text="DIS" Foreground="{StaticResource AccentAmberBrush}"/>
-                                </Border>
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentAmberBrush}"
-                                        IsVisible="{Binding Confused}">
-                                    <TextBlock Text="CNF" Foreground="{StaticResource AccentAmberBrush}"/>
-                                </Border>
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentRedBrush}"
-                                        IsVisible="{Binding Held}">
-                                    <TextBlock Text="HELD" Foreground="{StaticResource AccentRedBrush}"/>
-                                </Border>
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentPrimaryBrush}"
-                                        IsVisible="{Binding IsWaiting}">
-                                    <TextBlock Text="WAIT" Foreground="{StaticResource AccentPrimaryBrush}"/>
-                                </Border>
-                                <!-- INVITED chip — visible while waiting on the
-                                     player to accept our `invite`. PartyManager
-                                     adds the row from the "You have invited X to
-                                     follow you." server echo; flips to false on
-                                     the "X started to follow you." acceptance. -->
-                                <Border Classes="StatusChip"
-                                        Background="{StaticResource ChromeBgElevBrush}"
-                                        BorderBrush="{StaticResource AccentCyanBrush}"
-                                        IsVisible="{Binding IsInvited}">
-                                    <TextBlock Text="INVITED" Foreground="{StaticResource AccentCyanBrush}"/>
-                                </Border>
-                            </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
 
-                            <!-- (5) Uninvite — enabled when we're the leader.
-                                 PartyManager flips SelfIsLeader=true the moment
-                                 we send an invite (on the "You have invited X to
-                                 follow you." echo), so this gate covers BOTH
-                                 the kick-a-follower and withdraw-a-pending-
-                                 invite paths with one binding. -->
-                            <Button Grid.Column="6"
-                                    Content="⨯"
-                                    Width="22" Height="22"
-                                    Padding="0"
-                                    Margin="4,0,0,0"
-                                    FontSize="13"
-                                    ToolTip.Tip="Uninvite from party (or withdraw a pending invitation)"
-                                    Command="{Binding $parent[ItemsControl].DataContext.UninviteCommand}"
-                                    CommandParameter="{Binding}"
-                                    IsEnabled="{Binding $parent[ItemsControl].DataContext.State.SelfIsLeader}"/>
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+            <!-- ===== Healing setup: its own tab, or beside the frames on Both ===== -->
+            <Border Grid.Column="1" x:Name="HealingPane" IsVisible="{Binding ShowHealing}"
+                    BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="1,0,0,0">
+                <ScrollViewer x:Name="HealingScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <views:HealingPanelView DataContext="{Binding Healing}" Width="520"/>
+                </ScrollViewer>
+            </Border>
+        </Grid>
     </DockPanel>
 </Window>

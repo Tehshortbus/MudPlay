@@ -248,7 +248,7 @@ public sealed class CombatSpellProfileTests
     }
 
     [Fact]
-    public void Clone_DeepCopies_Weapons_And_Health()
+    public void Clone_DeepCopies_Weapons_Health_And_Healing()
     {
         var prof = new CombatSpellProfile
         {
@@ -257,8 +257,8 @@ public sealed class CombatSpellProfileTests
             AlternateWeapon = "great axe", AlternateOffHand = null,
         };
         prof.Health.RestMaxHp = 77;
-        prof.Spells.MinorHealSpell = "mihe";
-        prof.Spells.EmergencyHealSpell = "lastr";
+        prof.Healing.MinorHealSpell = "mihe";
+        prof.Healing.EmergencyHealSpell = "lastr";
         prof.Spells.PriorityCuring = 2;
 
         CombatSpellProfile copy = prof.Clone(newIdentity: true);
@@ -267,51 +267,44 @@ public sealed class CombatSpellProfileTests
         Assert.Equal("buckler", copy.NormalOffHand);
         Assert.Equal("great axe", copy.AlternateWeapon);
         Assert.Equal(77, copy.Health.RestMaxHp);
-        Assert.Equal("mihe", copy.Spells.MinorHealSpell);
-        Assert.Equal("lastr", copy.Spells.EmergencyHealSpell);
+        Assert.Equal("mihe", copy.Healing.MinorHealSpell);
+        Assert.Equal("lastr", copy.Healing.EmergencyHealSpell);
         Assert.Equal(2, copy.Spells.PriorityCuring);
 
-        // Independent Health + weapon + spell fields.
+        // Independent Health + weapon + healing fields.
         copy.Health.RestMaxHp = 1;
         copy.NormalWeapon = "dagger";
-        copy.Spells.MinorHealSpell = "cure";
+        copy.Healing.MinorHealSpell = "cure";
         Assert.Equal(77, prof.Health.RestMaxHp);
         Assert.Equal("long sword", prof.NormalWeapon);
-        Assert.Equal("mihe", prof.Spells.MinorHealSpell);
+        Assert.Equal("mihe", prof.Healing.MinorHealSpell);
     }
 
     [Fact]
     public void ProfileSpells_CaptureFrom_WriteInto_RoundTrips_AndPreservesPerCharacter()
     {
-        // The profile subset captures the priority order, the self-heal / HP-regen
-        // picks and the self-bless timing.
+        // The profile subset captures the priority order and the self-bless timing;
+        // the heal spells are the healing section's.
         var live = new SpellsSettings
         {
             PriorityMinorPartyHeal = 3, PriorityCuring = 1, PriorityDebuffing = 7,
-            MinorHealSpell = "mihe", MajorHealSpell = "cs", EmergencyHealSpell = "lastr",
-            HpRegenSpell = "rege", SelfBlessWhileResting = true,
+            SelfBlessWhileResting = true,
         };
         var subset = new CombatProfileSpells();
         subset.CaptureFrom(live);
         Assert.Equal(3, subset.PriorityMinorPartyHeal);
         Assert.Equal(1, subset.PriorityCuring);
-        Assert.Equal("mihe", subset.MinorHealSpell);
-        Assert.Equal("lastr", subset.EmergencyHealSpell);
-        Assert.Equal("rege", subset.HpRegenSpell);
 
         // WriteInto overlays the subset but leaves per-character fields intact.
         var dst = new SpellsSettings
         {
             CurePoisonSpell = "cure", IgnorePoison = true,
-            PriorityMinorPartyHeal = 99, MinorHealSpell = "wrong",   // per-profile — will be overwritten
-            EmergencyHealSpell = "wrong-too",
+            PriorityMinorPartyHeal = 99,   // per-profile — will be overwritten
         };
         dst.BlessSlots[1] = "prot";
         subset.WriteInto(dst);
 
         Assert.Equal(3, dst.PriorityMinorPartyHeal);   // per-profile overwritten
-        Assert.Equal("mihe", dst.MinorHealSpell);
-        Assert.Equal("lastr", dst.EmergencyHealSpell);
         Assert.True(dst.SelfBlessWhileResting);        // bless timing is per-profile now
         Assert.Equal("cure", dst.CurePoisonSpell);     // per-character preserved
         Assert.True(dst.IgnorePoison);
@@ -416,7 +409,8 @@ public sealed class CombatSpellProfileTests
         profile.CombatProfiles.ActiveId = profile.CombatProfiles.Profiles[0].Id;
 
         var liveHealth = new HealthSettings { RestMaxHp = 88 };
-        var liveSpells = new SpellsSettings { MinorHealSpell = "mihe", PriorityCuring = 1 };
+        var liveSpells = new SpellsSettings { PriorityCuring = 1 };
+        var liveHealing = new HealingSettings { MinorHealSpell = "mihe" };
         // The previously-shared combat values action order / backstab / kill-all-engaged
         // must also back-fill onto every profile (else the first switch flips them).
         var liveCombat = new CombatSettings
@@ -437,15 +431,16 @@ public sealed class CombatSpellProfileTests
             readSpells: () => liveSpells,
             writeSpells: _ => { },
             equipment: () => equip,
-            save: () => { });
+            save: () => { },
+            readHealing: () => liveHealing);
 
         mgr.EnsureSeeded();
 
-        Assert.Equal(CombatProfileSettings.PerProfileRunBlessPartyVersion, profile.CombatProfiles.SchemaVersion);
+        Assert.Equal(CombatProfileSettings.HealingSectionVersion, profile.CombatProfiles.SchemaVersion);
         foreach (CombatSpellProfile p in profile.CombatProfiles.Profiles)
         {
             Assert.Equal(88, p.Health.RestMaxHp);          // health back-filled (not the 95 default)
-            Assert.Equal("mihe", p.Spells.MinorHealSpell); // spell subset back-filled
+            Assert.Equal("mihe", p.Healing.MinorHealSpell); // the shared healing back-filled
             Assert.Equal(1, p.Spells.PriorityCuring);
             Assert.Equal("long sword", p.NormalWeapon);    // weapons back-filled from the Default set
             Assert.Equal(CombatActionOrder.PhysicalFirst, p.ActionOrder);  // action order back-filled

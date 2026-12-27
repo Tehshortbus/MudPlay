@@ -36,6 +36,7 @@ public sealed class LairEntryPriorityBuffWaitTests
         public BuffSettings Buffs { get; } = new();
         public SpellsSettings Spells { get; } = new();
         public HealthSettings Health { get; } = new();
+        public HealingSettings Healing { get; set; } = new();
         public Dictionary<string, int> ManaCosts { get; } = new(StringComparer.OrdinalIgnoreCase);
         public bool AutoHeal { get; set; } = true;
         public bool AutoBless { get; set; } = true;
@@ -66,6 +67,7 @@ public sealed class LairEntryPriorityBuffWaitTests
             Director = new CastingDirector(State, Cast,
                 readSpells: () => Spells,
                 readHealth: () => Health,
+                readHealing: () => Healing,
                 isEnabled: () => AutoHeal,
                 log: Log,
                 now: () => Now);
@@ -628,7 +630,7 @@ public sealed class LairEntryPriorityBuffWaitTests
     public void DueHeal_IsCastAndWaitedFor_WhileOrdinaryBuffsStayHeld()
     {
         using Harness h = new();
-        h.Spells.MajorHealSpell = "heal";
+        h.Healing.MajorHealSpell = "heal";
         h.AutoHeal = false;                                 // take the wound without a pass healing it
         h.State.Hp = 70;                                    // 35%: under the 40% major-heal trigger
         h.AutoHeal = true;
@@ -652,7 +654,7 @@ public sealed class LairEntryPriorityBuffWaitTests
     public void HealDueEveryRound_EndsTheWaitAfterEighteenSeconds_AndTheLogNamesTheHeal()
     {
         using Harness h = new();
-        h.Spells.MajorHealSpell = "heal";
+        h.Healing.MajorHealSpell = "heal";
         h.AutoHeal = false;
         h.State.Hp = 70;
         h.AutoHeal = true;

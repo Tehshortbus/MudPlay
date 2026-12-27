@@ -8,12 +8,12 @@ namespace MudPlay.Game.Remote;
 // follower makes when its healer hasn't seen it drop. A configured party-healer
 // queues a heal on the sender (CastingDirector.RequestHeal) and polls party HP now
 // (par), so the threshold heals see fresh figures too. The cast itself stays owned
-// by CastingDirector + the character's PartySettings heal-spell config.
+// by CastingDirector + the character's HealingSettings heal-spell config.
 //
 // The sender in our party is answered on any channel. One outside it is answered
 // when heard on gangpath or the broadcast channel (it can't be in our `par`, so
-// those are where its call reaches us) and Settings → Party lets us
-// (PartySettings.AnswerOutsideHealRequests); the engine heals it only once no one
+// those are where its call reaches us) and the Party & Healing window lets us
+// (HealingSettings.AnswerOutsideHealRequests); the engine heals it only once no one
 // in our party needs a heal. With the box off such a request is ignored silently.
 //
 // A member with no party-heal spell configured has nothing to cast, so it stays
@@ -31,7 +31,7 @@ public sealed class HealCommandHandler : IDisposable
     private const string Command = "@heal";
 
     private readonly RemoteCommandManager _engine;
-    private readonly Func<PartySettings> _readParty;
+    private readonly Func<HealingSettings> _readHealing;
     private readonly Action<string, bool> _queueHeal;
     private readonly Func<string, bool> _isPartyMember;
     private Action<byte[]>? _wireSender;
@@ -48,13 +48,13 @@ public sealed class HealCommandHandler : IDisposable
     public Func<bool>? IsInTrainerMenu { get; set; }
 
     // queueHeal: (sender, is a party member) — the heal the engine is to cast.
-    public HealCommandHandler(RemoteCommandManager engine, Func<PartySettings> readParty,
+    public HealCommandHandler(RemoteCommandManager engine, Func<HealingSettings> readHealing,
         Action<string, bool> queueHeal, Func<string, bool> isPartyMember)
     {
         ArgumentNullException.ThrowIfNull(engine);
-        ArgumentNullException.ThrowIfNull(readParty);
+        ArgumentNullException.ThrowIfNull(readHealing);
         _engine = engine;
-        _readParty = readParty;
+        _readHealing = readHealing;
         _queueHeal = queueHeal ?? throw new ArgumentNullException(nameof(queueHeal));
         _isPartyMember = isPartyMember ?? throw new ArgumentNullException(nameof(isPartyMember));
 
@@ -84,7 +84,7 @@ public sealed class HealCommandHandler : IDisposable
         // Only a configured healer answers. No party-heal spell set → nothing
         // to cast → stay silent, so a broadcast @heal doesn't draw a
         // "can't heal" reply from every non-healer in the party.
-        PartySettings party = _readParty();
+        HealingSettings party = _readHealing();
         if (!HasPartyHeal(party)) return;
 
         // Parked on the trainer screen → the par would land in the stat form and
@@ -109,7 +109,7 @@ public sealed class HealCommandHandler : IDisposable
         ctx.Reply("healing");
     }
 
-    private static bool HasPartyHeal(PartySettings p) =>
+    private static bool HasPartyHeal(HealingSettings p) =>
         !string.IsNullOrWhiteSpace(p.MinorPartyHealSpell)
         || !string.IsNullOrWhiteSpace(p.MinorPartyHealAoeSpell)
         || !string.IsNullOrWhiteSpace(p.MajorPartyHealSpell)

@@ -24,6 +24,7 @@ public sealed class CastingDirectorTests
         public List<string> CastsSent { get; } = new();
         public SpellsSettings Spells { get; set; } = new();
         public HealthSettings Health { get; set; } = new();
+        public HealingSettings Healing { get; set; } = new();
         public bool AutoHealRestEnabled { get; set; } = true;
         public bool AutoBlessEnabled { get; set; } = true;
 
@@ -42,6 +43,7 @@ public sealed class CastingDirectorTests
             Director = new CastingDirector(State, Cast,
                 readSpells: () => Spells,
                 readHealth: () => Health,
+                readHealing: () => Healing,
                 isEnabled: () => AutoHealRestEnabled,
                 log: Log);
             Director.SetManaCostLookup(
@@ -77,8 +79,8 @@ public sealed class CastingDirectorTests
     public void LifeThreat_CastsMajorHeal_OnHpChange()
     {
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 30, maxHp: 100, inCombat: true);    // 30% < 40%
 
@@ -90,8 +92,8 @@ public sealed class CastingDirectorTests
     public void LifeThreat_FallsBackToMinor_WhenNoMajorConfigured()
     {
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";        // no major configured
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealSpell = "heal";        // no major configured
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 30, maxHp: 100, inCombat: true);
 
@@ -104,7 +106,7 @@ public sealed class CastingDirectorTests
     {
         using Harness h = new();
         // Neither MinorHealSpell nor MajorHealSpell set.
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 30, maxHp: 100, inCombat: true);
 
@@ -115,9 +117,9 @@ public sealed class CastingDirectorTests
     public void LifeThreat_AboveThreshold_NoCast()
     {
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Health.MajorHealCombatTrigger = 40;
-        h.Health.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealCombatTrigger = 70;
 
         // 80% — above major-threat but also above minor combat trigger.
         h.SetPrompt(hp: 80, maxHp: 100, inCombat: true);
@@ -133,9 +135,9 @@ public sealed class CastingDirectorTests
         // candidate is ready, fires on the prompt-driven evaluation
         // (no tick required — the cooldown layer handles cadence).
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 65, maxHp: 100, inCombat: true);    // 65% < 70%
 
@@ -149,10 +151,10 @@ public sealed class CastingDirectorTests
         // HP trips the minor trigger but stays above the major (life-threat)
         // trigger → cast the HP-regen HoT first instead of the instant heal.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Spells.HpRegenSpell = "regen";
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HpRegenSpell = "regen";
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 60, maxHp: 100, inCombat: true);    // 40 < 60 <= 70
 
@@ -166,10 +168,10 @@ public sealed class CastingDirectorTests
         // Below the major trigger the HoT is NOT substituted — a slow HoT that
         // heals a round later is the wrong call when HP is critical.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Spells.HpRegenSpell = "regen";
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HpRegenSpell = "regen";
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 30, maxHp: 100, inCombat: true);    // 30 <= 40 → life-threat
 
@@ -184,10 +186,10 @@ public sealed class CastingDirectorTests
         // firing minor (walked first) and never reached major — the player died.
         // With both configured + major affordable, major must take over in its band.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "mihe";
-        h.Spells.MajorHealSpell = "mahe";
-        h.Health.MinorHealCombatTrigger = 80;
-        h.Health.MajorHealCombatTrigger = 70;
+        h.Healing.MinorHealSpell = "mihe";
+        h.Healing.MajorHealSpell = "mahe";
+        h.Healing.MinorHealCombatTrigger = 80;
+        h.Healing.MajorHealCombatTrigger = 70;
 
         h.SetPrompt(hp: 40, maxHp: 100, ma: 100, maxMa: 100, inCombat: true);  // 40 <= 70 → major band
 
@@ -201,10 +203,10 @@ public sealed class CastingDirectorTests
         // In the major band but can't pay for the major heal → minor still fires
         // (the yield is affordability-gated), rather than healing nothing.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "mihe";
-        h.Spells.MajorHealSpell = "mahe";
-        h.Health.MinorHealCombatTrigger = 80;
-        h.Health.MajorHealCombatTrigger = 70;
+        h.Healing.MinorHealSpell = "mihe";
+        h.Healing.MajorHealSpell = "mahe";
+        h.Healing.MinorHealCombatTrigger = 80;
+        h.Healing.MajorHealCombatTrigger = 70;
         h.ManaCosts["mahe"] = 60;   // major costs more than the pool below
         h.ManaCosts["mihe"] = 10;
 
@@ -218,8 +220,8 @@ public sealed class CastingDirectorTests
     public void RoutineCombat_NoCast_WhenAboveThreshold()
     {
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.MinorHealCombatTrigger = 70;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MinorHealCombatTrigger = 70;
 
         h.SetPrompt(hp: 90, maxHp: 100, inCombat: true);
         h.Director.OnCombatTick();
@@ -232,8 +234,8 @@ public sealed class CastingDirectorTests
     public void RoutineRest_CastsMinorHeal_WhenResting()
     {
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.HealRestTrigger = 80;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HealRestTrigger = 80;
 
         h.SetPrompt(hp: 70, maxHp: 100,
             inCombat: false, position: PlayerPosition.Resting);
@@ -253,8 +255,8 @@ public sealed class CastingDirectorTests
         using Harness h = new();
         bool deferred = true;
         h.Director.SetRestDeferredGate(() => deferred);
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.HealRestTrigger = 80;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HealRestTrigger = 80;
 
         h.SetPrompt(hp: 70, maxHp: 100, inCombat: false, position: PlayerPosition.Standing);
         h.Director.OnCombatTick();
@@ -275,6 +277,25 @@ public sealed class CastingDirectorTests
         Assert.Empty(h.CastsSent);
     }
 
+    // Sitting down below the line heals with no round to drive it, and with only a
+    // Major heal set the Major heal goes out.
+    [Fact]
+    public void RoutineRest_SittingDownBelowTheLine_Heals_WithTheMajorWhenNoMinorIsSet()
+    {
+        using Harness h = new();
+        h.Healing.MajorHealSpell = "bigheal";
+        h.Healing.HealRestTrigger = 80;
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.SetPrompt(hp: 70, maxHp: 100, inCombat: false, position: PlayerPosition.Standing);
+        h.Director.SetMovementCheck(() => true);
+        h.Director.OnCombatTick();
+        Assert.Empty(h.CastsSent);
+
+        h.SetPrompt(hp: 70, maxHp: 100, inCombat: false, position: PlayerPosition.Resting);
+
+        Assert.Equal(new[] { "bigheal" }, h.CastsSent);
+    }
+
     [Fact]
     public void RoutineRest_NoCast_WhenWalking()
     {
@@ -283,9 +304,9 @@ public sealed class CastingDirectorTests
         // fires in life-threat range but that's a different trigger.
         using Harness h = new();
         h.Director.SetMovementCheck(() => true);
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.HealRestTrigger = 80;
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HealRestTrigger = 80;
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 70, maxHp: 100, inCombat: false,
             position: PlayerPosition.Standing);
@@ -300,8 +321,8 @@ public sealed class CastingDirectorTests
     public void Disabled_NoCast()
     {
         using Harness h = new() { AutoHealRestEnabled = false };
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 20, maxHp: 100, inCombat: true);
 
@@ -312,7 +333,7 @@ public sealed class CastingDirectorTests
     public void NoPromptData_NoCast()
     {
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealSpell = "fullheal";
         // Set values WITHOUT flipping HasPromptData.
         h.State.MaxHp = 100;
         h.State.Hp = 20;
@@ -324,7 +345,7 @@ public sealed class CastingDirectorTests
     public void Dead_NoCast()
     {
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealSpell = "fullheal";
         // A prompt reading 0 HP: dead, and nothing is cast on a corpse.
         h.State.MaxHp = 100;
         h.State.Hp = 0;
@@ -337,8 +358,8 @@ public sealed class CastingDirectorTests
     public void CastBlocked_NoCast()
     {
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealCombatTrigger = 40;
 
         // Force the coordinator into the blocked state via a server
         // failure line.
@@ -363,10 +384,10 @@ public sealed class CastingDirectorTests
         // paradigm-20260819-121247). HP=30% is below BOTH triggers (Minor 70%,
         // Major 40%).
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.MajorHealCombatTrigger = 40;
-        h.Health.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealCombatTrigger = 70;
 
         h.SetPrompt(hp: 30, maxHp: 100, ma: 100, maxMa: 100, inCombat: true);
 
@@ -380,12 +401,12 @@ public sealed class CastingDirectorTests
         // User reordered priorities: Major=3, Minor=4. Now Major
         // wins when both candidates qualify.
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Spells.MinorHealSpell = "heal";
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MinorHealSpell = "heal";
         h.Spells.PriorityMajorSelfHeal = 3;
         h.Spells.PriorityMinorSelfHeal = 4;
-        h.Health.MajorHealCombatTrigger = 40;
-        h.Health.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealCombatTrigger = 70;
 
         h.SetPrompt(hp: 30, maxHp: 100, inCombat: true);
 
@@ -401,8 +422,8 @@ public sealed class CastingDirectorTests
         // Major heal would fire (HP 30% < 40% threshold) but costs 50 mana
         // and we only have 10 — don't even attempt it.
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealCombatTrigger = 40;
         h.ManaCosts["fullheal"] = 50;
 
         h.SetPrompt(hp: 30, maxHp: 100, ma: 10, maxMa: 100, inCombat: true);
@@ -415,8 +436,8 @@ public sealed class CastingDirectorTests
     {
         // Same heal, enough mana to pay for it → fires.
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealCombatTrigger = 40;
         h.ManaCosts["fullheal"] = 50;
 
         h.SetPrompt(hp: 30, maxHp: 100, ma: 60, maxMa: 100, inCombat: true);
@@ -432,12 +453,12 @@ public sealed class CastingDirectorTests
         // ("fullheal", 50) is unaffordable with 20 mana — skip-and-continue
         // lets the cheaper Minor ("heal", 10) fire instead.
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Spells.MinorHealSpell = "heal";
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MinorHealSpell = "heal";
         h.Spells.PriorityMajorSelfHeal = 3;
         h.Spells.PriorityMinorSelfHeal = 4;
-        h.Health.MajorHealCombatTrigger = 40;
-        h.Health.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealCombatTrigger = 70;
         h.ManaCosts["fullheal"] = 50;
         h.ManaCosts["heal"] = 10;
 
@@ -453,8 +474,8 @@ public sealed class CastingDirectorTests
         // No cost registered for the spell → lookup returns null → the gate
         // never blocks, preserving pre-mana-gate behaviour.
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 30, maxHp: 100, ma: 0, maxMa: 100, inCombat: true);
 
@@ -468,8 +489,8 @@ public sealed class CastingDirectorTests
         // Two consecutive ticks — second should be gated by the
         // CastCoordinator's recent-cast cooldown.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.MinorHealCombatTrigger = 70;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MinorHealCombatTrigger = 70;
 
         h.SetPrompt(hp: 60, maxHp: 100, inCombat: true);
 
@@ -491,9 +512,9 @@ public sealed class CastingDirectorTests
         // at 30% — below the 50% rest floor — so the heal is held to let the
         // pool regenerate.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.HealRestTrigger = 80;
-        h.Health.HealIfAboveMaResting = 50;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HealRestTrigger = 80;
+        h.Healing.HealIfAboveMaResting = 50;
 
         h.SetPrompt(hp: 70, maxHp: 100, ma: 30, maxMa: 100,
             inCombat: false, position: PlayerPosition.Resting);
@@ -507,9 +528,9 @@ public sealed class CastingDirectorTests
     {
         // Same setup with MA at 80% — clears the 50% floor → heal fires.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.HealRestTrigger = 80;
-        h.Health.HealIfAboveMaResting = 50;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HealRestTrigger = 80;
+        h.Healing.HealIfAboveMaResting = 50;
 
         h.SetPrompt(hp: 70, maxHp: 100, ma: 80, maxMa: 100,
             inCombat: false, position: PlayerPosition.Resting);
@@ -520,15 +541,14 @@ public sealed class CastingDirectorTests
     }
 
     [Fact]
-    public void HealManaFloor_Combat_ZeroFloor_IgnoresRestFloor()
+    public void HealManaFloor_Combat_HasNoFloor()
     {
-        // In combat with the default combat floor (0) — the rest floor (50)
-        // does NOT apply, so a low MA pool (10%) still heals.
+        // Combat heals have no mana floor (user, 2026-12-26): the resting floor
+        // (50) doesn't apply in a fight, so a low MA pool (10%) still heals.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.HealIfAboveMaResting = 50;
-        h.Health.HealIfAboveMaCombat = 0;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.HealIfAboveMaResting = 50;
 
         h.SetPrompt(hp: 65, maxHp: 100, ma: 10, maxMa: 100, inCombat: true);
 
@@ -537,30 +557,15 @@ public sealed class CastingDirectorTests
     }
 
     [Fact]
-    public void HealManaFloor_Combat_BelowFloor_SuppressesHeal()
-    {
-        // A non-zero combat floor (60%) gates combat heals too — MA 30% is
-        // below it, so the routine combat heal is held.
-        using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.HealIfAboveMaCombat = 60;
-
-        h.SetPrompt(hp: 65, maxHp: 100, ma: 30, maxMa: 100, inCombat: true);
-
-        Assert.Empty(h.CastsSent);
-    }
-
-    [Fact]
     public void HealManaFloor_AbsoluteMode_ComparesRawMa()
     {
         // Absolute MA mode: the floor is a raw MA value, not a percent.
         // MA 30 < floor 40 → suppressed.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.HealRestTrigger = 80;
-        h.Health.MaThresholdMode = ThresholdMode.Absolute;
-        h.Health.HealIfAboveMaResting = 40;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HealRestTrigger = 80;
+        h.Healing.MaThresholdMode = ThresholdMode.Absolute;
+        h.Healing.HealIfAboveMaResting = 40;
 
         h.SetPrompt(hp: 70, maxHp: 100, ma: 30, maxMa: 100,
             inCombat: false, position: PlayerPosition.Resting);
@@ -574,9 +579,9 @@ public sealed class CastingDirectorTests
         // Percentage mode but MaxMa is 0 (no prompt MA data / no pool) — the
         // gate can't evaluate a percent, so it never blocks the safety path.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.HealRestTrigger = 80;
-        h.Health.HealIfAboveMaResting = 50;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.HealRestTrigger = 80;
+        h.Healing.HealIfAboveMaResting = 50;
 
         h.SetPrompt(hp: 70, maxHp: 100, ma: 0, maxMa: 0,
             inCombat: false, position: PlayerPosition.Resting);
@@ -595,12 +600,12 @@ public sealed class CastingDirectorTests
         // triggers) — Emergency's own spell must win, not Major or Minor,
         // because Emergency defaults to priority slot 1 (leads the queue).
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Spells.EmergencyHealSpell = "lastresort";
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.MajorHealCombatTrigger = 40;
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.EmergencyHealSpell = "lastresort";
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.Healing.EmergencyHealTrigger = 20;
 
         h.SetPrompt(hp: 15, maxHp: 100, ma: 100, maxMa: 100, inCombat: true);
 
@@ -615,13 +620,13 @@ public sealed class CastingDirectorTests
         // Rank it below Major and Major wins even in the emergency band — proving
         // the position is genuinely user-controlled.
         using Harness h = new();
-        h.Spells.EmergencyHealSpell = "lastresort";
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Spells.MinorHealSpell = "heal";
+        h.Healing.EmergencyHealSpell = "lastresort";
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MinorHealSpell = "heal";
         h.Spells.PriorityEmergencyHeal = 9;   // demoted to the back
         h.Spells.PriorityMajorSelfHeal = 1;   // Major promoted to lead
-        h.Health.MajorHealCombatTrigger = 40;
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.Healing.EmergencyHealTrigger = 20;
 
         h.SetPrompt(hp: 15, maxHp: 100, ma: 100, maxMa: 100, inCombat: true);
 
@@ -638,11 +643,11 @@ public sealed class CastingDirectorTests
         // (SpellCategory's declaration order, not the raw priority ints) must
         // still resolve to Emergency, not silently fall through to Major.
         using Harness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Spells.EmergencyHealSpell = "lastresort";
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.EmergencyHealSpell = "lastresort";
         h.Spells.PriorityMajorSelfHeal = h.Spells.PriorityEmergencyHeal;   // collision
-        h.Health.MajorHealCombatTrigger = 40;
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.MajorHealCombatTrigger = 40;
+        h.Healing.EmergencyHealTrigger = 20;
 
         h.SetPrompt(hp: 15, maxHp: 100, ma: 100, maxMa: 100, inCombat: true);
 
@@ -654,9 +659,9 @@ public sealed class CastingDirectorTests
     public void EmergencyHeal_FallsBackToMajor_WhenEmergencyNotConfigured()
     {
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";
-        h.Spells.MajorHealSpell = "fullheal";       // no EmergencyHealSpell set
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MajorHealSpell = "fullheal";       // no EmergencyHealSpell set
+        h.Healing.EmergencyHealTrigger = 20;
 
         h.SetPrompt(hp: 15, maxHp: 100, inCombat: true);
 
@@ -668,8 +673,8 @@ public sealed class CastingDirectorTests
     public void EmergencyHeal_FallsBackToMinor_WhenNeitherEmergencyNorMajorConfigured()
     {
         using Harness h = new();
-        h.Spells.MinorHealSpell = "heal";           // no Emergency, no Major
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.MinorHealSpell = "heal";           // no Emergency, no Major
+        h.Healing.EmergencyHealTrigger = 20;
 
         h.SetPrompt(hp: 15, maxHp: 100, inCombat: true);
 
@@ -681,8 +686,8 @@ public sealed class CastingDirectorTests
     public void EmergencyHeal_AboveThreshold_NoCast()
     {
         using Harness h = new();
-        h.Spells.EmergencyHealSpell = "lastresort";
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.EmergencyHealSpell = "lastresort";
+        h.Healing.EmergencyHealTrigger = 20;
 
         h.SetPrompt(hp: 25, maxHp: 100, inCombat: true);   // 25% > 20% trigger
 
@@ -692,16 +697,18 @@ public sealed class CastingDirectorTests
     [Fact]
     public void EmergencyHeal_IgnoresManaFloor_UnlikeMinorAndMajor()
     {
-        // The same MA-floor setup that HealManaFloor_Combat_BelowFloor_SuppressesHeal
-        // proves suppresses Minor — Emergency must NOT be gated by it. An
+        // The resting mana floor holds Minor and Major back — Emergency must NOT be
+        // gated by it. An
         // emergency spends whatever mana is left rather than conserving the
         // pool for a "later" that might not come.
         using Harness h = new();
-        h.Spells.EmergencyHealSpell = "lastresort";
-        h.Health.EmergencyHealTrigger = 20;
-        h.Health.HealIfAboveMaCombat = 60;
+        h.Healing.EmergencyHealSpell = "lastresort";
+        h.Healing.EmergencyHealTrigger = 20;
+        h.Healing.HealIfAboveMaResting = 60;
 
-        h.SetPrompt(hp: 15, maxHp: 100, ma: 5, maxMa: 100, inCombat: true);   // MA 5% << 60% floor
+        h.SetPrompt(hp: 15, maxHp: 100, ma: 5, maxMa: 100,
+            inCombat: false, position: PlayerPosition.Resting);   // MA 5% << 60% floor
+        h.Director.OnCombatTick();
 
         Assert.Single(h.CastsSent);
         Assert.Equal("lastresort", h.CastsSent[0]);
@@ -715,8 +722,8 @@ public sealed class CastingDirectorTests
         // state. Standing (not resting, not in combat) is exactly the state
         // Minor would refuse.
         using Harness h = new();
-        h.Spells.EmergencyHealSpell = "lastresort";
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.EmergencyHealSpell = "lastresort";
+        h.Healing.EmergencyHealTrigger = 20;
 
         h.SetPrompt(hp: 15, maxHp: 100, inCombat: false, position: PlayerPosition.Standing);
         h.Director.OnCombatTick();
@@ -733,8 +740,8 @@ public sealed class CastingDirectorTests
         // refuse it. The generic post-Pick mana-cost check in Evaluate applies
         // to every category alike, Emergency included.
         using Harness h = new();
-        h.Spells.EmergencyHealSpell = "lastresort";
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.EmergencyHealSpell = "lastresort";
+        h.Healing.EmergencyHealTrigger = 20;
         h.ManaCosts["lastresort"] = 50;
 
         h.SetPrompt(hp: 15, maxHp: 100, ma: 10, maxMa: 100, inCombat: true);   // can't afford 50
@@ -759,6 +766,7 @@ public sealed class CastingDirectorTests
         public List<string> SelfBuffCast { get; } = new();
         public SpellsSettings Spells { get; set; } = new();
         public HealthSettings Health { get; set; } = new();
+        public HealingSettings Healing { get; set; } = new();
         public bool AutoBlessEnabled { get; set; } = true;
         public bool AutoHealRestEnabled { get; set; } = true;
 
@@ -845,6 +853,7 @@ public sealed class CastingDirectorTests
             Director = new CastingDirector(State, Cast, Conditions,
                 readSpells: () => Spells,
                 readHealth: () => Health,
+                readHealing: () => Healing,
                 isEnabled: () => AutoHealRestEnabled,
                 log: Log,
                 now: () => Now);
@@ -923,7 +932,7 @@ public sealed class CastingDirectorTests
     public void Cure_Poisoned_CastsCurePoison()
     {
         using CureHarness h = new();
-        h.Spells.CurePoisonSpell = "neutralize";
+        h.Healing.CurePoisonSpell = "neutralize";
         h.RecordCondition("Poison", MessageFlags.Poisoned, "poisoned!");
 
         h.FeedLine("You have been poisoned!");
@@ -961,7 +970,7 @@ public sealed class CastingDirectorTests
         // paradigm-20260922-063422 / -095321. The throttle caps re-casts of the same
         // self-cure to once per SelfCureRetryWindow; a working cure clears the flag first.
         using CureHarness h = new();
-        h.Spells.CureBlindnessSpell = "site";
+        h.Healing.CureBlindnessSpell = "site";
         h.RecordCondition("blind", MessageFlags.Blinded, applied: "You are blinded!");
         h.FeedLine("You are blinded!");        // IsBlinded latches (no wear-off ever comes)
 
@@ -987,7 +996,7 @@ public sealed class CastingDirectorTests
     public void Cure_MovementPrevented_CastsCureHolds()
     {
         using CureHarness h = new();
-        h.Spells.CureHoldsSpell = "freedom";
+        h.Healing.CureHoldsSpell = "freedom";
         h.RecordCondition("Paralyze", MessageFlags.MovementPrevented, "paralyzed!");
 
         h.FeedLine("You have been paralyzed!");
@@ -1004,8 +1013,8 @@ public sealed class CastingDirectorTests
         // block, and must fire immediately once the wear-off lands rather than
         // waiting out a phantom round cooldown.
         using CureHarness h = new();
-        h.Spells.MinorHealSpell = "grhe";
-        h.Health.MinorHealCombatTrigger = 90;
+        h.Healing.MinorHealSpell = "grhe";
+        h.Healing.MinorHealCombatTrigger = 90;
         h.State.MaxHp = 200;
         h.State.InCombat = true;
         h.RecordCondition("Stun", MessageFlags.AttackPrevented,
@@ -1031,8 +1040,8 @@ public sealed class CastingDirectorTests
         // The after-the-fact AttackPrevented apply must release the round slot instead
         // of stranding it for the full ~5.5s cooldown.
         using CureHarness h = new();
-        h.Spells.MinorHealSpell = "grhe";
-        h.Health.MinorHealCombatTrigger = 90;
+        h.Healing.MinorHealSpell = "grhe";
+        h.Healing.MinorHealCombatTrigger = 90;
         h.State.MaxHp = 200;
         h.State.InCombat = true;
         h.RecordCondition("Stun", MessageFlags.AttackPrevented,
@@ -1053,7 +1062,7 @@ public sealed class CastingDirectorTests
     {
         // The default: a round that needs no heal spends its cast on the cure.
         using CureHarness h = new();
-        h.Spells.CurePoisonSpell = "cure";
+        h.Healing.CurePoisonSpell = "cure";
         h.RecordCondition("Poison", MessageFlags.Poisoned, "poisoned!");
         h.State.InCombat = true;
 
@@ -1068,8 +1077,8 @@ public sealed class CastingDirectorTests
         // Report paradigm-20261004-054304 (05:35:36): cure poison went out with the
         // locust still alive, spending the round's cast; its next bite re-poisons.
         using CureHarness h = new();
-        h.Spells.CurePoisonSpell = "cure";
-        h.Spells.CurePoisonAfterCombat = true;
+        h.Healing.CurePoisonSpell = "cure";
+        h.Healing.CurePoisonAfterCombat = true;
         h.RecordCondition("Poison", MessageFlags.Poisoned, "poisoned!");
         h.State.InCombat = true;
 
@@ -1087,8 +1096,8 @@ public sealed class CastingDirectorTests
         // Same report (05:38:46): curp cast mid-fight after the grimhound's trample
         // knocked us down.
         using CureHarness h = new();
-        h.Spells.CureHoldsSpell = "curp";
-        h.Spells.CureHoldsAfterCombat = true;
+        h.Healing.CureHoldsSpell = "curp";
+        h.Healing.CureHoldsAfterCombat = true;
         h.RecordCondition("knockdown", MessageFlags.MovementPrevented,
             "You are knocked off your feet, and land with a heavy thump!");
         h.State.InCombat = true;
@@ -1105,8 +1114,8 @@ public sealed class CastingDirectorTests
     public void Cure_Diseased_AfterCombatTicked_WaitsForTheFightToEnd()
     {
         using CureHarness h = new();
-        h.Spells.CureDiseaseSpell = "cdes";
-        h.Spells.CureDiseaseAfterCombat = true;
+        h.Healing.CureDiseaseSpell = "cdes";
+        h.Healing.CureDiseaseAfterCombat = true;
         h.RecordCondition("Disease", MessageFlags.Diseased, "diseased!");
         h.State.InCombat = true;
 
@@ -1123,11 +1132,11 @@ public sealed class CastingDirectorTests
     {
         // A held cure ranked above the heal must not hold the heal behind it.
         using CureHarness h = new();
-        h.Spells.CurePoisonSpell = "cure";
-        h.Spells.CurePoisonAfterCombat = true;
-        h.Spells.MinorHealSpell = "grhe";
+        h.Healing.CurePoisonSpell = "cure";
+        h.Healing.CurePoisonAfterCombat = true;
+        h.Healing.MinorHealSpell = "grhe";
         h.Spells.PriorityCuring = 1;
-        h.Health.MinorHealCombatTrigger = 70;
+        h.Healing.MinorHealCombatTrigger = 70;
         h.RecordCondition("Poison", MessageFlags.Poisoned, "poisoned!");
         h.State.InCombat = true;
         h.FeedLine("You have been poisoned!");
@@ -1158,8 +1167,8 @@ public sealed class CastingDirectorTests
         // disabling. Real-world race protection (cooldown) is tested
         // elsewhere; this isolates the priority decision.
         using CureHarness h = new();
-        h.Spells.CureHoldsSpell = "freedom";
-        h.Spells.CurePoisonSpell = "neutralize";
+        h.Healing.CureHoldsSpell = "freedom";
+        h.Healing.CurePoisonSpell = "neutralize";
         h.RecordCondition("Paralyze", MessageFlags.MovementPrevented, "paralyzed!");
         h.RecordCondition("Poison",   MessageFlags.Poisoned,          "poisoned!");
 
@@ -1274,11 +1283,11 @@ public sealed class CastingDirectorTests
     {
         using Harness h = new();
         h.Director.SetCombatDebuffSource(() => ("slow", "ancient dragon"), () => { });
-        h.Spells.MinorHealSpell = "grhe";
+        h.Healing.MinorHealSpell = "grhe";
         h.Spells.PriorityDebuffing = debuffRank;
         if (debuffRank == 1) h.Spells.PriorityEmergencyHeal = 10;
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 65, maxHp: 100, inCombat: true);
 
@@ -1464,8 +1473,8 @@ public sealed class CastingDirectorTests
         h.Director.SetCombatTickPlacement(() => tick.LastCombatTickWasPlaced);
         tick.CombatTickElapsed += h.Director.OnCombatTick;
 
-        h.Spells.MinorHealSpell = "grhe";
-        h.Health.MinorHealCombatTrigger = 80;
+        h.Healing.MinorHealSpell = "grhe";
+        h.Healing.MinorHealCombatTrigger = 80;
         h.AutoHealRestEnabled = false;                  // no heal off the setup's own HP writes
         h.State.InCombat = true;
         h.State.MaxHp = 522;
@@ -1611,12 +1620,12 @@ public sealed class CastingDirectorTests
         h.EnableBurstSettle();
         h.AutoHealRestEnabled = false;
         h.State.InCombat = true;
-        h.Spells.MinorHealSpell = "grhe";
-        h.Spells.MajorHealSpell = "gdhe";
-        h.Spells.EmergencyHealSpell = "mgra";
-        h.Health.MinorHealCombatTrigger = 85;
-        h.Health.MajorHealCombatTrigger = 75;
-        h.Health.EmergencyHealTrigger = 50;
+        h.Healing.MinorHealSpell = "grhe";
+        h.Healing.MajorHealSpell = "gdhe";
+        h.Healing.EmergencyHealSpell = "mgra";
+        h.Healing.MinorHealCombatTrigger = 85;
+        h.Healing.MajorHealCombatTrigger = 75;
+        h.Healing.EmergencyHealTrigger = 50;
         h.State.MaxMa = 747;
         h.State.Ma = 700;
         h.State.MaxHp = 433;
@@ -1720,8 +1729,8 @@ public sealed class CastingDirectorTests
         h.DuringCombat = true;
         h.SelfBuff("uarm");
         h.ManaFloor = 50;
-        h.Spells.MajorHealSpell = "grhe";
-        h.Health.MajorHealCombatTrigger = 75;     // 75% of 257 ≈ 192
+        h.Healing.MajorHealSpell = "grhe";
+        h.Healing.MajorHealCombatTrigger = 75;     // 75% of 257 ≈ 192
         h.State.MaxMa = 330;
         h.State.Ma = 300;
         h.State.MaxHp = 257;
@@ -1745,8 +1754,8 @@ public sealed class CastingDirectorTests
     private static CureHarness ReportPriestHarness()
     {
         CureHarness h = PriestHarness();
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.MajorHealCombatTrigger = 65;
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 65;
         h.State.MaxMa = 755;
         h.State.MaxHp = 520;
         h.State.Hp = 413;
@@ -2105,8 +2114,8 @@ public sealed class CastingDirectorTests
         // a room that removes buffs.
         using CureHarness h = new();
         h.BuffStripRoom = true;
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.MajorHealCombatTrigger = 40;
         h.SelfBuff("bless");
         h.ManaFloor = 50;
         h.State.MaxMa = 100;
@@ -2517,9 +2526,9 @@ public sealed class CastingDirectorTests
         // yet-server-reflected) HP/MA would re-issue the identical heal. The
         // stale guard suppresses the byte-for-byte repeat.
         using Harness h = new();
-        h.Spells.MinorHealSpell = "swan";
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MinorHealSpell = "swan";
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
 
         h.SetPrompt(hp: 65, maxHp: 100, inCombat: true);   // casts swan once
         Assert.Single(h.CastsSent);
@@ -3681,8 +3690,8 @@ public sealed class CastingDirectorTests
         h.DeferMaintenanceForStealth = true;
         bool gateFleeing = false;
         h.Director.SetEmergencyHealBypassProbe(() => gateFleeing);
-        h.Spells.EmergencyHealSpell = "lastresort";
-        h.Health.EmergencyHealTrigger = 20;
+        h.Healing.EmergencyHealSpell = "lastresort";
+        h.Healing.EmergencyHealTrigger = 20;
         h.State.MaxHp = 100;
         h.State.Hp = 15;
         h.State.MaxMa = 100;
@@ -3708,7 +3717,7 @@ public sealed class CastingDirectorTests
         using CureHarness h = new();
         h.DeferMaintenanceForStealth = true;
         h.State.Position = PlayerPosition.Standing;
-        h.Spells.CurePoisonSpell = "neutralize";
+        h.Healing.CurePoisonSpell = "neutralize";
         h.RecordCondition("Poison", MessageFlags.Poisoned, "poisoned!");
 
         h.FeedLine("You have been poisoned!");
@@ -4050,7 +4059,7 @@ public sealed class CastingDirectorTests
         // HP with nothing to heal, the buff path must NOT fire it. (A user who
         // wants it always-up puts it in a Bless slot instead.)
         using CureHarness h = new();
-        h.Spells.HpRegenSpell = "trollskin";
+        h.Healing.HpRegenSpell = "trollskin";
         h.ManaFloor = 50;
         h.State.MaxMa = 100;
         h.State.Ma = 80;
@@ -4173,10 +4182,10 @@ public sealed class CastingDirectorTests
         // remaining duration — the minor path drops to the instant single-
         // target heal for the immediate top-up while the HoT works.
         using CureHarness h = new();
-        h.Spells.HpRegenSpell = "regen";
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.MinorHealCombatTrigger = 70;
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.HpRegenSpell = "regen";
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MinorHealCombatTrigger = 70;
+        h.Healing.MajorHealCombatTrigger = 40;
         h.BuffInfo["regen"] = (string.Empty, 300);
         h.RecordCondition("regen", MessageFlags.None,
             applied: "You begin to regenerate.", endsWith: "Your regeneration fades.");
@@ -4212,7 +4221,7 @@ public sealed class CastingDirectorTests
         public List<byte[]> SentBytes { get; } = new();
         public SpellsSettings Spells { get; set; } = new();
         public HealthSettings Health { get; set; } = new();
-        public PartySettings PartySettings { get; set; } = new();
+        public HealingSettings Healing { get; set; } = new();
         // The director's clock: the real one unless a test sets its own.
         public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
         // Players seen in the room, and whole-party spells, by cast code.
@@ -4229,7 +4238,7 @@ public sealed class CastingDirectorTests
                 conditions: null, party: Party,
                 readSpells: () => Spells,
                 readHealth: () => Health,
-                readPartySettings: () => PartySettings,
+                readHealing: () => Healing,
                 isEnabled: () => true,
                 log: Log,
                 now: () => Clock());
@@ -4275,7 +4284,7 @@ public sealed class CastingDirectorTests
     {
         using PartyHarness h = new();
         ServerFeed server = new(h.Router);
-        h.PartySettings.MinorPartyHealSpell = "mihe";
+        h.Healing.MinorPartyHealSpell = "mihe";
         h.AddMember("Tank", hpPercent: 50);
 
         h.Director.Evaluate();
@@ -4294,6 +4303,106 @@ public sealed class CastingDirectorTests
         Assert.Equal(new[] { "mihe Tank", "mihe Tank" }, h.CastsSent);
     }
 
+    // ----- click casts (the Party & Healing window) ----------------------
+
+    [Fact]
+    public void ClickCast_IsTheNextBetweenRoundCast_AheadOfADuePartyHeal()
+    {
+        using PartyHarness h = new();
+        h.Healing.MinorPartyHealSpell = "mihe";
+        h.AddMember("Tank", hpPercent: 50);
+        h.Director.Evaluate();                                  // this round's slot: the due Minor heal
+        Assert.Equal(new[] { "mihe Tank" }, h.CastsSent);
+
+        Assert.True(h.Director.ToggleOverride("mahe", "Tank", "Left click: mahe on Tank"));
+        Assert.Single(h.CastsSent);                             // the slot is spent: it waits for the next round
+        h.Cast.OnCombatTick();
+        h.Director.NotifyRoundComplete();
+        h.Director.Evaluate();
+
+        Assert.Equal(new[] { "mihe Tank", "mahe Tank" }, h.CastsSent);
+        Assert.Null(h.Director.PendingOverride);                // one cast, then gone
+    }
+
+    [Fact]
+    public void ClickCast_YieldsOnlyToADueEmergencyHeal()
+    {
+        using PartyHarness h = new();
+        h.Healing.EmergencyHealSpell = "lstr";
+        h.AddMember("Tank", hpPercent: 100);
+        h.State.Hp = 30;                                        // 15%: under the Emergency line
+
+        h.Director.ToggleOverride("mahe", "Tank", "Left click: mahe on Tank");
+        Assert.Equal(new[] { "lstr" }, h.CastsSent);
+        Assert.NotNull(h.Director.PendingOverride);
+
+        h.State.Hp = 200;
+        h.Cast.OnCombatTick();
+        h.Director.NotifyRoundComplete();
+        h.Director.Evaluate();
+        Assert.Equal(new[] { "lstr", "mahe Tank" }, h.CastsSent);
+    }
+
+    [Fact]
+    public void ClickCast_TheSameClickAgain_TakesItBack_AndAnotherReplacesIt()
+    {
+        using PartyHarness h = new();
+        h.AddMember("Tank", hpPercent: 100);
+        h.AddMember("Mage", hpPercent: 100);
+        h.State.HasPromptData = false;                          // nothing can go out yet
+
+        Assert.True(h.Director.ToggleOverride("phea", null, "Party heal: phea"));
+        Assert.False(h.Director.ToggleOverride("phea", null, "Party heal: phea"));
+        Assert.Null(h.Director.PendingOverride);
+
+        h.Director.ToggleOverride("mahe", "Tank", "Left click: mahe on Tank");
+        h.Director.ToggleOverride("cpoi", "Mage", "Cure poison: cpoi on Mage", cures: true);
+        Assert.Equal("cpoi", h.Director.PendingOverride?.Spell);
+
+        h.State.HasPromptData = true;
+        h.Director.Evaluate();
+        Assert.Equal(new[] { "cpoi Mage" }, h.CastsSent);
+    }
+
+    [Fact]
+    public void ClickCast_IsDropped_AfterItsWindow_OrWhenTheMemberLeaves()
+    {
+        DateTime now = new(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+        using PartyHarness h = new() { Clock = () => now };
+        PartyMember mage = h.AddMember("Mage", hpPercent: 100);
+        h.AddMember("Tank", hpPercent: 100);
+        h.State.HasPromptData = false;
+
+        h.Director.ToggleOverride("mahe", "Tank", "Left click: mahe on Tank");
+        now += CastingDirector.OverrideWindow + TimeSpan.FromSeconds(1);
+        h.State.HasPromptData = true;
+        h.Director.Evaluate();
+        Assert.Empty(h.CastsSent);
+        Assert.Contains(h.Log.Snapshot(), e => e.Message.Contains("Left click: mahe on Tank dropped"));
+
+        h.State.HasPromptData = false;
+        h.Director.ToggleOverride("mahe", "Mage", "Right click: mahe on Mage");
+        h.Party.Members.Remove(mage);
+        h.State.HasPromptData = true;
+        h.Director.Evaluate();
+        Assert.Empty(h.CastsSent);
+        Assert.Contains(h.Log.Snapshot(), e => e.Message.Contains("Mage is no longer in the party"));
+    }
+
+    [Fact]
+    public void ClickCast_OnYourself_GoesOutWithAutoHealAndAutoBlessOff()
+    {
+        // A click is the user's own command, not the automation's.
+        using Harness h = new();
+        h.AutoHealRestEnabled = false;
+        h.AutoBlessEnabled = false;
+        h.SetPrompt(hp: 150, maxHp: 200);
+
+        h.Director.ToggleOverride("mihe", null, "Left click: mihe on you");
+
+        Assert.Equal(new[] { "mihe" }, h.CastsSent);
+    }
+
     // ----- @heal requests ---------------------------------------------
 
     // A party member's @heal is a demand signal: the Major single-target heal goes on
@@ -4302,8 +4411,8 @@ public sealed class CastingDirectorTests
     public void HealRequest_FromAPartyMember_CastsTheMajorHealOnThemOnce()
     {
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "mihe";
-        h.PartySettings.MajorPartyHealSpell = "mahe";
+        h.Healing.MinorPartyHealSpell = "mihe";
+        h.Healing.MajorPartyHealSpell = "mahe";
         h.AddMember("Tank", hpPercent: 95);
 
         h.Director.RequestHeal("Tank", partyMember: true);
@@ -4321,8 +4430,8 @@ public sealed class CastingDirectorTests
     public void HealRequest_FromOutsideTheParty_WaitsForThePartyAndTheRoom()
     {
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "mihe";
-        h.PartySettings.MajorPartyHealSpell = "grhe";
+        h.Healing.MinorPartyHealSpell = "mihe";
+        h.Healing.MajorPartyHealSpell = "grhe";
         h.WholeParty.Add("grhe");
         PartyMember tank = h.AddMember("Tank", hpPercent: 50);
 
@@ -4348,7 +4457,7 @@ public sealed class CastingDirectorTests
     public void HealRequest_FromOutsideTheParty_WaitsWhileWeAreLow()
     {
         using PartyHarness h = new();
-        h.PartySettings.MajorPartyHealSpell = "mahe";
+        h.Healing.MajorPartyHealSpell = "mahe";
         h.InRoom.Add("Eddie");
         h.State.Hp = 100;   // 50%, under the Minor party threshold
 
@@ -4364,7 +4473,7 @@ public sealed class CastingDirectorTests
         using PartyHarness h = new();
         DateTime now = new(2026, 10, 30, 12, 0, 0, DateTimeKind.Utc);
         h.Clock = () => now;
-        h.PartySettings.MajorPartyHealSpell = "mahe";
+        h.Healing.MajorPartyHealSpell = "mahe";
 
         h.Director.RequestHeal("Eddie", partyMember: false);
         now += CastingDirector.RequestedHealWindow + TimeSpan.FromSeconds(1);
@@ -4379,8 +4488,8 @@ public sealed class CastingDirectorTests
     public void PartyHeal_OneMemberBelowMinor_SingleCast()
     {
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "heal";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
+        h.Healing.MinorPartyHealSpell = "heal";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
         h.AddMember("Tank", hpPercent: 60);
 
         h.Director.Evaluate();
@@ -4400,9 +4509,9 @@ public sealed class CastingDirectorTests
         using PartyHarness h = new();
         bool moving = true;
         h.Director.SetMovementCheck(() => moving);
-        h.Spells.MinorHealSpell = "mihe";
-        h.Health.HealRestTrigger = 86;
-        h.Health.MajorHealCombatTrigger = 60;
+        h.Healing.MinorHealSpell = "mihe";
+        h.Healing.HealRestTrigger = 86;
+        h.Healing.MajorHealCombatTrigger = 60;
         h.State.Position = PlayerPosition.Standing;
         h.State.InCombat = false;
         h.State.Hp = 150;                 // 75%: under Heal (rest), above the major band
@@ -4435,9 +4544,9 @@ public sealed class CastingDirectorTests
     {
         using PartyHarness h = new();
         h.Director.SetMovementCheck(() => false);
-        h.Spells.MinorHealSpell = "mihe";
-        h.Health.HealRestTrigger = 86;
-        h.Health.MajorHealCombatTrigger = 60;
+        h.Healing.MinorHealSpell = "mihe";
+        h.Healing.HealRestTrigger = 86;
+        h.Healing.MajorHealCombatTrigger = 60;
         h.State.Position = position;
         h.State.InCombat = false;
         h.State.Hp = 150;
@@ -4458,8 +4567,8 @@ public sealed class CastingDirectorTests
     public void PartyHeal_MemberHpDrops_HealsImmediately_NoTickOrSelfChange()
     {
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "heal";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
+        h.Healing.MinorPartyHealSpell = "heal";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
         PartyMember tank = h.AddMember("Tank", hpPercent: 100);   // joined, healthy
 
         Assert.Empty(h.CastsSent);                                // nothing due yet
@@ -4479,8 +4588,8 @@ public sealed class CastingDirectorTests
         // game rejects (report paradigm-20260922-082041); self is covered by the self-heal
         // slots. With only self below threshold and no AOE configured, nothing fires.
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "mihe";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
+        h.Healing.MinorPartyHealSpell = "mihe";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
         PartyMember self = h.AddMember("Raijin Par", hpPercent: 55);
         self.IsSelf = true;
 
@@ -4496,8 +4605,8 @@ public sealed class CastingDirectorTests
         // MajorMUD targets a cast by first-name token, so the family word
         // is stripped — cast "mihe Raijin", not "mihe Raijin Par".
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "mihe";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
+        h.Healing.MinorPartyHealSpell = "mihe";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
         h.AddMember("Raijin Par", hpPercent: 55);
 
         h.Director.Evaluate();
@@ -4514,10 +4623,10 @@ public sealed class CastingDirectorTests
         // so a lone self-dip fires neither the single-target NOR the group AOE; the
         // self-heal slots cover self. Both spells configured, neither fires.
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "anno";
-        h.PartySettings.MinorPartyHealAoeSpell = "rain";
-        h.PartySettings.MinorHealMemberThresholdPercent = 95;
-        h.PartySettings.AoeMinMembers = 2;
+        h.Healing.MinorPartyHealSpell = "anno";
+        h.Healing.MinorPartyHealAoeSpell = "rain";
+        h.Healing.MinorHealMemberThresholdPercent = 95;
+        h.Healing.AoeMinMembers = 2;
         PartyMember self = h.AddMember("Cidir", hpPercent: 64);
         self.IsSelf = true;
         h.AddMember("Nineteen", hpPercent: 100);
@@ -4535,9 +4644,9 @@ public sealed class CastingDirectorTests
         // nothing fires — self isn't a party-spell target, so the AOE-only fallback
         // must not fire for a lone self-dip either.
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealAoeSpell = "rain";
-        h.PartySettings.MinorHealMemberThresholdPercent = 95;
-        h.PartySettings.AoeMinMembers = 2;
+        h.Healing.MinorPartyHealAoeSpell = "rain";
+        h.Healing.MinorHealMemberThresholdPercent = 95;
+        h.Healing.AoeMinMembers = 2;
         PartyMember self = h.AddMember("Cidir", hpPercent: 64);
         self.IsSelf = true;
         h.AddMember("Nineteen", hpPercent: 100);
@@ -4557,9 +4666,9 @@ public sealed class CastingDirectorTests
         // ally and the gate unmet, nothing party-side fires (user directive — "2 means
         // two or more, full stop"; supersedes the old under-gate AOE fallback).
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealAoeSpell = "rain";
-        h.PartySettings.MinorHealMemberThresholdPercent = 95;
-        h.PartySettings.AoeMinMembers = 2;
+        h.Healing.MinorPartyHealAoeSpell = "rain";
+        h.Healing.MinorHealMemberThresholdPercent = 95;
+        h.Healing.AoeMinMembers = 2;
         PartyMember self = h.AddMember("Cidir", hpPercent: 100);
         self.IsSelf = true;
         h.AddMember("Nineteen", hpPercent: 80);   // one ally below — under the gate
@@ -4575,10 +4684,10 @@ public sealed class CastingDirectorTests
         // Self counts toward the AOE gate: self + one ally below = 2 of 3, hitting
         // AoeMinMembers = 2 → the group AOE fires (it heals everyone, self included).
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "anno";
-        h.PartySettings.MinorPartyHealAoeSpell = "rain";
-        h.PartySettings.MinorHealMemberThresholdPercent = 95;
-        h.PartySettings.AoeMinMembers = 2;
+        h.Healing.MinorPartyHealSpell = "anno";
+        h.Healing.MinorPartyHealAoeSpell = "rain";
+        h.Healing.MinorHealMemberThresholdPercent = 95;
+        h.Healing.AoeMinMembers = 2;
         PartyMember self = h.AddMember("Cidir", hpPercent: 60);
         self.IsSelf = true;
         h.AddMember("Nineteen", hpPercent: 80);   // one ally below
@@ -4597,10 +4706,10 @@ public sealed class CastingDirectorTests
         // self full — under the 2-member gate. The single-target heals the lone ally;
         // the AOE must NOT fire below the count.
         using PartyHarness h = new();
-        h.PartySettings.MajorPartyHealSpell = "mahe";
-        h.PartySettings.MajorPartyHealAoeSpell = "mrai";
-        h.PartySettings.MajorHealMemberThresholdPercent = 75;
-        h.PartySettings.AoeMinMembers = 2;
+        h.Healing.MajorPartyHealSpell = "mahe";
+        h.Healing.MajorPartyHealAoeSpell = "mrai";
+        h.Healing.MajorHealMemberThresholdPercent = 75;
+        h.Healing.AoeMinMembers = 2;
         PartyMember self = h.AddMember("Cidir", hpPercent: 100);
         self.IsSelf = true;
         h.AddMember("Nineteen", hpPercent: 60);   // one ally below 75
@@ -4620,9 +4729,9 @@ public sealed class CastingDirectorTests
         // EMERGENCY heal spell by name — the same big heal the caster uses on itself
         // in a pinch — not the party heal (report paradigm-20260922-203540 follow-up).
         using PartyHarness h = new();
-        h.Spells.EmergencyHealSpell = "mahe";
-        h.PartySettings.MajorPartyHealSpell = "grpmaj";   // the old pick — must NOT win
-        h.PartySettings.MinorPartyHealSpell = "grpmin";
+        h.Healing.EmergencyHealSpell = "mahe";
+        h.Healing.MajorPartyHealSpell = "grpmaj";   // the old pick — must NOT win
+        h.Healing.MinorPartyHealSpell = "grpmin";
         h.AddMember("Cidir", hpPercent: 100);             // party present, healthy
         h.Director.SetDownedAllyProvider(() => new[] { "Nineteen ByNineteen" });
 
@@ -4637,7 +4746,7 @@ public sealed class CastingDirectorTests
     {
         using PartyHarness h = new();
         // no EmergencyHealSpell configured
-        h.PartySettings.MajorPartyHealSpell = "grpmaj";
+        h.Healing.MajorPartyHealSpell = "grpmaj";
         h.AddMember("Cidir", hpPercent: 100);
         h.Director.SetDownedAllyProvider(() => new[] { "Nineteen ByNineteen" });
 
@@ -4651,10 +4760,10 @@ public sealed class CastingDirectorTests
     public void PartyHeal_TwoMembersBelow_FiresAoe()
     {
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "heal";
-        h.PartySettings.MinorPartyHealAoeSpell = "groupheal";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
-        h.PartySettings.AoeMinMembers = 2;
+        h.Healing.MinorPartyHealSpell = "heal";
+        h.Healing.MinorPartyHealAoeSpell = "groupheal";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
+        h.Healing.AoeMinMembers = 2;
         h.AddMember("Tank",  hpPercent: 60);
         h.AddMember("Mage",  hpPercent: 50);
 
@@ -4668,8 +4777,8 @@ public sealed class CastingDirectorTests
     public void PartyHeal_NoMembersBelow_NoCast()
     {
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "heal";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
+        h.Healing.MinorPartyHealSpell = "heal";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
         h.AddMember("Tank", hpPercent: 90);
 
         h.Director.Evaluate();
@@ -4685,8 +4794,8 @@ public sealed class CastingDirectorTests
         // invitee every tick. Invited-but-not-joined rows must be skipped until
         // they follow and report real vitals.
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "heal";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
+        h.Healing.MinorPartyHealSpell = "heal";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
         h.AddMember("Tank", hpPercent: 90);                    // joined, healthy
         PartyMember invited = h.AddMember("NewGuy", hpPercent: 0, baselineHp: 0);
         invited.IsInvited = true;
@@ -4703,8 +4812,8 @@ public sealed class CastingDirectorTests
         // pick, so a genuinely-low joined member is still the one healed — not
         // the pending invitee that hasn't reported vitals yet.
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "heal";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
+        h.Healing.MinorPartyHealSpell = "heal";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
         h.AddMember("Tank", hpPercent: 60);                    // joined, hurt
         PartyMember invited = h.AddMember("NewGuy", hpPercent: 0, baselineHp: 0);
         invited.IsInvited = true;
@@ -4719,8 +4828,8 @@ public sealed class CastingDirectorTests
     public void PartyHeal_PicksLowestHp_AsTarget()
     {
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "heal";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
+        h.Healing.MinorPartyHealSpell = "heal";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
         h.AddMember("Tank",  hpPercent: 65);
         h.AddMember("Mage",  hpPercent: 30);
         h.AddMember("Druid", hpPercent: 55);
@@ -4735,10 +4844,10 @@ public sealed class CastingDirectorTests
     public void PartyHeal_MajorThreshold_FiresMajorAoe()
     {
         using PartyHarness h = new();
-        h.PartySettings.MajorPartyHealSpell = "majorheal";
-        h.PartySettings.MajorPartyHealAoeSpell = "majorgroupheal";
-        h.PartySettings.MajorHealMemberThresholdPercent = 40;
-        h.PartySettings.AoeMinMembers = 2;
+        h.Healing.MajorPartyHealSpell = "majorheal";
+        h.Healing.MajorPartyHealAoeSpell = "majorgroupheal";
+        h.Healing.MajorHealMemberThresholdPercent = 40;
+        h.Healing.AoeMinMembers = 2;
         h.AddMember("Tank",  hpPercent: 30);
         h.AddMember("Mage",  hpPercent: 25);
         // Default priority puts MinorPartyHeal (1) above Major (2);
@@ -4756,10 +4865,10 @@ public sealed class CastingDirectorTests
         // Both single and AOE configured; only one member below
         // threshold; AoeMinMembers=2 — single fires.
         using PartyHarness h = new();
-        h.PartySettings.MinorPartyHealSpell = "heal";
-        h.PartySettings.MinorPartyHealAoeSpell = "groupheal";
-        h.PartySettings.MinorHealMemberThresholdPercent = 70;
-        h.PartySettings.AoeMinMembers = 2;
+        h.Healing.MinorPartyHealSpell = "heal";
+        h.Healing.MinorPartyHealAoeSpell = "groupheal";
+        h.Healing.MinorHealMemberThresholdPercent = 70;
+        h.Healing.AoeMinMembers = 2;
         h.AddMember("Tank", hpPercent: 60);
 
         h.Director.Evaluate();
@@ -4777,7 +4886,7 @@ public sealed class CastingDirectorTests
     public void PartyCure_MemberPoisoned_CastsCureOnMember()
     {
         using PartyHarness h = new();
-        h.Spells.CurePoisonSpell = "neutralize";
+        h.Healing.CurePoisonSpell = "neutralize";
         PartyMember tank = h.AddMember("Tank", hpPercent: 100);
         tank.Poisoned = true;
 
@@ -4791,8 +4900,8 @@ public sealed class CastingDirectorTests
     public void PartyCure_AfterCombatTicked_WaitsForTheFightToEnd()
     {
         using PartyHarness h = new();
-        h.Spells.CurePoisonSpell = "neutralize";
-        h.Spells.CurePoisonAfterCombat = true;
+        h.Healing.CurePoisonSpell = "neutralize";
+        h.Healing.CurePoisonAfterCombat = true;
         h.State.InCombat = true;
         PartyMember tank = h.AddMember("Tank", hpPercent: 100);
         tank.Poisoned = true;
@@ -4809,9 +4918,9 @@ public sealed class CastingDirectorTests
     {
         // Each cure has its own box: a held poison cure doesn't hold the hold cure.
         using PartyHarness h = new();
-        h.Spells.CurePoisonSpell = "neutralize";
-        h.Spells.CurePoisonAfterCombat = true;
-        h.Spells.CureHoldsSpell = "curp";
+        h.Healing.CurePoisonSpell = "neutralize";
+        h.Healing.CurePoisonAfterCombat = true;
+        h.Healing.CureHoldsSpell = "curp";
         h.State.InCombat = true;
         PartyMember tank = h.AddMember("Tank", hpPercent: 100);
         tank.Poisoned = true;
@@ -4830,7 +4939,7 @@ public sealed class CastingDirectorTests
         using PartyHarness h = new();
         DateTime now = new(2026, 10, 3, 12, 0, 0, DateTimeKind.Utc);
         h.Clock = () => now;
-        h.Spells.CurePoisonSpell = "mgra";
+        h.Healing.CurePoisonSpell = "mgra";
         PartyMember tank = h.AddMember("Tank", hpPercent: 100);
         PartyMember mage = h.AddMember("Mage", hpPercent: 100);
         tank.Poisoned = true;
@@ -4876,8 +4985,8 @@ public sealed class CastingDirectorTests
     public void PartyCure_MemberHeld_CastsCureHoldsFirst()
     {
         using PartyHarness h = new();
-        h.Spells.CureHoldsSpell = "curp";
-        h.Spells.CurePoisonSpell = "neutralize";
+        h.Healing.CureHoldsSpell = "curp";
+        h.Healing.CurePoisonSpell = "neutralize";
         PartyMember leader = h.AddMember("Nineteen", hpPercent: 100);
         leader.Held = true;
         leader.Poisoned = true;
@@ -4892,7 +5001,7 @@ public sealed class CastingDirectorTests
     public void PartyCure_MemberDiseased_CastsCureDisease()
     {
         using PartyHarness h = new();
-        h.Spells.CureDiseaseSpell = "cure-disease";
+        h.Healing.CureDiseaseSpell = "cure-disease";
         PartyMember mage = h.AddMember("Mage", hpPercent: 100);
         mage.Diseased = true;
 
@@ -4906,7 +5015,7 @@ public sealed class CastingDirectorTests
     public void PartyCure_MemberBlinded_CastsCureBlindness()
     {
         using PartyHarness h = new();
-        h.Spells.CureBlindnessSpell = "cure-blind";
+        h.Healing.CureBlindnessSpell = "cure-blind";
         PartyMember druid = h.AddMember("Druid", hpPercent: 100);
         druid.Blinded = true;
 
@@ -4932,7 +5041,7 @@ public sealed class CastingDirectorTests
     public void PartyCure_NoChip_NoCast()
     {
         using PartyHarness h = new();
-        h.Spells.CurePoisonSpell = "neutralize";
+        h.Healing.CurePoisonSpell = "neutralize";
         h.AddMember("Tank", hpPercent: 100);   // healthy, no ailment chip
 
         h.Director.Evaluate();
@@ -4946,7 +5055,7 @@ public sealed class CastingDirectorTests
         // not the party-cure picker — which skips IsSelf members. With no
         // ConditionTracker wired here, the self chip yields no cast.
         using PartyHarness h = new();
-        h.Spells.CurePoisonSpell = "neutralize";
+        h.Healing.CurePoisonSpell = "neutralize";
         PartyMember self = h.AddMember("Forged", hpPercent: 100);
         self.IsSelf = true;
         self.Poisoned = true;
@@ -4963,9 +5072,9 @@ public sealed class CastingDirectorTests
         // attempt happens through the life-threat path, not the
         // cure path.
         using CureHarness h = new();
-        h.Spells.MajorHealSpell = "fullheal";
-        h.Spells.CurePoisonSpell = "neutralize";
-        h.Health.MajorHealCombatTrigger = 40;
+        h.Healing.MajorHealSpell = "fullheal";
+        h.Healing.CurePoisonSpell = "neutralize";
+        h.Healing.MajorHealCombatTrigger = 40;
         h.RecordCondition("Poison", MessageFlags.Poisoned, "poisoned!");
 
         // Drop HP into life-threat range BEFORE applying the
@@ -4992,7 +5101,7 @@ public sealed class CastingDirectorTests
         public List<string> CastsSent { get; } = new();
         public SpellsSettings Spells { get; set; } = new();
         public HealthSettings Health { get; set; } = new();
-        public PartySettings PartySettings { get; set; } = new();
+        public HealingSettings Healing { get; set; } = new();
 
         // The party-buff plan the director reads (CharacterProfile.PartyBuffs).
         public BuffSettings PartyBuffs { get; } = new();
@@ -5058,7 +5167,7 @@ public sealed class CastingDirectorTests
                 conditions: null, party: Party,
                 readSpells: () => Spells,
                 readHealth: () => Health,
-                readPartySettings: () => PartySettings,
+                readHealing: () => Healing,
                 isEnabled: () => true,
                 log: Log,
                 now: () => Now);
@@ -6427,24 +6536,6 @@ public sealed class CastingDirectorTests
     }
 
     [Fact]
-    public void PartyBless_TheOldPartySwitches_NoLongerDecideAnything()
-    {
-        // Settings → Party's pair is unread: with both on there, a buff without its
-        // own "cast during combat" still waits out the fight.
-        using PartyBlessHarness h = new();
-        h.PartySettings.BlessDuringCombat = true;
-        h.PartySettings.BlessWhileResting = true;
-        h.State.InCombat = true;
-        h.PartyBuffs.Slots.Add(new BuffSlot { Spell = "bles", BlessIfAboveMa = 0, Targets = { "raijin" } });
-        h.BuffInfo["bles"] = ("You cast {s} on {s}!", 300);
-        h.AddMember("Raijin");
-
-        h.Director.Evaluate();
-
-        Assert.Empty(h.CastsSent);
-    }
-
-    [Fact]
     public void PartyBless_ManaFloorIsPerBuff_OnAMemberToo()
     {
         using PartyBlessHarness h = new();
@@ -6505,8 +6596,8 @@ public sealed class CastingDirectorTests
         // The reroll's buff may cast in combat, so only the spent slot holds it.
         BuffSettings buffs = new() { Slots = { new BuffSlot { Spell = "mreg", BlessDuringCombat = true } } };
         h.Director.SetPartyBuffSource(() => buffs);
-        h.Spells.MinorHealSpell = "heal";
-        h.Health.MinorHealCombatTrigger = 70;
+        h.Healing.MinorHealSpell = "heal";
+        h.Healing.MinorHealCombatTrigger = 70;
         h.SetPrompt(hp: 50, maxHp: 100, ma: 100, maxMa: 100, inCombat: true);   // 50% < 70% → heal fires, spends slot
         Assert.Contains("heal", h.CastsSent);
         h.CastsSent.Clear();

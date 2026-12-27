@@ -18,10 +18,6 @@ public sealed class HealthSettingsTests
         Assert.Equal(20, dto.RunIfBelowHp);
         Assert.Equal(5,  dto.HangIfBelowHp);
 
-        Assert.Equal(80, dto.HealRestTrigger);
-        Assert.Equal(70, dto.MinorHealCombatTrigger);
-        Assert.Equal(40, dto.MajorHealCombatTrigger);
-
         Assert.Equal(ThresholdMode.Percentage, dto.MaThresholdMode);
         Assert.Equal(95, dto.RestMaxMa);
         Assert.Equal(30, dto.RestIfBelowMa);

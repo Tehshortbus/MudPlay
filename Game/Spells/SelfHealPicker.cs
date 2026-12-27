@@ -4,7 +4,7 @@ using MudPlay.Models.Profile;
 namespace MudPlay.Game.Spells;
 
 // The pools and lookups one self-heal decision reads. HealHpTrigger resolves a
-// Health-tab heal trigger (per HpThresholdMode) to an absolute HP; Affordable says
+// heal trigger (per HpThresholdMode) to an absolute HP; Affordable says
 // whether the pool covers a spell (an unknown cost never blocks); HpRegenRecastDue
 // says whether the HP-regen HoT slot is due for a recast.
 public readonly record struct SelfHealInputs(
@@ -27,37 +27,37 @@ public static class SelfHealPicker
     // Minor's own position gate. Falls back Emergency → Major → Minor so a
     // player who's only configured the older two tiers still gets a life-threat
     // save at the new, lower trigger once they set EmergencyHealTrigger.
-    public static string? Emergency(SpellsSettings spells, HealthSettings health, in SelfHealInputs s)
+    public static string? Emergency(HealingSettings healing, in SelfHealInputs s)
     {
         if (s.MaxHp <= 0) return null;
-        if (s.Hp > s.HealHpTrigger(health.HpThresholdMode, health.EmergencyHealTrigger)) return null;
-        if (!string.IsNullOrWhiteSpace(spells.EmergencyHealSpell)) return spells.EmergencyHealSpell;
-        if (!string.IsNullOrWhiteSpace(spells.MajorHealSpell)) return spells.MajorHealSpell;
-        return spells.MinorHealSpell;
+        if (s.Hp > s.HealHpTrigger(healing.HpThresholdMode, healing.EmergencyHealTrigger)) return null;
+        if (!string.IsNullOrWhiteSpace(healing.EmergencyHealSpell)) return healing.EmergencyHealSpell;
+        if (!string.IsNullOrWhiteSpace(healing.MajorHealSpell)) return healing.MajorHealSpell;
+        return healing.MinorHealSpell;
     }
 
-    public static string? Major(SpellsSettings spells, HealthSettings health, in SelfHealInputs s)
+    public static string? Major(HealingSettings healing, in SelfHealInputs s)
     {
         if (s.MaxHp <= 0) return null;
-        if (!ManaClearsHealFloor(health, s)) return null;
-        if (s.Hp > s.HealHpTrigger(health.HpThresholdMode, health.MajorHealCombatTrigger)) return null;
+        if (!ManaClearsHealFloor(healing, s)) return null;
+        if (s.Hp > s.HealHpTrigger(healing.HpThresholdMode, healing.MajorHealCombatTrigger)) return null;
         // Fall back to minor when the user hasn't configured a major
         // — better to fire something than skip the life-threat path.
-        return !string.IsNullOrWhiteSpace(spells.MajorHealSpell)
-            ? spells.MajorHealSpell
-            : spells.MinorHealSpell;
+        return !string.IsNullOrWhiteSpace(healing.MajorHealSpell)
+            ? healing.MajorHealSpell
+            : healing.MinorHealSpell;
     }
 
-    public static string? Minor(SpellsSettings spells, HealthSettings health, in SelfHealInputs s)
+    public static string? Minor(HealingSettings healing, in SelfHealInputs s)
     {
         if (s.MaxHp <= 0) return null;
-        if (!ManaClearsHealFloor(health, s)) return null;
+        if (!ManaClearsHealFloor(healing, s)) return null;
 
         // Use the in-combat trigger while engaged, the rest-time
         // trigger otherwise (matches the user's two-threshold mental
-        // model from the Health tab).
-        int triggerValue = s.InCombat ? health.MinorHealCombatTrigger : health.HealRestTrigger;
-        if (s.Hp > s.HealHpTrigger(health.HpThresholdMode, triggerValue)) return null;
+        // model from the Party & Healing window).
+        int triggerValue = s.InCombat ? healing.MinorHealCombatTrigger : healing.HealRestTrigger;
+        if (s.Hp > s.HealHpTrigger(healing.HpThresholdMode, triggerValue)) return null;
 
         // Out of combat only while Resting says so — don't cast mid-walk between
         // rooms. The caller folds in the cases that count as resting (meditating,
@@ -74,7 +74,7 @@ public static class SelfHealPicker
         //  • HpRegenRecastDue is false once the HoT is confirmed active with
         //    remaining duration, so a running HoT falls through to the instant
         //    single-target heal for the immediate top-up while it ticks.
-        int majorTrigger = s.HealHpTrigger(health.HpThresholdMode, health.MajorHealCombatTrigger);
+        int majorTrigger = s.HealHpTrigger(healing.HpThresholdMode, healing.MajorHealCombatTrigger);
 
         // Two exclusive bands. Once HP falls into the major-heal band, yield to
         // Major instead of firing minor again. Minor is walked BEFORE major
@@ -86,27 +86,31 @@ public static class SelfHealPicker
         // mana-starved caster still falls back to the cheaper minor heal rather
         // than healing nothing.
         if (s.Hp <= majorTrigger
-            && !string.IsNullOrWhiteSpace(spells.MajorHealSpell)
-            && s.Affordable(spells.MajorHealSpell))
+            && !string.IsNullOrWhiteSpace(healing.MajorHealSpell)
+            && s.Affordable(healing.MajorHealSpell))
             return null;
 
         if (s.Hp > majorTrigger
-            && !string.IsNullOrWhiteSpace(spells.HpRegenSpell)
-            && s.HpRegenRecastDue(spells.HpRegenSpell))
-            return spells.HpRegenSpell;
+            && !string.IsNullOrWhiteSpace(healing.HpRegenSpell)
+            && s.HpRegenRecastDue(healing.HpRegenSpell))
+            return healing.HpRegenSpell;
 
-        return string.IsNullOrWhiteSpace(spells.MinorHealSpell) ? null : spells.MinorHealSpell;
+        if (!string.IsNullOrWhiteSpace(healing.MinorHealSpell)) return healing.MinorHealSpell;
+        // Heal while resting if below still heals with only a Major heal set; in a fight
+        // the minor band stays the Minor heal's alone.
+        return !s.InCombat && !string.IsNullOrWhiteSpace(healing.MajorHealSpell) ? healing.MajorHealSpell : null;
     }
 
-    // Mana-floor gate for self heals: only cast a heal when the caster pool sits at
-    // or above HealIfAboveMaCombat (in combat) or HealIfAboveMaResting (resting /
-    // idle), so a low pool regenerates instead of being drained on heal spells. A
-    // floor of 0 disables the gate. An unknown pool (MaxMa 0, percentage mode)
+    // Mana-floor gate for self heals out of combat: resting or idle, a heal goes out
+    // only with the pool at or above HealIfAboveMaResting, so a low pool regenerates
+    // instead of being drained on heals. In a fight there is no floor: a due heal
+    // always goes out (user, 2026-12-26). A floor of 0 disables the gate. An unknown pool (MaxMa 0, percentage mode)
     // resolves to 0, so a heal is never blocked before prompt data loads.
-    public static bool ManaClearsHealFloor(HealthSettings health, in SelfHealInputs s)
+    public static bool ManaClearsHealFloor(HealingSettings healing, in SelfHealInputs s)
     {
-        int floorValue = s.InCombat ? health.HealIfAboveMaCombat : health.HealIfAboveMaResting;
+        if (s.InCombat) return true;
+        int floorValue = healing.HealIfAboveMaResting;
         if (floorValue <= 0) return true;
-        return s.Ma >= PoolThreshold.Resolve(health.MaThresholdMode, floorValue, s.MaxMa);
+        return s.Ma >= PoolThreshold.Resolve(healing.MaThresholdMode, floorValue, s.MaxMa);
     }
 }

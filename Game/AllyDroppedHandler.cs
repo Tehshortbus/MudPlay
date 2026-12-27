@@ -81,7 +81,7 @@ public sealed partial class AllyDroppedHandler : IDisposable
     private readonly PartyManager _manager;
     private readonly ChatRouter _chat;
     private readonly MovementCoordinator _coordinator;
-    private readonly Func<PartySettings> _readParty;
+    private readonly Func<HealingSettings> _readHealing;
     private readonly Func<bool> _isEnabled;
     private readonly Func<int> _readDeathFloor;
     private readonly LogService? _log;
@@ -135,7 +135,7 @@ public sealed partial class AllyDroppedHandler : IDisposable
         PartyManager manager,
         ChatRouter chat,
         MovementCoordinator coordinator,
-        Func<PartySettings> readParty,
+        Func<HealingSettings> readHealing,
         Func<bool> isEnabled,
         LogService? log = null,
         Func<int>? readDeathFloor = null,
@@ -148,14 +148,14 @@ public sealed partial class AllyDroppedHandler : IDisposable
         ArgumentNullException.ThrowIfNull(manager);
         ArgumentNullException.ThrowIfNull(chat);
         ArgumentNullException.ThrowIfNull(coordinator);
-        ArgumentNullException.ThrowIfNull(readParty);
+        ArgumentNullException.ThrowIfNull(readHealing);
         ArgumentNullException.ThrowIfNull(isEnabled);
         _router = router;
         _party = party;
         _manager = manager;
         _chat = chat;
         _coordinator = coordinator;
-        _readParty = readParty;
+        _readHealing = readHealing;
         _isEnabled = isEnabled;
         _readDeathFloor = readDeathFloor ?? (static () => -25);
         _log = log;
@@ -472,7 +472,7 @@ public sealed partial class AllyDroppedHandler : IDisposable
         // hurt enough to heal, so stop holding + stop topping them up. Clamp to a
         // positive bar so a misconfigured 0 threshold can't release on the first
         // (still-critical) reply.
-        int recovered = Math.Max(1, _readParty().MinorHealMemberThresholdPercent);
+        int recovered = Math.Max(1, _readHealing().MinorHealMemberThresholdPercent);
         if (pct >= recovered)
             Resolve(given, $"recovered HP {hpCur}/{hpMax} ({pct}%)");
     }

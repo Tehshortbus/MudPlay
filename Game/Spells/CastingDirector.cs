@@ -178,7 +178,7 @@ public sealed partial class CastingDirector : IDisposable
     private Func<string, int?>? _itemCastManaCost;
     private readonly Func<SpellsSettings> _readSpells;
     private readonly Func<HealthSettings> _readHealth;
-    private readonly Func<PartySettings>? _readPartySettings;
+    private readonly Func<HealingSettings> _readHealing;
     private readonly Func<bool> _isEnabled;
     private readonly LogService? _log;
 
@@ -430,15 +430,16 @@ public sealed partial class CastingDirector : IDisposable
         CastCoordinator cast,
         Func<SpellsSettings> readSpells,
         Func<HealthSettings> readHealth,
+        Func<HealingSettings> readHealing,
         Func<bool> isEnabled,
         LogService? log = null,
         Func<DateTime>? now = null)
         : this(state, cast, conditions: null, party: null,
-               readSpells, readHealth, readPartySettings: null,
+               readSpells, readHealth, readHealing,
                isEnabled, log, now: now) { }
 
     // Constructor with optional ConditionTracker (for ailment cures) and PartyState
-    // + PartySettings reader (for party-cast). Pass null for engines that
+    // + the healing reader. Pass null for engines that
     // don't need the dependencies; the matching Pick* methods short-circuit.
     public CastingDirector(
         PlayerState state,
@@ -447,7 +448,7 @@ public sealed partial class CastingDirector : IDisposable
         PartyState? party,
         Func<SpellsSettings> readSpells,
         Func<HealthSettings> readHealth,
-        Func<PartySettings>? readPartySettings,
+        Func<HealingSettings> readHealing,
         Func<bool> isEnabled,
         LogService? log = null,
         Func<DateTime>? now = null)
@@ -457,6 +458,7 @@ public sealed partial class CastingDirector : IDisposable
         ArgumentNullException.ThrowIfNull(cast);
         ArgumentNullException.ThrowIfNull(readSpells);
         ArgumentNullException.ThrowIfNull(readHealth);
+        ArgumentNullException.ThrowIfNull(readHealing);
         ArgumentNullException.ThrowIfNull(isEnabled);
         _state = state;
         _cast = cast;
@@ -464,7 +466,7 @@ public sealed partial class CastingDirector : IDisposable
         _party = party;
         _readSpells = readSpells;
         _readHealth = readHealth;
-        _readPartySettings = readPartySettings;
+        _readHealing = readHealing;
         _isEnabled = isEnabled;
         _log = log;
 
@@ -497,11 +499,12 @@ public sealed partial class CastingDirector : IDisposable
         Conditions.ConditionTracker? conditions,
         Func<SpellsSettings> readSpells,
         Func<HealthSettings> readHealth,
+        Func<HealingSettings> readHealing,
         Func<bool> isEnabled,
         LogService? log = null,
         Func<DateTime>? now = null)
         : this(state, cast, conditions, party: null,
-               readSpells, readHealth, readPartySettings: null,
+               readSpells, readHealth, readHealing,
                isEnabled, log, now: now) { }
 
     // Wire the "is this combat tick damage-line-driven?" probe (TickEngine). A true
@@ -689,7 +692,7 @@ public sealed partial class CastingDirector : IDisposable
 
     private Func<bool>? _hpRestDeferredHere;
 
-    // Wire the check for a walk or loop moving us. Heal (rest) is for resting,
+    // Wire the check for a walk or loop moving us. Heal while resting if below is for resting,
     // meditating or idling (user, 2026-10-27): out of combat and standing it goes
     // out only while nothing moves us, so it never stops a walk to heal. Unwired,
     // standing counts as moving.
@@ -761,7 +764,7 @@ public sealed partial class CastingDirector : IDisposable
         if (!healEnabled && !blessEnabled) return false;
 
         HealthSettings health = _readHealth();
-        if (healEnabled && DueHealOrCure(health) is not null) return true;
+        if (healEnabled && DueHealOrCure() is not null) return true;
         return blessEnabled
             && (PickBuff(health, priority: true, peek: true) is not null
                 || PickBuff(health, priority: false, peek: true) is not null);
@@ -770,19 +773,18 @@ public sealed partial class CastingDirector : IDisposable
     // The heal or cure that is due and would take the round's between-round cast, by
     // its cast code; null when none is. For a caller that says what it waited on.
     public string? HealOrCureDue() =>
-        CanDecide && _isEnabled() ? DueHealOrCure(_readHealth()) : null;
+        CanDecide && _isEnabled() ? DueHealOrCure() : null;
 
-    private string? DueHealOrCure(HealthSettings health)
+    private string? DueHealOrCure()
     {
-        SpellsSettings spells = _readSpells();
-        PartySettings? party = _readPartySettings?.Invoke();
-        return PickEmergencySelfHeal(spells, health)
-            ?? PickDownedAllyHeal(party, spells)?.Spell
-            ?? PickMinorPartyHeal(party)?.Spell
-            ?? PickMajorPartyHeal(party)?.Spell
-            ?? PickMinorSelfHeal(spells, health)
-            ?? PickMajorSelfHeal(spells, health)
-            ?? PickCure(spells)?.Spell;
+        HealingSettings healing = _readHealing();
+        return PickEmergencySelfHeal(healing)
+            ?? PickDownedAllyHeal(healing)?.Spell
+            ?? PickMinorPartyHeal(healing)?.Spell
+            ?? PickMajorPartyHeal(healing)?.Spell
+            ?? PickMinorSelfHeal(healing)
+            ?? PickMajorSelfHeal(healing)
+            ?? PickCure(healing)?.Spell;
     }
 
     // The buffs of one kind (ticked "Priority buff", or the rest) that are due now, in
@@ -2425,7 +2427,7 @@ public sealed partial class CastingDirector : IDisposable
         (string What, bool MustGoNow)? ownUse = _clientUseDue?.Invoke();
         // Nothing due is nothing held, whatever keeps the pass below from running.
         if (ownUse is null) _clientUseHeldForSneak = false;
-        if (!healEnabled && !blessEnabled && ownUse is null) return null;
+        if (!healEnabled && !blessEnabled && ownUse is null && _override is null) return null;
         // A full-screen menu owns the keyboard (train-stats box): any cast text
         // would corrupt its form, so suppress every category until it closes.
         if (_inputCaptured?.Invoke() == true) return null;
@@ -2534,7 +2536,7 @@ public sealed partial class CastingDirector : IDisposable
         SpellsSettings spells = _readSpells();
         HealthSettings health = _readHealth();
 
-        PartySettings? partySettings = _readPartySettings?.Invoke();
+        HealingSettings healing = _readHealing();
 
         // Projected-round margin (see _projectedTickAt): nothing goes out on a round
         // boundary the client only worked out, until a moment after it.
@@ -2551,7 +2553,7 @@ public sealed partial class CastingDirector : IDisposable
         if (settling)
         {
             ScheduleSettledPass();
-            if (!healEnabled || PickEmergencySelfHeal(spells, health) is null)
+            if (!healEnabled || PickEmergencySelfHeal(healing) is null)
             {
                 if (!_settleHoldLogged)
                 {
@@ -2571,8 +2573,8 @@ public sealed partial class CastingDirector : IDisposable
         // firing the top one. Reached only when a cast can actually go out — Evaluate
         // gates on the cast cooldown upstream — so it lands ~once per between-round, not
         // every heartbeat poll.
-        LogDueQueue(spells, health, partySettings, healEnabled, blessEnabled);
-        if (healEnabled) NoteRestHealHeldForMovement(spells, health);
+        LogDueQueue(spells, health, healing, healEnabled, blessEnabled);
+        if (healEnabled) NoteRestHealHeldForMovement(healing);
         else RestHealHeldForMovement = false;
 
         // Sneak keeping (Game.Stealth.SneakGuard): every in-between cast ends a sneak,
@@ -2593,6 +2595,11 @@ public sealed partial class CastingDirector : IDisposable
         // cast-when-full slots mustn't spend the mana it is waiting for.
         string? dueWaitingForMana = null;
 
+        // A cast the user clicked for in the Party & Healing window goes first, behind
+        // only a due Emergency heal (TryFireOverride). Mid-burst it waits for the
+        // settled pass like the rest.
+        if (!settling && TryFireOverride(healing, healEnabled) is { } clicked) return clicked;
+
         // The client's own use (a hazard counter's buff) goes ahead of the user's
         // categories, an emergency heal excepted: it is due only in a short window
         // before the buff ends, and one round's delay to a buff or a lesser heal costs
@@ -2600,7 +2607,7 @@ public sealed partial class CastingDirector : IDisposable
         // between-round cast like the rest and is held for sneak keeping the same way,
         // until it can no longer wait. Mid-burst it waits for the settled pass.
         if (ownUse is { } own && !settling
-            && !(healEnabled && PickEmergencySelfHeal(spells, health) is not null))
+            && !(healEnabled && PickEmergencySelfHeal(healing) is not null))
         {
             if (deferSneakMaintenance && !own.MustGoNow)
             {
@@ -2624,13 +2631,13 @@ public sealed partial class CastingDirector : IDisposable
                 // Heal / cure / debuff stay under AutoHeal; buffing under
                 // AutoBless. When only one master is on, the other's categories
                 // are skipped rather than the whole loop bailing.
-                SpellCategory.EmergencyHeal   => healEnabled ? Wrap(PickEmergencySelfHeal(spells, health)) : null,
-                SpellCategory.DownedAllyHeal  => healEnabled ? PickDownedAllyHeal(partySettings, spells) : null,
-                SpellCategory.MinorPartyHeal  => healEnabled ? PickMinorPartyHeal(partySettings) : null,
-                SpellCategory.MajorPartyHeal  => healEnabled ? PickMajorPartyHeal(partySettings) : null,
-                SpellCategory.MinorSelfHeal   => healEnabled ? Wrap(PickMinorSelfHeal(spells, health)) : null,
-                SpellCategory.MajorSelfHeal   => healEnabled ? Wrap(PickMajorSelfHeal(spells, health)) : null,
-                SpellCategory.Curing          => healEnabled ? PickCure(spells) : null,
+                SpellCategory.EmergencyHeal   => healEnabled ? Wrap(PickEmergencySelfHeal(healing)) : null,
+                SpellCategory.DownedAllyHeal  => healEnabled ? PickDownedAllyHeal(healing) : null,
+                SpellCategory.MinorPartyHeal  => healEnabled ? PickMinorPartyHeal(healing) : null,
+                SpellCategory.MajorPartyHeal  => healEnabled ? PickMajorPartyHeal(healing) : null,
+                SpellCategory.MinorSelfHeal   => healEnabled ? Wrap(PickMinorSelfHeal(healing)) : null,
+                SpellCategory.MajorSelfHeal   => healEnabled ? Wrap(PickMajorSelfHeal(healing)) : null,
+                SpellCategory.Curing          => healEnabled ? PickCure(healing) : null,
                 SpellCategory.Buffing         => blessEnabled ? PickBuff(health, priority: false) : null,
                 SpellCategory.PriorityBuffing => blessEnabled ? PickBuff(health, priority: true) : null,
                 SpellCategory.Debuffing       => healEnabled ? PickDebuff() : null,
@@ -2743,7 +2750,7 @@ public sealed partial class CastingDirector : IDisposable
                 _lastSelfCureAt[cand.Spell] = _now();
             if (category == SpellCategory.Curing && cand.Target is { } cured)
                 NotePartyCureCast(cand.Spell, cured);
-            if (category == SpellCategory.Curing) NoteDiseaseCureSent(spells, cand.Spell, cand.Target);
+            if (category == SpellCategory.Curing) NoteDiseaseCureSent(healing, cand.Spell, cand.Target);
             if (cand.AnswersHealRequest)
                 AnsweredHealRequest(cand.Target);
 
@@ -2813,7 +2820,7 @@ public sealed partial class CastingDirector : IDisposable
     // differs from the last one logged: it's evaluated every tick, and an unchanged
     // queue re-logged ~once a second filled the log ring on its own, pushing a whole
     // walk's worth of navigation history out of the bug report's log tail.
-    private void LogDueQueue(SpellsSettings spells, HealthSettings health, PartySettings? party,
+    private void LogDueQueue(SpellsSettings spells, HealthSettings health, HealingSettings healing,
         bool healEnabled, bool blessEnabled)
     {
         if (_log is null) return;
@@ -2835,13 +2842,13 @@ public sealed partial class CastingDirector : IDisposable
         {
             // Order added here doesn't matter — the queue re-sorts by each
             // category's real priority number below.
-            AddSurvival(SpellCategory.EmergencyHeal, PickEmergencySelfHeal(spells, health));
-            AddSurvival(SpellCategory.DownedAllyHeal, PickDownedAllyHeal(party, spells)?.Spell);
-            AddSurvival(SpellCategory.MinorPartyHeal, PickMinorPartyHeal(party)?.Spell);
-            AddSurvival(SpellCategory.MajorPartyHeal, PickMajorPartyHeal(party)?.Spell);
-            AddSurvival(SpellCategory.MinorSelfHeal, PickMinorSelfHeal(spells, health));
-            AddSurvival(SpellCategory.MajorSelfHeal, PickMajorSelfHeal(spells, health));
-            AddSurvival(SpellCategory.Curing, PickCure(spells)?.Spell);
+            AddSurvival(SpellCategory.EmergencyHeal, PickEmergencySelfHeal(healing));
+            AddSurvival(SpellCategory.DownedAllyHeal, PickDownedAllyHeal(healing)?.Spell);
+            AddSurvival(SpellCategory.MinorPartyHeal, PickMinorPartyHeal(healing)?.Spell);
+            AddSurvival(SpellCategory.MajorPartyHeal, PickMajorPartyHeal(healing)?.Spell);
+            AddSurvival(SpellCategory.MinorSelfHeal, PickMinorSelfHeal(healing));
+            AddSurvival(SpellCategory.MajorSelfHeal, PickMajorSelfHeal(healing));
+            AddSurvival(SpellCategory.Curing, PickCure(healing)?.Spell);
         }
         if (blessEnabled)
         {
@@ -2973,24 +2980,24 @@ public sealed partial class CastingDirector : IDisposable
     public SpellCategory? SneakHeldCategory { get; private set; }
 
     public bool IsEmergencyHealDue =>
-        _isEnabled() && PickEmergencySelfHeal(_readSpells(), _readHealth()) is not null;
+        _isEnabled() && PickEmergencySelfHeal(_readHealing()) is not null;
 
     // The self-heal tiers (SelfHealPicker has the rules) read against the live pools.
-    private string? PickEmergencySelfHeal(SpellsSettings spells, HealthSettings health) =>
-        SelfHealPicker.Emergency(spells, health, SelfHealState());
+    private string? PickEmergencySelfHeal(HealingSettings healing) =>
+        SelfHealPicker.Emergency(healing, SelfHealState());
 
-    private string? PickMajorSelfHeal(SpellsSettings spells, HealthSettings health) =>
-        SelfHealPicker.Major(spells, health, SelfHealState());
+    private string? PickMajorSelfHeal(HealingSettings healing) =>
+        SelfHealPicker.Major(healing, SelfHealState());
 
-    private string? PickMinorSelfHeal(SpellsSettings spells, HealthSettings health) =>
-        SelfHealPicker.Minor(spells, health, SelfHealState());
+    private string? PickMinorSelfHeal(HealingSettings healing) =>
+        SelfHealPicker.Minor(healing, SelfHealState());
 
-    // Heal (rest) is for resting, meditating or idling (user, 2026-10-27); the heal is
+    // Heal while resting if below is for resting, meditating or idling (user, 2026-10-27); the heal is
     // held only while a walk or loop of our own moves us, so it never stops one to
     // heal. A follower is moved by its leader, not by a walk of its own, so it heals
     // standing even while its own loop is held: its recovery rest ends one point over
     // the rest trigger and the leader keeps the fights coming, so it stood at 60-80%
-    // with Heal (rest) at 86% (reports paradigm-20261027-094915,
+    // with Heal while resting if below at 86% (reports paradigm-20261027-094915,
     // paradigm-20261027-123536).
     private SelfHealInputs SelfHealState() => new(
         _state.Hp, _state.MaxHp, _state.Ma, _state.MaxMa, _state.InCombat,
@@ -3004,15 +3011,15 @@ public sealed partial class CastingDirector : IDisposable
 
     // The rest-time heal is due by HP and mana but held because a walk or loop is
     // moving us. Said once per stretch, so a report shows why a character below
-    // Heal (rest) cast nothing.
-    private void NoteRestHealHeldForMovement(SpellsSettings spells, HealthSettings health)
+    // Heal while resting if below cast nothing.
+    private void NoteRestHealHeldForMovement(HealingSettings healing)
     {
         SelfHealInputs s = SelfHealState();
         bool held = !s.InCombat && !s.Resting
-            && SelfHealPicker.Minor(spells, health, s with { Resting = true }) is not null;
+            && SelfHealPicker.Minor(healing, s with { Resting = true }) is not null;
         if (held && !RestHealHeldForMovement)
             _log?.Info(LogCategory,
-                $"rest-time heal held: HP {_state.Hp}/{_state.MaxHp} is at or under Heal (rest), "
+                $"rest-time heal held: HP {_state.Hp}/{_state.MaxHp} is at or under Heal while resting if below, "
                 + "but a walk or loop is moving us — it is cast once we rest or stop");
         RestHealHeldForMovement = held;
     }
@@ -3031,43 +3038,43 @@ public sealed partial class CastingDirector : IDisposable
 
     // Pick the next cure to fire: self first (the caster can't help anyone while
     // movement-prevented or blind, and a self-cure is the cheapest to confirm), then
-    // party. Both scopes draw on the same SpellsSettings cure-spell config — a
+    // party. Both scopes draw on the same HealingSettings cure-spell config — a
     // MajorMUD cure spell targets self or another player, so the only difference is
     // the target string.
-    private CastCandidate? PickCure(SpellsSettings spells)
+    private CastCandidate? PickCure(HealingSettings healing)
     {
         ForgetDiseaseCuresThatEnded();
-        if (PickSelfCure(spells) is { } selfSpell)
+        if (PickSelfCure(healing) is { } selfSpell)
             return new CastCandidate(selfSpell, Target: null);
-        return PickPartyCure(spells);
+        return PickPartyCure(healing);
     }
 
     // Walk the cure-priority list and return the first configured spell whose
     // matching ailment is currently active on US. MovementPrevented covers paralyze /
     // hold / sleep — they all render the same to a player (can't act); the user's
     // CureHoldsSpell is the catch-all.
-    private string? PickSelfCure(SpellsSettings spells)
+    private string? PickSelfCure(HealingSettings healing)
     {
         if (_conditions is null) return null;
 
         if (_conditions.IsMovementPrevented
-         && SelfCureDue(spells.CureHoldsSpell, spells.CureHoldsAfterCombat))
-            return spells.CureHoldsSpell;
+         && SelfCureDue(healing.CureHoldsSpell, healing.CureHoldsAfterCombat))
+            return healing.CureHoldsSpell;
 
         if (_conditions.IsPoisoned
-         && SelfCureDue(spells.CurePoisonSpell, spells.CurePoisonAfterCombat))
-            return spells.CurePoisonSpell;
+         && SelfCureDue(healing.CurePoisonSpell, healing.CurePoisonAfterCombat))
+            return healing.CurePoisonSpell;
 
         if (_conditions.IsDiseased
-         && DiseaseCure(spells, target: null, diseased: true) is { } diseaseCure
-         && SelfCureDue(diseaseCure, spells.CureDiseaseAfterCombat))
+         && DiseaseCure(healing, target: null, diseased: true) is { } diseaseCure
+         && SelfCureDue(diseaseCure, DiseaseCureAfterCombat(healing, diseaseCure)))
             return diseaseCure;
 
         if (_conditions.IsBlinded
-         && SelfCureDue(spells.CureBlindnessSpell, spells.CureBlindnessAfterCombat))
-            return spells.CureBlindnessSpell;
+         && SelfCureDue(healing.CureBlindnessSpell, healing.CureBlindnessAfterCombat))
+            return healing.CureBlindnessSpell;
 
-        // Confusion has no cure slot on SpellsSettings: it is rare and short-lived
+        // Confusion has no cure slot on HealingSettings: it is rare and short-lived
         // in stock MajorMUD.
         return null;
     }
@@ -3099,7 +3106,7 @@ public sealed partial class CastingDirector : IDisposable
     // paradigm-20260929-230346).
     // Confusion has no cure spell — a @confused chip is never picked up here (gap in
     // PartyAilmentTracker).
-    private CastCandidate? PickPartyCure(SpellsSettings spells)
+    private CastCandidate? PickPartyCure(HealingSettings healing)
     {
         if (_party is null) return null;
         if (_party.Members.Count == 0) return null;
@@ -3108,10 +3115,10 @@ public sealed partial class CastingDirector : IDisposable
         {
             if (m.IsSelf) continue;
             CastCandidate? cure =
-                PartyCureFor(m, m.Held, spells.CureHoldsSpell, spells.CureHoldsAfterCombat)
-                ?? PartyCureFor(m, m.Poisoned, spells.CurePoisonSpell, spells.CurePoisonAfterCombat)
-                ?? PartyCureFor(m, m.Diseased, DiseaseCure(spells, MemberTarget(m), m.Diseased), spells.CureDiseaseAfterCombat)
-                ?? PartyCureFor(m, m.Blinded, spells.CureBlindnessSpell, spells.CureBlindnessAfterCombat);
+                PartyCureFor(m, m.Held, healing.CureHoldsSpell, healing.CureHoldsAfterCombat)
+                ?? PartyCureFor(m, m.Poisoned, healing.CurePoisonSpell, healing.CurePoisonAfterCombat)
+                ?? PartyDiseaseCure(m, healing)
+                ?? PartyCureFor(m, m.Blinded, healing.CureBlindnessSpell, healing.CureBlindnessAfterCombat);
             if (cure is not null) return cure;
         }
         return null;
@@ -3122,6 +3129,19 @@ public sealed partial class CastingDirector : IDisposable
     // the fight to end (so the picker moves on to their next ailment, then the next
     // member). A chip that has stayed clear since the last cast means the cure took:
     // the back-off record is dropped.
+    private CastCandidate? PartyDiseaseCure(PartyMember m, HealingSettings healing)
+    {
+        string? spell = DiseaseCure(healing, MemberTarget(m), m.Diseased);
+        return PartyCureFor(m, m.Diseased, spell, DiseaseCureAfterCombat(healing, spell));
+    }
+
+    // Each disease cure has its own After combat box; the cure picked for the disease
+    // seen decides which one applies.
+    private static bool DiseaseCureAfterCombat(HealingSettings healing, string? spell) =>
+        SameCode(spell, healing.CureMajorDiseaseSpell) && !SameCode(spell, healing.CureDiseaseSpell)
+            ? healing.CureMajorDiseaseAfterCombat
+            : healing.CureDiseaseAfterCombat;
+
     private CastCandidate? PartyCureFor(PartyMember m, bool afflicted, string? spell, bool afterCombat)
     {
         if (string.IsNullOrWhiteSpace(spell) || MemberTarget(m) is not { } target) return null;
@@ -3182,7 +3202,7 @@ public sealed partial class CastingDirector : IDisposable
     // at them (so PartyCureFor settles that cure's back-off) and our own record of it
     // is dropped; a member's is kept for PartyCureSettledAfter, as a cure that didn't
     // take clears their chip until their client says the disease again.
-    private string? DiseaseCure(SpellsSettings spells, string? target, bool diseased)
+    private string? DiseaseCure(HealingSettings healing, string? target, bool diseased)
     {
         string key = target ?? "";
         _diseaseCureSent.TryGetValue(key, out (string Spell, DateTime At) sent);
@@ -3193,7 +3213,7 @@ public sealed partial class CastingDirector : IDisposable
                 _diseaseCureSent.Remove(key);
                 _diseaseCureWhy.Remove(key);
             }
-            return sent.Spell ?? (string.IsNullOrWhiteSpace(spells.CureDiseaseSpell) ? spells.CureMajorDiseaseSpell : spells.CureDiseaseSpell);
+            return sent.Spell ?? (string.IsNullOrWhiteSpace(healing.CureDiseaseSpell) ? healing.CureMajorDiseaseSpell : healing.CureDiseaseSpell);
         }
 
         NoteRoomDiseases();
@@ -3201,7 +3221,7 @@ public sealed partial class CastingDirector : IDisposable
         if (candidates.Count == 0) candidates = _diseasesSeen;
         TimeSpan since = _now() - sent.At;
         string? stayed = sent.Spell is not null && since >= DiseaseCureSettle && since < DiseaseCureMemory ? sent.Spell : null;
-        if (DiseaseCureChoice.Pick(spells.CureDiseaseSpell, spells.CureMajorDiseaseSpell,
+        if (DiseaseCureChoice.Pick(healing.CureDiseaseSpell, healing.CureMajorDiseaseSpell,
                 _diseasesCuredBy ?? NoDiseaseCures, candidates, stayed) is not { } choice)
             return null;
         string note = $"{choice.Spell.Trim()}: {choice.Why}";
@@ -3212,6 +3232,11 @@ public sealed partial class CastingDirector : IDisposable
         }
         return choice.Spell;
     }
+
+    // The cure a click on a member's DIS chip queues (null: ourselves): the same pick the
+    // automatic cure makes, so a click never sends the slot the room's diseases rule out.
+    public string? DiseaseCureFor(PartyMember member) =>
+        DiseaseCure(_readHealing(), MemberTarget(member), diseased: true);
 
     private static readonly IReadOnlySet<int> NoDiseases = new HashSet<int>();
     private static IReadOnlySet<int> NoDiseaseCures(string _) => NoDiseases;
@@ -3250,9 +3275,9 @@ public sealed partial class CastingDirector : IDisposable
         _diseasesSeen.Clear();
     }
 
-    private void NoteDiseaseCureSent(SpellsSettings spells, string spell, string? target)
+    private void NoteDiseaseCureSent(HealingSettings healing, string spell, string? target)
     {
-        if (!SameCode(spell, spells.CureDiseaseSpell) && !SameCode(spell, spells.CureMajorDiseaseSpell)) return;
+        if (!SameCode(spell, healing.CureDiseaseSpell) && !SameCode(spell, healing.CureMajorDiseaseSpell)) return;
         _diseaseCureSent[target ?? ""] = (spell.Trim(), _now());
     }
 
@@ -3315,14 +3340,14 @@ public sealed partial class CastingDirector : IDisposable
     // spell is configured. Priority is unchanged — this runs in the DownedAlly slot
     // (its own reorderable priority), NOT the Emergency-heal slot; this only decides
     // the SPELL, not when the rescue fires.
-    private CastCandidate? PickDownedAllyHeal(PartySettings? settings, SpellsSettings spells)
+    private CastCandidate? PickDownedAllyHeal(HealingSettings settings)
     {
         if (_downedAllies is null) return null;
         IReadOnlyList<string> allies = _downedAllies();
         if (allies.Count == 0) return null;
 
         string? spell = FirstNonBlank(
-            spells.EmergencyHealSpell, settings?.MajorPartyHealSpell, settings?.MinorPartyHealSpell);
+            settings.EmergencyHealSpell, settings.MajorPartyHealSpell, settings.MinorPartyHealSpell);
         if (string.IsNullOrWhiteSpace(spell)) return null;
         return new CastCandidate(spell, Target: GivenName(allies[0]));
     }
@@ -3332,6 +3357,94 @@ public sealed partial class CastingDirector : IDisposable
         foreach (string? c in candidates)
             if (!string.IsNullOrWhiteSpace(c)) return c;
         return null;
+    }
+
+    // ----- Click overrides (the Party & Healing window) ----------------
+
+    // A cast the user asked for by clicking in the Party & Healing window: a frame's
+    // left / right click heal, an ailment chip's cure, or a party heal chip. It is the
+    // next between-round cast; only our own Emergency heal, when due, goes ahead of it.
+    // One waits at a time: a second click replaces it, and the same click again takes
+    // it back. It answers to neither Auto-Heal nor Auto-Bless, being the user's own
+    // command, and it ends once cast, after OverrideWindow, or when its target leaves
+    // the party.
+    private readonly record struct HealOverride(string Spell, string? Target, string What, bool Cures, DateTime At);
+    private HealOverride? _override;
+    public static readonly TimeSpan OverrideWindow = TimeSpan.FromSeconds(30);
+
+    // Queued, cast, taken back or dropped: the window redraws its chips.
+    public event Action? OverrideChanged;
+
+    // Queue spell on target (null: ourselves, or a whole-party spell). True when it is
+    // now waiting, false when this click took the same one back.
+    public bool ToggleOverride(string spell, string? target, string what, bool cures = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(spell);
+        string code = spell.Trim();
+        string? given = target is null ? null : GivenName(target);
+        if (_override is { } o && string.Equals(o.Spell, code, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(o.Target, given, StringComparison.OrdinalIgnoreCase))
+        {
+            ClearOverride($"{o.What} taken back before it went out");
+            return false;
+        }
+        if (_override is { } replaced)
+            _log?.Info(LogCategory, $"Click cast {replaced.What} replaced by {what}");
+        _override = new HealOverride(code, given, what, cures, _now());
+        _log?.Info(LogCategory, $"Click cast queued: {what} — the next between-round cast, for up to {OverrideWindow.TotalSeconds:0} s");
+        OverrideChanged?.Invoke();
+        Evaluate();
+        return true;
+    }
+
+    // What is waiting, for the window's chips and the bug report; null when nothing is.
+    public (string Spell, string? Target, string What, TimeSpan Age)? PendingOverride =>
+        _override is { } o && _now() - o.At <= OverrideWindow ? (o.Spell, o.Target, o.What, _now() - o.At) : null;
+
+    private void ClearOverride(string why)
+    {
+        if (_override is null) return;
+        _override = null;
+        _log?.Info(LogCategory, "Click cast " + why);
+        OverrideChanged?.Invoke();
+    }
+
+    // The pending override, sent when it can go: null when it isn't due or waits.
+    private string? TryFireOverride(HealingSettings healing, bool healEnabled)
+    {
+        if (_override is not { } o) return null;
+        if (_now() - o.At > OverrideWindow)
+        {
+            ClearOverride($"{o.What} dropped: it couldn't go out within {OverrideWindow.TotalSeconds:0} s");
+            return null;
+        }
+        if (o.Target is { } t && !IsStillInParty(t))
+        {
+            ClearOverride($"{o.What} dropped: {t} is no longer in the party");
+            return null;
+        }
+        if (healEnabled && PickEmergencySelfHeal(healing) is not null) return null;
+        if (UnpayableCost(o.Spell) is { } cost)
+        {
+            _log?.Combat(LogCategory, $"click cast {o.What} waits for mana to reach its cost of {cost} (ma={_state.Ma})");
+            return null;
+        }
+        if (o.Target is null && SkipsOthersOnlyOnUs(o.Spell, "Click cast"))
+        {
+            ClearOverride($"{o.What} dropped: only another player can take {o.Spell}");
+            return null;
+        }
+        if (!_cast.TryCast(o.Spell, o.Target)) return null;
+        if (o.Cures)
+        {
+            if (o.Target is { } cured) NotePartyCureCast(o.Spell, cured);
+            NoteDiseaseCureSent(healing, o.Spell, o.Target);
+        }
+        _log?.Combat(LogCategory,
+            $"click cast fired spell={o.Spell} target={o.Target ?? "<self>"} hp={_state.Hp}/{_state.MaxHp} ma={_state.Ma}/{_state.MaxMa}");
+        ClearOverride($"{o.What} cast");
+        CastFired?.Invoke();
+        return o.Spell;
     }
 
     // ----- Requested heals (@heal) ------------------------------------
@@ -3384,7 +3497,7 @@ public sealed partial class CastingDirector : IDisposable
     // The heal a request gets: the Major single-target party heal, or the Minor one
     // when the Major is a whole-party spell (it can't be aimed, and can't reach a
     // player outside the party). Null when neither is a single-target spell.
-    private string? RequestedHealSpell(PartySettings? settings)
+    private string? RequestedHealSpell(HealingSettings? settings)
     {
         foreach (string? spell in new[] { settings?.MajorPartyHealSpell, settings?.MinorPartyHealSpell })
             if (!string.IsNullOrWhiteSpace(spell) && _isPartyWideBuff?.Invoke(spell.Trim()) != true)
@@ -3392,7 +3505,7 @@ public sealed partial class CastingDirector : IDisposable
         return null;
     }
 
-    private CastCandidate? PickRequestedHeal(PartySettings? settings, bool partyMember)
+    private CastCandidate? PickRequestedHeal(HealingSettings? settings, bool partyMember)
     {
         if (_healRequests.Count == 0) return null;
         DropExpiredHealRequests();
@@ -3412,7 +3525,7 @@ public sealed partial class CastingDirector : IDisposable
     // Anyone in the party, ourselves included, below the Minor party heal threshold.
     // The party pickers never aim at us (our own dips are the self-heal slots'), so
     // they alone can't say our party is whole.
-    private bool PartyNeedsHeal(PartySettings? settings)
+    private bool PartyNeedsHeal(HealingSettings? settings)
     {
         int threshold = settings?.MinorHealMemberThresholdPercent ?? 70;
         if (_state.MaxHp > 0 && _state.Hp * 100 < threshold * _state.MaxHp) return true;
@@ -3436,7 +3549,7 @@ public sealed partial class CastingDirector : IDisposable
     // MinorHealMemberThresholdPercent. When AoeMinMembers or more members are below
     // the threshold AND a group spell is configured, fire the AOE variant instead
     // (no target).
-    private CastCandidate? PickMinorPartyHeal(PartySettings? settings)
+    private CastCandidate? PickMinorPartyHeal(HealingSettings? settings)
     {
         // Severity precedence (same two-band rule as the self heal): if a member
         // has dropped into the major-party band, yield to MajorPartyHeal instead
@@ -3460,21 +3573,21 @@ public sealed partial class CastingDirector : IDisposable
 
     // Symmetric to PickMinorPartyHeal at the major / critical threshold. A party
     // member's @heal is answered here when no one is below it.
-    private CastCandidate? PickMajorPartyHeal(PartySettings? settings) =>
+    private CastCandidate? PickMajorPartyHeal(HealingSettings? settings) =>
         PickPartyHeal(settings,
             threshold: settings?.MajorHealMemberThresholdPercent ?? 40,
             singleSpell: settings?.MajorPartyHealSpell,
             aoeSpell:    settings?.MajorPartyHealAoeSpell)
         ?? PickRequestedHeal(settings, partyMember: true);
 
-    // The party heal over time (PartySettings.PartyHealOverTimeSpell), as the self HP
+    // The party heal over time (HealingSettings.PartyHealOverTimeSpell), as the self HP
     // Regen slot is for us: a member under the minor party threshold gets it ahead of
     // the instant heal while it isn't already running on them. Only above the major
     // threshold (the major party heal takes a life-threat dip), and not when the party
     // AoE heal is due (it reaches everyone at once). With the HoT running on every
     // member under the threshold, the instant heal tops them up meanwhile. The caster
     // is never its target: our own dips are the self slots' job.
-    private CastCandidate? PickPartyHealOverTime(PartySettings? settings)
+    private CastCandidate? PickPartyHealOverTime(HealingSettings? settings)
     {
         if (_party is not { IsInParty: true } || settings is null) return null;
         string? hot = settings.PartyHealOverTimeSpell?.Trim();
@@ -3522,7 +3635,7 @@ public sealed partial class CastingDirector : IDisposable
         _othersOnlySkipped.Select(kv => $"{kv.Key} ({kv.Value})").ToList();
 
     private CastCandidate? PickPartyHeal(
-        PartySettings? settings, int threshold, string? singleSpell, string? aoeSpell)
+        HealingSettings? settings, int threshold, string? singleSpell, string? aoeSpell)
     {
         if (_party is null) return null;
         if (settings is null) return null;

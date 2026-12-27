@@ -46,4 +46,8 @@ public sealed class CombatProfileSettings
     // healing + bless became per-profile at this version; back-filled from the live
     // values once, like PerProfileActionOrderVersion.
     public const int PerProfileRunBlessPartyVersion = 3;
+
+    // Healing moved into its own section: every profile's healing is copied off its
+    // Health / Spells / Party copies onto CombatSpellProfile.Healing.
+    public const int HealingSectionVersion = 4;
 }

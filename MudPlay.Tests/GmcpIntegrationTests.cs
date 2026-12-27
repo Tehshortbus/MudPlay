@@ -121,7 +121,7 @@ public sealed partial class GmcpIntegrationTests
             Abilities = new(Log);
             Abilities.AttachLineExtractor(Feed.Lines);
             Cast = new(router, Log);
-            Director = new(Player, Cast, () => new Models.Profile.SpellsSettings(), () => new Models.Profile.HealthSettings(), () => false, Log);
+            Director = new(Player, Cast, () => new Models.Profile.SpellsSettings(), () => new Models.Profile.HealthSettings(), () => new Models.Profile.HealingSettings(), () => false, Log);
             Gmcp.BindMilestone2(Inventory, Shop, Book, SpellParser, Party, Chat, Abilities, Director);
             Classifier.EntitiesObserved += Hp.NoteRoomEntities;
             _display = new(Feed.Lines, Tracker, Log) { GmcpOwnsRoom = () => Gmcp.State.Owns("Anomaly.Room.Info") };

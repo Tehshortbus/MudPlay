@@ -416,7 +416,7 @@ public sealed class ProfileMigrationsTests
 
         Assert.True(ProfileMigrations.Apply(profile, log));
 
-        Assert.Equal(10, profile.SchemaVersion);
+        Assert.Equal(CharacterProfile.CurrentSchemaVersion, profile.SchemaVersion);
         Assert.All(profile.MonsterObservations, o =>
         {
             Assert.Equal(0, o.HitCount);

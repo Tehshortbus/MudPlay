@@ -1,10 +1,19 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.234.8**
+> **Version 3.235.0**
 >
-> - Buff Watchdog: Timers / Config / Both tabs, and timer bars in the Combat Round Meter's style
-> - Buff Watchdog's config side is picked from its ☰ menu; Settings → General no longer has it
+> - Party window is now Party & Healing, with Party / Healing / Both tabs
+> - Every heal and cure setting moved there from Settings → Health, Spells and Party; profiles and combat profiles migrate as they were
+> - Healing tab: combat profile chips, In profile boxes, Healing yourself / the party, Frame Click Healing, Cures
+> - New frames: name, class and level on the HP bar, violet kai bar, heal and wait lines, a brief damage animation, numbers toggle
+> - Left / right click a frame, an ailment chip or a party heal chip to cast that spell next
+> - Simulate party button (Program Log → Simulate buttons) to try the frames with nothing sent
+> - Settings → Display → Party & Healing appearance: font, size and every colour
+> - Combat heals no longer have a mana floor; resting heals fall back to the Major heal when no Minor is set
+> - ☰ menu: show or hide rank chips, class and level, HP and mana numbers, mana bars, HP colours, the hit animation, each ailment chip
+> - Send par defaults: every 15 seconds, and after a round with unknown damage
+> - Visual guide: Party & Healing: set up and use
 <!-- current-version:end -->
 
 

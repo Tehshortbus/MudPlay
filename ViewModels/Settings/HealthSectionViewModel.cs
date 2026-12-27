@@ -49,9 +49,7 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     public override IEnumerable<string> SearchableLabels => new[]
     {
         "Health", "HP", "Mana", "Kai",
-        "Rest max", "Rest if below", "Heal rest", "Heal combat", "Heal during rest",
-        "Minor heal combat", "Major heal combat", "Emergency heal",
-        "Heal if above", "Heal if above resting", "Heal if above combat", "Mana floor",
+        "Rest max", "Rest if below",
         "Run if below", "Hang up if below",
         "Sys goto wimpy", "Wimpy", "Wimpy goto", "Wimpy location",
         "Use meditate ability", "Meditate before resting",
@@ -66,10 +64,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
 
     [ObservableProperty] private int _restMaxHp        = 95;
     [ObservableProperty] private int _restIfBelowHp    = 60;
-    [ObservableProperty] private int _healRestTrigger  = 80;
-    [ObservableProperty] private int _minorHealCombatTrigger = 70;
-    [ObservableProperty] private int _majorHealCombatTrigger = 40;
-    [ObservableProperty] private int _emergencyHealTrigger = 20;
     [ObservableProperty] private int _runIfBelowHp     = 20;
     [ObservableProperty] private int _hangIfBelowHp    = 5;
 
@@ -80,8 +74,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
 
     [ObservableProperty] private int _restMaxMa        = 95;
     [ObservableProperty] private int _restIfBelowMa    = 30;
-    [ObservableProperty] private int _healIfAboveMaResting = 50;
-    [ObservableProperty] private int _healIfAboveMaCombat;
     [ObservableProperty] private int _runIfBelowMa     = 10;
 
     // ----- Resting Options ------------------------------------------
@@ -248,16 +240,10 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
         RestIfBelowHp          = Clamp(RestIfBelowHp),
         RunIfBelowHp           = Clamp(RunIfBelowHp),
         HangIfBelowHp          = ClampHang(HangIfBelowHp),
-        HealRestTrigger        = Clamp(HealRestTrigger),
-        MinorHealCombatTrigger = Clamp(MinorHealCombatTrigger),
-        MajorHealCombatTrigger = Clamp(MajorHealCombatTrigger),
-        EmergencyHealTrigger   = Clamp(EmergencyHealTrigger),
 
         MaThresholdMode        = MaModeAbsolute ? ThresholdMode.Absolute : ThresholdMode.Percentage,
         RestMaxMa              = Clamp(RestMaxMa),
         RestIfBelowMa          = Clamp(RestIfBelowMa),
-        HealIfAboveMaResting   = Clamp(HealIfAboveMaResting),
-        HealIfAboveMaCombat    = Clamp(HealIfAboveMaCombat),
         RunIfBelowMa           = Clamp(RunIfBelowMa),
 
         UseMeditateAbility     = UseMeditateAbility,
@@ -403,10 +389,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
             OnPropertyChanged(nameof(LiveMaxHp));
             OnPropertyChanged(nameof(RestMaxHpConverted));
             OnPropertyChanged(nameof(RestIfBelowHpConverted));
-            OnPropertyChanged(nameof(HealRestTriggerConverted));
-            OnPropertyChanged(nameof(MinorHealCombatTriggerConverted));
-            OnPropertyChanged(nameof(MajorHealCombatTriggerConverted));
-            OnPropertyChanged(nameof(EmergencyHealTriggerConverted));
             OnPropertyChanged(nameof(RunIfBelowHpConverted));
             OnPropertyChanged(nameof(HangIfBelowHpConverted));
             OnPropertyChanged(nameof(HangMinimum));   // % floor tracks live max
@@ -416,8 +398,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
             OnPropertyChanged(nameof(LiveMaxMa));
             OnPropertyChanged(nameof(RestMaxMaConverted));
             OnPropertyChanged(nameof(RestIfBelowMaConverted));
-            OnPropertyChanged(nameof(HealIfAboveMaRestingConverted));
-            OnPropertyChanged(nameof(HealIfAboveMaCombatConverted));
             OnPropertyChanged(nameof(RunIfBelowMaConverted));
         }
     }
@@ -427,7 +407,7 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     // percentage ("60%"). Tagged "(def)" when the basis is the Default gear set's pool,
     // "(live)" when it's the live max. Empty string when no connection / no prompt data
     // yet so the layout doesn't render a misleading "0/0".
-    private static string FormatConversion(int value, (int Max, bool FromDefaultSet) basis, bool isPercentageMode)
+    internal static string FormatConversion(int value, (int Max, bool FromDefaultSet) basis, bool isPercentageMode)
     {
         (int max, bool fromDefaultSet) = basis;
         if (max <= 0) return string.Empty;
@@ -444,18 +424,12 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     // ----- HP conversion strings (resolve against the Default-set basis) -----
     public string RestMaxHpConverted              => FormatConversion(RestMaxHp,              PreviewHp, HpModePercentage);
     public string RestIfBelowHpConverted          => FormatConversion(RestIfBelowHp,          PreviewHp, HpModePercentage);
-    public string HealRestTriggerConverted        => FormatConversion(HealRestTrigger,        PreviewHp, HpModePercentage);
-    public string MinorHealCombatTriggerConverted => FormatConversion(MinorHealCombatTrigger, PreviewHp, HpModePercentage);
-    public string MajorHealCombatTriggerConverted => FormatConversion(MajorHealCombatTrigger, PreviewHp, HpModePercentage);
-    public string EmergencyHealTriggerConverted   => FormatConversion(EmergencyHealTrigger,   PreviewHp, HpModePercentage);
     public string RunIfBelowHpConverted           => FormatConversion(RunIfBelowHp,           PreviewHp, HpModePercentage);
     public string HangIfBelowHpConverted          => FormatConversion(HangIfBelowHp,          PreviewHp, HpModePercentage);
 
     // ----- MA conversion strings (resolve against the Default-set basis) -----
     public string RestMaxMaConverted              => FormatConversion(RestMaxMa,              PreviewMa, MaModePercentage);
     public string RestIfBelowMaConverted          => FormatConversion(RestIfBelowMa,          PreviewMa, MaModePercentage);
-    public string HealIfAboveMaRestingConverted   => FormatConversion(HealIfAboveMaResting,   PreviewMa, MaModePercentage);
-    public string HealIfAboveMaCombatConverted    => FormatConversion(HealIfAboveMaCombat,    PreviewMa, MaModePercentage);
     public string RunIfBelowMaConverted           => FormatConversion(RunIfBelowMa,           PreviewMa, MaModePercentage);
 
     // Commit through the shared session (folds every tab + persists Settings
@@ -499,10 +473,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
         HpModeAbsolute   = dto.HpThresholdMode == ThresholdMode.Absolute;
         RestMaxHp              = dto.RestMaxHp;
         RestIfBelowHp          = dto.RestIfBelowHp;
-        HealRestTrigger        = dto.HealRestTrigger;
-        MinorHealCombatTrigger = dto.MinorHealCombatTrigger;
-        MajorHealCombatTrigger = dto.MajorHealCombatTrigger;
-        EmergencyHealTrigger   = dto.EmergencyHealTrigger;
         RunIfBelowHp           = dto.RunIfBelowHp;
         HangIfBelowHp          = dto.HangIfBelowHp;
 
@@ -510,8 +480,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
         MaModeAbsolute   = dto.MaThresholdMode == ThresholdMode.Absolute;
         RestMaxMa        = dto.RestMaxMa;
         RestIfBelowMa    = dto.RestIfBelowMa;
-        HealIfAboveMaResting = dto.HealIfAboveMaResting;
-        HealIfAboveMaCombat  = dto.HealIfAboveMaCombat;
         RunIfBelowMa     = dto.RunIfBelowMa;
 
         UseMeditateAbility    = dto.UseMeditateAbility;
@@ -571,10 +539,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     }
     partial void OnRestMaxHpChanged(int value)                { OnPropertyChanged(nameof(RestMaxHpConverted));              MarkDirty(); }
     partial void OnRestIfBelowHpChanged(int value)            { OnPropertyChanged(nameof(RestIfBelowHpConverted));          MarkDirty(); }
-    partial void OnHealRestTriggerChanged(int value)          { OnPropertyChanged(nameof(HealRestTriggerConverted));        MarkDirty(); }
-    partial void OnMinorHealCombatTriggerChanged(int value)   { OnPropertyChanged(nameof(MinorHealCombatTriggerConverted)); MarkDirty(); }
-    partial void OnMajorHealCombatTriggerChanged(int value)   { OnPropertyChanged(nameof(MajorHealCombatTriggerConverted)); MarkDirty(); }
-    partial void OnEmergencyHealTriggerChanged(int value)     { OnPropertyChanged(nameof(EmergencyHealTriggerConverted));   MarkDirty(); }
     partial void OnRunIfBelowHpChanged(int value)             { OnPropertyChanged(nameof(RunIfBelowHpConverted));           MarkDirty(); }
     partial void OnHangIfBelowHpChanged(int value)            { OnPropertyChanged(nameof(HangIfBelowHpConverted));          MarkDirty(); }
 
@@ -601,10 +565,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     {
         if (RestMaxHp > 100) RestMaxHp = 100;
         if (RestIfBelowHp > 100) RestIfBelowHp = 100;
-        if (HealRestTrigger > 100) HealRestTrigger = 100;
-        if (MinorHealCombatTrigger > 100) MinorHealCombatTrigger = 100;
-        if (MajorHealCombatTrigger > 100) MajorHealCombatTrigger = 100;
-        if (EmergencyHealTrigger > 100) EmergencyHealTrigger = 100;
         if (RunIfBelowHp > 100) RunIfBelowHp = 100;
         if (HangIfBelowHp > 100) HangIfBelowHp = 100;
     }
@@ -612,14 +572,10 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     {
         if (RestMaxMa > 100) RestMaxMa = 100;
         if (RestIfBelowMa > 100) RestIfBelowMa = 100;
-        if (HealIfAboveMaResting > 100) HealIfAboveMaResting = 100;
-        if (HealIfAboveMaCombat > 100) HealIfAboveMaCombat = 100;
         if (RunIfBelowMa > 100) RunIfBelowMa = 100;
     }
     partial void OnRestMaxMaChanged(int value)                { OnPropertyChanged(nameof(RestMaxMaConverted));            MarkDirty(); }
     partial void OnRestIfBelowMaChanged(int value)            { OnPropertyChanged(nameof(RestIfBelowMaConverted));        MarkDirty(); }
-    partial void OnHealIfAboveMaRestingChanged(int value)     { OnPropertyChanged(nameof(HealIfAboveMaRestingConverted)); MarkDirty(); }
-    partial void OnHealIfAboveMaCombatChanged(int value)      { OnPropertyChanged(nameof(HealIfAboveMaCombatConverted));  MarkDirty(); }
     partial void OnRunIfBelowMaChanged(int value)             { OnPropertyChanged(nameof(RunIfBelowMaConverted));         MarkDirty(); }
 
     private void OnPoolBaselineChanged()
@@ -632,10 +588,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     {
         OnPropertyChanged(nameof(RestMaxHpConverted));
         OnPropertyChanged(nameof(RestIfBelowHpConverted));
-        OnPropertyChanged(nameof(HealRestTriggerConverted));
-        OnPropertyChanged(nameof(MinorHealCombatTriggerConverted));
-        OnPropertyChanged(nameof(MajorHealCombatTriggerConverted));
-        OnPropertyChanged(nameof(EmergencyHealTriggerConverted));
         OnPropertyChanged(nameof(RunIfBelowHpConverted));
         OnPropertyChanged(nameof(HangIfBelowHpConverted));
     }
@@ -644,8 +596,6 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     {
         OnPropertyChanged(nameof(RestMaxMaConverted));
         OnPropertyChanged(nameof(RestIfBelowMaConverted));
-        OnPropertyChanged(nameof(HealIfAboveMaRestingConverted));
-        OnPropertyChanged(nameof(HealIfAboveMaCombatConverted));
         OnPropertyChanged(nameof(RunIfBelowMaConverted));
     }
 

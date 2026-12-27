@@ -37,6 +37,7 @@ public sealed class CombatCastingDirectorContentionTests
         };
         public SpellsSettings Spells { get; set; } = new();
         public HealthSettings Health { get; set; } = new();
+        public HealingSettings Healing { get; set; } = new();
 
         public bool AutoCombatEnabled { get; set; } = true;
         public bool AutoNukeEnabled { get; set; } = true;
@@ -64,6 +65,7 @@ public sealed class CombatCastingDirectorContentionTests
             Director = new CastingDirector(State, Cast,
                 readSpells: () => Spells,
                 readHealth: () => Health,
+                readHealing: () => Healing,
                 isEnabled: () => AutoHealRestEnabled,
                 log: Log);
             // Mirrors AppServices: CastDirector.CastFired += Combat.NoteBetweenRoundCast.
@@ -110,8 +112,8 @@ public sealed class CombatCastingDirectorContentionTests
         using Harness h = new();
         h.CombatSettings.ActionOrder = CombatActionOrder.SpellsFirst;
         h.CombatSettings.NormalAttackSpell = new CombatSpellSlot { SpellName = "harm", MinEnemies = 0 };
-        h.Spells.MinorHealSpell = "mihe";
-        h.Health.MinorHealCombatTrigger = 80;   // heals whenever HP <= 80%.
+        h.Healing.MinorHealSpell = "mihe";
+        h.Healing.MinorHealCombatTrigger = 80;   // heals whenever HP <= 80%.
         h.AddMonster(1, "giant rat");
 
         h.State.MaxHp = 100;
@@ -166,8 +168,8 @@ public sealed class CombatCastingDirectorContentionTests
         using Harness h = new();
         h.CombatSettings.ActionOrder = CombatActionOrder.SpellsFirst;
         h.CombatSettings.NormalAttackSpell = new CombatSpellSlot { SpellName = "harm", MinEnemies = 0 };
-        h.Spells.MinorHealSpell = "mihe";
-        h.Health.MinorHealCombatTrigger = 80;   // heals whenever HP <= 80% — true after almost any hit
+        h.Healing.MinorHealSpell = "mihe";
+        h.Healing.MinorHealCombatTrigger = 80;   // heals whenever HP <= 80% — true after almost any hit
         h.AddMonster(1, "giant rat");
 
         h.State.MaxHp = 100;

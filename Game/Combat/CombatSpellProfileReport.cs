@@ -81,19 +81,35 @@ public static class CombatSpellProfileReport
                          $" · alt={Weapon(profile.AlternateWeapon, profile.AlternateOffHand)}";
 
         return $"{label}: {slots} · {knobs} · {verbs} · {room} · {weapons}" +
-               $" · {DescribeHealth(profile.Health)} · {DescribeSpells(profile.Spells)}";
+               $" · {DescribeHealth(profile.Health)} · {DescribeSpells(profile.Spells)} · {DescribeHealing(profile.Healing)}";
     }
 
     // Compact per-profile Spells-tab subset — the between-round category priority
-    // order (by rank) + the self-heal / HP-regen picks (cast codes).
+    // order (by rank).
     private static string DescribeSpells(CombatProfileSpells? s)
     {
         if (s is null) return "spells —";
         return $"spells[prio em{s.PriorityEmergencyHeal}/mph{s.PriorityMinorPartyHeal}/Mph{s.PriorityMajorPartyHeal}/" +
                $"rescue{s.PriorityDownedAllyHeal}/msh{s.PriorityMinorSelfHeal}/Msh{s.PriorityMajorSelfHeal}/" +
-               $"cure{s.PriorityCuring}/pbuff{s.PriorityPriorityBuffs}/buff{s.PriorityBuffing}/deb{s.PriorityDebuffing}" +
-               $" · minheal={s.MinorHealSpell ?? "—"} majheal={s.MajorHealSpell ?? "—"}" +
-               $" emheal={s.EmergencyHealSpell ?? "—"} hpregen={s.HpRegenSpell ?? "—"}]";
+               $"cure{s.PriorityCuring}/pbuff{s.PriorityPriorityBuffs}/buff{s.PriorityBuffing}/deb{s.PriorityDebuffing}]";
+    }
+
+    // Compact per-profile healing: the self-heal picks with the HP they fire under
+    // (mode first, P%/Value), the resting mana floor, the party heals and the click spells.
+    private static string DescribeHealing(CombatProfileHealing? h)
+    {
+        if (h is null) return "healing —";
+        char hp = h.HpThresholdMode == ThresholdMode.Percentage ? '%' : 'v';
+        char ma = h.MaThresholdMode == ThresholdMode.Percentage ? '%' : 'v';
+        static string C(string? code) => string.IsNullOrWhiteSpace(code) ? "—" : code.Trim();
+        return $"healing[HP{hp} minor={C(h.MinorHealSpell)}<{h.MinorHealCombatTrigger}" +
+               $" major={C(h.MajorHealSpell)}<{h.MajorHealCombatTrigger}" +
+               $" em={C(h.EmergencyHealSpell)}<{h.EmergencyHealTrigger} rest<{h.HealRestTrigger}" +
+               $" hpregen={C(h.HpRegenSpell)} · MA{ma} floor rest{h.HealIfAboveMaResting}" +
+               $" · party minor={C(h.MinorPartyHealSpell)}/{C(h.MinorPartyHealAoeSpell)}<{h.MinorHealMemberThresholdPercent}%" +
+               $" major={C(h.MajorPartyHealSpell)}/{C(h.MajorPartyHealAoeSpell)}<{h.MajorHealMemberThresholdPercent}%" +
+               $" hot={C(h.PartyHealOverTimeSpell)} aoe≥{h.AoeMinMembers}" +
+               $" · click L={C(h.LeftClickSpell)} R={C(h.RightClickSpell)}]";
     }
 
     // "main+off" (main only when no off-hand), "—" when the slot is empty.

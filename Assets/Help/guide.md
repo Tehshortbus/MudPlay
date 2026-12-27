@@ -188,7 +188,7 @@ Each is modeless; pressing its key again brings it to the front if it's buried, 
 - **Navigation** (Alt+M) — the room map: where you are, your route lines, and the controls for GOTO, loops, and Auto-Lair.
 - **Backscroll** (Alt+L) — scroll back through terminal history, with search and export. See **Tools & Diagnostics** for how to use it.
 - **Conversation** (Alt+C) — chat, gossip, and telepaths collected in one window with their own input box, per-channel colors, and optional logging. See the **Conversation** section for how to use it.
-- **Party** (no default hotkey — View → Party, a toolbar button, or right-click → **Party**) — your live view of the party: each member's rank, health, status, and an uninvite button. See the **Party Play** section for how to use it.
+- **Party & Healing** (no default hotkey — View → Party & Healing, a toolbar button, or right-click → **Party & Healing**) — your live view of the party (each member's rank, health and status, heal-by-click, an uninvite button) and every heal and cure setting. See *The Party & Healing window* under **Party Play**.
 - **Program Log** (F4) — a running diagnostic of what the engines are doing; the first place to look when something automated didn't behave. See **Tools & Diagnostics** for its filters and toggles.
 - **Player Workshop** (F1) — your gear sets and the Item Finder, CP allocation and level projection, quest log, boss timers, and death history. See the **Player Workshop** section for how to use it.
 - **Game Data Browser** (F3) — the imported game-data tables (rooms, items, monsters, spells) you can browse and override per-character. See the **Game Data** section for how to use it.
@@ -1099,19 +1099,198 @@ If an avoid ends up walling off your only route somewhere, MudPlay tells you whi
 
 MudPlay coordinates multi-character parties — following a leader, healing each other, and taking remote `@`-commands from party members.
 
-## The Party window
+## The Party & Healing window
 
-Open it from **View → Party**, a toolbar button, or **right-click the terminal → Party** (it has no default hotkey — you can assign one in Settings → Toolbar + Shortcuts). It's your live roster: one row per member, updated as their health and status broadcasts arrive. Its title names your own character and HP (`Party — Cidir (100%)`), so with several clients open you can tell whose window is whose; the leader is the row with the ★. Each row shows —
+Open it from **View → Party & Healing**, a toolbar button, or **right-click the terminal → Party & Healing** (it has no default hotkey — you can assign one in Settings → Toolbar + Shortcuts). Pressing it again while the window is in front closes it. Its title names your own character and HP (`Party & Healing — Cidir (100%)`), so with several clients open you can tell whose window is whose.
+
+**Three tabs** sit at the top left:
+
+- **Party** — the party's frames (below).
+- **Healing** — every heal and cure setting (see *The Healing tab*). The window grows to fit it, but never past **twice** the Party tab's height; past that it scrolls.
+- **Both** — the frames with the healing setup beside them, scrolling on its own.
+
+The window remembers the tab per character, and going back to Party gives the Party tab its own size back. The **Health**, **Spells + Ailments** and **Party** pages in Settings each have an **Open Party & Healing** button that opens the window straight at its Healing tab.
+
+### The frames
+
+One row per member, updated as their health and status broadcasts arrive:
 
 - a **★** on the party leader;
-- a colour-coded **rank chip** — **F** front, **M** mid, **B** back — the member's combat rank;
-- the member's **name and class**, and **HP / MA bars**;
-- **status chips** that light up as conditions apply — **REST** resting · **MED** meditating · **BLD** blinded · **PSN** poisoned · **DIS** diseased · **CNF** confused · **HELD** held · **WAIT** waiting · **INVITED** invite pending;
+- a colour-coded **rank chip** — **F** front, **M** mid, **B** back — just left of the bars;
+- the **HP bar**, with the member's **name** and **class and level** drawn on it, and the **mana bar** under it. A mystic's bar is **violet**: it is kai, not mana. A class with no mana pool shows the HP bar alone;
+- **chips** to the right of the bars — **REST** resting · **MED** meditating · **HELD** held · **PSN** poisoned · **DIS** diseased · **BLD** blinded · **CNF** confused · **WAIT** waiting · **INVITED** invite pending;
 - an **uninvite (⨯)** button — active only when *you* lead — that kicks a follower or withdraws a pending invitation.
 
-**Even while solo**, the window shows **your own entry** — the same row, live-updating your HP / MA and status chips from your state — so you can watch the client recognize an ailment applying and clearing in real time without needing a party. A blindness clears by itself once a move or a `look` shows you a room (blind, the game shows only *You are blind.* for either) or a cure blindness lands on you, since that cure prints no wear-off line; a hold whose wear-off line was missed clears on your next move that lands. How your own ailments end otherwise is under **Your own ailments**. It's display-only: your lone self row is never treated as a party (automation that only runs in a real party stays off), and the row folds into the roster seamlessly the moment a party forms.
+**The ☰ menu** picks what the frames show, saved for each character; everything is on until you untick it:
 
-The healing, ranks, nags, and re-invite behaviour the window reflects are all configured on **Settings → Party**.
+- **Rank chips** and **Class and level**;
+- **HP numbers** and **Mana / kai numbers**, each pool's `current/max   percent` on its bar (just the percent until the member's max is known);
+- **Mana / kai bars**: untick for HP bars alone;
+- **HP bar colour follows the heal lines**: untick to keep every HP bar its healthy colour at any HP;
+- **Animate HP bar hits**: untick and a hit just moves the bar, with no lit strip easing down and no amount shown;
+- **HELD**, **PSN**, **DIS**, **BLD** and **CNF chip**, one each: an unticked chip never shows, and can't be clicked for its cure.
+
+The bars stretch as you resize the window.
+
+**The HP bar's colour** follows the heal lines, not whether a spell is ready: healthy above the minor heal line, a warning colour under it, and red under the major heal line. Your own row uses your **Minor / Major heal** lines; other members use **Minor / Major heal a member below**. The colours follow those numbers even with no spell set; the marker lines draw only for a slot with a spell. **A hit** leaves the HP it took lit in a pale strip for a moment, with the amount (`−24`, or `−12%` before the member's max is known) shown over it, then the strip shrinks away. Heals just fill the bar.
+
+**Even while solo**, the window shows **your own entry** — the same row, live-updating your HP / mana and chips from your state — so you can watch the client recognize an ailment applying and clearing in real time without needing a party. A blindness clears by itself once a move or a `look` shows you a room (blind, the game shows only *You are blind.* for either) or a cure blindness lands on you, since that cure prints no wear-off line; a hold whose wear-off line was missed clears on your next move that lands. How your own ailments end otherwise is under **Your own ailments**. It's display-only: your lone self row is never treated as a party (automation that only runs in a real party stays off), and the row folds into the roster seamlessly the moment a party forms.
+
+Ranks, nags and re-invites are configured on **Settings → Party**; the healing is configured on the **Healing** tab.
+
+### Marker lines
+
+Thin upright lines on the HP bars mark where things happen:
+
+- **Minor heal** and **Major heal** — on your own row, your own heal lines (*Healing yourself*); on a member's row, the member lines (*Healing the party*). A line shows only while its spell is set.
+- **Emergency heal** — on your own row only.
+- **Wait** — on members' rows, only while **you lead**: the HP under which the party holds for that member (Settings → Party → *Wait if members are below*).
+
+Your own lines follow the **HP lines as** switch: as HP values, a line sits at that many HP of your current max.
+
+### Healing by clicking
+
+A click makes one cast the **next between-round cast**. Only a due **emergency heal** of your own goes ahead of it; it goes out even with Auto-Heal or Auto-Bless off, and doesn't wait on the spell-type priority order. One click waits at a time: a new click replaces it, and **the same click again takes it back**. It lapses after **30 seconds** if it can't go out, or as soon as its member leaves the party. While it waits, the member's frame shows the spell with **next**, and a line under the tabs says what is waiting.
+
+- **Left- or right-click a frame** — that click's spell (*Frame Click Healing*) on that member, or on you on your own row. A click with no spell set does nothing. Hover a frame to see what each click casts.
+- **An ailment chip** — **HELD**, **PSN**, **DIS** or **BLD**, with its cure set, casts that cure on that member. **DIS** sends the disease cure MudPlay would pick for the room (see *Cure disease*). Hover a chip to see what it casts, or which cure spell is missing. **CNF** has no cure slot, and **REST / MED / WAIT / INVITED** only show.
+- **Party · Minor / Major** in the header — the Party Healing spell, shown only while that spell is set. Lit while it waits; click again to take it back.
+
+Each click is in the program log (`Click cast queued: …`, `click cast fired …`, and why one was dropped), and a bug report's Party section shows the one waiting.
+
+### Simulate
+
+To try the frames without a fight, tick **Program Log → Simulate buttons → Simulate party button** (off again at every launch). A **Simulate** button appears in the window's header. While it runs, made-up hits, heals and ailments play on the frames each round (its own five-second-or-so round when the game sends none), and a stand-in party of four joins when you're solo. Two members start with an ailment chip, and more come and wear off as it runs. Clicks queue and go out on the next made-up round. **Nothing is sent to the game or saved.** Each event is logged at Debug. Click **End simulation** to stop; the frames go back to the real party.
+
+### Appearance
+
+**Settings → Display → Party & Healing appearance** sets the frames' font and size, and the colour of every bar (healthy, under the minor and major lines, mana, kai, the empty bar, the damage strip), every marker line, and the text (name, class and level, numbers, the damage amount, the outline). **Restore defaults** puts them all back; changes apply when you click OK or Apply, for every character.
+
+### The Healing tab
+
+Every heal and cure setting, applied as you make it (a moment after you stop typing) — there's no Save. Four groups, after the combat profile chips:
+
+- **Combat profile** — one chip per combat profile; the lit one is being edited. Clicking another switches to it, as Action → Combat Profiles does: its healing (and the rest of its setup) goes live and shows here. Each of the first three groups below has an **In profile** box: ticked, the group is kept per combat profile; unticked, every profile shares one copy (the one you see when you untick it). The cures and the @heal fields are the character's own.
+- **Healing yourself** — Minor, Major and Emergency heal with their lines, HP regen, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
+- **Healing the party** — Single target and Party Healing heals for the minor and major lines, the heal over time, the member lines, when the party heal takes over, and the @heal fields.
+- **Frame Click Healing** — the Left click and Right click spells.
+- **Cures** — each cure spell with its **After combat** box.
+
+The **Ailment Ignore** boxes and the **spell-type priority** order stay on **Settings → Spells + Ailments**. A spell box is outlined red when your character hasn't learned the spell.
+
+Moving here from Settings: the Health, Spells + Ailments and Party pages used to hold these. A character's settings moved over as they were the first time it loaded, each combat profile's copies too.
+
+### Healing yourself
+
+#### Minor heal / Major heal (spells and their lines)
+
+**Default:** unset
+**What it does:** Your primary self-heal spell (Minor) and your bigger, life-threat self-heal spell (Major). Minor fires in the band between its own threshold and the Major threshold; once your HP drops into the (lower) Major band the Major heal **takes over** — Minor yields to it there by severity, so you don't have to re-order priorities to get the big heal at low HP.
+
+If you can't afford the Major heal, it falls back to Minor rather than skipping the heal. If you haven't set a Major heal at all, MudPlay uses Minor heal at the Major threshold. The same severity rule applies to the party Minor/Major heal slots.
+
+**Default lines:** Minor below 70%, Major below 40%. During a fight, the Minor heal is cast once HP drops under its line, and the Major heal once it drops under the lower Major line.
+**Important notes:** Out of combat both are also gated by the resting mana floor (*Mana floor: Heal while resting only above*, below) — if your mana is too low, the heal is skipped so mana can regenerate instead, unless that floor is set to 0. In a fight there is no mana floor: a due heal always goes out. Emergency heal (below) ignores this floor.
+
+#### Emergency heal
+
+**Default:** unset
+**What it does:** Your last-resort self-save, and a third configurable heal spell. It's a row in the **spell-type priority list** above, defaulting to slot **1** — so out of the box it fires ahead of every other between-round cast (Major/Minor heal, cures, blesses, debuffs, even a downed ally's rescue) the instant your HP drops to or below its **Emergency** line. You can reorder it like any other category if you want something else to lead.
+
+What stays special no matter where you rank it:
+
+- It fires in **any** state — mid-fight, resting, or walking between rooms — where Minor heal only casts during combat or a rest.
+- It **ignores the mana-floor gate** (the resting mana floor, below) that holds Minor/Major back to conserve mana. It still won't attempt a spell you can't afford (nothing can), but it spends whatever's left rather than conserving, because there might not be a later.
+- It's the only cast that fires **while a round's hits are still landing**. Your HP drops hit by hit through a round, so MudPlay waits for it to settle (a fraction of a second) before picking Minor vs Major heal, a cure, or a buff — otherwise it could spend the round's one cast on a Major heal and leave you with no cast when the round ends much lower. Emergency heal goes out the moment HP crosses its trigger, unless you ranked a cast that's also due above it; then that cast fires once HP settles.
+
+If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor heal, at the Emergency threshold — so a low **Emergency heal** trigger with no spell set still gives your Major/Minor heal a true last-resort trigger point. Set its line below your Major heal line — Emergency is the "if all else has failed" band beneath it.
+
+**Default line:** 20%.
+**When you might change it:** Set it below your Major heal line, close enough to danger that it's a genuine last resort but with enough margin for the cast to land before the next hit. To opt out entirely, leave the Emergency heal spell blank and set this trigger below Major's — with no Emergency spell configured, Major (then Minor) simply won't get a lower band to fall into.
+
+#### HP regen
+
+**Default:** unset
+**What it does:** A heal-over-time spell. When your Minor-heal threshold trips, this is cast *first*, ahead of an instant heal — but only while you're still above the Major/life-threat threshold, and only if it isn't already active. Inside the life-threat band, you always get an instant heal instead.
+**When you might change it:** If you want this HoT kept up permanently rather than only cast reactively, add it as a maintained buff in the **Buff Watchdog** instead.
+
+#### Heal while resting if below
+
+**Default:** 80%
+**What it does:** Out of combat, cast the Minor heal spell (the Major heal when no Minor is set) if HP is still below this while you're resting, meditating or standing idle, so you heal back up between fights rather than waiting on the passive rest tick alone. While one of your own walks or loops is moving you it waits, so a walk never stops to heal; the program log says when it's held for that. A party follower is moved by its leader, not by a walk of its own, so it casts it standing whenever it's out of combat: a follower's rest stops just above its rest trigger so the party isn't held up, so this is how a follower heals back up between fights. In a room whose spell bars resting (**Settings → Room Spell Config**; see *No resting in a room that hurts* under Health), it is cast standing while a rest is owed, even on the move.
+
+#### Mana floor: Heal while resting only above
+
+**Default:** 50%
+**What it does:** Resting or idle, a self heal goes out only with your mana above this, so a low pool regenerates instead of draining on heals. `0` turns the floor off. **In a fight there is no floor**: a heal that is due always goes out, whatever your mana. **Mana floor as** % or values switches how the number reads. (A *Heal in combat only above* floor existed until 3.235.0; it was removed, and a value you had set there no longer holds combat heals back.)
+**Important notes:** This floor gates Minor and Major heal only. **Emergency heal ignores it** — a last-resort save spends whatever mana is left rather than conserving it (it still won't attempt a spell it can't afford the mana for). So even with a high floor set here, your Emergency heal still fires in its band.
+
+#### A spell only another player can take, in a slot that casts on you
+
+Some spells can only be cast on another player (their game data's target is *User*, such as *renewal* on Anomaly); the game refuses them on yourself. A slot that would cast one on you — Minor, Major or Emergency heal, HP Regen, a cure (on you; it still cures party members), or a Cast when full slot with no target — gets a **red outline** and a red **⚠ not on you** mark, and MudPlay passes it over instead of sending it: an HP Regen slot holding one leaves the round to your Minor heal, and a Cast when full slot holding one waits until you give it a target. The program log says so once per spell, and a bug report lists them under **Slots never cast on you**. To heal party members with such a spell, use **Heal over time** under *Healing the party*, or a member box in the Buff Watchdog.
+
+### Healing the party
+
+#### Minor heal / Major heal — Single target and Party Healing
+
+**Default:** all four blank
+**What it does:** The spells MudPlay auto-casts to heal hurt party members — a cheap single-target pick and a group/AOE pick, for both the routine (Minor) and critical (Major) tier.
+**Important notes:** When enough party members are hurt at once, the Party Healing pick is used instead of the single-target one — see *Party Healing when this many are under*.
+
+#### Heal over time (party)
+
+**Default:** blank
+**What it does:** A heal over time (renewal, regeneration) for party members, as **HP regen** is for you. A member below the **Minor** threshold gets it *first*, ahead of the Minor single-target heal, and isn't given it again until it has run out (its duration from the game data, counted from your cast line naming them). While it runs on them, the Minor heal tops them up. It goes to the lowest member below the threshold who doesn't have it yet. It is skipped for a member below the **Major** threshold (the Major heal goes instead), when enough members are hurt for the **AOE** heal (the AOE heal goes instead), or when you're short of the mana for it (the cheaper Minor heal goes instead). It is never cast on you. It is saved with the combat profile's party healing.
+
+#### Minor heal a member below / Major heal a member below
+
+**Default:** Minor 70%, Major 40%.
+**What it does:** Each sets the HP percentage below which that tier fires on a party member.
+
+#### Party Healing when this many are under
+
+**Default:** `2`
+**Available options:** 2–6
+**What it does:** How many hurt party members are needed at once before MudPlay switches from single-target healing to the AOE/group heal pick.
+
+#### @heal requests on / Answer @heal from outside the party
+
+As a party follower, your client sends `@heal` when your HP reaches **Run if below** (Settings → Health), in place of fleeing. It is the emergency call, for when the party's healer hasn't already seen you drop. Party healers running MudPlay answer it.
+
+**@heal requests on** picks the channel it goes out on: **Say** (the default: `.@heal`, heard only in the room your party is in), **Gangpath** (`bg @heal`, your whole gang) or **Broadcast** (`br @heal`, everyone on your numbered channel). It goes out even if it ends your sneak: a follower that hurt is in the fight already.
+
+**Answer @heal from outside the party** (ticked by default) is for your side as a healer: a player outside your party who asks with `@heal` on gangpath or broadcast gets your heal once your own party needs none and while they're in your room (see the `@heal` command). They still need **Execute commands** in your Players list, as any `@heal` does.
+
+Both are the character's own, not part of a combat profile.
+
+### Frame Click Healing
+
+#### Left click / Right click
+
+**Default:** blank
+**What it does:** The spell a left or right click on a member's frame casts on them, as the next between-round cast (see *Healing by clicking*). Blank: that click does nothing. Kept per combat profile while its **In profile** box is ticked.
+
+### Cures
+
+#### Cure holds / Cure poison / Cure disease / Cure major disease / Cure blindness
+
+**Default:** unset
+**What it does:** The specific spell used to cure each named ailment. These feed the Curing priority category (self first, then party members). A party member is cured when their ailment shows: a hold, disease or blindness from their client's announcement on say (`.@held`, `.@diseased`, `.@blind`), and poison from the party screen (`par`). They are cured in that order, a hold first, as for you. A member's hold clears when they send `@ok`. A hold, blindness or confusion also clears when a monster dies whose death spell ends it: a yeti's death takes every roar off the room, and a darken beast's ends its blind globe.
+
+During a fight a cure is cast between rounds like any other spell in the priority list: when the round's hits have landed and nothing ranked above Curing (a heal, by default) is due, the cure goes out.
+
+**Two disease cures.** Paradigm and Anomaly have two: *cure disease* (`cdes`) and *cure major disease* (`gdes`). Each removes its own diseases, and only one plague is on both lists, so the major cure is not a stronger version of the other. Set both, and MudPlay casts the one that ends the disease on you or a party member:
+
+1. if one of them landed and the disease stayed, the other one;
+2. else the one that removes the disease the game's line named (on you), or the diseases the monsters in the room can give (a plague zombie's fist gives plagued touch, which only the major cure removes);
+3. else *cure disease*.
+
+A refused cast (a fizzle, no mana) doesn't count as landed. When a cure lands on you and your disease stays, MudPlay says `.@diseased` again, so the party member who cast it tries the other cure. Each disease cure has its own **After combat** box; the one that counts is the box of the cure picked for the disease seen. The program log shows each pick as `disease cure for <who>: <spell>: <why>`, and the bug report lists the picks under *Disease cures*.
+
+#### After combat (one box beside each cure)
+
+**Default:** off
+**What it does:** Ticked, that cure waits until the fight is over (the room has no monster left to fight) before it is cast, on you or on a party member. A cure takes the round's one between-round cast, so no heal can go out that round, and the next hit often poisons you or knocks you down again; tick the box for a cure you would rather not spend a round on. Each cure has its own box, so you can hold the poison cure and still cure a hold mid-fight. A held cure never blocks the spells ranked below it. Saved with the character, like the cure spells.
 
 ### HP between `par` polls
 
@@ -1143,7 +1322,7 @@ One character leads; the rest follow. A follower tracks the leader's movement an
 
 ## Party healing
 
-With party heal spells configured (Settings → Party), members watch each other's health broadcasts and heal whoever drops below the minor/major thresholds — single-target, or an area heal once enough members qualify.
+With party heal spells configured (Party & Healing → Healing), members watch each other's health broadcasts and heal whoever drops below the minor/major thresholds — single-target, or an area heal once enough members qualify.
 
 **A partymate who drops to the ground** is aided at once, and movement holds so the party doesn't walk off (or drag them into a lair) while they're down. Aid only stops the bleeding: they climb back 1 HP every 30 s and can't act until their HP is positive. So the hold lasts as long as that climb can take — worked out from their HP if their client answers, otherwise from the realm's death floor (Settings → BBS + Status Bar) as the worst case. Your downed-ally heal speeds it up. Once they should be up, MudPlay checks their health; when they answer standing, a leader re-invites them, and the hold releases once they're back to the party-heal bar.
 
@@ -2151,7 +2330,7 @@ Asks a healer for a heal now: the emergency call for when the healer hasn't seen
 
 - **The cast is your healing engine's, not this command's.** `healing` is answered whatever your toggles say; whether a heal is then cast follows Auto-Heal, your mana and, for a player outside the party, your party's health. A queued heal that can't go out within 30 seconds is dropped, and the program log says so.
 - **Master switch off:** ignored, no answer.
-- **The sending side:** a MudPlay follower at low HP asks the party with `@heal` in place of running off alone, on the channel Settings → Party → Request healing picks (Say by default; see **Health: rest, heal, flee**).
+- **The sending side:** a MudPlay follower at low HP asks the party with `@heal` in place of running off alone, on the channel Party & Healing → *@heal requests on* picks (Say by default; see *Healing the party*).
 
 #### @hangup and @relog
 
@@ -3130,7 +3309,7 @@ Copies **the sender's own query, Roomba and quest permissions** onto another pla
 
 The ailment broadcasts `@blind` / `@confused` / `@diseased` / `@held` look like `@`-commands but aren't — they're state announcements the party window reads to mirror a member's condition, governed by your cure/ailment settings rather than the remote-control grid. (Poison isn't broadcast — a member's **poison** chip is read from the `par` party screen's `P` flag, so it lights even for a partymate on another client.)
 
-Your client says the word once when the ailment lands, and **again when you start following a leader while it is still on you**. A held or knocked-down follower drops out of the party when the leader moves on; when the leader comes back and you follow again, your client says `@held` again and telepaths the leader `@wait (can't move)`, so a party member with a cure for holds (Settings → Spells + Ailments, the cure spells) can free you instead of the party waiting for it to wear off. The same goes for being blind, confused or diseased (and the `@wait` for poison). It follows the same rules as the first announce: nothing is said for an ailment you have your own cure set for or have told it to ignore, and nothing at all with the master switch off. The program log shows it under `Ailment`.
+Your client says the word once when the ailment lands, and **again when you start following a leader while it is still on you**. A held or knocked-down follower drops out of the party when the leader moves on; when the leader comes back and you follow again, your client says `@held` again and telepaths the leader `@wait (can't move)`, so a party member with a cure for holds (Party & Healing → *Cures*) can free you instead of the party waiting for it to wear off. The same goes for being blind, confused or diseased (and the `@wait` for poison). It follows the same rules as the first announce: nothing is said for an ailment you have your own cure set for or have told it to ignore, and nothing at all with the master switch off. The program log shows it under `Ailment`.
 
 `@held` waits a second before it is said, and isn't said at all if the hold is over by then. Some holds end in the round they land: when any yeti dies, its death spell takes every yeti's roar off the room. Telling the party about a hold that has already gone would leave it lit in their Party windows and have them cast cures at nothing. The `@wait (can't move)` to the leader still goes out at once.
 
@@ -3164,7 +3343,7 @@ The health and spellcasting engines keep you alive and buffed — resting, heali
 
 ## Health: rest, heal, flee
 
-Healing and resting are two switches. **Auto-Heal** casts your heal and cure spells (on you and your party), your between-round debuffs, and aids a downed party member. **Auto-Rest** watches your HP and mana, and below your rest thresholds sits and rests (or meditates) back up. Each has its own toolbar button, Action-menu entry and Settings → General checkbox, and the combined **Auto Rest / Heal** button turns both on or both off together (it shows lit only while both are on). So you can keep healing by spell while walking on instead of stopping to rest, or rest without spending mana on heals. Fleeing and the emergency hang-up below work while either switch is on. Poison stops a rest; on Paradigm you can still meditate while poisoned, so with mana to recover it meditates instead (on Stock, poison stops both); below your run thresholds it flees; below your hang-up threshold it can drop the connection as a last resort. Every threshold is set on Settings → Health, as a percentage or an absolute value.
+Healing and resting are two switches. **Auto-Heal** casts your heal and cure spells (on you and your party), your between-round debuffs, and aids a downed party member. **Auto-Rest** watches your HP and mana, and below your rest thresholds sits and rests (or meditates) back up. Each has its own toolbar button, Action-menu entry and Settings → General checkbox, and the combined **Auto Rest / Heal** button turns both on or both off together (it shows lit only while both are on). So you can keep healing by spell while walking on instead of stopping to rest, or rest without spending mana on heals. Fleeing and the emergency hang-up below work while either switch is on. Poison stops a rest; on Paradigm you can still meditate while poisoned, so with mana to recover it meditates instead (on Stock, poison stops both); below your run thresholds it flees; below your hang-up threshold it can drop the connection as a last resort. The rest, run and hang-up thresholds are set on Settings → Health, and the heal lines in the Party & Healing window (see *Healing yourself*), each as a percentage or an absolute value.
 
 **A monster set to Flee starts the same flee.** A monster whose Game Data **Relationship** is **Flee** is run from as soon as it is seen in your room, at any HP, while either switch is on and a walk or loop is running. See *How Flee works* under Game Data → the monster record.
 
@@ -3175,7 +3354,7 @@ This is automatic and needs no toggle — it's the only thing that reaches throu
 **No resting in a room that hurts.** Some rooms damage you every six seconds for as long as you stand in them: the volcano's heat, a swamp's poison, a river without a raft, the frozen north without furs. Every hit breaks a rest or a meditation, so resting there recovers nothing. In such a room MudPlay does not rest or meditate, even below *rest if below*:
 
 - A walk, a loop or a followed leader **carries on**, and the rest starts in the **next room that isn't barred**. Nothing holds the walk in the damaging room, and a follower sends no `@wait` there: it keeps following and asks in the next room it can rest in. A follower dragged into such a room with a `@wait` already out (the leader's wait ran out and it walked on) releases the leader with `@ok` and asks again in the next room that isn't barred.
-- **Healing goes on.** The *Heal (rest)* spell is normally held while a walk or loop of yours is moving you (it goes out resting, meditating, idle, or following a party leader); while a rest is owed in such a room it is cast on the move instead, at the same threshold and mana floor. Your combat and emergency heals work as always. So a character with healing spells set up heals and moves on; one without them just moves on.
+- **Healing goes on.** The heal cast under *Heal while resting if below* is normally held while a walk or loop of yours is moving you (it goes out resting, meditating, idle, or following a party leader); while a rest is owed in such a room it is cast on the move instead, at the same threshold and mana floor. Your combat and emergency heals work as always. So a character with healing spells set up heals and moves on; one without them just moves on.
 - A character with nothing moving it **stands and heals**. It is not walked anywhere.
 - **With the room's counter in effect it is an ordinary room**, and you rest as normal. How the counter has to be had depends on how it works. An item that *negates* the room's spell (the phoenix feather or magma amulet in the volcano, the swamp boots, the fish-helm) protects only while it is **worn**; MudPlay puts a carried one on before you step in (see *A counter that has to be worn is put on for you* under Equipment Manager). An item the room simply checks you have (a raft on the river, the rope and grapple in the ice cavern, the sunstone wristband in the desert) only has to be **held**: in the pack is enough, worn or not. A buff (the desert's waterskin) counts while you carry its source, since MudPlay keeps it raised in those rooms.
 - A loop room flagged *rest up here* and a Rest-up event give way to it too.
@@ -3192,7 +3371,7 @@ Because a round's damage lines arrive a beat before the prompt that reports your
 
 ## Curing and blessing
 
-Configure cure spells for holds, poison, disease, and blindness on **Settings → Spells + Ailments**, and there too any spell to cast once each time HP or mana comes up to full (**Cast when HP full / Cast when mana full**); the bless (buff) slots that recast as they expire now live in the **Buff Watchdog** (View → Buff Watchdog — one unified list for self *and* party buffs).
+Configure cure spells for holds, poison, disease, and blindness in the **Party & Healing** window (Healing → *Cures*), and on **Settings → Spells + Ailments** any spell to cast once each time HP or mana comes up to full (**Cast when HP full / Cast when mana full**); the bless (buff) slots that recast as they expire now live in the **Buff Watchdog** (View → Buff Watchdog — one unified list for self *and* party buffs).
 
 A cure that doesn't take isn't cast over and over. On yourself, the same cure goes out at most once every 15 seconds while the ailment stays. On a party member, each cast that leaves the ailment in place doubles the wait before the next: 15 seconds, then 30, 60, and 2 minutes from there on. That matters most for poison, where a cure spell only takes its own strength off the poison, so a heavy one outlasts several casts. Once the member has stayed clear for 12 seconds the count starts over, and other members are cured as usual in the meantime.
 
@@ -3206,7 +3385,7 @@ For mana-regen classes, the caster can rest to regen and — if configured — r
 
 ## The Spell Book (F2)
 
-Press **F2** to open the **Spell Book** — a read-only reference to your class's spells. It's a lookup companion for the Spells settings, not a place you configure automation: use it to find a spell's cast-code and effect, then type that code into the pickers on **Settings → Spells + Ailments**. F2 again closes it (or brings it forward if it's buried), and it updates itself as you play (type `spells` or `stat` in the game to refresh what it knows).
+Press **F2** to open the **Spell Book** — a read-only reference to your class's spells. It's a lookup companion for the Spells settings, not a place you configure automation: use it to find a spell's cast-code and effect, then type that code into the pickers in the **Party & Healing** window, the **Buff Watchdog** or **Settings → Spells + Ailments**. F2 again closes it (or brings it forward if it's buried), and it updates itself as you play (type `spells` or `stat` in the game to refresh what it knows).
 
 The Spell Book lists **every spell your class can learn**, whatever your alignment. Three boxes in the header — **Good**, **Neutral**, **Evil** — filter it: a spell shows when a character of any ticked alignment could use it, and a spell with no alignment requirement shows under all three. All three start ticked. An Evil-only spell needs you to be Outlaw or worse to cast, so a Seedy character can't use one yet; on Stock, Seedy counts as Neutral for spells as it does for gear.
 
@@ -4900,7 +5079,7 @@ Press **F4** (or **Tools → Program Log…**) to open the **Program Log** — a
 - **Tick timing.** With Debug on, every HP or mana gain is logged with its size, the gap since the last one, your posture, and how long after a combat round it came. A bug report also carries a **Tick timing** section: the last 400 combat rounds, HP / mana gains, posture changes and a room's own damage (its heat, say), to the millisecond. To capture a realm's tick cycle, stand still for a couple of minutes, then rest, then meditate, with a fight or two in between, and take a bug report.
 - **Auto-collect logs** writes the program, memory, combat-trace and performance files to the Logs folder for the session (off by default, so a normal run leaves nothing behind). The Exp/Hr Estimator's **Check against my play** reads its loop history from these program logs, so leave it on if you want that check. **Hop timing** logs one line per confirmed room hop with its measured wall-clock time — used to tune the Auto-Lair travel-cost table.
 - **Log session statistics every N min** writes everything the **Session Stats** window shows to its own file in the Logs folder, on that interval, without the window having to be open (off by default). See *Log session statistics* under Diagnostics / Log Pane.
-- **Simulate buttons** is a dropdown of test-only toggles, each revealing a hidden **Simulate …** button on its feature window (all off by default and reset off every launch, so a normal session never shows them): **Simulate Death button** (Player Workshop → Death Recovery tab), **Simulate Chest button** (Player Workshop → Record Keeping → Chest Offload — seeds a few random containers so you can exercise the window without real chests), **Simulate debuffs button** (Debuff Watchdog — made-up debuffs and rounds to try the setup and the bars), and **Simulate entry button** (Game Data → Unrecognized Lines — feeds a synthetic unknown line through the capture flow so a candidate appears, letting you see the feature work without waiting for the game to emit one).
+- **Simulate buttons** is a dropdown of test-only toggles, each revealing a hidden **Simulate …** button on its feature window (all off by default and reset off every launch, so a normal session never shows them): **Simulate Death button** (Player Workshop → Death Recovery tab), **Simulate Chest button** (Player Workshop → Record Keeping → Chest Offload — seeds a few random containers so you can exercise the window without real chests), **Simulate debuffs button** (Debuff Watchdog — made-up debuffs and rounds to try the setup and the bars), **Simulate party button** (Party & Healing — made-up hits, heals and ailments on the frames, with a stand-in party when solo; see *Simulate* under The Party & Healing window), and **Simulate entry button** (Game Data → Unrecognized Lines — feeds a synthetic unknown line through the capture flow so a candidate appears, letting you see the feature work without waiting for the game to emit one).
 - **Capture unrecognized messages** (on by default) stages game lines the Messages catalogue doesn't recognize for review under Game Data → Unrecognized Lines.
 - **Run setup tutorial** replays the first-run setup tour on the main window.
 
@@ -5100,7 +5279,7 @@ The warning is about the two buffs being **configured together**, not about whic
 
 **A party buff that knocks one of your own buffs off you.** Some casts take a buff off you that the game data doesn't say they remove: **unholy fanaticism** cast on the party knocks **greater zeal** off its caster, though the data has it only the other way round. So a priest can keep unholy fanaticism on the group and greater zeal on themselves: tick unholy fanaticism for the party (yourself unticked, since greater zeal strips it off you anyway) and greater zeal for yourself. Each time unholy fanaticism is cast, greater zeal's wear-off line comes, and greater zeal is cast again at the next chance. This works for any such pair, as it rides the self buff's own wear-off line rather than a list of pairs; a pair whose party buff leaves your buff alone (chant beside greater bless) costs nothing.
 
-> **Note:** the **HP-regen** spell is *not* a maintained buff and isn't set here — it's a reactive minor-heal that fires when your HP dips, and it stays on **Settings → Spells** as **HP Regen**. Everything else moved to this list.
+> **Note:** the **HP-regen** spell is *not* a maintained buff and isn't set here — it's a reactive minor-heal that fires when your HP dips, and it's set in the **Party & Healing** window (Healing → *Healing yourself*) as **HP regen**. Everything else moved to this list.
 
 **The mana budget** is a live readout just under the buttons — **`Mana/Tick gained: N - Mana/Tick to maintain: N`** — both sides measured per 30-second passive-regen tick (the "MP +N after ~30s" cadence) so they compare directly. The instant one number exceeds the other you know whether a buff loadout is self-sustaining before you commit to it in-game. It updates the moment you check or uncheck a box, the party roster changes, your gear changes (an `i`), or you level.
 
@@ -5233,7 +5412,7 @@ All of this is stored under a single MudPlay data folder (`~/.local/share/MudPla
 
 **Before you start changing things — a few things worth knowing:**
 - Nearly every setting documented here takes effect **live**, with no restart or reconnect required — this guide calls out the exceptions explicitly (e.g. a handful of BBS-connection fields that only apply on the *next* connect).
-- A handful of controls exist in the UI but currently **do nothing** — fields that were built but never wired into the automation engines (Combat's *Polite mode*, and the Party tab's greyed-out @heal threshold). This guide flags every one of them explicitly rather than describing invented behavior.
+- A handful of controls exist in the UI but currently **do nothing** — fields that were built but never wired into the automation engines (Combat's *Polite mode*). This guide flags every one of them explicitly rather than describing invented behavior.
 - Many settings only matter once a corresponding **master switch** is on. For example, the entire Auto-Light tab only matters once the Auto-Light engine itself is enabled (Settings → General, or its toolbar toggle); Combat/Spells/Health settings only matter while Auto-Combat is on.
 
 ## Local control API
@@ -5388,7 +5567,7 @@ With a real font selected (JetBrains Mono or a system font, not MX437), the zoom
 ### Navigation map: other floors
 
 **Default:** **10** floors up and down; leave out a floor that overlaps more than **50%**; route lines drawn on other floors
-**Available options:** 1–99 floors; 0–100%; route lines on other floors on / off.
+**Available options:** 2–69 floors; 0–100%; route lines on other floors on / off.
 **What it does:** Sets how far the Navigation map's shadowed floors reach: the floors reached by up and down exits, drawn dimmed around the floor shown (see **The map and obstacles**). Which floors are drawn (all, up only, down only, or none) is the map's **Overlays → Other floors** chip. **Floors drawn up and down** is how many up/down steps away a floor may be; a mountain path climbs one step per floor (the Barren Hills climb is over 40), so raise it to see a long climb end to end. **Leave out a floor that overlaps more than** drops a floor when that share of its rooms would land on rooms already drawn, since a floor stacked right on this one is a different place; a floor with three or fewer rooms covered is always kept, and **100%** keeps every floor. **Draw route lines on other floors** lets a walk's route line run on through the shadowed floors' rooms; the game doesn't always lay two floors out so they line up, so a route crossing between them can draw as a long diagonal. Turn it off to keep route lines to the floor shown, broken off where the route leaves it.
 **When you might change it:** Raise the floor count for long climbs and deep dungeons; lower it, or the overlap share, if the map feels busy.
 **Important notes:** Install-wide (Global tier). Applies on Apply; an open map redraws at once.
@@ -6258,11 +6437,11 @@ A flee sends one move per room. A **text exit** on the way (a trail you leave wi
 
 **What a profile remembers (a full loadout):**
 - on the **Combat tab**: the **action order** (spells-first / physical-first / custom cycle), the **weapons & attack commands** (primary / alternate + off-hands and the normal / alternate verbs), the **backstab options** (including stealth running), the **room thresholds** (min / max monsters, run distance, **kill all engaged**, and **when running away** — go backwards, break before running), and the **spell combat** slots with their per-slot gates (Min enemies, Max casts, Min mana per cast, **Ignore mana**), the mana-threshold mode and the drain settings;
-- the **entire Health tab** — rest / heal / flee / hangup thresholds, meditate / shadowrest, the emergency escape, and the pre-/post-rest commands;
-- on the **Spells tab**: the **between-round spell-type priority order** and the **healing / regeneration picks** (Minor heal, Major heal, Emergency heal, HP Regen);
-- on the **Party tab**: **party healing** (the Minor / Major single-target and party (AOE) heals, the heal over time, their thresholds, and how many members switch to the AOE heal).
+- the **entire Health tab** — rest / flee / hangup thresholds, meditate / shadowrest, the emergency escape, and the pre-/post-rest commands;
+- on the **Spells tab**: the **between-round spell-type priority order**;
+- in the **Party & Healing** window's Healing tab: **Healing yourself** (the heal spells and lines, HP regen, the resting mana floor), **Healing the party** (the party heals, the heal over time, the member lines, the whole-party count) and **Frame Click Healing**. Each has its own **In profile** box there, which works as *Include in combat profile* does here, and saves as you edit (see *The Healing tab*).
 
-The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
+The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and @heal fields in the Party & Healing window, the ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
 
 **Include in combat profile.** Each of those groups has an **Include in combat profile** checkbox at the right of its header, checked by default. Uncheck it and that group stops swapping: **one set of values is shared by every combat profile**, and switching profiles leaves it as it is. The values you're looking at when you uncheck it become the shared ones. Check it again and every profile starts from that shared value, which you can then change per profile. The checkboxes belong to the character, not to a profile, and like everything else on these tabs they're saved with **Apply** / **OK**.
 
@@ -6312,7 +6491,7 @@ A worked example: Multi-attack 1 = `blad` with Max casts `2`, Multi-attack 2 = `
 
 Two things are deliberately shared rather than duplicated. **Min enemies belongs to row 1 only** — the room has to qualify for row 1 before row 2 is ever considered, so a pack too small to be worth rooming doesn't get roomed by the second spell instead (that column shows `—` on row 2). And row 2 needs **row 1 to be filled in**; on its own it does nothing. Row 2 does keep its own **Max casts** and **Min mana per cast**, and its cast tally resets per room just like row 1's — every new room starts over from the opener.
 
-**Picking a spell (learned-spell guard):** each slot is a typeahead — start typing a **cast-code or name** and it lists your class's spells (it commits the 4-letter code). Spells your character **hasn't learned yet** are shown **struck through and dimmed** in the list, and if a slot is pointed at one the box **outlines red** as a warning — so you can't quietly misconfigure a slot with a spell you can technically learn but haven't (the value is still saved; the red outline is only a heads-up). The same picker and guard are on **Settings → Spells** (heals, cures, bless).
+**Picking a spell (learned-spell guard):** each slot is a typeahead — start typing a **cast-code or name** and it lists your class's spells (it commits the 4-letter code). Spells your character **hasn't learned yet** are shown **struck through and dimmed** in the list, and if a slot is pointed at one the box **outlines red** as a warning — so you can't quietly misconfigure a slot with a spell you can technically learn but haven't (the value is still saved; the red outline is only a heads-up). The same picker and guard are on the **Party & Healing** window's Healing tab (heals, cures).
 
 The guard needs to know what you've learned: type `spells` (or `stat`) in the game once so it can read your spell list — until then nothing is flagged. It also updates the moment you learn a spell mid-session (reading a teaching item, e.g. *"You add agony to your spellbook!"*, or buying it from a trainer, *"You learn the spell chaos shield."*).
 
@@ -6417,9 +6596,9 @@ A choice below them sets how same-named monsters show — one or the other:
 
 ## Spells (+ Ailments)
 
-Settings → Spells. This tab picks *which spell* fills each automated role and sets the *priority order* the caster walks through each tick. The actual HP/mana percentage *thresholds* that trigger a cast live on the **Health** tab, not here.
+Settings → Spells. This tab sets the *priority order* the caster walks through each tick, the ailment handling, and the spells cast when a pool is full. **The heal and cure spells moved to the Party & Healing window** (View → Party & Healing → Healing; the **Open Party & Healing** button on this page opens it there): see *The Party & Healing window*.
 
-The **Combat profile** chips at the top switch profiles from here. **Spell type priority** and **Healing / regeneration** swap with the profile while their **Include in combat profile** box is ticked (see *Combat profiles*).
+The **Combat profile** chips at the top switch profiles from here. **Spell type priority** swaps with the profile while its **Include in combat profile** box is ticked (see *Combat profiles*).
 
 ### Hide combat lines
 
@@ -6452,36 +6631,6 @@ The **Combat profile** chips at the top switch profiles from here. **Spell type 
 **If you had this list before Priority buffs existed:** a list you never reordered moved to the default order above. A list you had reordered kept your order, with Priority buffs added at the **bottom** — move it up to where you want it.
 
 **Important notes:** Emergency heal and the downed-ally rescue used to be hidden always-first casts; they're now ordinary rows in this list (defaulting to slots 1 and 7), so you can rank them wherever you like. Emergency heal keeps its special *gates* — it ignores the mana floor and fires in any state (see below) — but its *position* in the queue is now yours to set.
-
-### Minor heal / Major heal
-
-**Default:** unset
-**What it does:** Your primary self-heal spell (Minor) and your bigger, life-threat self-heal spell (Major). Minor fires in the band between its own threshold and the Major threshold; once your HP drops into the (lower) Major band the Major heal **takes over** — Minor yields to it there by severity, so you don't have to re-order priorities to get the big heal at low HP.
-
-If you can't afford the Major heal, it falls back to Minor rather than skipping the heal. If you haven't set a Major heal at all, MudPlay uses Minor heal at the Major threshold. The same severity rule applies to the party Minor/Major heal slots.
-
-### Emergency heal
-
-**Default:** unset
-**What it does:** Your last-resort self-save, and a third configurable heal spell. It's a row in the **spell-type priority list** above, defaulting to slot **1** — so out of the box it fires ahead of every other between-round cast (Major/Minor heal, cures, blesses, debuffs, even a downed ally's rescue) the instant your HP drops to or below **Health → Emergency heal**. You can reorder it like any other category if you want something else to lead.
-
-What stays special no matter where you rank it:
-
-- It fires in **any** state — mid-fight, resting, or walking between rooms — where Minor heal only casts during combat or a rest.
-- It **ignores the mana-floor gate** (Health → Heal if above MA) that holds Minor/Major back to conserve mana. It still won't attempt a spell you can't afford (nothing can), but it spends whatever's left rather than conserving, because there might not be a later.
-- It's the only cast that fires **while a round's hits are still landing**. Your HP drops hit by hit through a round, so MudPlay waits for it to settle (a fraction of a second) before picking Minor vs Major heal, a cure, or a buff — otherwise it could spend the round's one cast on a Major heal and leave you with no cast when the round ends much lower. Emergency heal goes out the moment HP crosses its trigger, unless you ranked a cast that's also due above it; then that cast fires once HP settles.
-
-If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor heal, at the Emergency threshold — so a low **Emergency heal** trigger with no spell set still gives your Major/Minor heal a true last-resort trigger point. Set the threshold below your Major heal (combat) trigger — Emergency is the "if all else has failed" band beneath it.
-
-### HP Regen
-
-**Default:** unset
-**What it does:** A heal-over-time spell. When your Minor-heal threshold trips, this is cast *first*, ahead of an instant heal — but only while you're still above the Major/life-threat threshold, and only if it isn't already active. Inside the life-threat band, you always get an instant heal instead.
-**When you might change it:** If you want this HoT kept up permanently rather than only cast reactively, add it as a maintained buff in the **Buff Watchdog** instead.
-
-### A spell only another player can take, in a slot that casts on you
-
-Some spells can only be cast on another player (their game data's target is *User*, such as *renewal* on Anomaly); the game refuses them on yourself. A slot that would cast one on you — Minor, Major or Emergency heal, HP Regen, a cure (on you; it still cures party members), or a Cast when full slot with no target — gets a **red outline** and a red **⚠ not on you** mark, and MudPlay passes it over instead of sending it: an HP Regen slot holding one leaves the round to your Minor heal, and a Cast when full slot holding one waits until you give it a target. The program log says so once per spell, and a bug report lists them under **Slots never cast on you**. To heal party members with such a spell, use **Settings → Party → Heal over time**, or a member box in the Buff Watchdog.
 
 ### Mana regen — moved to the Buff Watchdog
 
@@ -6518,26 +6667,6 @@ A **buff** you want kept up only while a pool is topped off is set in the **Buff
 
 Saved with the character, like the cure spells; not part of a combat profile. The program log shows each cast as `cast when HP full: …` / `cast when mana full: …`, and a `… held — <reason>` line whenever a due slot starts waiting for a new reason; the bug report shows each slot's state and what it is waiting on.
 
-### Cure Holds / Cure poison / Cure disease / Cure major disease / Cure blindness
-
-**Default:** unset
-**What it does:** The specific spell used to cure each named ailment. These feed the Curing priority category (self first, then party members). A party member is cured when their ailment shows: a hold, disease or blindness from their client's announcement on say (`.@held`, `.@diseased`, `.@blind`), and poison from the party screen (`par`). They are cured in that order, a hold first, as for you. A member's hold clears when they send `@ok`. A hold, blindness or confusion also clears when a monster dies whose death spell ends it: a yeti's death takes every roar off the room, and a darken beast's ends its blind globe.
-
-During a fight a cure is cast between rounds like any other spell in the priority list: when the round's hits have landed and nothing ranked above Curing (a heal, by default) is due, the cure goes out.
-
-**Two disease cures.** Paradigm and Anomaly have two: *cure disease* (`cdes`) and *cure major disease* (`gdes`). Each removes its own diseases, and only one plague is on both lists, so the major cure is not a stronger version of the other. Set both, and MudPlay casts the one that ends the disease on you or a party member:
-
-1. if one of them landed and the disease stayed, the other one;
-2. else the one that removes the disease the game's line named (on you), or the diseases the monsters in the room can give (a plague zombie's fist gives plagued touch, which only the major cure removes);
-3. else *cure disease*.
-
-A refused cast (a fizzle, no mana) doesn't count as landed. When a cure lands on you and your disease stays, MudPlay says `.@diseased` again, so the party member who cast it tries the other cure. The *Cure after combat* box beside Cure disease holds both cures. The program log shows each pick as `disease cure for <who>: <spell>: <why>`, and the bug report lists the picks under *Disease cures*.
-
-### Cure after combat (one box beside each cure)
-
-**Default:** off
-**What it does:** Ticked, that cure waits until the fight is over (the room has no monster left to fight) before it is cast, on you or on a party member. A cure takes the round's one between-round cast, so no heal can go out that round, and the next hit often poisons you or knocks you down again; tick the box for a cure you would rather not spend a round on. Each cure has its own box, so you can hold the poison cure and still cure a hold mid-fight. A held cure never blocks the spells ranked below it. Saved with the character, like the cure spells.
-
 ### Room light — moved to the Buff Watchdog
 
 The room-light spell is configured in the **Buff Watchdog** now. Add it there, cast on yourself, and tick **Only when the room is dark** on the slot: with Auto-Light on it is cast one step before a dark room, or when the game says the room is dark (see *Auto-Light*). Leave it unticked to maintain the light like an ordinary buff. See the **Buff Watchdog** section.
@@ -6556,7 +6685,7 @@ The self-buff slots (which spells, `#item`-cast buffs, per-slot recast timers) l
 
 ## Health
 
-Settings → Health. A **Combat profile** chip bar sits at the top, then five groups: **Health (HP)**, **Mana / Kai**, **Resting Options**, **Emergency escape** and **Resting commands**. The HP and Mana groups each switch on their own between percentage and raw-number thresholds.
+Settings → Health. **The heal lines and the heal mana floor moved to the Party & Healing window** (View → Party & Healing → Healing, or this page's **Open Party & Healing** button): see *Healing yourself*. A **Combat profile** chip bar sits at the top, then five groups: **Health (HP)**, **Mana / Kai**, **Resting Options**, **Emergency escape** and **Resting commands**. The HP and Mana groups each switch on their own between percentage and raw-number thresholds.
 
 ### Percentage / Value (mode picker)
 
@@ -6588,23 +6717,6 @@ Only Default-set items you actually **have** (worn or carried) count — an item
 **Default:** HP 60%, Mana 30%
 **What it does:** The trigger for auto-resting. Once a pool drops to or below this, MudPlay pauses movement and starts resting the moment combat ends (never mid-fight). Not in a room whose own damage would break the rest or the meditation: there it carries on and rests in the next room that isn't barred (see *No resting in a room that hurts* under Health). Which room spells bar resting is set in **Settings → Room Spell Config**.
 
-### Heal (rest)
-
-**Default:** 80%
-**What it does:** Out of combat, cast the Minor heal spell if HP is still below this while you're resting, meditating or standing idle, so you heal back up between fights rather than waiting on the passive rest tick alone. While one of your own walks or loops is moving you it waits, so a walk never stops to heal; the program log says when it's held for that. A party follower is moved by its leader, not by a walk of its own, so it casts it standing whenever it's out of combat: a follower's rest stops just above its rest trigger so the party isn't held up, so this is how a follower heals back up between fights. In a room whose spell bars resting (**Settings → Room Spell Config**; see *No resting in a room that hurts* under Health), it is cast standing while a rest is owed, even on the move.
-
-### Minor heal (combat) / Major heal (combat)
-
-**Default:** Minor 70%, Major 40%
-**What it does:** During a fight, cast the Minor heal spell once HP drops to this level, and the Major heal once it drops to the lower Major level.
-**Important notes:** Both are also gated by a mana floor ("Heal if above," below) — if your mana is too low, the heal is skipped so mana can regenerate instead, unless that floor is set to 0. Emergency heal (below) ignores this floor.
-
-### Emergency heal
-
-**Default:** 20%
-**What it does:** Cast Spells → Emergency heal (or, if that's blank, fall back to Major then Minor) the instant HP drops to or below this — in any state, not just combat, and ahead of everything else. See **Spells → Emergency heal** above for the full behavior.
-**When you might change it:** Set it below your Major heal (combat) trigger, close enough to danger that it's a genuine last resort but with enough margin for the cast to land before the next hit. To opt out entirely, leave **Spells → Emergency heal** blank and set this trigger below Major's — with no Emergency spell configured, Major (then Minor) simply won't get a lower band to fall into.
-
 ### Run if below (HP / MA)
 
 **Default:** HP 20%, Mana 10%
@@ -6624,12 +6736,6 @@ Only Default-set items you actually **have** (worn or carried) count — an item
 **Default:** Off
 **What it does:** Changes what the emergency escape *does* when your HP crosses the "Hang up if below" threshold with a hostile present. Instead of dropping the connection, MudPlay breaks combat (if you're actively fighting) and fires **`sys goto <location>`** to jump you to a safe town — a "wimpy" escape that keeps you online. Pick which location from the **Wimpy goto location** dropdown right below the checkbox.
 **Important notes:** This needs the **Sysop goto** power enabled on the BBS tab (the checkbox is greyed out until it is), and the location must be one of that BBS's Sys Goto entries. If the power is off, or the chosen location has been removed from the table, MudPlay falls back to the normal hangup — you're never left sitting in a fight. It rides the same trigger as the hangup, so the toolbar's "Disable hangups" toggle suppresses this too.
-
-### Heal if above (rest/idle) / Heal if above (combat)
-
-**Default:** Resting 50%, Combat 0% (disabled — always heal)
-**What it does:** A mana floor that gates self-heal casts — below this, MudPlay skips the heal so mana can regenerate. `0` disables the gate entirely (always heal regardless of mana).
-**Important notes:** This floor gates Minor and Major heal only. **Emergency heal ignores it** — a last-resort save spends whatever mana is left rather than conserving it (it still won't attempt a spell it can't afford the mana for). So even with a high floor set here, your Emergency heal still fires in its band.
 
 ### Bless if above (moved)
 
@@ -6660,7 +6766,7 @@ The mana floor for re-casting buffs is set on each buff now: **Buff Watchdog →
 
 ## Party
 
-Settings → Party. The **Combat profile** chips at the top switch profiles from here; **Party healing** swaps with the combat profile while its **Include in combat profile** box is ticked (see *Combat profiles*).
+Settings → Party. **Party healing moved to the Party & Healing window** (View → Party & Healing → Healing, or this page's **Open Party & Healing** button): see *Healing the party*.
 
 ### Rank
 
@@ -6668,36 +6774,6 @@ Settings → Party. The **Combat profile** chips at the top switch profiles from
 **Available options:** `Front`, `Mid`, `Back`
 **What it does:** Your preferred position in a party. When you join someone's party as a follower, MudPlay sends `frontrank` (Front) or `backrank` (Back). **Mid** is the game's default, so nothing is sent for it. As the leader nothing is sent, because the game keeps a leader in the front rank. The command goes out every time you join, a re-invite after the party broke up included, since the game starts every joiner in the middle rank; if the game turns it down, its answer is in the program log, and a bug report's Party section shows the rank you want and what was last sent or said about it.
 **When you might change it:** Set it to your role: Front for a fighter who should take the hits, Back for a caster or healer.
-
-### Minor / Major Party Heal — Single-target and Party (AOE) spells
-
-**Default:** all four blank
-**What it does:** The spells MudPlay auto-casts to heal hurt party members — a cheap single-target pick and a group/AOE pick, for both the routine (Minor) and critical (Major) tier.
-**Important notes:** When enough party members are hurt at once, the AOE pick is used instead of the single-target one — see the next setting.
-
-### Heal over time (party)
-
-**Default:** blank
-**What it does:** A heal over time (renewal, regeneration) for party members, as **HP Regen** on the Spells tab is for you. A member below the **Minor** threshold gets it *first*, ahead of the Minor single-target heal, and isn't given it again until it has run out (its duration from the game data, counted from your cast line naming them). While it runs on them, the Minor heal tops them up. It goes to the lowest member below the threshold who doesn't have it yet. It is skipped for a member below the **Major** threshold (the Major heal goes instead), when enough members are hurt for the **AOE** heal (the AOE heal goes instead), or when you're short of the mana for it (the cheaper Minor heal goes instead). It is never cast on you. It is saved with the combat profile's party healing.
-
-### Cast when a member is below (%) — Minor and Major
-
-**Default:** Minor 70%, Major 40%.
-**What it does:** Under each tier's spells in **Party healing**, **Cast when a member is below** sets the HP percentage below which that tier fires on a party member.
-
-### Use party healing spells when N or more members meet threshold
-
-**Default:** `2`
-**Available options:** 2–6
-**What it does:** How many hurt party members are needed at once before MudPlay switches from single-target healing to the AOE/group heal pick.
-
-### Request healing (@heal) — the threshold is not functional
-
-**Important notes:** The threshold box is a placeholder and is greyed out; it has no setting behind it. `@heal` itself does work: as a party follower, your client sends `@heal` when your HP reaches **Run if below** (Health tab), in place of fleeing. It is the emergency call, for when the party's healer hasn't already seen you drop. Party healers running MudPlay answer it.
-
-The drop-down to its right picks the channel it goes out on: **Say** (the default: `.@heal`, heard only in the room your party is in), **Gangpath** (`bg @heal`, your whole gang) or **Broadcast** (`br @heal`, everyone on your numbered channel). It goes out even if it ends your sneak: a follower that hurt is in the fight already.
-
-**Answer @heal from outside the party** (beside it, ticked by default) is for your side as a healer: a player outside your party who asks with `@heal` on gangpath or broadcast gets your heal once your own party needs none and while they're in your room (see the `@heal` command). They still need **Execute commands** in your Players list, as any `@heal` does.
 
 ### Party bless
 
@@ -6834,10 +6910,10 @@ The program log says each time which of the two was done (`told to join by @join
 
 `par` is the game's party screen: each member's HP and mana percentage, whether they're resting, and who is still in the party. This list picks what makes MudPlay send it. Tick any mix of the three, or none; they all apply at once.
 
-- **every N seconds** — **Default:** on, `5` seconds (1–60). `par` on a timer, as MegaMUD does.
+- **every N seconds** — **Default:** on, `15` seconds (1–60). `par` on a timer, as MegaMUD does.
 - **after each combat round** — **Default:** off. `par` as soon as a combat round you fought in ends, when its round totals are worked out. A round you only stood by for (a member's fight in the room) doesn't count.
   - **including combat I only witness** — **Default:** off. Widens the box above to every combat round seen in the room, whether or not you took part: a member's fight while you stand by, or any fight while **Auto Combat** is off. It does nothing unless *after each combat round* is ticked.
-- **when a combat round has unknown damage** — **Default:** off. `par` when a round's totals have an **unknown** row: damage no line named a dealer or a victim for, so it may have landed on a member without MudPlay seeing whom. This one doesn't need you in the fight.
+- **when a combat round has unknown damage** — **Default:** on. `par` when a round's totals have an **unknown** row: damage no line named a dealer or a victim for, so it may have landed on a member without MudPlay seeing whom. This one doesn't need you in the fight.
 
 A round sends one `par` at most, whichever of the two round boxes asked for it, and a round's `par` starts the timer's count over, so the timer and the rounds together don't send two in a row. In a fight whose rounds come as fast as the timer, the timer stays quiet and takes over again between fights.
 
@@ -7908,7 +7984,7 @@ MudPlay uses the player your system already has, so there's nothing to install o
 
 Not a Settings tab — these six toggles live in the **Program Log** window (default shortcut F4), and are documented here for completeness since they're genuine saved preferences. They're saved **for all characters** (not per character), and take effect from the moment MudPlay starts, so **Auto-collect logs** captures the whole session, including before you load a character. They control how much detail MudPlay records about its own decisions, mainly useful for troubleshooting or preparing a bug report.
 
-The window also has a **Simulate buttons** menu, which shows test-only Simulate buttons on the Death Recovery, Chest Offload and Unrecognized Lines tabs and the Debuff Watchdog (off again at every launch), and **Run setup tutorial**, which replays the first-run tour.
+The window also has a **Simulate buttons** menu, which shows test-only Simulate buttons on the Death Recovery, Chest Offload and Unrecognized Lines tabs, the Debuff Watchdog and the Party & Healing window (off again at every launch), and **Run setup tutorial**, which replays the first-run tour.
 
 ### Debug channel
 
@@ -8274,9 +8350,6 @@ This section is a compact, technical lookup table for every setting documented a
 |---|---|---|---|---|
 | Spell type priority (10 categories) | Emergency heal(1)…Debuffing(10), Priority buffs(5) | 1–10 permutation | `PriorityEmergencyHeal` … `PriorityDebuffing`, `PriorityPriorityBuffs` | Models/Profile/SpellsSettings.cs |
 | Priority buff (per buff, Buff Watchdog) | off | on / off | `BuffSlot.PriorityBuff` | Models/Profile/BuffSettings.cs |
-| Minor / Major / Emergency heal, HP Regen | unset | spell code | `MinorHealSpell`, `MajorHealSpell`, `EmergencyHealSpell`, `HpRegenSpell` | Models/Profile/SpellsSettings.cs |
-| Cure Holds/Poison/Disease/Blindness | unset | spell code | `CureHoldsSpell` etc. | Models/Profile/SpellsSettings.cs |
-| Cure after combat (per cure) | off | checkbox | `CureHoldsAfterCombat` etc. | Models/Profile/SpellsSettings.cs |
 | Cast when HP full / Cast when mana full: spell, target, cast while resting | unset / blank / on | spell code / free text / bool | `CastWhenHpFullSpell`, `CastWhenHpFullTarget`, `CastWhenHpFullWhileResting` (and `CastWhenMaFull…`) | Models/Profile/SpellsSettings.cs |
 | Unified buff list (self + party bless, room light, mana-regen + reroll, when-HP/MA-full) | empty | spell / `#item` + targets + recast + conditions | `PartyBuffs` (`BuffSettings`) | Models/Profile/BuffSettings.cs (Buff Watchdog) |
 | Per buff: Cast if mana ≥ / Cast while resting / Cast during combat | `50` (%) / false / false | 0–100 (%) or a mana amount / bool / bool | `BlessIfAboveMa` / `BlessWhileResting` / `BlessDuringCombat` on each `BuffSlot` | Models/Profile/BuffSettings.cs (Buff Watchdog → edit a buff) |
@@ -8286,18 +8359,33 @@ This section is a compact, technical lookup table for every setting documented a
 | Run if below (HP, MA) | 20 / 10 (%) | 0–100,000 (0=off) | `RunIfBelowHp` / `RunIfBelowMa` | Models/Profile/HealthSettings.cs |
 | Hang up if below | `5` (%) | death-floor minimum–100,000 | `HangIfBelowHp` | Models/Profile/HealthSettings.cs |
 | Sys goto wimpy instead of hanging (+ location) | false / unset | bool / Sys Goto keyword | `SysGotoWimpyInsteadOfHanging` / `SysGotoWimpyLocation` | Models/Profile/HealthSettings.cs |
-| Heal (rest) / Minor / Major / Emergency heal (combat) | 80/70/40/20 (%) | 0–100,000 | `HealRestTrigger`, `MinorHealCombatTrigger`, `MajorHealCombatTrigger`, `EmergencyHealTrigger` | Models/Profile/HealthSettings.cs |
-| Heal if above (rest / combat) | 50 / 0 (%) | 0–100,000 (0=off) | `HealIfAboveMaResting` / `HealIfAboveMaCombat` | Models/Profile/HealthSettings.cs |
 | Use meditate / Meditate before resting / Utilize shadowrest | false (all) | bool | `UseMeditateAbility`, `MeditateBeforeResting`, `UtilizeShadowRest` | Models/Profile/HealthSettings.cs |
 | Pre/Post-rest command | empty | free text, `^M`/`;` chained | `PreRestCommand` / `PostRestCommand` | Models/Profile/HealthSettings.cs |
+
+### Party & Healing
+
+Saved in the character's `"Healing"` section; a combat profile keeps its own copy of each group with **In profile** ticked.
+
+| Setting | Default | Allowed Values | Config Key | Location |
+|---|---|---|---|---|
+| HP lines as / Mana floor as | `Percentage` (both) | Percentage / Absolute | `HpThresholdMode` / `MaThresholdMode` | Models/Profile/HealingSettings.cs |
+| Minor / Major / Emergency heal, HP regen | unset | spell code | `MinorHealSpell`, `MajorHealSpell`, `EmergencyHealSpell`, `HpRegenSpell` | Models/Profile/HealingSettings.cs |
+| Heal while resting if below / Minor / Major / Emergency heal lines | 80/70/40/20 (%) | 0–100,000 | `HealRestTrigger`, `MinorHealCombatTrigger`, `MajorHealCombatTrigger`, `EmergencyHealTrigger` | Models/Profile/HealingSettings.cs |
+| Mana floor (resting; combat heals have none) | 50 (%) | 0–100,000 (0=off) | `HealIfAboveMaResting` | Models/Profile/HealingSettings.cs |
+| Party heals (one member / whole party, minor and major), heal over time | blank | spell code | `MinorPartyHealSpell`, `MinorPartyHealAoeSpell`, `MajorPartyHealSpell`, `MajorPartyHealAoeSpell`, `PartyHealOverTimeSpell` | Models/Profile/HealingSettings.cs |
+| Member lines %, Party Healing count | 70/40/2 | 0–100 / 2–6 | `MinorHealMemberThresholdPercent`, `MajorHealMemberThresholdPercent`, `AoeMinMembers` | Models/Profile/HealingSettings.cs |
+| @heal requests on / Answer @heal from outside the party | Say / on | Say / Gangpath / Broadcast, bool | `RequestHealChannel` / `AnswerOutsideHealRequests` | Models/Profile/HealingSettings.cs |
+| Left click / Right click | blank | spell code | `LeftClickSpell` / `RightClickSpell` | Models/Profile/HealingSettings.cs |
+| Cures (holds, poison, disease, major disease, blindness) and their After combat boxes | unset / off | spell code / bool | `CureHoldsSpell` etc., `CureHoldsAfterCombat` etc. | Models/Profile/HealingSettings.cs |
+| In profile (per group) | on | bool | `CombatProfileGroup.SelfHealing`, `PartyHealing`, `FrameClickHealing` | Models/Profile/CombatProfileGroup.cs |
+| Window tab / ☰ frame options | Party / all on | Party / Healing / Both, bools | `PartyHealingView` / `PartyFrameShow` | Models/Profile/CharacterProfile.cs |
+| Party & Healing appearance | IBM Plex Sans 11, factory colours | font, size, hex colour per bar, line and text (Global) | `GlobalSettings.PartyFrame` | Models/Settings/PartyFrameLook.cs |
 
 ### Party / Cash / Talk
 
 | Setting | Default | Allowed Values | Config Key | Location |
 |---|---|---|---|---|
 | Rank | `Mid` | Front / Mid / Back | `Rank` | Models/Profile/PartySettings.cs |
-| Minor/Major party heal (single/AOE) | blank (all 4) | spell code | `MinorPartyHealSpell` etc. | Models/Profile/PartySettings.cs |
-| Minor/Major heal threshold %, AOE min members | 70/40/2 | 0–100 / 2–6 | `MinorHealMemberThresholdPercent` etc. / `AoeMinMembers` | Models/Profile/PartySettings.cs |
 | Party bless slots (part of the unified buff list — see Spells/Health above) | empty | configured in the Buff Watchdog | `PartyBuffs` | Models/Profile/BuffSettings.cs (Buff Watchdog) |
 | Help leader open doors / Ignore @wait when leading / Reset stats on loop start | false/false/true | bool | `HelpLeaderOpenDoors`, `IgnoreWaitWhenLeading`, `ResetStatisticsOnLoopStart` | Models/Profile/PartySettings.cs |
 | Use @panic while leading / Ignore @panics | false / false | bool | `UsePanicWhileLeading`, `IgnorePanics` | Models/Profile/PartySettings.cs |
@@ -8307,8 +8395,8 @@ This section is a compact, technical lookup table for every setting documented a
 | Wait if members below % | `0` | 0–100 | `WaitIfMemberBelowPercent` | Models/Profile/PartySettings.cs |
 | If leading, wait only (s) / Return distance (rooms) | 90 / 30 | 0–3600 / 1–500 | `IfLeadingWaitTotalSec` / `ReturnDistanceRooms` | Models/Profile/PartySettings.cs |
 | If leading, accept @comeback for (min) | 2 | 0–60 | `AcceptComebackMinutes` | Models/Profile/PartySettings.cs |
-| Send par: every N seconds | `true`, `5` | bool, 1–60 | `ParPollOnTimer`, `ParPollFrequencySec` | Models/Profile/PartySettings.cs |
-| Send par: after each combat round / including combat I only witness / when a round has unknown damage | `false` (all) | bool | `ParPollAfterCombatRound` / `ParPollIncludeWitnessedRounds` / `ParPollOnUnknownDamage` | Models/Profile/PartySettings.cs |
+| Send par: every N seconds | `true`, `15` | bool, 1–60 | `ParPollOnTimer`, `ParPollFrequencySec` | Models/Profile/PartySettings.cs |
+| Send par: after each combat round / including combat I only witness / when a round has unknown damage | `false` / `false` / `true` | bool | `ParPollAfterCombatRound` / `ParPollIncludeWitnessedRounds` / `ParPollOnUnknownDamage` | Models/Profile/PartySettings.cs |
 | PvP action | `HangUp` | HangUp / FleeThenHangUp / Flee / Attack / ChaseAttack | `Action` | Models/Profile/PvpSettings.cs |
 | PvP flee to / rooms to flee | none / `10` | a favourite room / 1–99 | `FleeTo` / `RoomsToFlee` | Models/Profile/PvpSettings.cs |
 | PvP flee hangup delay / come back after (s) | `30` / `60` | 0–600 / 0–3600 | `FleeHangupDelaySeconds` / `ComeBackAfterSeconds` | Models/Profile/PvpSettings.cs |
@@ -8418,7 +8506,7 @@ The following were traced and confirmed to have **no** exposed setting — liste
 
 ---
 
-*This guide reflects the MudPlay source as of the `main` branch. Two controls are present in the UI but not wired to any behavior: Polite mode on the Combat tab, and the greyed-out @heal request on the Party tab — see their entries above for details. If a setting here stops matching what you see in the app, the code is the source of truth; please report the discrepancy.*
+*This guide reflects the MudPlay source as of the `main` branch. One control is present in the UI but not wired to any behavior: Polite mode on the Combat tab — see its entry above for details. If a setting here stops matching what you see in the app, the code is the source of truth; please report the discrepancy.*
 
 ---
 

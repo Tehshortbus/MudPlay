@@ -3,14 +3,10 @@ using MudPlay.Services;
 
 namespace MudPlay.Models.Profile;
 
-// Per-character "Spells" settings — drives Game.Spells.CastingDirector's
-// self-cast decisions: which spell to use for heal / regen / cure / buff slots,
-// plus the between-round priority order across categories. Stored as the
-// "Spells" entry in CharacterProfile.Settings.
-//
-// Thresholds that trigger heal casts (HP / MA level at which a spell fires) live
-// on HealthSettings — the Health tab UI surfaces them. SpellsSettings only owns
-// the spell names. Party-cast picks live on PartySettings.
+// Per-character "Spells" settings — Game.Spells.CastingDirector's between-round
+// priority order across categories, the cast-when-full spells and the ailment
+// gates. Stored as the "Spells" entry in CharacterProfile.Settings. Healing and
+// cures live on HealingSettings.
 //
 // Priority slots are 1–10 (lower = earlier). Two pairs share priority (Minor
 // party heal covers single + party AOE versions; same for Major) because the
@@ -71,25 +67,12 @@ public sealed class SpellsSettings
     [SettingRange(1, 10)]
     public int PriorityDebuffing { get; set; } = 10;
 
-    // ----- Healing / regeneration -----------------------------------
-
-    // Cheap self-heal — fires when HealthSettings.MinorHealCombatTrigger trips
-    // during combat, or HealthSettings.HealRestTrigger during rest.
+    // ----- LEGACY healing ---------------------------------------------
+    // The self-heal picks moved to HealingSettings (the Party & Healing window).
+    // Only the one-time healing migration reads them.
     public string? MinorHealSpell { get; set; }
-
-    // Expensive self-heal — fires when HealthSettings.MajorHealCombatTrigger
-    // trips.
     public string? MajorHealSpell { get; set; }
-
-    // Last-resort self-heal — fires when HealthSettings.EmergencyHealTrigger
-    // trips, unconditionally ahead of every other between-round category
-    // (major/minor heal, cures, buffs, debuffs — see
-    // Game.Spells.CastingDirector.PrioritisedCategories). Falls back to
-    // MajorHealSpell then MinorHealSpell when unset, so an emergency still
-    // fires something rather than nothing.
     public string? EmergencyHealSpell { get; set; }
-
-    // Auto-regen utility (e.g. troll-skin) cast during downtime.
     public string? HpRegenSpell { get; set; }
 
     // Auto-regen utility for the mana pool. Holds either a code-145 regen-rate
@@ -141,28 +124,13 @@ public sealed class SpellsSettings
     public bool CastWhenHpFullWhileResting { get; set; } = true;
     public bool CastWhenMaFullWhileResting { get; set; } = true;
 
-    // ----- Cures ----------------------------------------------------
-
-    // Cure-paralyze / cure-hold spell — canonically freedom in stock MajorMUD.
+    // ----- LEGACY cures -----------------------------------------------
+    // Moved to HealingSettings with the rest of healing; read only by the migration.
     public string? CureHoldsSpell { get; set; }
-
-    // Cure-poison spell.
     public string? CurePoisonSpell { get; set; }
-
-    // Cure-disease spell.
     public string? CureDiseaseSpell { get; set; }
-
-    // A second disease cure (cure major disease on Paradigm and Anomaly). Each removes
-    // its own diseases; CastingDirector picks between the two (DiseaseCureChoice), and
-    // CureDiseaseAfterCombat holds both.
     public string? CureMajorDiseaseSpell { get; set; }
-
-    // Cure-blindness spell.
     public string? CureBlindnessSpell { get; set; }
-
-    // "Cure after combat", one per cure: that cure waits until the fight is over
-    // instead of taking a round's between-round cast. Off = cure as soon as no
-    // higher-ranked cast is due.
     public bool CureHoldsAfterCombat { get; set; }
     public bool CurePoisonAfterCombat { get; set; }
     public bool CureDiseaseAfterCombat { get; set; }
