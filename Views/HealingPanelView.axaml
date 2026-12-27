@@ -58,9 +58,6 @@
         <Style Selector="TextBox.invalidCooldown">
             <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}"/>
         </Style>
-        <Style Selector="NumericUpDown.HotLine">
-            <Setter Property="Width" Value="90"/>
-        </Style>
         <Style Selector="TextBlock.othersOnlyMark">
             <Setter Property="Text" Value="⚠ not on you"/>
             <Setter Property="Foreground" Value="{StaticResource AccentRedBrush}"/>
@@ -195,7 +192,7 @@
                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Minor heal over time"/>
                     <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding MinorHotRow.Spell}" ContentTemplate="{StaticResource SpellBox}"
                                     gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MinorHotBox}"/>
-                    <NumericUpDown Grid.Row="1" Grid.Column="2" Classes="HotLine" Value="{Binding MinorHotRow.Line, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding MinorHotRow.Line, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
                                    ToolTip.Tip="Cast the minor heal over time on you when your HP is under this. Until you change it, it follows Minor heal (Heal while resting if below when you rest)."/>
                     <ContentControl Grid.Row="1" Grid.Column="3" Content="{Binding MinorHotRow}" ContentTemplate="{StaticResource CooldownBox}"
                                     gh:GuideHighlight.Key="{x:Static gt:GuideTargets.MinorHotCooldownBox}"/>
@@ -203,7 +200,7 @@
 
                     <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Major heal over time"/>
                     <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding MajorHotRow.Spell}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <NumericUpDown Grid.Row="2" Grid.Column="2" Classes="HotLine" Value="{Binding MajorHotRow.Line, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
+                    <NumericUpDown Grid.Row="2" Grid.Column="2" Value="{Binding MajorHotRow.Line, Mode=TwoWay}" Minimum="0" Maximum="{Binding HpThresholdMax}"
                                    ToolTip.Tip="Cast the major heal over time on you when your HP is under this. Until you change it, it follows Major heal."/>
                     <ContentControl Grid.Row="2" Grid.Column="3" Content="{Binding MajorHotRow}" ContentTemplate="{StaticResource CooldownBox}"/>
                     <TextBlock Grid.Row="2" Grid.Column="4" Classes="Muted" Text="{Binding MajorHotRow.LineConverted}"/>
@@ -254,28 +251,28 @@
 
                     <TextBlock Grid.Row="1" Grid.Column="0" Classes="Label" Text="Minor, single target"/>
                     <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding MinorPartyHotRow.Spell}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <NumericUpDown Grid.Row="1" Grid.Column="2" Classes="HotLine" Value="{Binding MinorPartyHotRow.Line, Mode=TwoWay}" Minimum="0" Maximum="100"
+                    <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding MinorPartyHotRow.Line, Mode=TwoWay}" Minimum="0" Maximum="100"
                                    ToolTip.Tip="A member under this HP % can get it. Until you change it, it follows Minor heal a member below."/>
                     <TextBlock Grid.Row="1" Grid.Column="3" Classes="Muted" Text="%"/>
                     <ContentControl Grid.Row="1" Grid.Column="4" Content="{Binding MinorPartyHotRow}" ContentTemplate="{StaticResource CooldownBox}"/>
 
                     <TextBlock Grid.Row="2" Grid.Column="0" Classes="Label" Text="Minor, Party Healing"/>
                     <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding MinorPartyHotAoeRow.Spell}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <NumericUpDown Grid.Row="2" Grid.Column="2" Classes="HotLine" Value="{Binding MinorPartyHotAoeRow.Line, Mode=TwoWay}" Minimum="0" Maximum="100"
+                    <NumericUpDown Grid.Row="2" Grid.Column="2" Value="{Binding MinorPartyHotAoeRow.Line, Mode=TwoWay}" Minimum="0" Maximum="100"
                                    ToolTip.Tip="Members under this HP % count toward Party Healing when this many are under. Until you change it, it follows Minor heal a member below."/>
                     <TextBlock Grid.Row="2" Grid.Column="3" Classes="Muted" Text="%"/>
                     <ContentControl Grid.Row="2" Grid.Column="4" Content="{Binding MinorPartyHotAoeRow}" ContentTemplate="{StaticResource CooldownBox}"/>
 
                     <TextBlock Grid.Row="3" Grid.Column="0" Classes="Label" Text="Major, single target"/>
                     <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding MajorPartyHotRow.Spell}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <NumericUpDown Grid.Row="3" Grid.Column="2" Classes="HotLine" Value="{Binding MajorPartyHotRow.Line, Mode=TwoWay}" Minimum="0" Maximum="100"
+                    <NumericUpDown Grid.Row="3" Grid.Column="2" Value="{Binding MajorPartyHotRow.Line, Mode=TwoWay}" Minimum="0" Maximum="100"
                                    ToolTip.Tip="A member under this HP % can get it. Until you change it, it follows Major heal a member below."/>
                     <TextBlock Grid.Row="3" Grid.Column="3" Classes="Muted" Text="%"/>
                     <ContentControl Grid.Row="3" Grid.Column="4" Content="{Binding MajorPartyHotRow}" ContentTemplate="{StaticResource CooldownBox}"/>
 
                     <TextBlock Grid.Row="4" Grid.Column="0" Classes="Label" Text="Major, Party Healing"/>
                     <ContentControl Grid.Row="4" Grid.Column="1" Content="{Binding MajorPartyHotAoeRow.Spell}" ContentTemplate="{StaticResource SpellBox}"/>
-                    <NumericUpDown Grid.Row="4" Grid.Column="2" Classes="HotLine" Value="{Binding MajorPartyHotAoeRow.Line, Mode=TwoWay}" Minimum="0" Maximum="100"
+                    <NumericUpDown Grid.Row="4" Grid.Column="2" Value="{Binding MajorPartyHotAoeRow.Line, Mode=TwoWay}" Minimum="0" Maximum="100"
                                    ToolTip.Tip="Members under this HP % count toward Party Healing when this many are under. Until you change it, it follows Major heal a member below."/>
                     <TextBlock Grid.Row="4" Grid.Column="3" Classes="Muted" Text="%"/>
                     <ContentControl Grid.Row="4" Grid.Column="4" Content="{Binding MajorPartyHotAoeRow}" ContentTemplate="{StaticResource CooldownBox}"/>

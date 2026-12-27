@@ -1,11 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.236.3**
+> **Version 3.236.4**
 >
-> - Each heal over time slot has its own "below" line, as the direct heals do
-> - Each heal over time slot has a recast cooldown (m:ss), counted from when it lands; empty is the spell's duration
-> - The program log says why each heal went out: HP against every line, and each heal over time's state
+> - Heal over time Below tickers are full width, so their numbers aren't clipped
 <!-- current-version:end -->
 
 
