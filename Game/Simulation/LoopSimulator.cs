@@ -56,7 +56,7 @@ public static class LoopSimulator
     //   - AreaTours: which lairs make an area and the order its tour takes them in;
     //   - the walk pace (AppServices.LoopSimulationWalkSeconds and the travel models
     //     behind it), which sets how many laps fit in the hour.
-    public const int SimulatorVersion = 7;
+    public const int SimulatorVersion = 8;
 
     public static LoopSimSummary RunMany(
         SimCharacter character, IReadOnlyList<SimRoom> lap, SimWorld world,
@@ -174,6 +174,9 @@ public static class LoopSimulator
         private readonly Dictionary<RoomKey, RoomState> _rooms = new();
         private readonly RoomState _away = new(0);
         private readonly Dictionary<string, int> _casts = new(StringComparer.OrdinalIgnoreCase);
+        // When each self heal over time slot last landed, for its cooldown.
+        private readonly Dictionary<HealOverTimeSlot, double> _hotLandedAt = new();
+
         private readonly Dictionary<string, (double Until, int ManaRegen, int HpRegen)> _buffs =
             new(StringComparer.OrdinalIgnoreCase);
         private readonly int _standingSteps, _manaSteps, _restingSteps, _meditatingSteps;
@@ -799,14 +802,14 @@ public static class LoopSimulator
                 Resting: _posture == Posture.Resting,
                 HealHpTrigger: (mode, value) => RestThresholds.ResolveValue(mode, value, _ch.DefaultMaxHp, _ch.MaxHp, _ch.MaxHp),
                 Affordable: code => !_ch.Spells.TryGetValue(code, out SimSpell? s) || _ma >= s.ManaPerCast,
-                HotDue: code => !BuffUp(code, 0),
+                HotDue: (slot, code) => HotDue(healing, slot, code),
                 MajorHotRunning: !string.IsNullOrWhiteSpace(healing.MajorHealOverTimeSpell) && BuffUp(healing.MajorHealOverTimeSpell, 0));
 
             (int Priority, int Order, Func<bool> Cast)[] tiers =
             {
                 (spells.PriorityEmergencyHeal, EmergencyOrder, () => Heal(SelfHealPicker.Emergency(healing, inputs))),
-                (spells.PriorityMinorSelfHeal, MinorOrder, () => Heal(SelfHealPicker.Minor(healing, inputs))),
-                (spells.PriorityMajorSelfHeal, MajorOrder, () => Heal(SelfHealPicker.Major(healing, inputs))),
+                (spells.PriorityMinorSelfHeal, MinorOrder, () => Heal(SelfHealPicker.Minor(healing, inputs), healing.HpRegenSpell, HealOverTimeSlot.MinorSelf)),
+                (spells.PriorityMajorSelfHeal, MajorOrder, () => Heal(SelfHealPicker.Major(healing, inputs), healing.MajorHealOverTimeSpell, HealOverTimeSlot.MajorSelf)),
                 (spells.PriorityBuffing, BuffOrder, () => Buff(inCombat)),
                 (spells.PriorityDebuffing, DebuffOrder, () => inCombat && Debuff()),
             };
@@ -814,11 +817,22 @@ public static class LoopSimulator
                 if (tier.Cast()) return;
         }
 
-        private bool Heal(string? code)
+        // A heal over time slot with a cooldown waits it out from its last landing; with
+        // none, it waits until it isn't running (CastingDirector's rule).
+        private bool HotDue(HealingSettings healing, HealOverTimeSlot slot, string code)
+        {
+            int? cooldown = slot == HealOverTimeSlot.MajorSelf ? healing.MajorHealOverTimeCooldownSec : healing.MinorHealOverTimeCooldownSec;
+            if (cooldown is not { } sec) return !BuffUp(code, 0);
+            return !_hotLandedAt.TryGetValue(slot, out double at) || Now - at >= sec;
+        }
+
+        private bool Heal(string? code, string? hotSpell = null, HealOverTimeSlot hotSlot = HealOverTimeSlot.MinorSelf)
         {
             if (!TryPay(code, out SimSpell? heal)) return false;
             if (Roll(heal.CastChance ?? 100))
             {
+                if (hotSpell is not null && string.Equals(code!.Trim(), hotSpell.Trim(), StringComparison.OrdinalIgnoreCase))
+                    _hotLandedAt[hotSlot] = Now;
                 if (heal.DurationSeconds > 0 && heal.MaxHeal <= 0)
                     Land(heal);                                       // an HP-regen spell in the heal slot
                 else

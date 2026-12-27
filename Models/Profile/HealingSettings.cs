@@ -56,6 +56,14 @@ public sealed class HealingSettings
     public string? HpRegenSpell { get; set; }
     public string? MajorHealOverTimeSpell { get; set; }
 
+    // Each one's own line (HpThresholdMode, as the direct heals') and recast cooldown in
+    // seconds, counted from when it's seen to land. A null line follows the band's direct
+    // heal line; a null cooldown is the spell's duration: not cast again while it runs.
+    public int? MinorHealOverTimeTrigger { get; set; }
+    public int? MajorHealOverTimeTrigger { get; set; }
+    public int? MinorHealOverTimeCooldownSec { get; set; }
+    public int? MajorHealOverTimeCooldownSec { get; set; }
+
     // ----- Healing the party -----------------------------------------
 
     // Single-target heal on a member below MinorHealMemberThresholdPercent.
@@ -74,6 +82,18 @@ public sealed class HealingSettings
     public string? MinorPartyHealOverTimeAoeSpell { get; set; }
     public string? MajorPartyHealOverTimeSpell { get; set; }
     public string? MajorPartyHealOverTimeAoeSpell { get; set; }
+
+    // Each one's own member HP % line (null: the band's member line) and recast cooldown
+    // in seconds from when it lands (null: the spell's duration). A single-target one's
+    // cooldown runs per member.
+    public int? MinorPartyHealOverTimeMemberPercent { get; set; }
+    public int? MinorPartyHealOverTimeAoeMemberPercent { get; set; }
+    public int? MajorPartyHealOverTimeMemberPercent { get; set; }
+    public int? MajorPartyHealOverTimeAoeMemberPercent { get; set; }
+    public int? MinorPartyHealOverTimeCooldownSec { get; set; }
+    public int? MinorPartyHealOverTimeAoeCooldownSec { get; set; }
+    public int? MajorPartyHealOverTimeCooldownSec { get; set; }
+    public int? MajorPartyHealOverTimeAoeCooldownSec { get; set; }
 
     [SettingRange(0, 100)]
     public int MinorHealMemberThresholdPercent { get; set; } = 70;

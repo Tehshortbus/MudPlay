@@ -26,6 +26,10 @@ public sealed class CombatProfileHealing
     public string? EmergencyHealSpell { get; set; }
     public string? HpRegenSpell { get; set; }
     public string? MajorHealOverTimeSpell { get; set; }
+    public int? MinorHealOverTimeTrigger { get; set; }
+    public int? MajorHealOverTimeTrigger { get; set; }
+    public int? MinorHealOverTimeCooldownSec { get; set; }
+    public int? MajorHealOverTimeCooldownSec { get; set; }
 
     public string? MinorPartyHealSpell { get; set; }
     public string? MinorPartyHealAoeSpell { get; set; }
@@ -35,6 +39,14 @@ public sealed class CombatProfileHealing
     public string? MinorPartyHealOverTimeAoeSpell { get; set; }
     public string? MajorPartyHealOverTimeSpell { get; set; }
     public string? MajorPartyHealOverTimeAoeSpell { get; set; }
+    public int? MinorPartyHealOverTimeMemberPercent { get; set; }
+    public int? MinorPartyHealOverTimeAoeMemberPercent { get; set; }
+    public int? MajorPartyHealOverTimeMemberPercent { get; set; }
+    public int? MajorPartyHealOverTimeAoeMemberPercent { get; set; }
+    public int? MinorPartyHealOverTimeCooldownSec { get; set; }
+    public int? MinorPartyHealOverTimeAoeCooldownSec { get; set; }
+    public int? MajorPartyHealOverTimeCooldownSec { get; set; }
+    public int? MajorPartyHealOverTimeAoeCooldownSec { get; set; }
     [SettingRange(0, 100)]
     public int MinorHealMemberThresholdPercent { get; set; } = 70;
     [SettingRange(0, 100)]
@@ -70,6 +82,10 @@ public sealed class CombatProfileHealing
         dst.EmergencyHealSpell = EmergencyHealSpell;
         dst.HpRegenSpell = HpRegenSpell;
         dst.MajorHealOverTimeSpell = MajorHealOverTimeSpell;
+        dst.MinorHealOverTimeTrigger = MinorHealOverTimeTrigger;
+        dst.MajorHealOverTimeTrigger = MajorHealOverTimeTrigger;
+        dst.MinorHealOverTimeCooldownSec = MinorHealOverTimeCooldownSec;
+        dst.MajorHealOverTimeCooldownSec = MajorHealOverTimeCooldownSec;
         dst.MinorPartyHealSpell = MinorPartyHealSpell;
         dst.MinorPartyHealAoeSpell = MinorPartyHealAoeSpell;
         dst.MajorPartyHealSpell = MajorPartyHealSpell;
@@ -78,6 +94,14 @@ public sealed class CombatProfileHealing
         dst.MinorPartyHealOverTimeAoeSpell = MinorPartyHealOverTimeAoeSpell;
         dst.MajorPartyHealOverTimeSpell = MajorPartyHealOverTimeSpell;
         dst.MajorPartyHealOverTimeAoeSpell = MajorPartyHealOverTimeAoeSpell;
+        dst.MinorPartyHealOverTimeMemberPercent = MinorPartyHealOverTimeMemberPercent;
+        dst.MinorPartyHealOverTimeAoeMemberPercent = MinorPartyHealOverTimeAoeMemberPercent;
+        dst.MajorPartyHealOverTimeMemberPercent = MajorPartyHealOverTimeMemberPercent;
+        dst.MajorPartyHealOverTimeAoeMemberPercent = MajorPartyHealOverTimeAoeMemberPercent;
+        dst.MinorPartyHealOverTimeCooldownSec = MinorPartyHealOverTimeCooldownSec;
+        dst.MinorPartyHealOverTimeAoeCooldownSec = MinorPartyHealOverTimeAoeCooldownSec;
+        dst.MajorPartyHealOverTimeCooldownSec = MajorPartyHealOverTimeCooldownSec;
+        dst.MajorPartyHealOverTimeAoeCooldownSec = MajorPartyHealOverTimeAoeCooldownSec;
         dst.MinorHealMemberThresholdPercent = MinorHealMemberThresholdPercent;
         dst.MajorHealMemberThresholdPercent = MajorHealMemberThresholdPercent;
         dst.AoeMinMembers = AoeMinMembers;
@@ -101,6 +125,10 @@ public sealed class CombatProfileHealing
         EmergencyHealSpell = from.EmergencyHealSpell;
         HpRegenSpell = from.HpRegenSpell;
         MajorHealOverTimeSpell = from.MajorHealOverTimeSpell;
+        MinorHealOverTimeTrigger = from.MinorHealOverTimeTrigger;
+        MajorHealOverTimeTrigger = from.MajorHealOverTimeTrigger;
+        MinorHealOverTimeCooldownSec = from.MinorHealOverTimeCooldownSec;
+        MajorHealOverTimeCooldownSec = from.MajorHealOverTimeCooldownSec;
     }
 
     public void CopyPartyFrom(CombatProfileHealing from)
@@ -114,6 +142,14 @@ public sealed class CombatProfileHealing
         MinorPartyHealOverTimeAoeSpell = from.MinorPartyHealOverTimeAoeSpell;
         MajorPartyHealOverTimeSpell = from.MajorPartyHealOverTimeSpell;
         MajorPartyHealOverTimeAoeSpell = from.MajorPartyHealOverTimeAoeSpell;
+        MinorPartyHealOverTimeMemberPercent = from.MinorPartyHealOverTimeMemberPercent;
+        MinorPartyHealOverTimeAoeMemberPercent = from.MinorPartyHealOverTimeAoeMemberPercent;
+        MajorPartyHealOverTimeMemberPercent = from.MajorPartyHealOverTimeMemberPercent;
+        MajorPartyHealOverTimeAoeMemberPercent = from.MajorPartyHealOverTimeAoeMemberPercent;
+        MinorPartyHealOverTimeCooldownSec = from.MinorPartyHealOverTimeCooldownSec;
+        MinorPartyHealOverTimeAoeCooldownSec = from.MinorPartyHealOverTimeAoeCooldownSec;
+        MajorPartyHealOverTimeCooldownSec = from.MajorPartyHealOverTimeCooldownSec;
+        MajorPartyHealOverTimeAoeCooldownSec = from.MajorPartyHealOverTimeAoeCooldownSec;
         MinorHealMemberThresholdPercent = from.MinorHealMemberThresholdPercent;
         MajorHealMemberThresholdPercent = from.MajorHealMemberThresholdPercent;
         AoeMinMembers = from.AoeMinMembers;
@@ -140,6 +176,10 @@ public sealed class CombatProfileHealing
         dst.EmergencyHealSpell = src.EmergencyHealSpell;
         dst.HpRegenSpell = src.HpRegenSpell;
         dst.MajorHealOverTimeSpell = src.MajorHealOverTimeSpell;
+        dst.MinorHealOverTimeTrigger = src.MinorHealOverTimeTrigger;
+        dst.MajorHealOverTimeTrigger = src.MajorHealOverTimeTrigger;
+        dst.MinorHealOverTimeCooldownSec = src.MinorHealOverTimeCooldownSec;
+        dst.MajorHealOverTimeCooldownSec = src.MajorHealOverTimeCooldownSec;
     }
 
     private static void CopyParty(HealingSettings src, CombatProfileHealing dst)
@@ -152,6 +192,14 @@ public sealed class CombatProfileHealing
         dst.MinorPartyHealOverTimeAoeSpell = src.MinorPartyHealOverTimeAoeSpell;
         dst.MajorPartyHealOverTimeSpell = src.MajorPartyHealOverTimeSpell;
         dst.MajorPartyHealOverTimeAoeSpell = src.MajorPartyHealOverTimeAoeSpell;
+        dst.MinorPartyHealOverTimeMemberPercent = src.MinorPartyHealOverTimeMemberPercent;
+        dst.MinorPartyHealOverTimeAoeMemberPercent = src.MinorPartyHealOverTimeAoeMemberPercent;
+        dst.MajorPartyHealOverTimeMemberPercent = src.MajorPartyHealOverTimeMemberPercent;
+        dst.MajorPartyHealOverTimeAoeMemberPercent = src.MajorPartyHealOverTimeAoeMemberPercent;
+        dst.MinorPartyHealOverTimeCooldownSec = src.MinorPartyHealOverTimeCooldownSec;
+        dst.MinorPartyHealOverTimeAoeCooldownSec = src.MinorPartyHealOverTimeAoeCooldownSec;
+        dst.MajorPartyHealOverTimeCooldownSec = src.MajorPartyHealOverTimeCooldownSec;
+        dst.MajorPartyHealOverTimeAoeCooldownSec = src.MajorPartyHealOverTimeAoeCooldownSec;
         dst.MinorHealMemberThresholdPercent = src.MinorHealMemberThresholdPercent;
         dst.MajorHealMemberThresholdPercent = src.MajorHealMemberThresholdPercent;
         dst.AoeMinMembers = src.AoeMinMembers;

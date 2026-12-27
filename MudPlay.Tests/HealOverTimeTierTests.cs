@@ -276,4 +276,113 @@ public sealed class HealOverTimeTierTests
 
         Assert.Equal(new[] { "grnw Tank", "mend Tank" }, r.CastsSent);
     }
+
+    // ----- each slot's cooldown and line -----------------------------------
+
+    [Fact]
+    public void ACooldownShorterThanTheDuration_RecastsItOnceTheCooldownHasRun()
+    {
+        using Rig r = new();
+        r.Healing.MajorHealOverTimeSpell = "grgn";
+        r.Healing.MajorHealOverTimeCooldownSec = 10;
+        r.Fighting(hp: 30);
+        r.Server.Line("You feel a surge of regeneration.");
+
+        r.NextRound();                              // 5 s into its 10 s cooldown
+        r.NextRound();                              // 10 s: the cooldown has run
+
+        Assert.Equal(new[] { "grgn", "mahe", "grgn" }, r.CastsSent);
+    }
+
+    [Fact]
+    public void ACooldownLongerThanTheDuration_WaitsItOutAfterTheSpellHasEnded()
+    {
+        using Rig r = new();
+        r.Healing.MajorHealOverTimeSpell = "grgn";
+        r.Healing.MajorHealOverTimeCooldownSec = 600;
+        r.Fighting(hp: 30);
+        r.Server.Line("You feel a surge of regeneration.");
+
+        r.Now += TimeSpan.FromSeconds(400);         // its 300 s have run out
+        r.NextRound();
+
+        Assert.Equal(new[] { "grgn", "mahe" }, r.CastsSent);
+    }
+
+    [Fact]
+    public void ARefusedCast_StartsNoCooldown()
+    {
+        using Rig r = new();
+        r.Healing.MajorHealOverTimeSpell = "grgn";
+        r.Healing.MajorHealOverTimeCooldownSec = 600;
+        r.Fighting(hp: 30);
+
+        r.Server.Line("You attempt to cast greater regeneration, but fail.");
+        r.Now += TimeSpan.FromSeconds(5);           // past the same-heal repeat guard
+        r.NextRound();
+
+        Assert.Equal(new[] { "grgn", "grgn" }, r.CastsSent);
+        Assert.Contains(r.Log.Snapshot(), e => e.Message.Contains("did not cast (Fizzled): no cooldown for MajorSelf"));
+    }
+
+    [Fact]
+    public void AHealOverTimeWithItsOwnLine_GoesAboveTheDirectHealsLine()
+    {
+        using Rig r = new();
+        r.Healing.HpRegenSpell = "rgen";
+        r.Healing.MinorHealOverTimeTrigger = 90;
+
+        r.Fighting(hp: 85);                         // over the minor heal's 70, under 90
+        r.Server.Line("You begin to regenerate.");
+        r.NextRound();
+
+        Assert.Equal(new[] { "rgen" }, r.CastsSent);
+    }
+
+    [Fact]
+    public void ASingleTargetCooldown_RunsPerMember()
+    {
+        using Rig r = new();
+        r.Healing.PartyHealOverTimeSpell = "renw";
+        r.Healing.MinorPartyHealOverTimeCooldownSec = 10;
+        r.Healing.MinorPartyHealSpell = "mend";
+        r.Member("Tank", hpPercent: 60);
+        r.Director.Evaluate();
+        r.Server.Line("You cast renewal on Tank!");
+
+        r.Member("Bard", hpPercent: 65);
+        r.NextRound();                              // Tank's cooldown has 5 s left; Bard's hasn't started
+
+        Assert.Equal(new[] { "renw Tank", "renw Bard" }, r.CastsSent);
+    }
+
+    [Fact]
+    public void APartyHealOverTimeWithItsOwnLine_GoesOnAMemberAboveTheMinorLine()
+    {
+        using Rig r = new();
+        r.Healing.PartyHealOverTimeSpell = "renw";
+        r.Healing.MinorPartyHealOverTimeMemberPercent = 90;
+        r.Member("Tank", hpPercent: 80);
+
+        r.Director.Evaluate();
+
+        Assert.Equal(new[] { "renw Tank" }, r.CastsSent);
+    }
+
+    [Fact]
+    public void EachHeal_SaysWhyInTheProgramLog()
+    {
+        using Rig r = new();
+        r.Healing.MajorHealOverTimeSpell = "grgn";
+        r.Healing.MajorHealOverTimeCooldownSec = 60;
+        r.Fighting(hp: 30);
+        r.Server.Line("You feel a surge of regeneration.");
+        r.NextRound();
+
+        string[] decisions = r.Log.Snapshot().Select(e => e.Message).Where(m => m.StartsWith("heal decision:", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, decisions.Length);
+        Assert.Contains("MajorSelfHeal cast grgn on us, a heal over time (MajorSelf). HP 30/100 (in combat)", decisions[0]);
+        Assert.Contains("MajorSelfHeal cast mahe on us, a direct heal.", decisions[1]);
+        Assert.Contains("MajorSelf grgn running, cooldown 0:55 left", decisions[1]);
+    }
 }

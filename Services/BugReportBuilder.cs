@@ -1327,6 +1327,8 @@ public static class BugReportBuilder
         Kv(sb, "Heals over time", svc.CastDirector.DescribeRunningHots() is { Count: > 0 } hots
             ? string.Join("; ", hots) : "none set");
         Kv(sb, "Last heal over time held", svc.CastDirector.LastHotHeld ?? "none");
+        Kv(sb, "Heal over time cooldowns", svc.CastDirector.DescribeHotCooldowns() is { Count: > 0 } hotCooldowns
+            ? string.Join("; ", hotCooldowns) : "none running");
         Kv(sb, "Slots never cast on you", svc.CastDirector.DescribeOthersOnlySkips() is { Count: > 0 } othersOnly
             ? string.Join(" · ", othersOnly) + " (only another player can take the spell)"
             : "(none)");
@@ -1826,8 +1828,8 @@ public static class BugReportBuilder
             ("minor-heal", healing.MinorHealSpell),
             ("major-heal", healing.MajorHealSpell),
             ("emergency-heal", healing.EmergencyHealSpell),
-            ("minor-heal-over-time", healing.HpRegenSpell),
-            ("major-heal-over-time", healing.MajorHealOverTimeSpell),
+            (HotLabel("minor-heal-over-time", healing.MinorHealOverTimeTrigger, healing.MinorHealOverTimeCooldownSec), healing.HpRegenSpell),
+            (HotLabel("major-heal-over-time", healing.MajorHealOverTimeTrigger, healing.MajorHealOverTimeCooldownSec), healing.MajorHealOverTimeSpell),
             ("ma-regen", spells.MaRegenSpell),
         });
         Group("Cures", new (string, string?)[]
@@ -1838,6 +1840,10 @@ public static class BugReportBuilder
             (CureLabel("major disease", healing.CureMajorDiseaseAfterCombat), healing.CureMajorDiseaseSpell),
             (CureLabel("blindness", healing.CureBlindnessAfterCombat), healing.CureBlindnessSpell),
         });
+        // A heal over time slot's own line (blank: the band's) and cooldown (blank: its duration).
+        static string HotLabel(string name, int? line, int? cooldownSec) =>
+            $"{name} (below {(line is { } l ? l.ToString(System.Globalization.CultureInfo.InvariantCulture) : "the band's line")}; "
+            + $"cooldown {(cooldownSec is { } c ? Game.Spells.CastingDirector.FormatCooldown(c) : "its duration")})";
         static string WhenFullLabel(string pool, string? target, bool whileResting) =>
             $"{pool} (target {(string.IsNullOrWhiteSpace(target) ? "self" : target.Trim())}"
             + $"{(whileResting ? "" : "; waits out a rest")})";
@@ -1852,10 +1858,10 @@ public static class BugReportBuilder
             ("minor-party-heal-aoe", healing.MinorPartyHealAoeSpell),
             ("major-party-heal", healing.MajorPartyHealSpell),
             ("major-party-heal-aoe", healing.MajorPartyHealAoeSpell),
-            ("minor-party-heal-over-time", healing.PartyHealOverTimeSpell),
-            ("minor-party-heal-over-time-aoe", healing.MinorPartyHealOverTimeAoeSpell),
-            ("major-party-heal-over-time", healing.MajorPartyHealOverTimeSpell),
-            ("major-party-heal-over-time-aoe", healing.MajorPartyHealOverTimeAoeSpell),
+            (HotLabel("minor-party-heal-over-time", healing.MinorPartyHealOverTimeMemberPercent, healing.MinorPartyHealOverTimeCooldownSec), healing.PartyHealOverTimeSpell),
+            (HotLabel("minor-party-heal-over-time-aoe", healing.MinorPartyHealOverTimeAoeMemberPercent, healing.MinorPartyHealOverTimeAoeCooldownSec), healing.MinorPartyHealOverTimeAoeSpell),
+            (HotLabel("major-party-heal-over-time", healing.MajorPartyHealOverTimeMemberPercent, healing.MajorPartyHealOverTimeCooldownSec), healing.MajorPartyHealOverTimeSpell),
+            (HotLabel("major-party-heal-over-time-aoe", healing.MajorPartyHealOverTimeAoeMemberPercent, healing.MajorPartyHealOverTimeAoeCooldownSec), healing.MajorPartyHealOverTimeAoeSpell),
         });
         Group("Frame click healing", new (string, string?)[]
         {
