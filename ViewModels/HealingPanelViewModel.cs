@@ -23,6 +23,7 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     private readonly Func<TimeSpan, Action, IDisposable> _arm;
     private readonly Func<(int Max, bool FromDefaultSet)> _previewHp;
     private readonly Func<(int Max, bool FromDefaultSet)> _previewMa;
+    private readonly Func<string, int?> _spellDurationSec;
     private readonly List<(CombatProfileGroup? Group, string What, Action<HealingSettings> Edit)> _pending = new();
     private IDisposable? _pendingTimer;
     private bool _loading;
@@ -32,13 +33,15 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
 
     public HealingPanelViewModel(CombatProfileManager profiles, SpellbookState? spellbook,
         Func<TimeSpan, Action, IDisposable> arm,
-        Func<(int Max, bool FromDefaultSet)>? previewHp = null, Func<(int Max, bool FromDefaultSet)>? previewMa = null)
+        Func<(int Max, bool FromDefaultSet)>? previewHp = null, Func<(int Max, bool FromDefaultSet)>? previewMa = null,
+        Func<string, int?>? spellDurationSec = null)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         _spellbook = spellbook;
         _arm = arm ?? throw new ArgumentNullException(nameof(arm));
         _previewHp = previewHp ?? (() => (0, false));
         _previewMa = previewMa ?? (() => (0, false));
+        _spellDurationSec = spellDurationSec ?? (_ => null);
 
         const CombatProfileGroup self = CombatProfileGroup.SelfHealing;
         const CombatProfileGroup party = CombatProfileGroup.PartyHealing;
@@ -46,16 +49,16 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         MinorHeal = Slot("Minor heal", "Your cheap self-heal, cast when your HP is under Minor heal below (and under Heal while resting if below when you rest).", true, self, (h, v) => h.MinorHealSpell = v);
         MajorHeal = Slot("Major heal", "Your big self-heal, cast when your HP is under Major heal below.", true, self, (h, v) => h.MajorHealSpell = v);
         EmergencyHeal = Slot("Emergency heal", "The last-resort save, cast ahead of everything when your HP is under Emergency below.", true, self, (h, v) => h.EmergencyHealSpell = v);
-        MinorHot = Slot("Minor heal over time", "A heal over time on you, cast ahead of the minor heal when your HP is under its line. While it runs (or a Major heal over time does), the minor heal tops you up.", true, self, (h, v) => h.HpRegenSpell = v);
-        MajorHot = Slot("Major heal over time", "A heal over time on you, cast ahead of the major heal when your HP is under its line. While it runs, the major heal tops you up.", true, self, (h, v) => h.MajorHealOverTimeSpell = v);
+        MinorHot = Slot("Minor heal over time", "A heal over time on you, cast ahead of the minor heal when your HP is under its own line, then not again until its cooldown has run. While it runs (or a Major heal over time does), the minor heal tops you up.", true, self, (h, v) => h.HpRegenSpell = v);
+        MajorHot = Slot("Major heal over time", "A heal over time on you, cast ahead of the major heal when your HP is under its own line, then not again until its cooldown has run. While it runs, the major heal tops you up.", true, self, (h, v) => h.MajorHealOverTimeSpell = v);
         MinorParty = Slot("Minor heal", "Single-target heal for a member under Minor heal a member below.", false, party, (h, v) => h.MinorPartyHealSpell = v);
         MinorPartyAoe = Slot("Minor party heal", "Whole-party heal, used instead when enough members are under the minor line.", false, party, (h, v) => h.MinorPartyHealAoeSpell = v);
         MajorParty = Slot("Major heal", "Single-target heal for a member under Major heal a member below.", false, party, (h, v) => h.MajorPartyHealSpell = v);
         MajorPartyAoe = Slot("Major party heal", "Whole-party heal, used instead when enough members are under the major line.", false, party, (h, v) => h.MajorPartyHealAoeSpell = v);
-        MinorPartyHot = Slot("Minor heal over time", "A heal over time on the lowest member under Minor heal a member below, cast ahead of the minor heal while it isn't running on them.", false, party, (h, v) => h.PartyHealOverTimeSpell = v);
-        MinorPartyHotAoe = Slot("Minor party heal over time", "A whole-party heal over time, cast ahead of the minor heals when enough members are under the minor line. Never cast where it would strip a running Major heal over time.", false, party, (h, v) => h.MinorPartyHealOverTimeAoeSpell = v);
-        MajorPartyHot = Slot("Major heal over time", "A heal over time on the lowest member under Major heal a member below, cast ahead of the major heal while it isn't running on them.", false, party, (h, v) => h.MajorPartyHealOverTimeSpell = v);
-        MajorPartyHotAoe = Slot("Major party heal over time", "A whole-party heal over time, cast ahead of the major heals when enough members are under the major line.", false, party, (h, v) => h.MajorPartyHealOverTimeAoeSpell = v);
+        MinorPartyHot = Slot("Minor heal over time", "A heal over time on the lowest member under its line, cast ahead of the minor heal, then not on them again until its cooldown has run.", false, party, (h, v) => h.PartyHealOverTimeSpell = v);
+        MinorPartyHotAoe = Slot("Minor party heal over time", "A whole-party heal over time, cast ahead of the minor heals when enough members are under its line, then not again until its cooldown has run. Never cast where it would strip a running Major heal over time.", false, party, (h, v) => h.MinorPartyHealOverTimeAoeSpell = v);
+        MajorPartyHot = Slot("Major heal over time", "A heal over time on the lowest member under its line, cast ahead of the major heal, then not on them again until its cooldown has run.", false, party, (h, v) => h.MajorPartyHealOverTimeSpell = v);
+        MajorPartyHotAoe = Slot("Major party heal over time", "A whole-party heal over time, cast ahead of the major heals when enough members are under its line, then not again until its cooldown has run.", false, party, (h, v) => h.MajorPartyHealOverTimeAoeSpell = v);
         LeftClick = Slot("Left click", "Left-clicking a member's frame makes this spell on them the next between-round cast. Blank: a left click does nothing.", false, click, (h, v) => h.LeftClickSpell = v);
         RightClick = Slot("Right click", "Right-clicking a member's frame makes this spell on them the next between-round cast. Blank: a right click does nothing.", false, click, (h, v) => h.RightClickSpell = v);
         CureHolds = Slot("Cure holds", "Frees you or a member who is held. Clicking a HELD chip casts it at once.", false, null, (h, v) => h.CureHoldsSpell = v);
@@ -65,6 +68,21 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         CureBlindness = Slot("Cure blindness", "Cures blindness on you or a member. Clicking a BLD chip casts it at once.", false, null, (h, v) => h.CureBlindnessSpell = v);
         _slots = new[] { MinorHeal, MajorHeal, EmergencyHeal, MinorHot, MajorHot, MinorParty, MinorPartyAoe, MajorParty, MajorPartyAoe,
             MinorPartyHot, MinorPartyHotAoe, MajorPartyHot, MajorPartyHotAoe, LeftClick, RightClick, CureHolds, CurePoison, CureDisease, CureMajorDisease, CureBlindness };
+
+        Func<int, string> hpConverted = v => Converted(v, _previewHp(), HpModePercentage);
+        Func<int, string> percent = _ => "%";
+        MinorHotRow = Row(MinorHot, self, () => MinorHealCombatTrigger, hpConverted,
+            (h, v) => h.MinorHealOverTimeTrigger = v, (h, v) => h.MinorHealOverTimeCooldownSec = v);
+        MajorHotRow = Row(MajorHot, self, () => MajorHealCombatTrigger, hpConverted,
+            (h, v) => h.MajorHealOverTimeTrigger = v, (h, v) => h.MajorHealOverTimeCooldownSec = v);
+        MinorPartyHotRow = Row(MinorPartyHot, party, () => MinorHealMemberThresholdPercent, percent,
+            (h, v) => h.MinorPartyHealOverTimeMemberPercent = v, (h, v) => h.MinorPartyHealOverTimeCooldownSec = v);
+        MinorPartyHotAoeRow = Row(MinorPartyHotAoe, party, () => MinorHealMemberThresholdPercent, percent,
+            (h, v) => h.MinorPartyHealOverTimeAoeMemberPercent = v, (h, v) => h.MinorPartyHealOverTimeAoeCooldownSec = v);
+        MajorPartyHotRow = Row(MajorPartyHot, party, () => MajorHealMemberThresholdPercent, percent,
+            (h, v) => h.MajorPartyHealOverTimeMemberPercent = v, (h, v) => h.MajorPartyHealOverTimeCooldownSec = v);
+        MajorPartyHotAoeRow = Row(MajorPartyHotAoe, party, () => MajorHealMemberThresholdPercent, percent,
+            (h, v) => h.MajorPartyHealOverTimeAoeMemberPercent = v, (h, v) => h.MajorPartyHealOverTimeAoeCooldownSec = v);
 
         _profiles.Changed += OnProfilesChanged;
         if (_spellbook is not null) _spellbook.Changed += OnSpellbookChanged;
@@ -87,6 +105,14 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     public HealSpellSlotViewModel MajorPartyHot { get; }
     public HealSpellSlotViewModel MajorPartyHotAoe { get; }
     public HealSpellSlotViewModel LeftClick { get; }
+
+    // The heal over time rows: the slot above with its own line and cooldown.
+    public HealOverTimeSlotViewModel MinorHotRow { get; }
+    public HealOverTimeSlotViewModel MajorHotRow { get; }
+    public HealOverTimeSlotViewModel MinorPartyHotRow { get; }
+    public HealOverTimeSlotViewModel MinorPartyHotAoeRow { get; }
+    public HealOverTimeSlotViewModel MajorPartyHotRow { get; }
+    public HealOverTimeSlotViewModel MajorPartyHotAoeRow { get; }
     public HealSpellSlotViewModel RightClick { get; }
     public HealSpellSlotViewModel CureHolds { get; }
     public HealSpellSlotViewModel CurePoison { get; }
@@ -167,6 +193,8 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(nameof(MajorHealConverted));
         OnPropertyChanged(nameof(EmergencyHealConverted));
         OnPropertyChanged(nameof(ManaRestingConverted));
+        MinorHotRow.RefreshLine();
+        MajorHotRow.RefreshLine();
     }
 
     partial void OnHpModePercentageChanged(bool value)
@@ -180,6 +208,8 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
             MinorHealCombatTrigger = Math.Min(MinorHealCombatTrigger, 100);
             MajorHealCombatTrigger = Math.Min(MajorHealCombatTrigger, 100);
             EmergencyHealTrigger = Math.Min(EmergencyHealTrigger, 100);
+            MinorHotRow.ClampToPercent();
+            MajorHotRow.ClampToPercent();
         }
     }
 
@@ -202,11 +232,13 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     partial void OnMinorHealCombatTriggerChanged(int value)
     {
         OnPropertyChanged(nameof(MinorHealConverted));
+        MinorHotRow.RefreshLine();
         Stage(CombatProfileGroup.SelfHealing, $"minor heal below {value}", h => h.MinorHealCombatTrigger = value);
     }
     partial void OnMajorHealCombatTriggerChanged(int value)
     {
         OnPropertyChanged(nameof(MajorHealConverted));
+        MajorHotRow.RefreshLine();
         Stage(CombatProfileGroup.SelfHealing, $"major heal below {value}", h => h.MajorHealCombatTrigger = value);
     }
     partial void OnEmergencyHealTriggerChanged(int value)
@@ -228,10 +260,18 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private HealRequestChannel _requestHealChannel;
     [ObservableProperty] private bool _answerOutsideHealRequests;
 
-    partial void OnMinorHealMemberThresholdPercentChanged(int value) =>
+    partial void OnMinorHealMemberThresholdPercentChanged(int value)
+    {
+        MinorPartyHotRow.RefreshLine();
+        MinorPartyHotAoeRow.RefreshLine();
         Stage(CombatProfileGroup.PartyHealing, $"minor heal a member below {value}%", h => h.MinorHealMemberThresholdPercent = value);
-    partial void OnMajorHealMemberThresholdPercentChanged(int value) =>
+    }
+    partial void OnMajorHealMemberThresholdPercentChanged(int value)
+    {
+        MajorPartyHotRow.RefreshLine();
+        MajorPartyHotAoeRow.RefreshLine();
         Stage(CombatProfileGroup.PartyHealing, $"major heal a member below {value}%", h => h.MajorHealMemberThresholdPercent = value);
+    }
     partial void OnAoeMinMembersChanged(int value) =>
         Stage(CombatProfileGroup.PartyHealing, $"party heal when {value} or more members are hurt", h => h.AoeMinMembers = value);
     partial void OnRequestHealChannelChanged(HealRequestChannel value) =>
@@ -265,6 +305,12 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     private HealSpellSlotViewModel Slot(string label, string tip, bool castsOnSelf, CombatProfileGroup? group,
         Action<HealingSettings, string?> set) =>
         new(label, tip, _spellbook, castsOnSelf, v => Stage(group, $"{label} {(v ?? "cleared")}", h => set(h, v)));
+
+    private HealOverTimeSlotViewModel Row(HealSpellSlotViewModel slot, CombatProfileGroup group, Func<int> bandLine,
+        Func<int, string> converted, Action<HealingSettings, int?> setLine, Action<HealingSettings, int?> setCooldown) =>
+        new(slot, bandLine, converted, _spellDurationSec,
+            v => Stage(group, $"{slot.Label} below {v}", h => setLine(h, v)),
+            v => Stage(group, $"{slot.Label} cooldown {(v is { } sec ? CastingDirector.FormatCooldown(sec) : "its duration")}", h => setCooldown(h, v)));
 
     private void Stage(CombatProfileGroup? group, string what, Action<HealingSettings> edit)
     {
@@ -318,16 +364,16 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
             MinorHeal.Load(h.MinorHealSpell);
             MajorHeal.Load(h.MajorHealSpell);
             EmergencyHeal.Load(h.EmergencyHealSpell);
-            MinorHot.Load(h.HpRegenSpell);
-            MajorHot.Load(h.MajorHealOverTimeSpell);
+            MinorHotRow.Load(h.HpRegenSpell, h.MinorHealOverTimeTrigger, h.MinorHealOverTimeCooldownSec);
+            MajorHotRow.Load(h.MajorHealOverTimeSpell, h.MajorHealOverTimeTrigger, h.MajorHealOverTimeCooldownSec);
             MinorParty.Load(h.MinorPartyHealSpell);
             MinorPartyAoe.Load(h.MinorPartyHealAoeSpell);
             MajorParty.Load(h.MajorPartyHealSpell);
             MajorPartyAoe.Load(h.MajorPartyHealAoeSpell);
-            MinorPartyHot.Load(h.PartyHealOverTimeSpell);
-            MinorPartyHotAoe.Load(h.MinorPartyHealOverTimeAoeSpell);
-            MajorPartyHot.Load(h.MajorPartyHealOverTimeSpell);
-            MajorPartyHotAoe.Load(h.MajorPartyHealOverTimeAoeSpell);
+            MinorPartyHotRow.Load(h.PartyHealOverTimeSpell, h.MinorPartyHealOverTimeMemberPercent, h.MinorPartyHealOverTimeCooldownSec);
+            MinorPartyHotAoeRow.Load(h.MinorPartyHealOverTimeAoeSpell, h.MinorPartyHealOverTimeAoeMemberPercent, h.MinorPartyHealOverTimeAoeCooldownSec);
+            MajorPartyHotRow.Load(h.MajorPartyHealOverTimeSpell, h.MajorPartyHealOverTimeMemberPercent, h.MajorPartyHealOverTimeCooldownSec);
+            MajorPartyHotAoeRow.Load(h.MajorPartyHealOverTimeAoeSpell, h.MajorPartyHealOverTimeAoeMemberPercent, h.MajorPartyHealOverTimeAoeCooldownSec);
             LeftClick.Load(h.LeftClickSpell);
             RightClick.Load(h.RightClickSpell);
             CureHolds.Load(h.CureHoldsSpell);

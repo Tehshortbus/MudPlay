@@ -1171,8 +1171,8 @@ To try the frames without a fight, tick **Program Log → Simulate buttons → S
 Every heal and cure setting, applied as you make it (a moment after you stop typing) — there's no Save. Four groups, after the combat profile chips:
 
 - **Combat profile** — one chip per combat profile; the lit one is being edited. Clicking another switches to it, as Action → Combat Profiles does: its healing (and the rest of its setup) goes live and shows here. Each of the first three groups below has an **In profile** box: ticked, the group is kept per combat profile; unticked, every profile shares one copy (the one you see when you untick it). The cures and the @heal fields are the character's own.
-- **Healing yourself** — Minor, Major and Emergency heal with their lines, a **Direct** and an **Over time** spell for Minor and Major, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
-- **Healing the party** — Single target and Party Healing heals for the minor and major lines, a Minor and a Major heal over time (single target and Party Healing), the member lines, when the party heal takes over, and the @heal fields.
+- **Healing yourself** — Minor, Major and Emergency heal with their lines, a Minor and a Major heal over time with their own lines and cooldowns, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
+- **Healing the party** — Single target and Party Healing heals for the minor and major lines, a Minor and a Major heal over time (single target and Party Healing) with their own lines and cooldowns, the member lines, when the party heal takes over, and the @heal fields.
 - **Frame Click Healing** — the Left click and Right click spells.
 - **Cures** — each cure spell with its **After combat** box.
 
@@ -1208,10 +1208,12 @@ If you leave Emergency heal blank, MudPlay falls back to Major heal, then Minor 
 **Default line:** 20%.
 **When you might change it:** Set it below your Major heal line, close enough to danger that it's a genuine last resort but with enough margin for the cast to land before the next hit. To opt out entirely, leave the Emergency heal spell blank and set this trigger below Major's — with no Emergency spell configured, Major (then Minor) simply won't get a lower band to fall into.
 
-#### Minor / Major heal over time (Over time column)
+#### Minor / Major heal over time (Heals over time rows)
 
-**Default:** both unset
-**What it does:** A heal-over-time spell for each band. When your HP is under the band's line, its heal over time is cast *first*, ahead of that band's direct heal, unless it's already running on you; while it runs, the direct heal tops you up.
+**Default:** both unset; each **Below** follows its band's direct heal line, and each **Cooldown** is empty (the spell's duration)
+**What it does:** A heal-over-time spell for each band. When your HP is under the row's **Below** line, its heal over time is cast *first*, ahead of that band's direct heal; while its cooldown runs, the direct heal tops you up.
+- **Below:** the row's own line, in the same unit as the direct heals (**HP lines as**). Until you change it, it shows and follows its band's line: Minor heal (Heal while resting if below when you rest), or Major heal. Set it higher to start the heal over time before the direct heal is due.
+- **Cooldown:** once the cast is seen to land (its applied line; with none seen and no refusal, from the send), the row isn't cast again until this much time has passed. Type `m:ss` or seconds; `0` means no wait. Empty, it's the spell's duration (shown greyed in the box): it isn't cast again while it's running on you. A refused cast (it fizzled, no mana) starts no cooldown. A box with something it can't read outlines red and keeps the last value.
 - **Minor heal over time** (until 3.236.0 the *HP regen* box): the minor band, above the Major line. While a **Major** heal over time is running on you it isn't cast: the running Major one covers the minor band, and the Minor heal goes instead.
 - **Major heal over time**: the major band. It's cast even when it strips a running Minor one.
 - **Emergency** is always the direct heal, never a heal over time.
@@ -1243,13 +1245,14 @@ Some spells can only be cast on another player (their game data's target is *Use
 
 #### Minor / Major heal over time (party) — Single target and Party Healing
 
-**Default:** all four blank
-**What it does:** Heals over time (renewal, regeneration) for party members, one pair for each band, cast *first*, ahead of that band's direct heals.
-- **Party Healing** (the whole party): once **Party Healing when this many are under** members are below the band's line (you count), it's cast before anything else in the band, and not again until it has run out (its duration from the game data, counted from the cast).
-- **Single target**: otherwise, the lowest member below the band's line who doesn't have it running gets it, and isn't given it again until it has run out (counted from your cast line naming them). It's never cast on you, and it waits while the band's direct Party Healing heal is due, which reaches everyone at once.
+**Default:** all four blank; each **Below** follows its band's member line, and each **Cooldown** is empty (the spell's duration)
+**What it does:** Heals over time (renewal, regeneration) for party members, a single-target and a Party Healing row for each band, cast *first*, ahead of that band's direct heals. Each row has its own **Below** (a member HP %; until you change it, it follows Minor or Major heal a member below) and **Cooldown** (as for *Healing yourself*: `m:ss` or seconds from when the cast is seen to land; empty is the spell's duration, so it isn't cast again while it runs).
+- **Party Healing** (the whole party): once **Party Healing when this many are under** members are below the row's line (you count), it's cast before anything else in the band, and not again until its cooldown has run.
+- **Single target**: otherwise, the lowest member below the row's line whose cooldown has run gets it; the cooldown runs per member, from your cast line naming them. It's never cast on you, and it waits while the band's direct Party Healing heal is due, which reaches everyone at once.
 - While a heal over time runs on a member, the band's direct heal tops them up. A member under the **Major** line is left to the Major ones; in the minor band, a member a Major heal over time is running on gets the Minor heal instead of the Minor heal over time.
 - **A higher heal over time is never cut short by a lesser one.** When a Minor one's game data removes (*RemovesSpell*) a Major one still running on anyone it would land on, it's held and the direct heal goes instead; the program log says so once. A Major one is cast even where it strips a running Minor one.
 - Short of the mana for one, the cheaper direct heal goes instead. They're saved with the combat profile's party healing.
+- **Why a heal went out:** every heal MudPlay casts, yours and the party's, writes a `heal decision:` line to the program log: the HP against each line, and where each heal over time row stood (running or not, the cooldown left, short of mana). A heal held for another (yours waiting for the party's heal over time, a Minor one held for a running Major one) says so once. A bug report lists the cooldowns still running under **Heal over time cooldowns**.
 
 #### Minor heal a member below / Major heal a member below
 
@@ -5288,7 +5291,7 @@ The warning is about the two buffs being **configured together**, not about whic
 
 **A party buff that knocks one of your own buffs off you.** Some casts take a buff off you that the game data doesn't say they remove: **unholy fanaticism** cast on the party knocks **greater zeal** off its caster, though the data has it only the other way round. So a priest can keep unholy fanaticism on the group and greater zeal on themselves: tick unholy fanaticism for the party (yourself unticked, since greater zeal strips it off you anyway) and greater zeal for yourself. Each time unholy fanaticism is cast, greater zeal's wear-off line comes, and greater zeal is cast again at the next chance. This works for any such pair, as it rides the self buff's own wear-off line rather than a list of pairs; a pair whose party buff leaves your buff alone (chant beside greater bless) costs nothing.
 
-> **Note:** the **HP-regen** spell is *not* a maintained buff and isn't set here — it's a reactive minor-heal that fires when your HP dips, and it's set in the **Party & Healing** window (Healing → *Healing yourself*, the **Over time** column) as **HP regen**. Everything else moved to this list.
+> **Note:** the **HP-regen** spell is *not* a maintained buff and isn't set here — it's a reactive minor-heal that fires when your HP dips, and it's set in the **Party & Healing** window (Healing → *Healing yourself*, **Heals over time**) as **Minor heal over time**. Everything else moved to this list.
 
 **The mana budget** is a live readout just under the buttons — **`Mana/Tick gained: N - Mana/Tick to maintain: N`** — both sides measured per 30-second passive-regen tick (the "MP +N after ~30s" cadence) so they compare directly. The instant one number exceeds the other you know whether a buff loadout is self-sustaining before you commit to it in-game. It updates the moment you check or uncheck a box, the party roster changes, your gear changes (an `i`), or you level.
 
@@ -8379,6 +8382,8 @@ Saved in the character's `"Healing"` section; a combat profile keeps its own cop
 |---|---|---|---|---|
 | HP lines as / Mana floor as | `Percentage` (both) | Percentage / Absolute | `HpThresholdMode` / `MaThresholdMode` | Models/Profile/HealingSettings.cs |
 | Minor / Major / Emergency heal, Minor / Major heal over time | unset | spell code | `MinorHealSpell`, `MajorHealSpell`, `EmergencyHealSpell`, `HpRegenSpell`, `MajorHealOverTimeSpell` | Models/Profile/HealingSettings.cs |
+| Heal over time Below / Cooldown (yours) | follows the band / the spell's duration | HP (or %) / seconds | `MinorHealOverTimeTrigger`, `MajorHealOverTimeTrigger`, `MinorHealOverTimeCooldownSec`, `MajorHealOverTimeCooldownSec` | Models/Profile/HealingSettings.cs |
+| Heal over time Below / Cooldown (party) | follows the band / the spell's duration | member % / seconds | `MinorPartyHealOverTimeMemberPercent`, `MinorPartyHealOverTimeAoeMemberPercent`, `MajorPartyHealOverTimeMemberPercent`, `MajorPartyHealOverTimeAoeMemberPercent`, and each one's `…CooldownSec` | Models/Profile/HealingSettings.cs |
 | Heal while resting if below / Minor / Major / Emergency heal lines | 80/70/40/20 (%) | 0–100,000 | `HealRestTrigger`, `MinorHealCombatTrigger`, `MajorHealCombatTrigger`, `EmergencyHealTrigger` | Models/Profile/HealingSettings.cs |
 | Mana floor (resting; combat heals have none) | 50 (%) | 0–100,000 (0=off) | `HealIfAboveMaResting` | Models/Profile/HealingSettings.cs |
 | Party heals and heals over time (one member / whole party, minor and major) | blank | spell code | `MinorPartyHealSpell`, `MinorPartyHealAoeSpell`, `MajorPartyHealSpell`, `MajorPartyHealAoeSpell`, `PartyHealOverTimeSpell`, `MinorPartyHealOverTimeAoeSpell`, `MajorPartyHealOverTimeSpell`, `MajorPartyHealOverTimeAoeSpell` | Models/Profile/HealingSettings.cs |

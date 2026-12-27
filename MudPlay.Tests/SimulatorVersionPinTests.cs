@@ -34,7 +34,7 @@ namespace MudPlay.Tests;
 public sealed class SimulatorVersionPinTests(ITestOutputHelper output)
 {
     // The SimulatorVersion the figures below were taken at.
-    private const int PinnedAt = 7;
+    private const int PinnedAt = 8;
 
     private const string Bump =
         "The simulation gives a different result for the same character, lap and game data. If that is intended, " +
@@ -223,6 +223,6 @@ public sealed class SimulatorVersionPinTests(ITestOutputHelper output)
     }
 
     private const string PinnedGroups =
-        "stats or gear=53982896f1d9e806 spells=ab646fd58ac771c1 settings=0b7bf100f1eea274 game-data edits=edits " +
+        "stats or gear=53982896f1d9e806 spells=ab646fd58ac771c1 settings=eabbf81e0da1bc2f game-data edits=edits " +
         "reach=e4155c9c19ec28b1 loops=c40c5515bd5b1716b6113fd87190266786f9cdca2ad48af747afce130533d5a3";
 }

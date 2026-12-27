@@ -1218,6 +1218,8 @@ public sealed partial class CastingDirector : IDisposable
     public void ResetBuffTracking()
     {
         _activeUntil.Clear();
+        _hotLandedAt.Clear();
+        _hotSent = null;
         _carried.Clear();
         _hiddenTargets.Clear();
         _pendingPartyCast = null;
@@ -1969,6 +1971,7 @@ public sealed partial class CastingDirector : IDisposable
             _betweenRoundSlotUsedAt = _now();
         RearmWhenFullOnRefusal(reason, spell);
         DropRefusedDiseaseCure(spell);
+        NoteHotRefused(spell, reason);
         // A party buff timed from its send (its caster line names no target) has no
         // landing to wait for, so the game's refusal is the only word that it never
         // went on: take the timer back. Same matching and staleness rule as the
@@ -2114,6 +2117,7 @@ public sealed partial class CastingDirector : IDisposable
     {
         if (string.IsNullOrEmpty(shortCode)) return;
         bool everyone = _isPartyWideBuff?.Invoke(shortCode) == true;
+        NoteHotLanded(shortCode, targetKey);
         _lastCastShort = shortCode;
         _lastCastAt = _now();
         _lastCastOnUs = everyone || targetKey.Length == 0;
@@ -2769,16 +2773,18 @@ public sealed partial class CastingDirector : IDisposable
                     _pendingManaRegenReroll = null;
                 NoteBuffCast(category, cand);
             }
+            // A heal over time slot's cooldown starts once the cast is seen to land
+            // (NoteHotLanded), so the send is held until then.
+            HealOverTimeSlot? hotSlot = cand.HotSlot ?? SelfHotSlot(category, cand.Spell, healing);
+            if (hotSlot is { } sentSlot)
+                _hotSent = (sentSlot, cand.Target?.Trim().ToLowerInvariant() ?? "", cand.Spell.Trim(), _now(), Landed: false);
             // The party heal over time runs on the member as a buff would, so it isn't
             // cast on them again until it has run out (PickPartyHot).
-            if (cand.HealsOverTime && cand.Target is { } hotTarget)
+            if (cand.HotSlot is not null && cand.Target is { } hotTarget)
                 ArmPartyBuffConfirm(cand.Spell, hotTarget, marginSec: 0);
-            else if (cand.HealsOverTime)
+            else if (cand.HotSlot is not null)
                 StartSelfBuffTimer(cand.Spell, marginSec: 0);   // the AoE one: on everyone
-            if (cand.HealsOverTime)
-                _log?.Info(LogCategory, $"heal over time {cand.Spell} on {cand.Target ?? "the party"} ({category})");
-            else if (isSelfHeal && (SameCode(cand.Spell, healing.HpRegenSpell) || SameCode(cand.Spell, healing.MajorHealOverTimeSpell)))
-                _log?.Info(LogCategory, $"heal over time {cand.Spell} on us ({category})");
+            LogHealDecision(category, cand, healing, hotSlot);
 
             _log?.Combat(LogCategory,
                 $"{category} fired spell={cand.Spell} target={cand.Target ?? "<self>"} " +
@@ -3010,9 +3016,14 @@ public sealed partial class CastingDirector : IDisposable
                  || FollowingALeader || _somethingMovesUs?.Invoke() == false,
         HealHpTrigger: ResolveHpThreshold,
         Affordable: SpellAffordable,
-        HotDue: spell => !SkipsOthersOnlyOnUs(spell, "Heal over time") && IsRecastDue("", spell.Trim()),
+        HotDue: (slot, spell) => !SkipsOthersOnlyOnUs(spell, "Heal over time") && HotSlotDue(_readHealing(), slot, "", spell.Trim()),
         MajorHotRunning: MajorHotRunningOn(_readHealing(), ""),
-        PartyHotFirst: PartyAoeHotLandsOnUs);
+        PartyHotFirst: major =>
+        {
+            bool first = PartyAoeHotLandsOnUs(major);
+            if (first) NoteHealHeld($"our {(major ? "major" : "minor")} self heal waits a pass: the party's {(major ? "Major" : "Minor")} heal over time is due and lands on us too");
+            return first;
+        });
 
     private bool FollowingALeader => _party is { IsInParty: true, SelfIsLeader: false };
 
@@ -3602,13 +3613,17 @@ public sealed partial class CastingDirector : IDisposable
     private CastCandidate? PickPartyHot(HealingSettings? settings, bool major)
     {
         if (_party is not { IsInParty: true } || settings is null) return null;
+        HealOverTimeSlot aoeSlot = major ? HealOverTimeSlot.MajorAoe : HealOverTimeSlot.MinorAoe;
+        HealOverTimeSlot singleSlot = major ? HealOverTimeSlot.MajorSingle : HealOverTimeSlot.MinorSingle;
         string? aoe = SpellCode(major ? settings.MajorPartyHealOverTimeAoeSpell : settings.MinorPartyHealOverTimeAoeSpell);
         string? single = SpellCode(major ? settings.MajorPartyHealOverTimeSpell : settings.PartyHealOverTimeSpell);
         if (aoe is null && single is null) return null;
-        int line = major ? settings.MajorHealMemberThresholdPercent : settings.MinorHealMemberThresholdPercent;
+        int bandLine = major ? settings.MajorHealMemberThresholdPercent : settings.MinorHealMemberThresholdPercent;
+        int aoeLine = PartyHotLine(settings, aoeSlot);
+        int singleLine = PartyHotLine(settings, singleSlot);
         int majorLine = settings.MajorHealMemberThresholdPercent;
 
-        int below = 0, needing = 0;
+        int belowBand = 0, needing = 0;
         List<string> reached = new();
         PartyMember? lowest = null;
         foreach (PartyMember m in _party.Members)
@@ -3616,30 +3631,219 @@ public sealed partial class CastingDirector : IDisposable
             if (m.IsInvited) continue;
             string key = HotKey(m);
             reached.Add(key);
-            if (m.HpPercent >= line) continue;
-            below++;
-            if (!major && MajorHotRunningOn(settings, key)) continue;
-            needing++;
-            if (m.IsSelf || single is null) continue;
+            if (m.HpPercent < bandLine) belowBand++;
+            bool coveredByMajor = !major && MajorHotRunningOn(settings, key);
+            if (m.HpPercent < aoeLine && !coveredByMajor) needing++;
+            if (m.IsSelf || single is null || coveredByMajor || m.HpPercent >= singleLine) continue;
             if (!major && m.HpPercent < majorLine) continue;
-            if (HotRunningOn(key, single)) continue;
+            if (!HotSlotDue(settings, singleSlot, key, single)) continue;
             if (lowest is null || m.HpPercent < lowest.HpPercent) lowest = m;
         }
 
         int aoeMin = Math.Max(2, settings.AoeMinMembers);
-        if (aoe is not null && needing >= aoeMin && !HotRunningOn("", aoe) && SpellAffordable(aoe))
+        if (aoe is not null && needing >= aoeMin && HotSlotDue(settings, aoeSlot, "", aoe) && SpellAffordable(aoe))
         {
             string? stripped = major ? null : StripsRunningMajorHot(settings, aoe, reached);
-            if (stripped is null) return new CastCandidate(aoe, null, RecastMarginSec: 0, HealsOverTime: true);
+            if (stripped is null) return new CastCandidate(aoe, null, RecastMarginSec: 0, HotSlot: aoeSlot);
             NoteHotHeld(aoe, stripped);
         }
 
         if (lowest is null || single is null) return null;
         string? directAoe = major ? settings.MajorPartyHealAoeSpell : settings.MinorPartyHealAoeSpell;
-        if (below >= aoeMin && !string.IsNullOrWhiteSpace(directAoe)) return null;
+        if (belowBand >= aoeMin && !string.IsNullOrWhiteSpace(directAoe)) return null;
         // One short of mana leaves the round to the cheaper instant heal.
         if (!SpellAffordable(single)) return null;
-        return new CastCandidate(single, MemberTarget(lowest), RecastMarginSec: 0, HealsOverTime: true);
+        return new CastCandidate(single, MemberTarget(lowest), RecastMarginSec: 0, HotSlot: singleSlot);
+    }
+
+    // A party slot's member HP % line: its own, else the band's member line.
+    private static int PartyHotLine(HealingSettings healing, HealOverTimeSlot slot) => slot switch
+    {
+        HealOverTimeSlot.MinorSingle => healing.MinorPartyHealOverTimeMemberPercent ?? healing.MinorHealMemberThresholdPercent,
+        HealOverTimeSlot.MinorAoe => healing.MinorPartyHealOverTimeAoeMemberPercent ?? healing.MinorHealMemberThresholdPercent,
+        HealOverTimeSlot.MajorSingle => healing.MajorPartyHealOverTimeMemberPercent ?? healing.MajorHealMemberThresholdPercent,
+        _ => healing.MajorPartyHealOverTimeAoeMemberPercent ?? healing.MajorHealMemberThresholdPercent,
+    };
+
+    // ----- Heal decisions in the program log --------------------------
+
+    // Each heal that goes out says why, at Info: the HP against every line it was weighed
+    // against and where each heal over time slot stood, so a report shows why this heal
+    // and not another. One line per cast, and a cast is one per round at most.
+    private void LogHealDecision(SpellCategory category, CastCandidate cand, HealingSettings healing, HealOverTimeSlot? hotSlot)
+    {
+        if (_log is null) return;
+        if (category is not (SpellCategory.EmergencyHeal or SpellCategory.MinorSelfHeal or SpellCategory.MajorSelfHeal
+            or SpellCategory.MinorPartyHeal or SpellCategory.MajorPartyHeal or SpellCategory.DownedAllyHeal)) return;
+        string kind = hotSlot is { } slot ? $"heal over time ({slot})" : "direct heal";
+        string on = cand.Target ?? (cand.HotSlot is null ? "us" : "the party");
+        string why = category is SpellCategory.MinorPartyHeal or SpellCategory.MajorPartyHeal or SpellCategory.DownedAllyHeal
+            ? PartyHealReasons(healing, cand.Target)
+            : SelfHealReasons(healing);
+        _lastHealHeld = null;
+        _log.Info(LogCategory, $"heal decision: {category} cast {cand.Spell} on {on}, a {kind}. {why}");
+    }
+
+    private string SelfHealReasons(HealingSettings h)
+    {
+        ThresholdMode mode = h.HpThresholdMode;
+        int minorValue = _state.InCombat ? h.MinorHealCombatTrigger : h.HealRestTrigger;
+        string Line(int value) => ResolveHpThreshold(mode, value).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return $"HP {_state.Hp}/{_state.MaxHp} ({(_state.InCombat ? "in combat" : "out of combat")}); "
+            + $"lines: emergency {Line(h.EmergencyHealTrigger)}, major {Line(h.MajorHealCombatTrigger)}, "
+            + $"{(_state.InCombat ? "minor" : "minor (resting)")} {Line(minorValue)}, "
+            + $"major over time {Line(h.MajorHealOverTimeTrigger ?? h.MajorHealCombatTrigger)}, minor over time {Line(h.MinorHealOverTimeTrigger ?? minorValue)}. "
+            + $"{HotStatus(h, HealOverTimeSlot.MajorSelf, "")}; {HotStatus(h, HealOverTimeSlot.MinorSelf, "")}.";
+    }
+
+    private string PartyHealReasons(HealingSettings h, string? target)
+    {
+        string members = _party is { IsInParty: true } party
+            ? string.Join(", ", party.Members.Where(m => !m.IsInvited).Select(m => $"{(m.IsSelf ? "us" : GivenName(m.Name))} {m.HpPercent}%"))
+            : "none";
+        string key = target is null ? "" : GivenName(target).ToLowerInvariant();
+        return $"members: {members}; lines: minor {h.MinorHealMemberThresholdPercent}%, major {h.MajorHealMemberThresholdPercent}%, "
+            + $"over time minor {PartyHotLine(h, HealOverTimeSlot.MinorSingle)}% / party {PartyHotLine(h, HealOverTimeSlot.MinorAoe)}%, "
+            + $"major {PartyHotLine(h, HealOverTimeSlot.MajorSingle)}% / party {PartyHotLine(h, HealOverTimeSlot.MajorAoe)}%, "
+            + $"Party Healing at {Math.Max(2, h.AoeMinMembers)} under. "
+            + (key.Length > 0 ? $"On {target}: {HotStatus(h, HealOverTimeSlot.MajorSingle, key)}; {HotStatus(h, HealOverTimeSlot.MinorSingle, key)}. " : "")
+            + $"Whole party: {HotStatus(h, HealOverTimeSlot.MajorAoe, "")}; {HotStatus(h, HealOverTimeSlot.MinorAoe, "")}.";
+    }
+
+    // Where a heal over time slot stands on a target: unset, running, its cooldown, its mana.
+    private string HotStatus(HealingSettings h, HealOverTimeSlot slot, string targetKey)
+    {
+        if (SpellCode(HotSpell(h, slot)) is not { } code) return $"{slot} unset";
+        string state = HotRunningOn(targetKey, code) ? "running" : "not running";
+        if (HotCooldownSec(h, slot) is { } sec)
+        {
+            int left = (int)Math.Ceiling(HotCooldownLeft(slot, targetKey, sec).TotalSeconds);
+            state += left > 0 ? $", cooldown {FormatCooldown(left)} left" : ", cooldown over";
+        }
+        if (!SpellAffordable(code)) state += ", short of mana";
+        return $"{slot} {code} {state}";
+    }
+
+    private static string? HotSpell(HealingSettings h, HealOverTimeSlot slot) => slot switch
+    {
+        HealOverTimeSlot.MinorSelf => h.HpRegenSpell,
+        HealOverTimeSlot.MajorSelf => h.MajorHealOverTimeSpell,
+        HealOverTimeSlot.MinorSingle => h.PartyHealOverTimeSpell,
+        HealOverTimeSlot.MinorAoe => h.MinorPartyHealOverTimeAoeSpell,
+        HealOverTimeSlot.MajorSingle => h.MajorPartyHealOverTimeSpell,
+        _ => h.MajorPartyHealOverTimeAoeSpell,
+    };
+
+    // A heal held back for another, said once until a different one is held.
+    private void NoteHealHeld(string what)
+    {
+        if (what == _lastHealHeld) return;
+        _lastHealHeld = what;
+        _log?.Info(LogCategory, what);
+    }
+
+    private string? _lastHealHeld;
+
+    // ----- Heal over time cooldowns -----------------------------------
+
+    // Each slot's cooldown runs from when its cast is seen to land on a target (us and
+    // the whole party key "", a member their given name), and while it runs the slot
+    // isn't cast on that target again (user, 2026-12-26). With no cooldown set, the
+    // cooldown is the spell's duration: the slot waits until it isn't running there.
+    private readonly Dictionary<(HealOverTimeSlot Slot, string Target), DateTime> _hotLandedAt = new();
+
+    // The slot cast now waiting for its answer. Landed: its landing was seen, so a
+    // refusal within the window still takes the cooldown back.
+    private (HealOverTimeSlot Slot, string Target, string Code, DateTime SentAt, bool Landed)? _hotSent;
+
+    private static int? HotCooldownSec(HealingSettings healing, HealOverTimeSlot slot) => slot switch
+    {
+        HealOverTimeSlot.MinorSelf => healing.MinorHealOverTimeCooldownSec,
+        HealOverTimeSlot.MajorSelf => healing.MajorHealOverTimeCooldownSec,
+        HealOverTimeSlot.MinorSingle => healing.MinorPartyHealOverTimeCooldownSec,
+        HealOverTimeSlot.MinorAoe => healing.MinorPartyHealOverTimeAoeCooldownSec,
+        HealOverTimeSlot.MajorSingle => healing.MajorPartyHealOverTimeCooldownSec,
+        _ => healing.MajorPartyHealOverTimeAoeCooldownSec,
+    };
+
+    // The self slot a self heal pick came from, when it's one of our heals over time.
+    private static HealOverTimeSlot? SelfHotSlot(SpellCategory category, string spell, HealingSettings healing) => category switch
+    {
+        SpellCategory.MinorSelfHeal when SameCode(spell, healing.HpRegenSpell) => HealOverTimeSlot.MinorSelf,
+        SpellCategory.MajorSelfHeal when SameCode(spell, healing.MajorHealOverTimeSpell) => HealOverTimeSlot.MajorSelf,
+        _ => null,
+    };
+
+    private bool HotSlotDue(HealingSettings healing, HealOverTimeSlot slot, string targetKey, string code)
+    {
+        SettleHotSend();
+        if (HotCooldownSec(healing, slot) is not { } cooldown) return !HotRunningOn(targetKey, code);
+        if (_hotSent is { Landed: false } sent && sent.Slot == slot && sent.Target == targetKey) return false;
+        return HotCooldownLeft(slot, targetKey, cooldown) <= TimeSpan.Zero;
+    }
+
+    private TimeSpan HotCooldownLeft(HealOverTimeSlot slot, string targetKey, int cooldownSec) =>
+        _hotLandedAt.TryGetValue((slot, targetKey), out DateTime at)
+            ? at.AddSeconds(cooldownSec) - _now()
+            : TimeSpan.Zero;
+
+    // A landing line for the slot's cast starts its cooldown.
+    private void NoteHotLanded(string shortCode, string targetKey)
+    {
+        if (_hotSent is not { Landed: false } sent || !SameCode(sent.Code, shortCode)) return;
+        if (_now() - sent.SentAt > PendingSelfBuffRejectionWindow) return;
+        bool onTarget = sent.Target == targetKey || _isPartyWideBuff?.Invoke(sent.Code) == true;
+        if (!onTarget) return;
+        _hotLandedAt[(sent.Slot, sent.Target)] = _now();
+        _hotSent = sent with { Landed = true };
+        if (HotCooldownSec(_readHealing(), sent.Slot) is { } cooldown)
+            _log?.Info(LogCategory, $"heal over time {sent.Code} landed on {HotTargetText(sent.Target)}: {sent.Slot} not cast there again for {FormatCooldown(cooldown)}");
+    }
+
+    // The game refused the slot's cast: no cooldown runs for it.
+    private void NoteHotRefused(string? spell, CastFailureReason reason)
+    {
+        if (_hotSent is not { } sent || !SameCode(sent.Code, spell)) return;
+        if (_now() - sent.SentAt > PendingSelfBuffRejectionWindow) return;
+        if (sent.Landed) _hotLandedAt.Remove((sent.Slot, sent.Target));
+        _hotSent = null;
+        _log?.Info(LogCategory, $"heal over time {sent.Code} on {HotTargetText(sent.Target)} did not cast ({reason}): no cooldown for {sent.Slot}");
+    }
+
+    // A cast with no landing line and no refusal within the window went on: its
+    // cooldown counts from the send.
+    private void SettleHotSend()
+    {
+        if (_hotSent is not { } sent || _now() - sent.SentAt <= PendingSelfBuffRejectionWindow) return;
+        _hotSent = null;
+        if (sent.Landed) return;
+        _hotLandedAt[(sent.Slot, sent.Target)] = sent.SentAt;
+        _log?.Info(LogCategory, $"heal over time {sent.Code} on {HotTargetText(sent.Target)}: no landing line seen and no refusal, so {sent.Slot}'s cooldown counts from the send");
+    }
+
+    private static string HotTargetText(string targetKey) => targetKey.Length == 0 ? "us" : targetKey;
+
+    // A spell's duration in seconds from the game data, for the window's cooldown hint.
+    public int? SpellDurationSec(string code) =>
+        _buffInfoByShort?.Invoke(code.Trim()) is { DurationSec: > 0 } info ? (int)info.DurationSec : null;
+
+    public static string FormatCooldown(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
+
+    // The heal over time cooldowns still running, for the bug report.
+    public IReadOnlyList<string> DescribeHotCooldowns()
+    {
+        HealingSettings healing = _readHealing();
+        List<string> lines = new();
+        foreach (KeyValuePair<(HealOverTimeSlot Slot, string Target), DateTime> kv in _hotLandedAt.ToArray())
+        {
+            string cooldown = HotCooldownSec(healing, kv.Key.Slot) is { } sec
+                ? Math.Max(0, (int)HotCooldownLeft(kv.Key.Slot, kv.Key.Target, sec).TotalSeconds) + " s left of " + FormatCooldown(sec)
+                : "its duration";
+            lines.Add($"{kv.Key.Slot} on {HotTargetText(kv.Key.Target)}: landed {kv.Value:HH:mm:ss}, cooldown {cooldown}");
+        }
+        if (_hotSent is { } sent)
+            lines.Add($"{sent.Slot} {sent.Code} on {HotTargetText(sent.Target)} sent {sent.SentAt:HH:mm:ss}, " + (sent.Landed ? "landed" : "awaiting its landing"));
+        return lines;
     }
 
     // The party's AoE heal over time of that band is what this pass casts, and it lands
@@ -3649,7 +3853,7 @@ public sealed partial class CastingDirector : IDisposable
     {
         HealingSettings healing = _readHealing();
         if (PickPartyHot(healing, major) is not { Target: null }) return false;
-        int line = major ? healing.MajorHealMemberThresholdPercent : healing.MinorHealMemberThresholdPercent;
+        int line = PartyHotLine(healing, major ? HealOverTimeSlot.MajorAoe : HealOverTimeSlot.MinorAoe);
         return _party?.Members.FirstOrDefault(m => m.IsSelf) is { } self && self.HpPercent < line;
     }
 
@@ -4449,12 +4653,13 @@ public sealed partial class CastingDirector : IDisposable
 // leave it at the shared default.
 // RestoresMana marks a buff that brings mana back (a mana-regen buff, or its staged
 // reroll): the one kind a loop standing outside a lair for mana still lets out.
+// HotSlot names the heal over time slot a party pick came from.
 public readonly record struct CastCandidate(
     string Spell, string? Target,
     int RecastMarginSec = SpellsSettings.DefaultBlessRecastMarginSec,
     bool RestoresMana = false,
     bool AnswersHealRequest = false,
-    bool HealsOverTime = false);
+    HealOverTimeSlot? HotSlot = null);
 
 // Spell-decision categories. Order matches the user-facing Spells settings tab;
 // numeric position is the deterministic tiebreak when two priority slots share

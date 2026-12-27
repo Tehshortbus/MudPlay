@@ -125,7 +125,8 @@ public sealed partial class PartyViewModel : ObservableObject, IDisposable
 
         if (_svc?.Profiles is { } profiles)
         {
-            Healing = new HealingPanelViewModel(profiles, _svc.Spellbook, _svc.Arm, _svc.PreviewHp, _svc.PreviewMa);
+            Healing = new HealingPanelViewModel(profiles, _svc.Spellbook, _svc.Arm, _svc.PreviewHp, _svc.PreviewMa,
+                _svc.Cast is { } director ? director.SpellDurationSec : null);
             Healing.Edited += RefreshHealingView;
             profiles.Changed += RefreshHealingView;
         }

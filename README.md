@@ -1,12 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.236.0**
+> **Version 3.236.3**
 >
-> - Minor and Major heals over time for yourself, one party member and the whole party
-> - A heal over time goes ahead of its band's direct heal; while it runs, the direct heal tops up
-> - A lesser heal over time is never cast where it would strip a running higher one
-> - The party's heal over time goes ahead of your own when it lands on you too
+> - Each heal over time slot has its own "below" line, as the direct heals do
+> - Each heal over time slot has a recast cooldown (m:ss), counted from when it lands; empty is the spell's duration
+> - The program log says why each heal went out: HP against every line, and each heal over time's state
 <!-- current-version:end -->
 
 

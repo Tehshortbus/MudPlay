@@ -151,7 +151,11 @@ public static class GuideTargets
     public const string HealingProfileChips = "HealingProfileChips";
     public const string SelfHealingSection = "SelfHealingSection";
     public const string MinorHealBox = "MinorHealBox";
+    public const string SelfHotRows = "SelfHotRows";
+    public const string MinorHotBox = "MinorHotBox";
+    public const string MinorHotCooldownBox = "MinorHotCooldownBox";
     public const string PartyHealingSection = "PartyHealingSection";
+    public const string PartyHotRows = "PartyHotRows";
     public const string FrameClickSection = "FrameClickSection";
     public const string LeftClickBox = "LeftClickBox";
     public const string CuresSection = "CuresSection";

@@ -1,5 +1,11 @@
 # Version history
 
+## 3.236.3
+
+- Each heal over time slot has its own "below" line, as the direct heals do
+- Each heal over time slot has a recast cooldown (m:ss), counted from when it lands; empty is the spell's duration
+- The program log says why each heal went out: HP against every line, and each heal over time's state
+
 ## 3.236.0
 
 - Minor and Major heals over time for yourself, one party member and the whole party

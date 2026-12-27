@@ -149,6 +149,32 @@ public sealed class PartyHealingWindowTests
     }
 
     [Fact]
+    public void AHealOverTimeLine_FollowsItsBandUntilSet_AndItsCooldownTakesMinutesAndSeconds()
+    {
+        using Harness h = new();
+        using PartyViewModel vm = h.Window();
+        HealingPanelViewModel tab = vm.Healing!;
+
+        tab.MinorHealCombatTrigger = 65;
+        Assert.Equal(65, tab.MinorHotRow.Line);
+        tab.MajorPartyHotAoeRow.Line = 55;
+        tab.MinorHotRow.CooldownText = "1:30";
+        tab.MajorPartyHotAoeRow.CooldownText = "45";
+        h.Timers.Advance(HealingPanelViewModel.EditPause);
+
+        Assert.Equal((null, 55, 90, 45),
+            (h.Healing.MinorHealOverTimeTrigger, h.Healing.MajorPartyHealOverTimeAoeMemberPercent,
+             h.Healing.MinorHealOverTimeCooldownSec, h.Healing.MajorPartyHealOverTimeAoeCooldownSec));
+        Assert.Equal(55, h.Profile.CombatProfiles!.Profiles[0].Healing.MajorPartyHealOverTimeAoeMemberPercent);
+
+        tab.MinorHotRow.CooldownText = "1:3x";
+        Assert.True(tab.MinorHotRow.CooldownInvalid);
+        tab.MajorPartyHotAoeRow.CooldownText = "";
+        h.Timers.Advance(HealingPanelViewModel.EditPause);
+        Assert.Equal((90, (int?)null), (h.Healing.MinorHealOverTimeCooldownSec, h.Healing.MajorPartyHealOverTimeAoeCooldownSec));
+    }
+
+    [Fact]
     public void ClosingTheWindow_SendsTheEditStillWaiting()
     {
         using Harness h = new();
