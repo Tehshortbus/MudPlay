@@ -30,6 +30,8 @@ public sealed class DebuffHandlerTests
         new("hex", "quick hex", AtRoom: false, TimeSpan.FromSeconds(20), "You hex {target}!", ReqLevel: 5);
 
     private static readonly BossCandidate Dragon = new(101, "Ancient Dragon", 12, 100000, new[] { "1/2" }, "Room 1/2");
+    // Immune to nothing, so quick hex lands on it.
+    private static readonly BossCandidate Giant = new(102, "Frost Giant", 6, 50000, new[] { "1/3" }, "Room 1/3");
 
     private sealed class Rig : IDisposable
     {
@@ -43,6 +45,7 @@ public sealed class DebuffHandlerTests
         public PlayerDatabase Players { get; }
         public ProfileService Profile { get; } = TestProfiles.Loaded();
         public DebuffHandler Handler { get; }
+        public BossDebuffChoices Choices { get; }
         public bool Fighting { get; set; }
 
         public Rig()
@@ -65,7 +68,8 @@ public sealed class DebuffHandlerTests
                 bossHere, () => Wire.Clock.Now, Wire.Log);
             Cycle.SetWireSender(Wire.Send);
             BossDebuffChoices choices = new(() => Profile.Current, () => Profile.Save(), () => new[] { Slow, Fog, Hex },
-                n => n == 101 ? 10 : 0, () => new[] { Dragon }, Wire.Log);
+                n => n == 101 ? 10 : 0, () => new[] { Dragon, Giant }, Wire.Log);
+            Choices = choices;
             KeepUp = new BossDebuffKeepUp(Timers, choices.SetupFor, choices.Known, bossHere, () => Fighting,
                 () => Cycle.Active, Wire.Log, n => n == 101 ? 10 : 0);
             Players = new PlayerDatabase(new ProfileService(), () => null);
@@ -278,5 +282,27 @@ public sealed class DebuffHandlerTests
 
         Assert.Empty(rig.Wire.Sent.Skip(from));
         Assert.False(rig.Cycle.Active);
+    }
+
+    // The window's Apply to all bosses gives every other boss this one's ticks; a debuff
+    // a boss is immune to stays unticked for it, so ticking it there is still refused and
+    // it is never cast on it.
+    [Fact]
+    public void ApplyToAll_GivesEveryBossTheseTicks_ButNotWhatCantLand()
+    {
+        using Rig rig = new();
+        rig.Hear("@debuff config frost giant fogs off");
+        int from = rig.Wire.Sent.Count;
+
+        Assert.Equal(1, rig.Choices.ApplyToAll(102, "Frost Giant"));
+
+        rig.Hear("@debuff config ancient dragon");
+        rig.Hear("@debuff config frost giant");
+        Assert.Equal(new[]
+        {
+            "/Tank {Ancient Dragon: 1 slow on, 2 fog of sorrow (fogs) off}",
+            "/Tank {Frost Giant: 1 slow on, 2 fog of sorrow (fogs) off, 3 quick hex (hex) on}",
+        }, rig.RepliesSince(from));
+        Assert.Equal(new[] { "slow" }, rig.Choices.UsedOn(101).Select(s => s.Code));
     }
 }

@@ -115,17 +115,44 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
 
     // ----- Commands ----------------------------------------------------------
 
-    // Takes the other boss's ticks and keep-up as they stand; a debuff this boss is
-    // immune to stays struck through here whatever the other boss had for it.
+    // Takes the other boss's ticks and keep-up; a debuff that can't land on this boss is
+    // saved unticked here, whatever the other boss had for it.
     [RelayCommand]
     private void CopyDebuffs()
     {
-        if (CopyFrom is null || SetupFor(CopyFrom, create: false) is not { } from
-            || SetupFor(SelectedBoss, create: true) is not { } setup || ReferenceEquals(from, setup)) return;
-        setup.Debuffs = from.Debuffs.Select(d => new BossDebuffSlot { Spell = d.Spell, Enabled = d.Enabled }).ToList();
-        setup.KeepUpInFight = from.KeepUpInFight;
-        _svc.Log.Info(BossDebuffTimers.LogSource, $"copied {from.BossName}'s debuff ticks to {SelectedBoss!.Boss.Name}");
-        Save();
+        if (CopyFrom is null || SelectedBoss is not { } row || CopyFrom.Boss.Number == row.Boss.Number) return;
+        if (_sim is not null)
+        {
+            if (_sim.SetupFor(CopyFrom.Boss.Number) is not { } from) return;
+            BossDebuffSetup setup = _sim.SetupFor(row.Boss.Number) ?? _sim.Create(row.Boss.Number, row.Boss.Name);
+            setup.Debuffs = from.Debuffs.Select(d => new BossDebuffSlot { Spell = d.Spell, Enabled = d.Enabled }).ToList();
+            setup.KeepUpInFight = from.KeepUpInFight;
+        }
+        else
+        {
+            _ownTick = true;
+            try { _svc.DebuffChoices.Copy(CopyFrom.Boss.Number, row.Boss); }
+            finally { _ownTick = false; }
+        }
+        AfterSetupEdit();
+    }
+
+    // Gives every other boss this boss's ticks and keep-up, after asking: it replaces what
+    // was set for each of them. A debuff that can't land on a boss is saved unticked for it.
+    [RelayCommand]
+    private async Task ApplyToAllBosses()
+    {
+        if (SelectedBoss is not { } row || _sim is not null) return;
+        int others = _allBosses.Select(b => b.Number).Distinct().Count(n => n != row.Boss.Number);
+        if (others == 0) return;
+        bool go = await _svc.Confirm.ConfirmAsync("Apply to all bosses",
+            $"Give the other {others} bosses the debuffs ticked for {row.Boss.Name}, and its Keep up during the fight?\n\n"
+            + "This replaces what you set for each of them. A debuff a boss is immune to is left unticked for it.",
+            "Apply to all");
+        if (!go || SelectedBoss?.Boss.Number != row.Boss.Number) return;
+        _ownTick = true;
+        try { _svc.DebuffChoices.ApplyToAll(row.Boss.Number, row.Boss.Name); }
+        finally { _ownTick = false; }
         AfterSetupEdit();
     }
 

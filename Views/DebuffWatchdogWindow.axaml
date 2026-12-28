@@ -96,8 +96,11 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Margin="0,0,0,4" Content="Copy" Command="{Binding CopyDebuffsCommand}"
-                        ToolTip.Tip="Tick and untick this boss's debuffs as the chosen boss has them, keep-up included"/>
+                <Button Margin="0,0,10,4" Content="Copy" Command="{Binding CopyDebuffsCommand}"
+                        ToolTip.Tip="Tick and untick this boss's debuffs as the chosen boss has them, keep-up included; one this boss is immune to stays unticked"/>
+                <Button Margin="0,0,0,4" Content="Apply to all bosses" Command="{Binding ApplyToAllBossesCommand}"
+                        IsVisible="{Binding !Simulating}"
+                        ToolTip.Tip="Give every other boss this boss's ticks and keep-up (asks first). A debuff a boss is immune to is left unticked for it."/>
             </WrapPanel>
 
             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,48,70,34" Margin="2,2,0,2">

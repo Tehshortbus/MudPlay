@@ -68,17 +68,62 @@ public sealed class BossDebuffChoices
     // Ticks (or unticks) a debuff for the boss and saves it; the first tick sets the boss up.
     public void SetEnabled(int monsterNumber, string bossName, string code, bool enabled, string by)
     {
-        if (_profile() is not { } profile) return;
-        BossDebuffSetup? setup = SetupFor(monsterNumber);
-        if (setup is null)
-        {
-            setup = new BossDebuffSetup { MonsterNumber = monsterNumber, BossName = bossName };
-            (profile.BossDebuffs ??= new List<BossDebuffSetup>()).Add(setup);
-        }
-        if (BossDebuffOption.SlotFor(setup, code) is { } slot) slot.Enabled = enabled;
-        else setup.Debuffs.Add(new BossDebuffSlot { Spell = code.Trim(), Enabled = enabled });
+        if (SetupOrNew(monsterNumber, bossName) is not { } setup) return;
+        Tick(setup, code, enabled);
         _save();
         _log?.Info(BossDebuffTimers.LogSource, $"{code.Trim()} {(enabled ? "ticked" : "unticked")} for {bossName} ({by})");
         Changed?.Invoke();
+    }
+
+    // Gives one boss another's ticks and keep-up. A debuff that can't land on it is saved
+    // unticked there, whatever the other boss has (user, 2026-12-27).
+    public void Copy(int fromNumber, BossCandidate to)
+    {
+        ArgumentNullException.ThrowIfNull(to);
+        if (!CopyInto(OptionsFor(fromNumber), SetupFor(fromNumber)?.KeepUpInFight ?? true, to)) return;
+        _save();
+        _log?.Info(BossDebuffTimers.LogSource, $"debuff ticks copied to {to.Name}");
+        Changed?.Invoke();
+    }
+
+    // Gives every other boss the Watchdog lists this boss's ticks and keep-up, by Copy's
+    // rule. Returns how many bosses were set.
+    public int ApplyToAll(int fromNumber, string fromName)
+    {
+        IReadOnlyList<BossDebuffOption> from = OptionsFor(fromNumber);
+        bool keepUp = SetupFor(fromNumber)?.KeepUpInFight ?? true;
+        int count = 0;
+        foreach (BossCandidate boss in _bosses().Where(b => b.Number != fromNumber).DistinctBy(b => b.Number))
+            if (CopyInto(from, keepUp, boss)) count++;
+        if (count == 0) return 0;
+        _save();
+        _log?.Info(BossDebuffTimers.LogSource, $"{fromName}'s debuff ticks and keep-up applied to {count} other bosses");
+        Changed?.Invoke();
+        return count;
+    }
+
+    private bool CopyInto(IReadOnlyList<BossDebuffOption> from, bool keepUp, BossCandidate to)
+    {
+        if (SetupOrNew(to.Number, to.Name) is not { } setup) return false;
+        int immunity = _spellImmunity(to.Number);
+        foreach (BossDebuffOption option in from)
+            Tick(setup, option.Spell.Code, option.Enabled && option.Spell.WhyItCantLand(immunity) is null);
+        setup.KeepUpInFight = keepUp;
+        return true;
+    }
+
+    private BossDebuffSetup? SetupOrNew(int monsterNumber, string bossName)
+    {
+        if (_profile() is not { } profile) return null;
+        if (SetupFor(monsterNumber) is { } setup) return setup;
+        setup = new BossDebuffSetup { MonsterNumber = monsterNumber, BossName = bossName };
+        (profile.BossDebuffs ??= new List<BossDebuffSetup>()).Add(setup);
+        return setup;
+    }
+
+    private static void Tick(BossDebuffSetup setup, string code, bool enabled)
+    {
+        if (BossDebuffOption.SlotFor(setup, code) is { } slot) slot.Enabled = enabled;
+        else setup.Debuffs.Add(new BossDebuffSlot { Spell = code.Trim(), Enabled = enabled });
     }
 }
