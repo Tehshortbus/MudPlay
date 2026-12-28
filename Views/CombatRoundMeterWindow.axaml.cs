@@ -58,20 +58,39 @@ public partial class CombatRoundMeterWindow : Window
         menu.Items.Add(Pick("Keep every encounter", !vm.BossEncountersOnly, () => vm.BossEncountersOnly = false));
         menu.Items.Add(Pick("Keep boss encounters only", vm.BossEncountersOnly, () => vm.BossEncountersOnly = true));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Tick("Print each round in the terminal", vm.PrintsRounds, on => vm.PrintsRounds = on));
+        menu.Items.Add(TerminalTable(vm));
         menu.ShowAt(button);
     }
 
-    private static MenuItem Tick(string header, bool on, System.Action<bool> set)
+    // The terminal's round table, the same switches as Settings → Combat → Display.
+    // Its rows only matter while it prints, so they grey out with it off, as there.
+    private static MenuItem TerminalTable(CombatRoundMeterViewModel vm)
     {
-        MenuItem item = new() { Header = header, ToggleType = MenuItemToggleType.CheckBox, IsChecked = on };
+        bool prints = vm.PrintsRounds;
+        MenuItem table = new() { Header = "Terminal round table" };
+        table.Items.Add(Tick("Print each round in the terminal", prints, on => vm.PrintsRounds = on));
+        table.Items.Add(new Separator());
+        table.Items.Add(Tick("Me", vm.PrintsSelf, on => vm.PrintsSelf = on, prints));
+        table.Items.Add(Tick("Party", vm.PrintsParty, on => vm.PrintsParty = on, prints));
+        table.Items.Add(Tick("Other players", vm.PrintsPlayers, on => vm.PrintsPlayers = on, prints));
+        table.Items.Add(Tick("Monsters", vm.PrintsMonsters, on => vm.PrintsMonsters = on, prints));
+        table.Items.Add(new Separator());
+        table.Items.Add(Pick("Stack same-named monsters", !vm.PrintsEachMonster, () => vm.PrintsEachMonster = false, prints));
+        table.Items.Add(Pick("One row per monster", vm.PrintsEachMonster, () => vm.PrintsEachMonster = true, prints));
+        table.Items.Add(Tick("Cap at monster HP", vm.PrintsCapAtMonsterHp, on => vm.PrintsCapAtMonsterHp = on, prints));
+        return table;
+    }
+
+    private static MenuItem Tick(string header, bool on, System.Action<bool> set, bool enabled = true)
+    {
+        MenuItem item = new() { Header = header, ToggleType = MenuItemToggleType.CheckBox, IsChecked = on, IsEnabled = enabled };
         item.Click += (_, _) => set(!on);
         return item;
     }
 
-    private static MenuItem Pick(string header, bool on, System.Action pick)
+    private static MenuItem Pick(string header, bool on, System.Action pick, bool enabled = true)
     {
-        MenuItem item = new() { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = on };
+        MenuItem item = new() { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = on, IsEnabled = enabled };
         item.Click += (_, _) => pick();
         return item;
     }

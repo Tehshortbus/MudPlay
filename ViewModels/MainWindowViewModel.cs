@@ -6636,9 +6636,7 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices svc = AppServices.Current;
         CombatRoundMeterWindow window = new()
         {
-            DataContext = new CombatRoundMeterViewModel(svc.Encounters, svc.Profile, svc.Settings,
-                printsRounds: () => SettingsSection.Read<Models.Profile.CombatSettings>(svc.Profile.Current, "Combat").ShowCombatRoundTotals,
-                setPrintsRounds: on => svc.Profile.UpdateSection<Models.Profile.CombatSettings>("Combat", c => c.ShowCombatRoundTotals = on)),
+            DataContext = new CombatRoundMeterViewModel(svc.Encounters, svc.Profile, svc.Settings),
         };
         window.Closed += (_, _) => _roundTotals = null;
         _roundTotals = window;

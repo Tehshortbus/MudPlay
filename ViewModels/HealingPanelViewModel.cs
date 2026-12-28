@@ -8,17 +8,19 @@ using MudPlay.ViewModels.Settings;
 
 namespace MudPlay.ViewModels;
 
-// The Party & Healing window's Healing tab: every heal and cure setting, edited live.
-// An edit goes to the live Healing section and the active combat profile at once
-// (CombatProfileManager.EditHealing), after a short pause so a typed spell or a held
-// spinner saves once rather than per keystroke; closing the window or switching
-// profile sends what is waiting first. The chips pick the combat profile shown, and
-// each group's "in profile" box takes it in or out of combat profiles.
+// Every heal and cure setting, shown by the Party & Healing window's Healing tab and
+// by Settings → Healing alike, so the two always offer the same things. Where an edit
+// goes is the IHealingEditor's: the Party & Healing window's (CombatProfileManager)
+// sends it to the live Healing section and the active combat profile at once, after
+// a short pause so a typed spell or a held spinner saves once rather than per
+// keystroke (closing the window or switching profile sends what is waiting first);
+// the Settings window's stages it for its OK. The chips pick the combat profile
+// shown, and each group's "in profile" box takes it in or out of combat profiles.
 public sealed partial class HealingPanelViewModel : ObservableObject, IDisposable
 {
     public static readonly TimeSpan EditPause = TimeSpan.FromMilliseconds(600);
 
-    private readonly CombatProfileManager _profiles;
+    private readonly IHealingEditor _profiles;
     private readonly SpellbookState? _spellbook;
     private readonly Func<TimeSpan, Action, IDisposable> _arm;
     private readonly Func<(int Max, bool FromDefaultSet)> _previewHp;
@@ -31,7 +33,7 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     // Raised after waiting edits go out, so the frames redraw their lines.
     public event Action? Edited;
 
-    public HealingPanelViewModel(CombatProfileManager profiles, SpellbookState? spellbook,
+    public HealingPanelViewModel(IHealingEditor profiles, SpellbookState? spellbook,
         Func<TimeSpan, Action, IDisposable> arm,
         Func<(int Max, bool FromDefaultSet)>? previewHp = null, Func<(int Max, bool FromDefaultSet)>? previewMa = null,
         Func<string, int?>? spellDurationSec = null)
@@ -126,14 +128,18 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
 
     public ObservableCollection<HealingProfileChip> ProfileChips { get; } = new();
     public bool HasProfiles => ProfileChips.Count > 0;
-    public string ActiveProfileText => _profiles.Active is { } p ? $"Editing combat profile {p.Name}" : "No combat profile";
+    public string ActiveProfileText => _profiles.ActiveIndex is var i && i >= 0 && i < _profiles.Profiles.Count
+        ? $"Editing combat profile {_profiles.Profiles[i].Name}" : "No combat profile";
+
+    // Settings → Healing shows the window's own combat profile chips instead.
+    public bool ShowsProfileChips { get; init; } = true;
 
     [RelayCommand]
     private void PickProfile(HealingProfileChip? chip)
     {
         if (chip is null || chip.IsActive) return;
         FlushPendingEdits();
-        _profiles.SwitchToIndex(chip.Index);
+        _profiles.SwitchTo(chip.Index);
     }
 
     [ObservableProperty] private bool _selfInProfile;

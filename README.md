@@ -1,9 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.236.4**
+> **Version 3.236.6**
 >
-> - Heal over time Below tickers are full width, so their numbers aren't clipped
+> - Settings has a Healing tab, the same as Party & Healing's, saved with OK; each shows the other's changes
+> - A combat profile added in Settings gets its healing before it's saved
+> - Round meter's menu sets the terminal round table too; Settings → Combat has the meter's options; each mirrors the other
 <!-- current-version:end -->
 
 

@@ -114,7 +114,8 @@
     <StackPanel Margin="10,6,10,10">
 
         <!-- ===== Combat profile ===== -->
-        <Border Classes="Section" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.HealingProfileChips}">
+        <Border Classes="Section" gh:GuideHighlight.Key="{x:Static gt:GuideTargets.HealingProfileChips}"
+                IsVisible="{Binding ShowsProfileChips}">
             <StackPanel Spacing="4">
                 <TextBlock Classes="Group" Text="Combat profile"/>
                 <TextBlock Classes="Muted" IsVisible="{Binding !HasProfiles}"

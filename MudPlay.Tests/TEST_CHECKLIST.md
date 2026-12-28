@@ -3124,6 +3124,11 @@ How to keep it current:
 - Checks also: the ☰ frame options save into the character, and the next window opened starts from them.
 - Why: issue 1289 — the window is the only place healing is configured now, and its clicks cast on the wire.
 
+### HealingSettingsMirrorTests.cs
+- Covers: ViewModels/Settings/HealingSectionViewModel, CombatProfileStagingSession's healing (IHealingEditor), ViewModels/HealingPanelViewModel on both editors, Game/Combat/CombatProfileManager.HealingEdited / WriteHealingFrom; ViewModels/CombatRoundMeterViewModel's terminal table options, ProfileService.SectionUpdated.
+- Checks: a Settings → Healing edit waits for OK, then is live, in the active combat profile and shown in an open Party & Healing window; a profile added with the Settings chips gets its own healing before it is saved and goes live as the saved active one; a Settings chip switch shows that profile's healing; a Party & Healing window edit shows in Settings until Settings has an edit of its own, after which OK saves what Settings shows; Cancel drops the staged healing; an In profile box in Settings is saved with OK and shown in the window; the meter's menu sets the terminal table's print switch and rows, writing every row so the others survive the print switch going off and on; meter options saved the way Settings → Combat's OK saves them show in the open meter.
+- Why: the user sets healing in either place (Settings for a new profile, the window for an established one) and expects each to show the same thing; the meter's menu and Settings → Combat → Display set the same two sets of options.
+
 ### PartyHpEstimatorTests.cs
 - Covers: Game/PartyManager.AdjustMemberHp, Game/PartyHpEstimator
 - Checks: Absolute HP estimate; clamp; par correction; damage, heals and drains seen on members.

@@ -1109,7 +1109,7 @@ Open it from **View → Party & Healing**, a toolbar button, or **right-click th
 - **Healing** — every heal and cure setting (see *The Healing tab*). The window grows to fit it, but never past **twice** the Party tab's height; past that it scrolls.
 - **Both** — the frames with the healing setup beside them, scrolling on its own.
 
-The window remembers the tab per character, and going back to Party gives the Party tab its own size back. The **Health**, **Spells + Ailments** and **Party** pages in Settings each have an **Open Party & Healing** button that opens the window straight at its Healing tab.
+The window remembers the tab per character, and going back to Party gives the Party tab its own size back. The same healing is on **Settings → Healing** (see *Healing*), which suits setting up a new combat profile; the **Health**, **Spells + Ailments** and **Party** pages in Settings each have an **Open Party & Healing** button that opens this window straight at its Healing tab.
 
 ### The frames
 
@@ -1168,7 +1168,7 @@ To try the frames without a fight, tick **Program Log → Simulate buttons → S
 
 ### The Healing tab
 
-Every heal and cure setting, applied as you make it (a moment after you stop typing) — there's no Save. Four groups, after the combat profile chips:
+Every heal and cure setting, applied as you make it (a moment after you stop typing) — there's no Save. **Settings → Healing** shows the very same settings, saved there with OK or Apply instead (see *Healing* under Settings); each shows what the other saved. Four groups, after the combat profile chips:
 
 - **Combat profile** — one chip per combat profile; the lit one is being edited. Clicking another switches to it, as Action → Combat Profiles does: its healing (and the rest of its setup) goes live and shows here. Each of the first three groups below has an **In profile** box: ticked, the group is kept per combat profile; unticked, every profile shares one copy (the one you see when you untick it). The cures and the @heal fields are the character's own.
 - **Healing yourself** — Minor, Major and Emergency heal with their lines, a Minor and a Major heal over time with their own lines and cooldowns, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
@@ -5174,7 +5174,9 @@ Open the **Combat Round Meter** from the **View** menu (or a toolbar button once
   - **Cap at monster HP** — on, a monster's damage taken (and its attacker's damage dealt) counts only up to the HP it had left. It applies to past encounters too. (Session Stats follows the Settings → Combat cap.)
   - **Totals** — shows or hides the **Total** and **Monsters** lines under the bars.
   - **Keep every encounter** / **Keep boss encounters only** — with boss encounters only, a fight with no boss from the Player Workshop boss list still shows while it lasts, but isn't kept.
-  - **Print each round in the terminal** — the same switch as **Settings → Combat → Show combat round totals**: the terminal's own per-round table, which keeps its own row choices.
+  - **Terminal round table** — the terminal's own per-round table, with its own choices, the same as **Settings → Combat → Display**: **Print each round in the terminal** (*Show combat round totals*), which rows it prints (**Me**, **Party**, **Other players**, **Monsters**), **Stack same-named monsters** or **One row per monster**, and **Cap at monster HP**. The rows grey out while it doesn't print.
+
+  **Settings → Combat → Display** has the meter's own options too, under *Combat Round Meter*, saved with OK or Apply. A change made in either place shows in the other: one made here shows in an open Settings window, box by box, keeping any other box you changed there and haven't saved.
 - **Out of your way.** It opens without taking the keyboard from the terminal, and it remembers where you put it. If it was open when you closed MudPlay, it comes back open.
 
 Before the first fight it reads *Waiting for a round of combat.* See *Show combat round totals* for how the numbers are counted.
@@ -5404,7 +5406,7 @@ MudPlay is a Telnet terminal client for MajorMUD / MegaMUD-style BBS door games.
 
 **What these settings control.** Broadly: how your character fights, heals, casts spells, and buffs; how the client walks you around the map and loops between monster spawns; how it handles party coordination, chat, and remote `@`-commands from other players; how it manages coin and item pickup; how the terminal looks and behaves; and various connection/reconnection behaviors for the BBS itself.
 
-**Where to find them.** Almost everything lives in one place: the **Settings window** (**View → Settings…**; it has no default hotkey and no button on the default toolbar, but you can add either on **Settings → Toolbar + Shortcuts**). It's organized into tabs down the left side: General, Toolbar + Shortcuts, BBS + Status Bar, Display, Health, Spells + Ailments, Combat, Party, PvP, Cash + Items, Statline, Talk, Auto-Light, Auto-Lair, Auto-Trainer, Teleports, Room Spell Config, Other, Events, and Sounds.
+**Where to find them.** Almost everything lives in one place: the **Settings window** (**View → Settings…**; it has no default hotkey and no button on the default toolbar, but you can add either on **Settings → Toolbar + Shortcuts**). It's organized into tabs down the left side: General, Toolbar + Shortcuts, BBS + Status Bar, Display, Health, Healing, Spells + Ailments, Combat, Party, PvP, Cash + Items, Statline, Talk, Auto-Light, Auto-Lair, Auto-Trainer, Teleports, Room Spell Config, Other, Events, and Sounds.
 
 **Searching settings.** The **Search settings…** box at the top works like the Help window's: it doesn't hide anything. Every tab stays in the list, and the ones holding what you typed are **highlighted in amber** — it searches the text each tab shows: setting names, check box and button text, and the tooltips you get by hovering. The count under the tab list says how many tabs match. Open a tab and every occurrence in its labels is highlighted too, with the tab scrolled to the first; a setting that matched only through its tooltip has its name shaded amber instead. The search stays while you click from tab to tab; clear the box (the ✕) to drop the highlights. Like Help's, the text is matched as one phrase, ignoring case: `rest if` finds "Rest if below", `rest below` doesn't. A renamed tab is still found by its old name: `periodic damage` finds Room Spell Config.
 
@@ -6451,9 +6453,9 @@ A flee sends one move per room. A **text exit** on the way (a trail you leave wi
 - on the **Combat tab**: the **action order** (spells-first / physical-first / custom cycle), the **weapons & attack commands** (primary / alternate + off-hands and the normal / alternate verbs), the **backstab options** (including stealth running), the **room thresholds** (min / max monsters, run distance, **kill all engaged**, and **when running away** — go backwards, break before running), and the **spell combat** slots with their per-slot gates (Min enemies, Max casts, Min mana per cast, **Ignore mana**), the mana-threshold mode and the drain settings;
 - the **entire Health tab** — rest / flee / hangup thresholds, meditate / shadowrest, the emergency escape, and the pre-/post-rest commands;
 - on the **Spells tab**: the **between-round spell-type priority order**;
-- in the **Party & Healing** window's Healing tab: **Healing yourself** (the heal spells and lines, the heals over time, the resting mana floor), **Healing the party** (the party heals, the heals over time, the member lines, the whole-party count) and **Frame Click Healing**. Each has its own **In profile** box there, which works as *Include in combat profile* does here, and saves as you edit (see *The Healing tab*).
+- on the **Healing tab** (the same as the **Party & Healing** window's Healing tab): **Healing yourself** (the heal spells and lines, the heals over time, the resting mana floor), **Healing the party** (the party heals, the heals over time, the member lines, the whole-party count) and **Frame Click Healing**. Each has its own **In profile** box, which works as *Include in combat profile* does here (see *The Healing tab*). A profile added here gets its healing on the Healing tab before you save it.
 
-The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and @heal fields in the Party & Healing window, the ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
+The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and @heal fields on the Healing tab, the ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
 
 **Include in combat profile.** Each of those groups has an **Include in combat profile** checkbox at the right of its header, checked by default. Uncheck it and that group stops swapping: **one set of values is shared by every combat profile**, and switching profiles leaves it as it is. The values you're looking at when you uncheck it become the shared ones. Check it again and every profile starts from that shared value, which you can then change per profile. The checkboxes belong to the character, not to a profile, and like everything else on these tabs they're saved with **Apply** / **OK**.
 
@@ -6464,8 +6466,8 @@ Every group a profile can carry has the checkbox on its header. While it's inclu
 **Weapons — how they stay in sync:** a profile's weapons *are* the Workshop → Equipment Manager **Default** gear set's weapon slots (the surface the combat engine actually reads). So editing a profile's weapon pickers here and editing the Default set's Weapon / Off-Hand / Alt rows in the Workshop are the **same loadout, kept in sync** — and the Workshop shows a matching amber "Combat profile: `<name>`" marker over those rows. Switching a profile writes its stored weapons into the Default set, so your equipped weapon changes with the profile. (Backstab gear stays global on the Backstab set.) **Once you enable any gear set besides Default** (Backstab, a Pre-rest set, While Moving or Bossing), the weapon pickers here are locked and read *Adjust your weapons in the Equipment Manager*: set them on the Default set's rows there, next to the Backstab set's weapon, so the weapon you fight with after a backstab isn't left unset. With only the Default set enabled, or no sets, you can set weapons in either place. The attack commands stay editable here either way.
 
 **Setting them up (in Settings → Combat):** your current setup is already **Profile 1** — you always have at least one. The **Combat profile** selector sits near the top of the tab:
-- Numbered **chips** (`1 2 3 …`) are your profiles; the **active one has a ring**. Click a chip to load that profile into every per-profile group on the Combat, Health, Spells and Party tabs.
-- **The same chips, with ＋ and ✕, sit at the top of the Health, Spells and Party tabs,** so you can flip between, add or remove profiles from whichever tab you're on, without going back to Combat. The name box stays on the Combat tab.
+- Numbered **chips** (`1 2 3 …`) are your profiles; the **active one has a ring**. Click a chip to load that profile into every per-profile group on the Combat, Health, Healing, Spells and Party tabs.
+- **The same chips, with ＋ and ✕, sit at the top of the Health, Healing, Spells and Party tabs,** so you can flip between, add or remove profiles from whichever tab you're on, without going back to Combat. The name box stays on the Combat tab.
 - **＋** adds a new, empty profile and switches to it, ready to fill in; **✕** removes the one you're on (the last one can't be removed).
 - The **name box** just below the chips names the profile you're viewing.
 
@@ -6571,7 +6573,7 @@ At **0 mana** a mana-costing action can't land (the server silently ignores it),
 ### Show combat round totals
 
 **Default:** Off
-**Terminal only:** this checkbox and the boxes under it control what prints **in the terminal**. The **Combat Round Meter** (View → Combat Round Meter) counts every round whether or not this is ticked, with its own row choices, and its ☰ menu has this same switch — see *Combat Round Meter*.
+**Terminal only:** this checkbox and the boxes under it control what prints **in the terminal**. The **Combat Round Meter** (View → Combat Round Meter) counts every round whether or not this is ticked, with its own choices (set below this table, under *Combat Round Meter*, or from its ☰ menu), and its ☰ menu → **Terminal round table** sets this table too; a change made there shows here at once — see *Combat Round Meter*.
 **What it does:** After each combat round, prints a small yellow table to the terminal: how much damage each combatant **dealt** and **took** that round, one row for **everyone in the room** — you, party members, other players and monsters:
 
 ```
@@ -6608,7 +6610,7 @@ A choice below them sets how same-named monsters show — one or the other:
 
 ## Spells (+ Ailments)
 
-Settings → Spells. This tab sets the *priority order* the caster walks through each tick, the ailment handling, and the spells cast when a pool is full. **The heal and cure spells moved to the Party & Healing window** (View → Party & Healing → Healing; the **Open Party & Healing** button on this page opens it there): see *The Party & Healing window*.
+Settings → Spells. This tab sets the *priority order* the caster walks through each tick, the ailment handling, and the spells cast when a pool is full. **The heal and cure spells are on the Healing tab** (see *Healing*), the same as the Party & Healing window's Healing tab (this page's **Open Party & Healing** button opens it there).
 
 The **Combat profile** chips at the top switch profiles from here. **Spell type priority** swaps with the profile while its **Include in combat profile** box is ticked (see *Combat profiles*).
 
@@ -6697,7 +6699,7 @@ The self-buff slots (which spells, `#item`-cast buffs, per-slot recast timers) l
 
 ## Health
 
-Settings → Health. **The heal lines and the heal mana floor moved to the Party & Healing window** (View → Party & Healing → Healing, or this page's **Open Party & Healing** button): see *Healing yourself*. A **Combat profile** chip bar sits at the top, then five groups: **Health (HP)**, **Mana / Kai**, **Resting Options**, **Emergency escape** and **Resting commands**. The HP and Mana groups each switch on their own between percentage and raw-number thresholds.
+Settings → Health. **The heal lines and the heal mana floor are on the Healing tab** (see *Healing*), the same as the Party & Healing window's Healing tab (this page's **Open Party & Healing** button opens it there). A **Combat profile** chip bar sits at the top, then five groups: **Health (HP)**, **Mana / Kai**, **Resting Options**, **Emergency escape** and **Resting commands**. The HP and Mana groups each switch on their own between percentage and raw-number thresholds.
 
 ### Percentage / Value (mode picker)
 
@@ -6776,9 +6778,19 @@ The mana floor for re-casting buffs is set on each buff now: **Buff Watchdog →
 
 ---
 
+## Healing
+
+Settings → Healing. **The same settings as the Party & Healing window's Healing tab**, laid out the same way (see *The Healing tab* for each group), with the Settings window's **Combat profile** chips at the top in place of the window's own. It suits setting up a new combat profile: add one with the chips and set its healing here before you save it.
+
+- **Saved with OK or Apply**, with the Combat, Health and Spells tabs, as one unit; **Cancel** drops what you changed. The Party & Healing window saves as you edit instead.
+- **The two mirror each other.** What you save here shows in the Party & Healing window. A change made in the Party & Healing window shows here at once, until you change something on this tab; from then on this tab keeps what you see, and **OK** saves it over the window's later change.
+- **In profile** boxes work as they do in the window, staged like *Include in combat profile* on the other tabs.
+
+---
+
 ## Party
 
-Settings → Party. **Party healing moved to the Party & Healing window** (View → Party & Healing → Healing, or this page's **Open Party & Healing** button): see *Healing the party*.
+Settings → Party. **Party healing is on the Healing tab** (see *Healing*), the same as the Party & Healing window's Healing tab (this page's **Open Party & Healing** button opens it there).
 
 ### Rank
 
@@ -8351,7 +8363,7 @@ This section is a compact, technical lookup table for every setting documented a
 | Multi-attack 2 (enable + slot) | off, unset | bool + spell code + MaxCastsPerRoom(null/0-100) + MinManaPerCast (MinEnemies shared with slot 1) | `MultiAttack2Enabled`, `MultiAttack2Spell` | Models/Profile/CombatSettings.cs |
 | Drain (life-steal) spell + HP trigger + Drains override AOE | unset / 50% / off | spell code + MaxCastsPerRoom + MinManaPerCast; DrainHpTrigger(0-100); DrainsOverrideAoe(bool) | `DrainSpell`, `DrainHpTrigger`, `DrainsOverrideAoe` | Models/Profile/CombatSettings.cs |
 | Show combat round totals | `false` | bool | `ShowCombatRoundTotals` | Models/Profile/CombatSettings.cs |
-| Combat Round Meter options (set in the window) | all rows on / stacked monsters / cap off / damage done / every encounter kept | bool × 8 | `RoundTotalsWindow.ShowSelf` / `ShowParty` / `ShowPlayers` / `ShowMonsters` / `EachMonster` / `CapAtMonsterHp` / `ShowTaken` / `BossEncountersOnly` | Models/Profile/RoundTotalsWindowSettings.cs |
+| Combat Round Meter options (set in the window, or Settings → Combat → Display) | all rows on / stacked monsters / cap off / damage done / every encounter kept | bool × 8 | `RoundTotalsWindow.ShowSelf` / `ShowParty` / `ShowPlayers` / `ShowMonsters` / `EachMonster` / `CapAtMonsterHp` / `ShowTaken` / `BossEncountersOnly` | Models/Profile/RoundTotalsWindowSettings.cs |
 | Round totals rows: Me / Party / Other players / Monsters | `null` each (unset: follows Show combat round totals) | `bool?` | `ShowCombatRoundTotalsSelf` / `…Party` / `…Players` / `…Monsters` | Models/Profile/CombatSettings.cs |
 | Round totals: One row per monster (off = stack same-named monsters) | `false` | bool | `ShowCombatRoundTotalsEachMonster` | Models/Profile/CombatSettings.cs |
 | Round totals: Cap at monster HP | `false` | bool | `CapRoundTotalsAtMonsterHp` | Models/Profile/CombatSettings.cs |
