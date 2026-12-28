@@ -168,6 +168,7 @@ public static class MenuActionCatalogue
         new("settings.bbs", "Settings: BBS + Status Bar", Kind.SettingsTab, "Settings tabs", Parameter: "bbs"),
         new("settings.display", "Settings: Display", Kind.SettingsTab, "Settings tabs", Parameter: "display"),
         new("settings.health", "Settings: Health", Kind.SettingsTab, "Settings tabs", Parameter: "health"),
+        new("settings.healing", "Settings: Healing", Kind.SettingsTab, "Settings tabs", Parameter: "healing"),
         new("settings.spells", "Settings: Spells + Ailments", Kind.SettingsTab, "Settings tabs", Parameter: "spells"),
         new("settings.combat", "Settings: Combat", Kind.SettingsTab, "Settings tabs", Parameter: "combat"),
         new("settings.party", "Settings: Party", Kind.SettingsTab, "Settings tabs", Parameter: "party"),

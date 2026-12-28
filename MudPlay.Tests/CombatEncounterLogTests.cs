@@ -66,7 +66,7 @@ public sealed class CombatEncounterLogTests : IDisposable
     }
 
     private CombatRoundMeterViewModel Meter() =>
-        new(_log, _profile, _settings, printsRounds: () => false, setPrintsRounds: _ => { });
+        new(_log, _profile, _settings);
 
     private static CombatMeterBarViewModel Bar(CombatRoundMeterViewModel meter, string name) =>
         meter.Bars.Single(b => b.Name == name);

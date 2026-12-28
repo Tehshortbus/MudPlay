@@ -35,7 +35,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     // Combat, Health, Spells and Party tabs, and the single Commit writes their
     // Settings sections + the profile blob + weapons as one unit, so any edit on any
     // of those tabs dirties it.
-    public override bool IsDirty => _session.IsDirty;
+    public override bool IsDirty => _session.IsDirty || MeterEdited;
 
     public bool HasProfile => _profile.Current is not null;
 
@@ -52,6 +52,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     public override IEnumerable<string> SearchableLabels => new[]
     {
         "Combat",
+        "Combat Round Meter", "Round meter", "Damage done", "Damage taken", "Boss encounters",
         "Combat action order", "Spells first", "Physical first",
         "Custom round cycle", "Physical rounds", "Spell rounds", "Spells till death",
         "Start on spell",
@@ -447,6 +448,116 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
         set => ShowCombatRoundTotalsEachMonster = !value;
     }
 
+    // ----- Combat Round Meter (the window's own options) --------------
+    // The same options as the meter's ☰ menu (RoundTotalsWindowSettings), saved with
+    // OK rather than by the session. The meter's menu also sets the terminal table
+    // above; a change made there shows here (OnSectionUpdated), box by box, so an
+    // unsaved edit to another box is kept.
+
+    [ObservableProperty] private bool _meterShowSelf = true;
+    [ObservableProperty] private bool _meterShowParty = true;
+    [ObservableProperty] private bool _meterShowPlayers = true;
+    [ObservableProperty] private bool _meterShowMonsters = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MeterStackMonsters))]
+    private bool _meterEachMonster;
+    [ObservableProperty] private bool _meterCapAtMonsterHp;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MeterShowDone))]
+    private bool _meterShowTaken;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MeterKeepEvery))]
+    private bool _meterBossEncountersOnly;
+    [ObservableProperty] private bool _meterShowTotals = true;
+
+    // The other halves of the meter's radio pairs.
+    public bool MeterStackMonsters { get => !MeterEachMonster; set => MeterEachMonster = !value; }
+    public bool MeterShowDone { get => !MeterShowTaken; set => MeterShowTaken = !value; }
+    public bool MeterKeepEvery { get => !MeterBossEncountersOnly; set => MeterBossEncountersOnly = !value; }
+
+    partial void OnMeterShowSelfChanged(bool value) => RaiseMeterEdited();
+    partial void OnMeterShowPartyChanged(bool value) => RaiseMeterEdited();
+    partial void OnMeterShowPlayersChanged(bool value) => RaiseMeterEdited();
+    partial void OnMeterShowMonstersChanged(bool value) => RaiseMeterEdited();
+    partial void OnMeterEachMonsterChanged(bool value) => RaiseMeterEdited();
+    partial void OnMeterCapAtMonsterHpChanged(bool value) => RaiseMeterEdited();
+    partial void OnMeterShowTakenChanged(bool value) => RaiseMeterEdited();
+    partial void OnMeterBossEncountersOnlyChanged(bool value) => RaiseMeterEdited();
+    partial void OnMeterShowTotalsChanged(bool value) => RaiseMeterEdited();
+
+    // The meter's options as saved when the boxes were last loaded or mirrored.
+    private RoundTotalsWindowSettings _meterSaved = new();
+    // The saved Combat section the terminal table's boxes were last loaded from.
+    private CombatSettings _roundTableSaved = new();
+
+    private (Func<RoundTotalsWindowSettings, bool> Saved, Action<RoundTotalsWindowSettings, bool> Save, Func<bool> Box, Action<bool> SetBox)[] MeterBoxes() =>
+    [
+        (s => s.ShowSelf, (s, v) => s.ShowSelf = v, () => MeterShowSelf, v => MeterShowSelf = v),
+        (s => s.ShowParty, (s, v) => s.ShowParty = v, () => MeterShowParty, v => MeterShowParty = v),
+        (s => s.ShowPlayers, (s, v) => s.ShowPlayers = v, () => MeterShowPlayers, v => MeterShowPlayers = v),
+        (s => s.ShowMonsters, (s, v) => s.ShowMonsters = v, () => MeterShowMonsters, v => MeterShowMonsters = v),
+        (s => s.EachMonster, (s, v) => s.EachMonster = v, () => MeterEachMonster, v => MeterEachMonster = v),
+        (s => s.CapAtMonsterHp, (s, v) => s.CapAtMonsterHp = v, () => MeterCapAtMonsterHp, v => MeterCapAtMonsterHp = v),
+        (s => s.ShowTaken, (s, v) => s.ShowTaken = v, () => MeterShowTaken, v => MeterShowTaken = v),
+        (s => s.BossEncountersOnly, (s, v) => s.BossEncountersOnly = v, () => MeterBossEncountersOnly, v => MeterBossEncountersOnly = v),
+        (s => s.ShowTotals, (s, v) => s.ShowTotals = v, () => MeterShowTotals, v => MeterShowTotals = v),
+    ];
+
+    private (Func<CombatSettings, bool> Saved, Func<bool> Box, Action<bool> SetBox)[] RoundTableBoxes() =>
+    [
+        (c => c.ShowCombatRoundTotals, () => ShowCombatRoundTotals, v => ShowCombatRoundTotals = v),
+        (c => c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsSelf), () => ShowCombatRoundTotalsSelf, v => ShowCombatRoundTotalsSelf = v),
+        (c => c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsParty), () => ShowCombatRoundTotalsParty, v => ShowCombatRoundTotalsParty = v),
+        (c => c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsPlayers), () => ShowCombatRoundTotalsPlayers, v => ShowCombatRoundTotalsPlayers = v),
+        (c => c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsMonsters), () => ShowCombatRoundTotalsMonsters, v => ShowCombatRoundTotalsMonsters = v),
+        (c => c.ShowCombatRoundTotalsEachMonster, () => ShowCombatRoundTotalsEachMonster, v => ShowCombatRoundTotalsEachMonster = v),
+        (c => c.CapRoundTotalsAtMonsterHp, () => CapRoundTotalsAtMonsterHp, v => CapRoundTotalsAtMonsterHp = v),
+    ];
+
+    private bool MeterEdited => MeterBoxes().Any(b => b.Box() != b.Saved(_meterSaved));
+
+    private void RaiseMeterEdited()
+    {
+        if (!_suppressDirty) OnPropertyChanged(nameof(IsDirty));
+    }
+
+    private RoundTotalsWindowSettings ReadMeter() =>
+        SettingsSection.Read<RoundTotalsWindowSettings>(_profile.Current, RoundTotalsWindowSettings.SectionKey);
+
+    private void LoadMeterBoxes()
+    {
+        _meterSaved = ReadMeter();
+        bool was = _suppressDirty;
+        _suppressDirty = true;
+        foreach (var b in MeterBoxes()) b.SetBox(b.Saved(_meterSaved));
+        _suppressDirty = was;
+        OnPropertyChanged(nameof(IsDirty));
+    }
+
+    // The meter's menu changed its options or the terminal table: each box it changed
+    // takes the new value; the rest keep what is on screen.
+    private void OnSectionUpdated(string key)
+    {
+        bool was = _suppressDirty;
+        _suppressDirty = true;
+        if (key == TabKey)
+        {
+            CombatSettings now = ReadOrDefault();
+            foreach (var b in RoundTableBoxes())
+                if (b.Saved(now) != b.Saved(_roundTableSaved)) b.SetBox(b.Saved(now));
+            _roundTableSaved = now;
+        }
+        else if (key == RoundTotalsWindowSettings.SectionKey)
+        {
+            RoundTotalsWindowSettings now = ReadMeter();
+            foreach (var b in MeterBoxes())
+                if (b.Saved(now) != b.Saved(_meterSaved)) b.SetBox(b.Saved(now));
+            _meterSaved = now;
+        }
+        _suppressDirty = was;
+        OnPropertyChanged(nameof(IsDirty));
+    }
+
     // ----- Combat profiles (staged quick-swap chip bar) -------------
 
     // The SHARED staged working list — one per Settings window, edited by the
@@ -571,7 +682,11 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
         AlternateOffHand = p.AlternateOffHand;
     }
 
-    private void OnSessionCommitted() => OnPropertyChanged(nameof(IsDirty));
+    private void OnSessionCommitted()
+    {
+        _roundTableSaved = ReadOrDefault();
+        OnPropertyChanged(nameof(IsDirty));
+    }
 
     // Convenience for SettingsWindowViewModel, which builds the shared session and
     // passes the same instance to the Combat, Health, Spells and Party section VMs.
@@ -596,6 +711,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
         _gameData = TryGetGameData();
         _profile.ProfileLoaded += OnProfileChanged;
         _profile.ProfileClosed += OnProfileClosedExternally;
+        _profile.SectionUpdated += OnSectionUpdated;
         _spellbook.Changed += OnSpellbookChanged;
         if (_state is not null) _state.PropertyChanged += OnPlayerStateChanged;
         if (_gameData is not null) _gameData.ActiveSetChanged += OnActiveSetChangedRefreshWeapons;
@@ -622,6 +738,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
         {
             _profile.ProfileLoaded -= OnProfileChanged;
             _profile.ProfileClosed -= OnProfileClosedExternally;
+            _profile.SectionUpdated -= OnSectionUpdated;
             _spellbook.Changed -= OnSpellbookChanged;
             if (_state is not null) _state.PropertyChanged -= OnPlayerStateChanged;
             if (_gameData is not null) _gameData.ActiveSetChanged -= OnActiveSetChangedRefreshWeapons;
@@ -644,6 +761,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
         _suppressDirty = true;
         LoadFromProfile();                // shared + active per-profile from Settings["Combat"]
         LoadWeaponBoxesFromActive();      // weapons from the session's active profile
+        LoadMeterBoxes();
         ActiveProfileName = _session.Active.Name;
         OnChipsChanged();
         _suppressDirty = false;
@@ -799,9 +917,23 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     // Default-set weapons in one Save. Guarded on the session's dirty flag, so
     // whichever tab's Apply runs first commits and the others no-op. Until this runs, every chip
     // switch / add / remove / box edit was in-memory only; Cancel throws them away.
-    public override void Apply() => _session.CommitIfDirty();
+    // The meter's options aren't the session's: they save here, and the meter shows them.
+    public override void Apply()
+    {
+        _session.CommitIfDirty();
+        if (MeterEdited)
+            _profile.UpdateSection<RoundTotalsWindowSettings>(RoundTotalsWindowSettings.SectionKey, s =>
+            {
+                foreach (var b in MeterBoxes()) b.Save(s, b.Box());
+            });
+        OnPropertyChanged(nameof(IsDirty));
+    }
 
-    public override void Discard() => _session.DiscardAndReset();
+    public override void Discard()
+    {
+        _session.DiscardAndReset();
+        LoadMeterBoxes();
+    }
 
     private static string? NullIfBlank(string? s) =>
         string.IsNullOrWhiteSpace(s) ? null : s.Trim();
@@ -824,6 +956,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     // for the new character's data.
     private void OnProfileChanged(CharacterProfile _)
     {
+        LoadMeterBoxes();
         RefreshWeaponSuggestions();
         RefreshWeaponBoxesLock();
         OnPropertyChanged(nameof(HasProfile));
@@ -831,6 +964,7 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
     }
     private void OnProfileClosedExternally()
     {
+        LoadMeterBoxes();
         RefreshWeaponBoxesLock();
         OnPropertyChanged(nameof(HasProfile));
         OnPropertyChanged(nameof(IsDirty));
@@ -853,7 +987,11 @@ public sealed partial class CombatSectionViewModel : SettingsSectionViewModel
         OnPropertyChanged(nameof(SingleTargetDebuffSpellMisSlotWarning));
     }
 
-    private void LoadFromProfile() => LoadBoxesFrom(ReadOrDefault());
+    private void LoadFromProfile()
+    {
+        _roundTableSaved = ReadOrDefault();
+        LoadBoxesFrom(_roundTableSaved);
+    }
 
     // Set every box from a CombatSettings (spell + non-spell). Used to load the
     // persisted settings and to reload the boxes when a staged profile switch

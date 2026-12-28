@@ -13,7 +13,9 @@ namespace MudPlay.ViewModels;
 // ("Current Encounter") or one picked from the history. Each bar shows the total, its
 // share of its side (the players', or the monsters'), and damage per round over the
 // rounds that combatant was in the room. The window's own options pick the rows and
-// apply to past fights too.
+// apply to past fights too. Its menu also sets the terminal's round table (Settings →
+// Combat → Display), and Settings shows the window's options: each place shows a
+// change made in the other.
 public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDisposable
 {
     // The filled part of a bar at its fullest, in pixels: the bar column's width.
@@ -22,8 +24,6 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
     private readonly CombatEncounterLog _log;
     private readonly ProfileService _profile;
     private readonly SettingsService _settings;
-    private readonly Func<bool> _printsRounds;
-    private readonly Action<bool> _setPrintsRounds;
     private bool _loading;
 
     // The encounter picked from the history; null follows the current one.
@@ -57,31 +57,88 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
     [ObservableProperty] private bool _bossEncountersOnly;
     [ObservableProperty] private bool _showTotals = true;
 
-    // Settings → Combat "Show combat round totals", the terminal's per-round table.
+    // ----- The terminal's round table (Settings → Combat → Display) -----
+    // Read from the character's Combat section each time, so the menu shows what
+    // Settings saved.
+
+    // "Show combat round totals": the table prints after each round.
     public bool PrintsRounds
     {
-        get => _printsRounds();
-        set
-        {
-            if (value == _printsRounds()) return;
-            _setPrintsRounds(value);
-            OnPropertyChanged();
-        }
+        get => Combat().ShowCombatRoundTotals;
+        set => EditCombat(value != PrintsRounds, "print each round in the terminal " + OnOff(value), c => c.ShowCombatRoundTotals = value);
     }
+
+    public bool PrintsSelf
+    {
+        get => Combat() is var c && c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsSelf);
+        set => EditCombat(value != PrintsSelf, "terminal table Me " + OnOff(value), c => c.ShowCombatRoundTotalsSelf = value, rows: true);
+    }
+
+    public bool PrintsParty
+    {
+        get => Combat() is var c && c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsParty);
+        set => EditCombat(value != PrintsParty, "terminal table Party " + OnOff(value), c => c.ShowCombatRoundTotalsParty = value, rows: true);
+    }
+
+    public bool PrintsPlayers
+    {
+        get => Combat() is var c && c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsPlayers);
+        set => EditCombat(value != PrintsPlayers, "terminal table Other players " + OnOff(value), c => c.ShowCombatRoundTotalsPlayers = value, rows: true);
+    }
+
+    public bool PrintsMonsters
+    {
+        get => Combat() is var c && c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsMonsters);
+        set => EditCombat(value != PrintsMonsters, "terminal table Monsters " + OnOff(value), c => c.ShowCombatRoundTotalsMonsters = value, rows: true);
+    }
+
+    // One row per monster rather than same-named monsters stacked on one.
+    public bool PrintsEachMonster
+    {
+        get => Combat().ShowCombatRoundTotalsEachMonster;
+        set => EditCombat(value != PrintsEachMonster, "terminal table " + (value ? "one row per monster" : "stacks same-named monsters"), c => c.ShowCombatRoundTotalsEachMonster = value);
+    }
+
+    public bool PrintsCapAtMonsterHp
+    {
+        get => Combat().CapRoundTotalsAtMonsterHp;
+        set => EditCombat(value != PrintsCapAtMonsterHp, "terminal table cap at monster HP " + OnOff(value), c => c.CapRoundTotalsAtMonsterHp = value);
+    }
+
+    private CombatSettings Combat() => SettingsSection.Read<CombatSettings>(_profile.Current, "Combat");
+
+    // A row box saved before the boxes existed follows the print switch; one edit
+    // writes all four, so turning the table off and on later keeps the other rows.
+    private void EditCombat(bool changed, string what, Action<CombatSettings> edit, bool rows = false)
+    {
+        if (!changed) return;
+        _profile.UpdateSection<CombatSettings>("Combat", c =>
+        {
+            if (rows)
+            {
+                c.ShowCombatRoundTotalsSelf = c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsSelf);
+                c.ShowCombatRoundTotalsParty = c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsParty);
+                c.ShowCombatRoundTotalsPlayers = c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsPlayers);
+                c.ShowCombatRoundTotalsMonsters = c.ShowsRoundTotalsRow(c.ShowCombatRoundTotalsMonsters);
+            }
+            edit(c);
+        });
+        _profile.Log?.Info("RoundMeter", "Set from the Combat Round Meter's menu: " + what);
+    }
+
+    private static string OnOff(bool value) => value ? "on" : "off";
 
     public IReadOnlyList<CombatEncounter> History => _log.History;
     public CombatEncounter? Picked => _picked;
 
-    public CombatRoundMeterViewModel(CombatEncounterLog log, ProfileService profile, SettingsService settings,
-        Func<bool> printsRounds, Action<bool> setPrintsRounds)
+    public CombatRoundMeterViewModel(CombatEncounterLog log, ProfileService profile, SettingsService settings)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
-        _printsRounds = printsRounds ?? throw new ArgumentNullException(nameof(printsRounds));
-        _setPrintsRounds = setPrintsRounds ?? throw new ArgumentNullException(nameof(setPrintsRounds));
         _log.Changed += Refresh;
         _profile.ProfileLoaded += OnProfileLoaded;
+        _profile.SectionUpdated += OnSectionUpdated;
         _settings.GlobalSettingsChanged += OnLookChanged;
         LoadLook(_settings.Current.CombatMeter);
         LoadOptions();
@@ -132,6 +189,14 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
         Refresh();
     }
 
+    // Settings → Combat saved the window's options.
+    private void OnSectionUpdated(string key)
+    {
+        if (key != RoundTotalsWindowSettings.SectionKey) return;
+        LoadOptions();
+        Refresh();
+    }
+
     private void LoadOptions()
     {
         RoundTotalsWindowSettings saved =
@@ -147,7 +212,6 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
         BossEncountersOnly = saved.BossEncountersOnly;
         ShowTotals = saved.ShowTotals;
         _loading = false;
-        OnPropertyChanged(nameof(PrintsRounds));
     }
 
     // An option flipped in the menu: save it for this character and redraw.
@@ -310,6 +374,7 @@ public sealed partial class CombatRoundMeterViewModel : ObservableObject, IDispo
     {
         _log.Changed -= Refresh;
         _profile.ProfileLoaded -= OnProfileLoaded;
+        _profile.SectionUpdated -= OnSectionUpdated;
         _settings.GlobalSettingsChanged -= OnLookChanged;
     }
 }

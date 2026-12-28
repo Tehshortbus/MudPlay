@@ -32,7 +32,7 @@ namespace MudPlay.Game.Combat;
 // mirror the live sections (both change only on the Combat tab's Save or a switch
 // here). Fires Changed on any list / active change so the Settings chips and
 // toolbar buttons refresh.
-public sealed class CombatProfileManager
+public sealed class CombatProfileManager : IHealingEditor
 {
     private readonly Func<CharacterProfile?> _profile;
     private readonly Func<CombatSettings> _readCombat;
@@ -49,6 +49,9 @@ public sealed class CombatProfileManager
     private readonly LogService? _log;
 
     public event Action? Changed;
+
+    // A Party & Healing window edit went live, so an open Settings window shows it.
+    public event Action? HealingEdited;
 
     // Late-bound terminal echo — set by MainWindowViewModel to WriteTerminalStatus.
     // Every switch (UI chip / toolbar / Action menu / @profile) reports through it,
@@ -396,7 +399,10 @@ public sealed class CombatProfileManager
         }
         _save();
         _log?.Log(LogSeverity.Info, "Healing", "Edited in the Party & Healing window: " + what);
+        HealingEdited?.Invoke();
     }
+
+    void IHealingEditor.SwitchTo(int index) => SwitchToIndex(index);
 
     public bool IsShared(CombatProfileGroup group) => SharedGroups.Contains(group);
 
@@ -420,8 +426,8 @@ public sealed class CombatProfileManager
         Changed?.Invoke();
     }
 
-    // The live healing into a profile: the Settings window's staging never edits
-    // healing, so the live section is the active profile's source of truth.
+    // The live healing into a profile: the live section is the active profile's
+    // source of truth until Settings → Healing edits it.
     public void CaptureHealingInto(CombatSpellProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -429,15 +435,20 @@ public sealed class CombatProfileManager
     }
 
     // A profile's healing onto the live section (the Settings window's commit, when
-    // it changed the active profile).
-    public void WriteHealingFrom(CombatSpellProfile profile)
+    // it changed the active profile). characterFields carries the cures and the @heal
+    // fields Settings → Healing edited; null keeps the live ones.
+    public void WriteHealingFrom(CombatSpellProfile profile, HealingSettings? characterFields = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (_readHealing is null || _writeHealing is null) return;
-        HealingSettings healing = _readHealing();
+        HealingSettings healing = characterFields?.Clone() ?? _readHealing();
         profile.Healing.WriteInto(healing);
         _writeHealing(healing);
+        if (characterFields is not null)
+            _log?.Log(LogSeverity.Info, "Healing", "Saved from Settings → Healing, with combat profile "
+                + (string.IsNullOrWhiteSpace(profile.Name) ? "(unnamed)" : profile.Name.Trim()) + " live");
     }
+
     // Fire Changed without a state change — the Combat tab calls this after Apply
     // commits its staged profile list, so the Action-menu / toolbar pick up the
     // new set + active profile.

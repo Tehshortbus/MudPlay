@@ -763,7 +763,7 @@
                 <TextBlock Classes="SectionHeader" Text="Display"/>
                 <CheckBox Content="Show combat round totals"
                           IsChecked="{Binding ShowCombatRoundTotals, Mode=TwoWay}"
-                          ToolTip.Tip="Print the per-round damage roll-up in the terminal after each round. The Combat Round Meter (View menu) counts every round whether or not this is ticked, with its own choice of rows, and its ☰ menu flips this same setting."/>
+                          ToolTip.Tip="Print the per-round damage roll-up in the terminal after each round. The Combat Round Meter (View menu) counts every round whether or not this is ticked, with its own choice of rows set below, and its ☰ menu → Terminal round table sets this table too."/>
                 <WrapPanel Margin="24,0,0,0" IsEnabled="{Binding ShowCombatRoundTotals}"
                            ToolTip.Tip="Which rows the round table prints. Tick all four for the full table; with none ticked it doesn't print. The unknown row prints whenever the table does.">
                     <CheckBox Content="Me" Margin="0,0,16,0"
@@ -787,6 +787,47 @@
                           IsEnabled="{Binding ShowCombatRoundTotals}"
                           IsChecked="{Binding CapRoundTotalsAtMonsterHp, Mode=TwoWay}"
                           ToolTip.Tip="Count a monster's damage taken, and its attacker's damage dealt, only up to the HP it had left, so a killing blow counts just what killed it. Off: every hit counts the number the game printed."/>
+
+                <!-- The meter's own options, the same as its ☰ menu. -->
+                <TextBlock Classes="FieldLabel" Text="Combat Round Meter (View menu)" Margin="0,10,0,2"
+                           ToolTip.Tip="The meter window's own choices, apart from the terminal table above. Its ☰ menu sets the same ones, and the table above too; a change made there shows here."/>
+                <WrapPanel Margin="24,0,0,0">
+                    <RadioButton GroupName="MeterDamage" Content="Damage done" Margin="0,0,16,0"
+                                 IsChecked="{Binding MeterShowDone, Mode=TwoWay}"
+                                 ToolTip.Tip="The bars show the damage each one dealt."/>
+                    <RadioButton GroupName="MeterDamage" Content="Damage taken"
+                                 IsChecked="{Binding MeterShowTaken, Mode=TwoWay}"
+                                 ToolTip.Tip="The bars show the damage each one took."/>
+                </WrapPanel>
+                <WrapPanel Margin="24,0,0,0"
+                           ToolTip.Tip="Which rows the meter shows. They count in the totals either way.">
+                    <CheckBox Content="Me" Margin="0,0,16,0" IsChecked="{Binding MeterShowSelf, Mode=TwoWay}"/>
+                    <CheckBox Content="Party" Margin="0,0,16,0" IsChecked="{Binding MeterShowParty, Mode=TwoWay}"/>
+                    <CheckBox Content="Other players" Margin="0,0,16,0" IsChecked="{Binding MeterShowPlayers, Mode=TwoWay}"/>
+                    <CheckBox Content="Monsters" IsChecked="{Binding MeterShowMonsters, Mode=TwoWay}"/>
+                </WrapPanel>
+                <WrapPanel Margin="24,0,0,0">
+                    <RadioButton GroupName="MeterMonsters" Content="Stack same-named monsters" Margin="0,0,16,0"
+                                 IsChecked="{Binding MeterStackMonsters, Mode=TwoWay}"
+                                 ToolTip.Tip="Same-named monsters share one bar, labelled with how many there were."/>
+                    <RadioButton GroupName="MeterMonsters" Content="One row per monster"
+                                 IsChecked="{Binding MeterEachMonster, Mode=TwoWay}"
+                                 ToolTip.Tip="Each monster gets its own bar (muckworm #1, #2…)."/>
+                </WrapPanel>
+                <WrapPanel Margin="24,0,0,0">
+                    <CheckBox Content="Cap at monster HP" Margin="0,0,16,0" IsChecked="{Binding MeterCapAtMonsterHp, Mode=TwoWay}"
+                              ToolTip.Tip="The meter counts a monster's damage taken, and its attacker's damage dealt, only up to the HP it had left. The meter's own choice: the table above has its own."/>
+                    <CheckBox Content="Totals" IsChecked="{Binding MeterShowTotals, Mode=TwoWay}"
+                              ToolTip.Tip="The Total and Monsters lines under the bars."/>
+                </WrapPanel>
+                <WrapPanel Margin="24,0,0,0">
+                    <RadioButton GroupName="MeterKeep" Content="Keep every encounter" Margin="0,0,16,0"
+                                 IsChecked="{Binding MeterKeepEvery, Mode=TwoWay}"
+                                 ToolTip.Tip="The meter's history keeps every fight."/>
+                    <RadioButton GroupName="MeterKeep" Content="Keep boss encounters only"
+                                 IsChecked="{Binding MeterBossEncountersOnly, Mode=TwoWay}"
+                                 ToolTip.Tip="The meter's history keeps only fights against a boss on the Player Workshop boss list; the fight in progress shows either way."/>
+                </WrapPanel>
 
 
                 <Separator Margin="0,10"/>

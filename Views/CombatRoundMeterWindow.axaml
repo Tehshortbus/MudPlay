@@ -66,7 +66,7 @@
                 <Button Grid.Column="2" Content="▼" Click="OnPickClick" Padding="6,1" MinHeight="0"
                         ToolTip.Tip="Show the encounter in progress, or one from this character's history."/>
                 <Button Grid.Column="3" Content="☰" Click="OnOptionsClick" Padding="6,1" MinHeight="0"
-                        ToolTip.Tip="Which rows to show, damage done or taken, the totals, which fights to keep, and whether each round also prints in the terminal."/>
+                        ToolTip.Tip="Which rows to show, damage done or taken, the totals, which fights to keep, and the terminal's round table: whether each round prints there and which rows it shows."/>
             </Grid>
 
             <TextBlock Classes="Muted" Text="Waiting for a round of combat." IsVisible="{Binding !HasEncounter}"/>

@@ -896,8 +896,14 @@ public sealed class ProfileService
 
         T dto = SettingsSection.Read<T>(profile, key);
         mutate(dto);
-        if (SettingsSection.Write(profile, key, dto, $"a change to one {key} setting")) Save();
+        if (!SettingsSection.Write(profile, key, dto, $"a change to one {key} setting")) return;
+        Save();
+        SectionUpdated?.Invoke(key);
     }
+
+    // Raised after UpdateSection changed a section (its key), so another view showing
+    // the same settings, such as the Settings window, can show the change.
+    public event Action<string>? SectionUpdated;
 
     // Clear Current and fire ProfileClosed.
     public void Close()

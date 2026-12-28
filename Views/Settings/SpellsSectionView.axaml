@@ -125,7 +125,7 @@
 
                 <StackPanel Margin="0,12,0,0" Spacing="4" HorizontalAlignment="Left">
                     <TextBlock Foreground="{StaticResource ChromeFgMutedBrush}" FontSize="11" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Left"
-                               Text="The heal and cure spells are set in the Party &amp; Healing window: View → Party &amp; Healing → Healing."/>
+                               Text="The heal and cure spells are on the Healing tab here, and the same in the Party &amp; Healing window: View → Party &amp; Healing → Healing."/>
                     <Button Content="Open Party &amp; Healing" HorizontalAlignment="Left" Command="{Binding OpenPartyHealingCommand}"
                             ToolTip.Tip="Open the Party &amp; Healing window at its Healing tab."/>
                 </StackPanel>

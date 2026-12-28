@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MudPlay.ViewModels.Settings"
+             xmlns:settings="using:MudPlay.Views.Settings"
+             xmlns:views="using:MudPlay.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="640" d:DesignHeight="900"
+             x:Class="MudPlay.Views.Settings.HealingSectionView"
+             x:DataType="vm:HealingSectionViewModel">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <Grid>
+            <!-- No-profile banner. -->
+            <Border IsVisible="{Binding !HasProfile}" Padding="22"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                <StackPanel Spacing="10" MaxWidth="520" HorizontalAlignment="Left">
+                    <TextBlock Text="Healing"
+                               Foreground="{StaticResource ChromeFgBrush}"
+                               FontSize="{StaticResource FontSizeLg}"
+                               FontWeight="SemiBold"/>
+                    <TextBlock Text="Load or create a character profile to edit healing."
+                               Foreground="{StaticResource ChromeFgSecBrush}"
+                               FontSize="{StaticResource FontSizeMd}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel IsVisible="{Binding HasProfile}" Margin="22,22,22,12" Spacing="4"
+                        MaxWidth="620" HorizontalAlignment="Left">
+                <TextBlock Classes="SettingsSectionBanner first" Text="Character profile settings"/>
+                <TextBlock Classes="SettingsSectionSub" TextWrapping="Wrap"
+                           Text="The same healing as the Party &amp; Healing window's Healing tab (View → Party &amp; Healing). Changes here save with OK or Apply and then show there; a change made there shows here until you change something on this tab."/>
+                <Border Classes="SettingsSectionRule"/>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,4">
+                    <TextBlock Text="Combat profile:" VerticalAlignment="Center"
+                               Foreground="{StaticResource ChromeFgSecBrush}"
+                               FontSize="{StaticResource FontSizeMd}"/>
+                    <settings:CombatProfileChipBar DataContext="{Binding ChipBar}"/>
+                </StackPanel>
+                <views:HealingPanelView DataContext="{Binding Panel}" Margin="-10,0,0,0"/>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

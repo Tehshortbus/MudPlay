@@ -88,8 +88,8 @@ public abstract partial class SettingsSectionViewModel : ObservableObject, IDisp
     // Drop pending edits and re-read from the underlying store.
     public virtual void Discard() { }
 
-    // The pointer buttons on the pages whose healing moved out: the Party & Healing
-    // window, at its Healing tab.
+    // The pointer buttons on the pages beside the Healing tab: the Party & Healing
+    // window, at its Healing tab, which shows the same healing live.
     [RelayCommand]
     private static void OpenPartyHealing() => AppServices.CurrentOrNull?.OpenPartyHealing();
 
