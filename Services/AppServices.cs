@@ -2058,6 +2058,10 @@ public sealed partial class AppServices
     public Game.Spells.BossDebuffCycle DebuffCycle { get; private set; } = null!;
     public Game.Spells.BossDebuffKeepUp DebuffKeepUp { get; private set; } = null!;
     public Game.Remote.DebuffHandler DebuffRemote { get; private set; } = null!;
+    // What the character ticks for each boss, shared by the window and @debuff.
+    public Game.Spells.BossDebuffChoices DebuffChoices { get; private set; } = null!;
+    // Starts the cycle, for the window's Run and @debuff alike.
+    public Game.Spells.BossDebuffRunner DebuffRunner { get; private set; } = null!;
 
     // Stops every tracked buff's timer while the character is out of the game, and
     // carries what each had left across a client restart in the character's profile.
@@ -6192,7 +6196,9 @@ public sealed partial class AppServices
         // The held casts go as soon as the cycle ends, not a heartbeat later.
         DebuffCycle.Changed += () => { if (!DebuffCycle.Active) CastDirector.Evaluate(); };
         Tick.CombatTickElapsed += DebuffCycle.OnCombatTick;
-        DebuffKeepUp = new Game.Spells.BossDebuffKeepUp(BossDebuffs, BossDebuffSetupFor, KnownBossDebuffs,
+        DebuffChoices = new Game.Spells.BossDebuffChoices(() => Profile.Current, () => Profile.Save(), KnownBossDebuffs,
+            BossSpellImmunity, DebuffBosses, Log);
+        DebuffKeepUp = new Game.Spells.BossDebuffKeepUp(BossDebuffs, DebuffChoices.SetupFor, KnownBossDebuffs,
             BossShownHere, () => CombatTracker.IsServerEngaged, () => DebuffCycle.Active, Log,
             spellImmunity: BossSpellImmunity);
         BossTimers.BossKilled += def =>
@@ -6205,7 +6211,8 @@ public sealed partial class AppServices
         // Another character's timers and cycle don't carry over.
         Profile.ProfileLoaded += _ => { DebuffCycle.Stop(); BossDebuffs.ForgetAll(); DebuffKeepUp.DisarmAll(); };
         // @debuff <boss> — a party member asks us to run the cycle, as Run would.
-        DebuffRemote = new Game.Remote.DebuffHandler(RemoteCommands, StartDebuffCycleNamed, Log);
+        DebuffRunner = new Game.Spells.BossDebuffRunner(DebuffCycle, DebuffKeepUp, DebuffChoices, Log);
+        DebuffRemote = new Game.Remote.DebuffHandler(RemoteCommands, DebuffChoices, DebuffRunner, Log);
         CastDirector.SetCombatDebuffSource(
             () => DebuffKeepUp.Pick() ?? Combat.PickInBetweenDebuff(),
             () => { if (!DebuffKeepUp.Commit()) Combat.CommitInBetweenDebuff(); });
@@ -13515,52 +13522,9 @@ public sealed partial class AppServices
     public IReadOnlyList<Game.Spells.BossDebuffSpell> KnownBossDebuffs() =>
         Spellbook.Available.Select(s => BossDebuffSpellFor(s.Short)).OfType<Game.Spells.BossDebuffSpell>().ToList();
 
-    public Models.Profile.BossDebuffSetup? BossDebuffSetupFor(int monsterNumber) =>
-        Profile.Current?.BossDebuffs?.FirstOrDefault(s => s.MonsterNumber == monsterNumber);
-
     // The bosses the Debuff Watchdog and @debuff know: the set's and the boss list's.
     public IReadOnlyList<Game.GameData.BossCandidate> DebuffBosses() =>
         Game.GameData.BossCatalog.DebuffTargets(GameData, Bosses.ResolveForRealm(GameData.ActiveRealm));
-
-    // Runs the debuff cycle on a boss with the debuffs its setup uses, as the window's Run
-    // and @debuff do, and keeps them up in the fight that follows. Returns why it didn't
-    // start, or null.
-    public string? StartDebuffCycle(int monsterNumber, string bossName, IReadOnlyList<Game.Map.RoomKey> rooms)
-    {
-        IReadOnlyList<Game.Spells.BossDebuffSpell> spells = Game.Spells.BossDebuffOption.UsedOn(
-            BossDebuffSetupFor(monsterNumber), KnownBossDebuffs(), BossSpellImmunity(monsterNumber));
-        string? refused = DebuffCycle.Start(monsterNumber, bossName, rooms, spells);
-        if (refused is null) DebuffKeepUp.Arm(monsterNumber, bossName);
-        else Log.Info(Game.Spells.BossDebuffTimers.LogSource, $"cycle on {bossName} not started: {refused}");
-        return refused;
-    }
-
-    // @debuff's boss: the one of that name (or, failing any, the only one whose name holds
-    // it). Of bosses that share a name, the one whose room we stand next to is started.
-    private (string Boss, string? Refusal) StartDebuffCycleNamed(string named)
-    {
-        string wanted = named.Trim();
-        IReadOnlyList<Game.GameData.BossCandidate> all = DebuffBosses();
-        List<Game.GameData.BossCandidate> matches = all
-            .Where(b => string.Equals(b.Name, wanted, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (matches.Count == 0)
-        {
-            matches = all.Where(b => b.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
-            int names = matches.Select(b => b.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-            if (names == 0) return (wanted, $"no boss named {wanted}");
-            if (names > 1) return (wanted, $"'{wanted}' names more than one boss");
-        }
-        string? refusal = null;
-        foreach (Game.GameData.BossCandidate boss in matches)
-        {
-            List<Game.Map.RoomKey> rooms = new();
-            foreach (string room in boss.Rooms)
-                if (Game.Map.RoomKey.TryParseWire(room, out Game.Map.RoomKey key)) rooms.Add(key);
-            refusal = StartDebuffCycle(boss.Number, boss.Name, rooms);
-            if (refusal is null) return (boss.Name, null);
-        }
-        return (matches[0].Name, refusal);
-    }
 
     // The name a boss (by its Monsters number) shows in this room's roster, or null when
     // the roster doesn't list it.

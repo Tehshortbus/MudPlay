@@ -1141,9 +1141,9 @@ How to keep it current:
 - Why: GAME_MECHANICS "Death-summon cascades"; exp estimates.
 
 ### DebuffHandlerTests.cs
-- Covers: Game/Remote/DebuffHandler, through RemoteCommandManager with chat fed by ChatLines and replies read off the wire.
-- Checks: @debuff hands on the boss's name (several words joined) and answers `debuffing <boss>` on the channel it came in on; a cycle that won't start is refused with the reason under WarnOnDenial; a bare @debuff is refused; a sender without Execute commands starts nothing; the cycle's own `@debuffing` line starts nothing.
-- Why: a party member starting a boss's debuff cycle by remote command (user, 2026-12-27).
+- Covers: Game/Remote/DebuffHandler, Game/Spells/BossDebuffChoices and BossDebuffRunner, as a party member uses @debuff: their telepath fed as game text through ChatLines, our answers and the cycle's moves and casts read off TrackerWireRig's wire, the real BossDebuffCycle stepping in and out on the room tracker with success lines answered as game text, and ticks kept on a TestProfiles character.
+- Checks: from next door @debuff answers `debuffing <boss>` and the cycle casts the boss's debuffs longest first, leaving out the one it's immune to; away from its room it says why and nothing moves; `config <boss>` lists what lands, numbered, on or off; `config <boss> 2 off` leaves that debuff out of the next cycle and `… <name> on` puts it back; with neither word it flips; a debuff that can't land is refused; the fight after a remote cycle keeps the debuffs up; a bare @debuff or @debuff config is refused; a sender without Execute commands changes and starts nothing; a party member's `@debuffing` line said in the room starts nothing.
+- Why: a party member starting a boss's debuff cycle and setting its debuffs by remote command (user, 2026-12-27).
 
 ### DebuffTargetingTests.cs
 - Covers: Game/Combat/DebuffTargeting.

@@ -29,6 +29,8 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     // Why the last Run was refused, shown until the next cycle starts.
     private string? _refusal;
     private bool _disposed;
+    // Set while the window saves a tick of its own, so the save's Changed isn't re-shown.
+    private bool _ownTick;
 
     public DebuffWatchdogViewModel()
     {
@@ -38,6 +40,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         _svc.Spellbook.Changed += OnSpellbookChanged;
         _svc.BossDebuffs.Changed += OnEngineChanged;
         _svc.DebuffCycle.Changed += OnEngineChanged;
+        _svc.DebuffChoices.Changed += OnChoicesChanged;
         _svc.RoomTracker.StateChanged += OnRoomChanged;
         _svc.Tick.CombatTickElapsed += OnCombatTick;
         _diagnostics = _svc.LogDiagnostics;
@@ -136,7 +139,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
             RefreshCycle();
             return;
         }
-        if (_svc.StartDebuffCycle(row.Boss.Number, row.Boss.Name, row.Rooms) is { } refused)
+        if (_svc.DebuffRunner.Start(row.Boss) is { } refused)
             _refusal = $"Can't start: {refused}.";
         RefreshCycle();
     }
@@ -234,11 +237,20 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     // A tick saves the choice for this boss; the first one sets the boss up.
     private void OnSlotToggled(string code, bool enabled)
     {
-        if (SetupFor(SelectedBoss, create: true) is not { } setup) return;
-        if (BossDebuffOption.SlotFor(setup, code) is { } slot) slot.Enabled = enabled;
-        else setup.Debuffs.Add(new BossDebuffSlot { Spell = code, Enabled = enabled });
-        bool first = SelectedBoss is { SetUp: false };
-        Save();
+        if (SelectedBoss is not { } row) return;
+        bool first = !row.SetUp;
+        if (_sim is not null)
+        {
+            BossDebuffSetup setup = _sim.SetupFor(row.Boss.Number) ?? _sim.Create(row.Boss.Number, row.Boss.Name);
+            if (BossDebuffOption.SlotFor(setup, code) is { } slot) slot.Enabled = enabled;
+            else setup.Debuffs.Add(new BossDebuffSlot { Spell = code, Enabled = enabled });
+        }
+        else
+        {
+            _ownTick = true;
+            try { _svc.DebuffChoices.SetEnabled(row.Boss.Number, row.Boss.Name, code, enabled, "Debuff Watchdog window"); }
+            finally { _ownTick = false; }
+        }
         if (first) RebuildList();
         RebuildTimers();
         RefreshCycle();
@@ -333,6 +345,13 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     });
 
     private void OnEngineChanged() => Post(() => { RefreshTimers(); RefreshCycle(); });
+
+    // A tick from @debuff config: show it. The window's own ticks are already shown.
+    private void OnChoicesChanged()
+    {
+        if (_ownTick || _sim is not null) return;
+        Post(AfterSetupEdit);
+    }
     private void OnRoomChanged(RoomTransition _) => Post(RefreshWhere);
     private void OnSpellbookChanged() => Post(LoadSelected);
     private void OnSetChanged(string? _) => Post(LoadBosses);
@@ -348,7 +367,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
 
     private BossDebuffSetup? SetupFor(int monsterNumber) => _sim is not null
         ? _sim.SetupFor(monsterNumber)
-        : _svc.Profile.Current?.BossDebuffs?.FirstOrDefault(s => s.MonsterNumber == monsterNumber);
+        : _svc.DebuffChoices.SetupFor(monsterNumber);
 
     private BossDebuffSetup? SetupFor(DebuffBossRowViewModel? row, bool create)
     {
@@ -382,6 +401,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         _diagnostics.Changed -= OnDiagnosticsChanged;
         _svc.BossDebuffs.Changed -= OnEngineChanged;
         _svc.DebuffCycle.Changed -= OnEngineChanged;
+        _svc.DebuffChoices.Changed -= OnChoicesChanged;
         _svc.RoomTracker.StateChanged -= OnRoomChanged;
     }
 }

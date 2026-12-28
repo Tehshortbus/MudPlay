@@ -126,7 +126,8 @@ public static class RemoteCommandCatalog
             // rather than party-whitelist. Handler lives in KillHandler.cs.
             ["@kill"]         = PlayerRemoteControls.ExecuteCommands,
             // @debuff <boss> runs the Debuff Watchdog's cycle on a boss from the room
-            // next to it, as the window's Run does. "Do something on my behalf", so
+            // next to it, as the window's Run does; @debuff config reads or ticks the
+            // boss's debuffs. "Do something on my behalf", so
             // ExecuteCommands like @kill. Handler lives in DebuffHandler.cs.
             ["@debuff"]       = PlayerRemoteControls.ExecuteCommands,
             // @trap <dir> asks a Traps-skilled character to search +
@@ -290,7 +291,7 @@ public static class RemoteCommandCatalog
             ["@deposit-all"]  = new("@deposit-all", "in a bank: deposits your coin above your keep-on-hand amount, or withdraws up to it when you carry less"),
             ["@do"]           = new("@do <command>", "sends the command verbatim to the game (highest-trust)"),
             ["@kill"]         = new("@kill <target>", "retargets your combat onto the named monster this round; naming a player in your room starts a fight with them where PvP is on"),
-            ["@debuff"]       = new("@debuff <boss>", "runs the Debuff Watchdog's debuff cycle on the named boss, from the room next to it; answers 'debuffing <boss>'"),
+            ["@debuff"]       = new("@debuff <boss> | config <boss> [<debuff|number> [on|off]]", "debuff cycle on the boss, from next door; config lists its debuffs, numbered, on or off; naming one sets or flips it"),
             ["@trap"]         = new("@trap <dir>", "disarm a trap in that direction; @trap stop aborts"),
             ["@train"]        = new("@train", "trains where you stand: one level, or every banked level if Auto-train is on; applies your CP plan if Auto-train stats is on; assumes you're at a trainer"),
             ["@equip"]        = new("@equip <set> [update] | @equip-all", "wears a saved gear set (default / backstab / resthp / restma / moving / bossing, or its keyword); 'update' saves what you're wearing into that set; @equip-all wears the Default set"),

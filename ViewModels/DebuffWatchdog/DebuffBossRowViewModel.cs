@@ -13,10 +13,7 @@ public sealed partial class DebuffBossRowViewModel : ObservableObject
     {
         Boss = boss;
         SetUp = setUp;
-        List<RoomKey> keys = new();
-        foreach (string room in boss.Rooms)
-            if (RoomKey.TryParseWire(room, out RoomKey key)) keys.Add(key);
-        Rooms = keys;
+        Rooms = boss.RoomKeys();
     }
 
     public BossCandidate Boss { get; }

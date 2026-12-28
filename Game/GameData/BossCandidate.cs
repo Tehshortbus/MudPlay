@@ -10,4 +10,14 @@ public sealed record BossCandidate(
     int RegenHours,
     long Exp,
     IReadOnlyList<string> Rooms,
-    string SummonedBy);
+    string SummonedBy)
+{
+    // Rooms as map keys, those that parse.
+    public IReadOnlyList<Map.RoomKey> RoomKeys()
+    {
+        List<Map.RoomKey> keys = new();
+        foreach (string room in Rooms)
+            if (Map.RoomKey.TryParseWire(room, out Map.RoomKey key)) keys.Add(key);
+        return keys;
+    }
+}

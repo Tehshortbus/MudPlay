@@ -1529,7 +1529,7 @@ One row per command. **Needs** is the box the sender must have ticked on your Pl
 | `@comeback` | `@comeback` · `@comeback <map/room>` | Party member, or one who just dropped | You go back for the sender. |
 | `@forget` | `@forget` | Party member, one who just dropped, or the leader you were following | Calls a pickup off. |
 | `@kill` | `@kill <target>` | Execute commands | You attack that target now. |
-| `@debuff` | `@debuff <boss>` | Execute commands | You run the Debuff Watchdog's cycle on that boss. |
+| `@debuff` | `@debuff <boss>` · `@debuff config <boss>` · `@debuff config <boss> <debuff or number> [on or off]` | Execute commands | You run the Debuff Watchdog's cycle on that boss, or list or set which debuffs it uses there. |
 | `@atkprio` | `@atkprio` · `@atkprio 1` · `@atkprio 2` · `@atkprio 3 <player>` | Alter settings | Reports or sets your Target Priority. |
 | `@atkorder` | `@atkorder` · `@atkorder 1` to `@atkorder 5` · `@atkorder 4 <player>` | Alter settings | Reports or sets your Attack Order. |
 | `@profile` | `@profile` · `@profile <number>` · `@profile <name>` | Alter settings | Reports your combat profiles, or switches to one. |
@@ -2177,11 +2177,13 @@ Has you attack a named target now, for the sender.
 
 #### @debuff
 
-Has you run the Debuff Watchdog's debuff cycle on a boss, as if you had pressed **Run debuff cycle** in its window.
+Has you run the Debuff Watchdog's debuff cycle on a boss, as if you had pressed **Run debuff cycle** in its window, or lists and sets which of your debuffs it uses on that boss.
 
 **Forms:**
 
-- `@debuff ancient black dragon`: everything after `@debuff` is the boss's name.
+- `@debuff ancient black dragon`: everything after `@debuff` is the boss's name. Runs the cycle.
+- `@debuff config ancient black dragon`: lists the debuffs you can cast on that boss, numbered longest-lasting first, each **on** (the cycle uses it) or **off**: `Ancient Black Dragon: 1 slow on, 2 fog of sorrow (fogs) off`. A debuff the boss is immune to isn't listed.
+- `@debuff config ancient black dragon 2 off`, or `… fog of sorrow on`: sets that debuff, named by its number in the list, its cast code or its name, for the boss. With neither `on` nor `off` it flips: on goes off, off goes on. It is saved for your character as a tick in the window is, and an open window shows it.
 
 **How the boss is found:** among the bosses the Debuff Watchdog lists, the one with exactly that name (ignoring case); failing any, the only boss whose name holds what was sent. Of bosses that share a name, the one whose room you stand next to is the one debuffed. The debuffs cast are the ones ticked for that boss in the window, every one you can cast on it for a boss you never set up.
 
@@ -2190,12 +2192,16 @@ Has you run the Debuff Watchdog's debuff cycle on a boss, as if you had pressed 
 | Reply | When |
 |---|---|
 | `debuffing <boss>` | The cycle started; the first step in goes on the next round. |
+| `<boss>: 1 slow on, …` | `config <boss>`: the boss's debuffs, numbered, on or off. |
+| `<boss>: <debuff> on` or `off` | `config <boss> <debuff>`: what that debuff is set to now. |
+| `no debuff '<debuff>' I can cast on <boss>` | **Refusal:** no listed debuff has that number, code or name. |
+| `no debuffs I can cast on <boss>` | Nothing in your spell book lands on that boss. |
 | `no boss named <name>` | **Refusal:** no boss's name matches. |
 | `'<name>' names more than one boss` | **Refusal:** what was sent is part of several bosses' names. |
 | `you aren't in a room next to <boss>'s` | **Refusal:** the cycle starts only from the room next to the boss's. |
 | `no debuffs are ticked for this boss` | **Refusal:** nothing you can cast on it is ticked. |
 | `already debuffing <boss>` | **Refusal:** a cycle is running. |
-| the Failure message | **Refusal:** nothing followed `@debuff`, or the sender doesn't hold Execute commands. |
+| the Failure message | **Refusal:** nothing followed `@debuff` or `@debuff config`, or the sender doesn't hold Execute commands. |
 
 **Situations:**
 
@@ -4177,7 +4183,7 @@ The **Debuff Watchdog** (View → Debuff Watchdog) puts your debuffs on a boss b
 
 **Spell immunity.** A boss that is spell-immune below some level shows it on the line beside the boss button. A debuff that can't land on it, a single-target one learned below that level, is listed last, grayed and struck through, can't be ticked, is never cast, and says why when you hover over it. A room debuff lands whatever the immunity.
 
-**Running the cycle.** Stand in a room next to the boss's room (the window says *next to its room — ready*) and press **Run debuff cycle**, or have a party member send you `@debuff <boss>` (they need your **Execute commands** permission; see *@debuff*). On each combat round MudPlay steps in, casts one debuff, and steps straight back out, until every ticked debuff is up. The longest-lasting go on first, so they're still up when the last one lands. A debuff counts as up only when its success line shows; one that shows none (resisted, or it failed) is tried again on a later round, and left off after four tries. A debuff still up from before is skipped. While the cycle runs, the round's one cast is the debuff's: MudPlay doesn't attack, and holds every other between-round cast (heals, cures, buffs) until the cycle ends. If you're held in the boss's room, it abandons the cycle at once, so your heals, cures and combat go out as you've configured them. It stops if you walk off, die, or press **Stop**.
+**Running the cycle.** Stand in a room next to the boss's room (the window says *next to its room — ready*) and press **Run debuff cycle**, or have a party member send you `@debuff <boss>` (they need your **Execute commands** permission; see *@debuff*). With `@debuff config <boss>` they can also see and set which debuffs it uses. On each combat round MudPlay steps in, casts one debuff, and steps straight back out, until every ticked debuff is up. The longest-lasting go on first, so they're still up when the last one lands. A debuff counts as up only when its success line shows; one that shows none (resisted, or it failed) is tried again on a later round, and left off after four tries. A debuff still up from before is skipped. While the cycle runs, the round's one cast is the debuff's: MudPlay doesn't attack, and holds every other between-round cast (heals, cures, buffs) until the cycle ends. If you're held in the boss's room, it abandons the cycle at once, so your heals, cures and combat go out as you've configured them. It stops if you walk off, die, or press **Stop**.
 
 **In a party.** A leader disbands the party first, since walking in would drag everyone with it. A follower just runs the cycle. Each says `@debuffing` on say as it starts, and *Debuffing complete.* (or *Debuffing stopped.*) when it ends. A leader then invites the party back: the game only lets you invite someone in the room with you, so it invites the members standing there, and anyone who has wandered off is left for you to invite. It checks `par` first and skips anyone already on the party list, and invites each member only once. It skips a member still running its own cycle, who asks for an invite when done. If the cycle ended because you were held in the boss's room, it invites each member as they come into the room with you. A follower asks its leader for an invite (`@invite`) and joins when it comes. An invite asked of a leader mid-cycle waits until the cycle ends.
 
