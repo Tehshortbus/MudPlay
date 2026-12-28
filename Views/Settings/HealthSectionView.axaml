@@ -82,12 +82,6 @@
                             <TextBlock Classes="SectionHeader" Margin="0,2,0,4" Text="Health (HP)"/>
                         </DockPanel>
 
-                        <StackPanel Margin="0,0,0,6" Spacing="4" HorizontalAlignment="Left">
-                            <TextBlock Foreground="{StaticResource ChromeFgMutedBrush}" FontSize="11" TextWrapping="Wrap"
-                                       Text="Healing (heal spells, the HP they are cast under, the mana they leave and the cures) is further down this tab, and the same in the Party &amp; Healing window: View → Party &amp; Healing → Healing."/>
-                            <Button Content="Open Party &amp; Healing" HorizontalAlignment="Left" Command="{Binding OpenPartyHealingCommand}"
-                                    ToolTip.Tip="Open the Party &amp; Healing window at its Healing tab."/>
-                        </StackPanel>
                         <!-- Mode picker -->
                         <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,4">
                             <RadioButton GroupName="HpUnit" Content="Percentage"
@@ -303,6 +297,9 @@
                 <TextBlock Classes="SettingsSectionSub" TextWrapping="Wrap"
                            Text="The same healing as the Party &amp; Healing window's Healing tab (View → Party &amp; Healing). Changes here save with OK or Apply and then show there; a change made there shows here until you change something on this tab."/>
                 <Border Classes="SettingsSectionRule"/>
+                <Button Content="Open Party &amp; Healing" HorizontalAlignment="Left" Margin="0,8,0,6"
+                        Command="{Binding OpenPartyHealingCommand}"
+                        ToolTip.Tip="Open the Party &amp; Healing window at its Healing tab."/>
                 <views:HealingPanelView DataContext="{Binding Panel}" Margin="-10,0,0,0"/>
 
             </StackPanel>

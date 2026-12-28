@@ -6819,7 +6819,8 @@ The mana floor for re-casting buffs is set on each buff now: **Buff Watchdog →
 
 - **Saved with OK or Apply**, with the Combat and Spells tabs, as one unit; **Cancel** drops what you changed. The Party & Healing window saves as you edit instead.
 - **The two mirror each other.** What you save here shows in the Party & Healing window. A change made in the Party & Healing window shows here at once, until you change something on this tab; from then on this tab keeps what you see, and **OK** saves it over the window's later change.
-- **In profile** boxes work as they do in the window, staged like *Include in combat profile* on the other tabs.
+- **In profile** boxes work as they do in the window, staged like *Include in combat profile* on the other tabs. A group kept per combat profile is tinted the active profile's colour and named, like the health groups above it, here and in the window.
+- **Open Party & Healing**, at the top of the healing, opens the window straight at its Healing tab.
 
 ---
 

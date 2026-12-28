@@ -131,7 +131,15 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
     public string ActiveProfileText => _profiles.ActiveIndex is var i && i >= 0 && i < _profiles.Profiles.Count
         ? $"Editing combat profile {_profiles.Profiles[i].Name}" : "No combat profile";
 
-    // Settings → Healing shows the window's own combat profile chips instead.
+    // A group kept per combat profile is tinted the active profile's colour and named,
+    // as the Settings tabs mark theirs.
+    public string ActiveProfileLabel => _profiles.ActiveIndex is var i && i >= 0 && i < _profiles.Profiles.Count
+        ? $"Combat profile: {(string.IsNullOrWhiteSpace(_profiles.Profiles[i].Name) ? $"Profile {i + 1}" : _profiles.Profiles[i].Name.Trim())}"
+        : string.Empty;
+    public Avalonia.Media.IBrush ActiveProfileAccentBrush => CombatProfilePalette.SolidBrush(_profiles.ActiveIndex + 1);
+    public Avalonia.Media.IBrush ActiveProfileAccentSoftBrush => CombatProfilePalette.SoftBrush(_profiles.ActiveIndex + 1);
+
+    // Settings → Health + Healing shows its own combat profile chips instead.
     public bool ShowsProfileChips { get; init; } = true;
 
     [RelayCommand]
@@ -398,6 +406,9 @@ public sealed partial class HealingPanelViewModel : ObservableObject, IDisposabl
                 ProfileChips.Add(new HealingProfileChip(i, _profiles.Profiles[i].Name, i == active));
             OnPropertyChanged(nameof(HasProfiles));
             OnPropertyChanged(nameof(ActiveProfileText));
+            OnPropertyChanged(nameof(ActiveProfileLabel));
+            OnPropertyChanged(nameof(ActiveProfileAccentBrush));
+            OnPropertyChanged(nameof(ActiveProfileAccentSoftBrush));
             RefreshConversions();
         }
         finally { _loading = false; }

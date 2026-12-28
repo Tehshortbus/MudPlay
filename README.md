@@ -1,9 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.237.1**
+> **Version 3.237.2**
 >
 > - Settings: the Health and Healing tabs are one tab, Health + Healing
+> - Healing groups kept per combat profile are tinted the profile's colour, as the other tabs' are
 <!-- current-version:end -->
 
 
