@@ -1,5 +1,10 @@
 # Version history
 
+## 3.237.2
+
+- Settings: the Health and Healing tabs are one tab, Health + Healing
+- Healing groups kept per combat profile are tinted the profile's colour, as the other tabs' are
+
 ## 3.237.0
 
 - Debuff Watchdog lists every debuff you can cast for every boss, ticked; untick per boss

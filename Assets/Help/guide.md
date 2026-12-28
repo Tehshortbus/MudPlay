@@ -306,7 +306,7 @@ Against several enemies MudPlay uses your **multi-attack** and **area-debuff** s
 
 ## Backing off
 
-If your HP or mana drops past **Run if below** on **Settings → Health**, the engine can **run** instead of fighting to the death — sending `break` first (**Break combat before running**), then moving **Run distance** rooms, back the way you came (**Go backwards if running**) or on along your route (all three on **Settings → Combat**). Healing and fleeing are covered under **Healing & Spells**.
+If your HP or mana drops past **Run if below** on **Settings → Health + Healing**, the engine can **run** instead of fighting to the death — sending `break` first (**Break combat before running**), then moving **Run distance** rooms, back the way you came (**Go backwards if running**) or on along your route (all three on **Settings → Combat**). Healing and fleeing are covered under **Healing & Spells**.
 
 ---
 
@@ -477,7 +477,7 @@ Chain several commands in one waypoint with `;` or `^M` — each is sent as its 
 
 - **No rest** — the loop won't rest in this room even when HP/MA drop below your "rest if below" gates; it advances instead. Only this exact room is protected.
 - **No atk (do not attack here)** — the loop skips combat in this room *as if auto-combat were off*, walking on even when the Min/Max monster count is met. The one exception: if a **rest** is triggered here (HP or MA below its gate), it still clears the room so the rest can proceed. Only this exact room is affected.
-- **Rest HP / Rest MA (rest up here)** — on reaching this room, the loop rests until HP (or mana) is back to its **rest-max** (the *rest to* value on the Health tab) before moving on, even when it's above your *rest if below* trigger. If it's already at rest-max, the loop walks straight on. Tick both to top up both pools. **No rest** on the same room wins. The rail marks these rooms with 💤.
+- **Rest HP / Rest MA (rest up here)** — on reaching this room, the loop rests until HP (or mana) is back to its **rest-max** (the *rest to* value on the Health + Healing tab) before moving on, even when it's above your *rest if below* trigger. If it's already at rest-max, the loop walks straight on. Tick both to top up both pools. **No rest** on the same room wins. The rail marks these rooms with 💤.
 - **Always Start Here (when starting this loop, always go to this room first)** — starting the loop walks to this room first and opens the lap here, even when you stand on the loop somewhere else. For a loop that has to begin in one place, like a daily run. Without it, a start joins the loop at its nearest room. One room per loop: ticking it on one room clears it from the others, and a room's waypoint dialog names the loop's start room when it's another one, so you can see the box moves it. Only a start does this: a loop picked back up after a bank, sell or training trip, a recovery, or a reconnect carries on where it was. The rail marks the room with ▶, and the setting is saved to the loop file and travels with `@loop send`.
 
 ### Live-editing a running loop
@@ -1109,7 +1109,7 @@ Open it from **View → Party & Healing**, a toolbar button, or **right-click th
 - **Healing** — every heal and cure setting (see *The Healing tab*). The window grows to fit it, but never past **twice** the Party tab's height; past that it scrolls.
 - **Both** — the frames with the healing setup beside them, scrolling on its own.
 
-The window remembers the tab per character, and going back to Party gives the Party tab its own size back. The same healing is on **Settings → Healing** (see *Healing*), which suits setting up a new combat profile; the **Health**, **Spells + Ailments** and **Party** pages in Settings each have an **Open Party & Healing** button that opens this window straight at its Healing tab.
+The window remembers the tab per character, and going back to Party gives the Party tab its own size back. The same healing is on **Settings → Health + Healing** (see *Healing on this tab*), which suits setting up a new combat profile; the **Health + Healing**, **Spells + Ailments** and **Party** pages in Settings each have an **Open Party & Healing** button that opens this window straight at its Healing tab.
 
 ### The frames
 
@@ -1168,10 +1168,10 @@ To try the frames without a fight, tick **Program Log → Simulate buttons → S
 
 ### The Healing tab
 
-Every heal and cure setting, applied as you make it (a moment after you stop typing) — there's no Save. **Settings → Healing** shows the very same settings, saved there with OK or Apply instead (see *Healing* under Settings); each shows what the other saved. Four groups, after the combat profile chips:
+Every heal and cure setting, applied as you make it (a moment after you stop typing) — there's no Save. **Settings → Health + Healing** shows the very same settings, saved there with OK or Apply instead (see *Healing on this tab*); each shows what the other saved. Four groups, after the combat profile chips:
 
 - **Combat profile** — one chip per combat profile; the lit one is being edited. Clicking another switches to it, as Action → Combat Profiles does: its healing (and the rest of its setup) goes live and shows here. Each of the first three groups below has an **In profile** box: ticked, the group is kept per combat profile; unticked, every profile shares one copy (the one you see when you untick it). The cures and the @heal fields are the character's own.
-- **Healing yourself** — Minor, Major and Emergency heal with their lines, a Minor and a Major heal over time with their own lines and cooldowns, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health. **Mana floors as** does the same for the mana floors.
+- **Healing yourself** — Minor, Major and Emergency heal with their lines, a Minor and a Major heal over time with their own lines and cooldowns, Heal while resting if below, and the resting mana floor. **HP lines as** % or HP values switches how the HP numbers read; the grey text beside each shows the same line in the other unit, against your Default-set max **(def)** or your live max **(live)**, as on Settings → Health + Healing. **Mana floors as** does the same for the mana floors.
 - **Healing the party** — Single target and Party Healing heals for the minor and major lines, a Minor and a Major heal over time (single target and Party Healing) with their own lines and cooldowns, the member lines, when the party heal takes over, and the @heal fields.
 - **Frame Click Healing** — the Left click and Right click spells.
 - **Cures** — each cure spell with its **After combat** box.
@@ -1267,7 +1267,7 @@ Some spells can only be cast on another player (their game data's target is *Use
 
 #### @heal requests on / Answer @heal from outside the party
 
-As a party follower, your client sends `@heal` when your HP reaches **Run if below** (Settings → Health), in place of fleeing. It is the emergency call, for when the party's healer hasn't already seen you drop. Party healers running MudPlay answer it.
+As a party follower, your client sends `@heal` when your HP reaches **Run if below** (Settings → Health + Healing), in place of fleeing. It is the emergency call, for when the party's healer hasn't already seen you drop. Party healers running MudPlay answer it.
 
 **@heal requests on** picks the channel it goes out on: **Say** (the default: `.@heal`, heard only in the room your party is in), **Gangpath** (`bg @heal`, your whole gang) or **Broadcast** (`br @heal`, everyone on your numbered channel). It goes out even if it ends your sneak: a follower that hurt is in the fight already.
 
@@ -2405,7 +2405,7 @@ Both log your character off by sending your **Game exit command** (Settings → 
 
 The party-wide bail-out (MegaMUD parity). It is not one of the remote commands: no box in the Players grid covers it and the Talk tab's switches don't touch it. It has two switches of its own under Settings → Party, both off by default.
 
-- **Sending it.** With **Use @panic while leading** on, a leader whose HP crosses its *hang if below* floor says a bare `@panic` on say and then escapes (hangs up, or breaks and uses `sys goto <wimpy>`, as the Health tab says).
+- **Sending it.** With **Use @panic while leading** on, a leader whose HP crosses its *hang if below* floor says a bare `@panic` on say and then escapes (hangs up, or breaks and uses `sys goto <wimpy>`, as the Health + Healing tab says).
 - **Receiving it.** A `@panic` said by someone on your party roster makes you escape exactly as your own low-HP emergency would, unless **Ignore @panics** is on. A `@panic` from anyone else is ignored.
 - **Disable hangups** still holds: you will `sys goto` wimpy if that is set up, but you are never disconnected by someone else's panic.
 - **Master switch off:** a received `@panic` does nothing unless General → **Allow hangup in all-off mode** is ticked.
@@ -3391,7 +3391,7 @@ The health and spellcasting engines keep you alive and buffed — resting, heali
 
 ## Health: rest, heal, flee
 
-Healing and resting are two switches. **Auto-Heal** casts your heal and cure spells (on you and your party), your between-round debuffs, and aids a downed party member. **Auto-Rest** watches your HP and mana, and below your rest thresholds sits and rests (or meditates) back up. Each has its own toolbar button, Action-menu entry and Settings → General checkbox, and the combined **Auto Rest / Heal** button turns both on or both off together (it shows lit only while both are on). So you can keep healing by spell while walking on instead of stopping to rest, or rest without spending mana on heals. Fleeing and the emergency hang-up below work while either switch is on. Poison stops a rest; on Paradigm you can still meditate while poisoned, so with mana to recover it meditates instead (on Stock, poison stops both); below your run thresholds it flees; below your hang-up threshold it can drop the connection as a last resort. The rest, run and hang-up thresholds are set on Settings → Health, and the heal lines in the Party & Healing window (see *Healing yourself*), each as a percentage or an absolute value.
+Healing and resting are two switches. **Auto-Heal** casts your heal and cure spells (on you and your party), your between-round debuffs, and aids a downed party member. **Auto-Rest** watches your HP and mana, and below your rest thresholds sits and rests (or meditates) back up. Each has its own toolbar button, Action-menu entry and Settings → General checkbox, and the combined **Auto Rest / Heal** button turns both on or both off together (it shows lit only while both are on). So you can keep healing by spell while walking on instead of stopping to rest, or rest without spending mana on heals. Fleeing and the emergency hang-up below work while either switch is on. Poison stops a rest; on Paradigm you can still meditate while poisoned, so with mana to recover it meditates instead (on Stock, poison stops both); below your run thresholds it flees; below your hang-up threshold it can drop the connection as a last resort. The rest, run and hang-up thresholds are set on Settings → Health + Healing, and the heal lines in the Party & Healing window (see *Healing yourself*), each as a percentage or an absolute value.
 
 **A monster set to Flee starts the same flee.** A monster whose Game Data **Relationship** is **Flee** is run from as soon as it is seen in your room, at any HP, while either switch is on and a walk or loop is running. See *How Flee works* under Game Data → the monster record.
 
@@ -4825,10 +4825,10 @@ A player you grant **Alter settings** can also report or set a monster's relatio
 **How Hangup works.**
 
 - **What counts as seeing it.** The monster is on the room's **Also here:** line, or a line says it came into the room. It does not wait for the monster to attack. The hang-up goes out before the combat engine can start a fight in that room.
-- **It is the Health tab's hang-up.** MudPlay sends your **Game exit command** and closes the connection. The realm's hang-up penalty line is logged as for any other hang-up. MudPlay does not dial back in, and the next connect stops at the menu so you can read the screen and enter yourself.
+- **It is the Health + Healing tab's hang-up.** MudPlay sends your **Game exit command** and closes the connection. The realm's hang-up penalty line is logged as for any other hang-up. MudPlay does not dial back in, and the next connect stops at the menu so you can read the screen and enter yourself.
 - **The wimpy jump takes its place.** With **Sys goto wimpy instead of hanging** set up, MudPlay jumps there instead of hanging up, and you stay connected. As after a low-HP jump, a running loop or walk is not stopped: if it brings you back to the monster, MudPlay jumps again.
 - **Disable hangups stops it.** With the toolbar's **Disable hangups** on, nothing is sent (no hang-up and no wimpy jump), and the program log says once that the monster was seen. The monster is still not attacked on sight, but if it attacks you it is fought back (with Auto-Combat on), the way a Neutral monster is. Turn Disable hangups off while the monster is still there and the next change in the room's list hangs up.
-- **A fight with a player comes first.** While MudPlay is fighting another player, the PvP actions win: no hang-up goes out for a Hangup monster. The same holds while a player you marked **Enemy** is in the room on a PvP realm, whichever PvP action is set: the PvP response answers that room. The program log says once why, and when the fight ends or the player has left, with the monster still in the room, it is hung up on then. The Health tab's own hang-up works in PvP as it always has.
+- **A fight with a player comes first.** While MudPlay is fighting another player, the PvP actions win: no hang-up goes out for a Hangup monster. The same holds while a player you marked **Enemy** is in the room on a PvP realm, whichever PvP action is set: the PvP response answers that room. The program log says once why, and when the fight ends or the player has left, with the monster still in the room, it is hung up on then. The Health + Healing tab's own hang-up works in PvP as it always has.
 - **All-off mode stops it.** It follows General → **Allow hangup in all-off mode** exactly as the low-HP hang-up does. With the master switch (Auto-All) off and that option not ticked, a Hangup monster is not hung up on, and the program log says once why. Tick the option and it is. With the master switch on it needs no toggle: Auto-Rest gates the low-HP hang-up only.
 - **Once per sighting.** One room display is one sighting: there is one hang-up for it, however many other monsters come and go. A new **Also here:** line (the next room, or the same room displayed again) is a new sighting, and so is a Hangup monster that walks in after the first was answered. This only matters when the first answer did not end the session: a wimpy jump, a missing exit command, Disable hangups or all-off mode.
 - **After you reconnect: one minute off.** After the connection has dropped with a Hangup monster in sight (MudPlay hung up for it, or a low-HP or PvP hang-up went out as it was seen), the watch is off for your first minute back in the game, so the monster still standing there does not hang you up at once. This is for a reconnect you make yourself: when the PvP response dials back in on its own, there is no minute off. The minute starts at your first game prompt after reconnecting, not while you log in. While it runs, the status bar shows **Hangup watch off 0:59** in amber beside the connection light, counting down each second, and the terminal has one notice when it starts and one when it ends. (A status bar layout with no connection item shows only the terminal notices.) During the minute, as with **Disable hangups** on, the Hangup monster is not attacked on sight, but if it attacks you it is fought back. When the minute ends, a Hangup monster still in the room is hung up on then. To stay longer, turn **Disable hangups** on or change the monster's relationship. Loading another character clears it.
@@ -4841,7 +4841,7 @@ A player you grant **Alter settings** can also report or set a monster's relatio
 **How Flee works.**
 
 - **What counts as seeing it.** The same as for Hangup: the monster is on the room's **Also here:** line, or a line says it came into the room. It does not wait for the monster to attack. What *When no names are shown* says above holds here too: a room that lists nobody (too dark, or you are blind) and a `look` into the next room are not sightings, and in a dark room the monster is seen when an attack line first names it.
-- **It is the Health tab's flee.** MudPlay makes the same retreat it makes when you fall below **Run if below**, at any HP: it pauses the walk or loop, sends `break` first when you are in a fight and **Break combat before running** is ticked, and runs **Run distance** rooms the way **Go backwards if running** sets (Settings → Combat). The **Fleeing** sound plays. Nothing in the room is attacked on the way out. No hang-up is sent, whatever happens: the Health tab has no flee that ends in a hang-up.
+- **It is the Health + Healing tab's flee.** MudPlay makes the same retreat it makes when you fall below **Run if below**, at any HP: it pauses the walk or loop, sends `break` first when you are in a fight and **Break combat before running** is ticked, and runs **Run distance** rooms the way **Go backwards if running** sets (Settings → Combat). The **Fleeing** sound plays. Nothing in the room is attacked on the way out. No hang-up is sent, whatever happens: the Health + Healing tab has no flee that ends in a hang-up.
 - **It needs a walk or loop to be running.** A flee runs along what you were doing: a walk-to, a loop or an Auto-Lair run. Moving by hand, standing still, or with no way out it can work out, MudPlay sends nothing on sight and the program log says why. It does not hang up instead.
 - **A paused walk or loop is idle.** While you have it paused (the Pause button, a move you typed, a trip held by Stop, Auto-Lair's own pause), nothing is running: no run starts, and the monster is fought back if it attacks. A walk or loop that is only waiting out a fight or a rest is still running.
 - **When it cannot run, it fights back.** Whenever no run is coming (nothing is running or it is paused, there is no way out, you are following a party leader, or Auto-Heal and Auto-Rest are both off), a Flee monster that attacks you is fought back, the way a Neutral monster is. So is one still beside you after a run is over: the game refused the run's first move, or a second Flee monster stood where the run landed. It is still never attacked first. This is ordinary self-defense, so it needs **Auto-Combat** on, does nothing in a room marked "do not attack", and a walk-to that is on the move walks on instead of turning to fight. While a run is under way the monster is not fought.
@@ -5250,7 +5250,7 @@ Click **＋ Add buff** to open the Add-buff dialog:
   - **Cast while resting** — off (the default), this buff waits out a **triggered recovery rest** (HP or MA fell below your rest-if-below setting and you're resting back up); ticked, it is cast during one too. An idle rest never holds a buff. The cast stands you up for a moment; MudPlay lies back down and rests on to your rest max.
   - **Cast during combat** — off (the default), this buff waits until the fight is over; ticked, it is also cast mid-fight (the cast spends that round's between-round slot). Tick it on the buffs worth a round and leave the rest for after the fight.
 
-    All three apply to **every cast of that buff**, solo or in a party: the Self cast, a cast on a party member, a whole-party spell, and a mana-regen reroll. They replaced the shared *Bless if above* (Settings → Health), *Bless self while resting / during combat* (Settings → Spells) and *Bless party while resting / during combat* (Settings → Party); each buff you already had took the values you had there.
+    All three apply to **every cast of that buff**, solo or in a party: the Self cast, a cast on a party member, a whole-party spell, and a mana-regen reroll. They replaced the shared *Bless if above* (Settings → Health + Healing), *Bless self while resting / during combat* (Settings → Spells) and *Bless party while resting / during combat* (Settings → Party); each buff you already had took the values you had there.
   - **Only when HP is full** / **Only when MA is full** — hold the cast until you've rested up to your **rest-max** target (not literal 100%); a "topped-off, ready for the next fight" buff. A triggered recovery rest suspends it until you're back at max.
   - **Only when the room is dark** — shown for a **light** spell (one that adds light, or Stock's *illuminate*, which makes a light ball). Ticked on a slot cast on yourself, it becomes your room-light spell: Auto-Light casts it one step before a dark room, or when the game says the room is dark, and not otherwise (see *Auto-Light*). Unticked, the light is maintained like any ordinary buff. Before 3.184.0 saving a light-spell slot cleared this tick; if yours has lost it, tick it again.
   - **Cast only when resting for mana** — shown for a **mana-regen roll** spell (nature tap / mana flux / prfl). Ticked, the buff is only kept up **while you're resting for mana**: it's (re)cast when your mana drops below its rest threshold and recast on expiry through the whole rest — including if a fight interrupts the rest — and stops once your mana tops back up. Unticked, it's kept up all the time like a normal buff. (It also carries the reroll knobs, below.)
@@ -5442,7 +5442,7 @@ MudPlay is a Telnet terminal client for MajorMUD / MegaMUD-style BBS door games.
 
 **What these settings control.** Broadly: how your character fights, heals, casts spells, and buffs; how the client walks you around the map and loops between monster spawns; how it handles party coordination, chat, and remote `@`-commands from other players; how it manages coin and item pickup; how the terminal looks and behaves; and various connection/reconnection behaviors for the BBS itself.
 
-**Where to find them.** Almost everything lives in one place: the **Settings window** (**View → Settings…**; it has no default hotkey and no button on the default toolbar, but you can add either on **Settings → Toolbar + Shortcuts**). It's organized into tabs down the left side: General, Toolbar + Shortcuts, BBS + Status Bar, Display, Health, Healing, Spells + Ailments, Combat, Party, PvP, Cash + Items, Statline, Talk, Auto-Light, Auto-Lair, Auto-Trainer, Teleports, Room Spell Config, Other, Events, and Sounds.
+**Where to find them.** Almost everything lives in one place: the **Settings window** (**View → Settings…**; it has no default hotkey and no button on the default toolbar, but you can add either on **Settings → Toolbar + Shortcuts**). It's organized into tabs down the left side: General, Toolbar + Shortcuts, BBS + Status Bar, Display, Health + Healing, Spells + Ailments, Combat, Party, PvP, Cash + Items, Statline, Talk, Auto-Light, Auto-Lair, Auto-Trainer, Teleports, Room Spell Config, Other, Events, and Sounds.
 
 **Searching settings.** The **Search settings…** box at the top works like the Help window's: it doesn't hide anything. Every tab stays in the list, and the ones holding what you typed are **highlighted in amber** — it searches the text each tab shows: setting names, check box and button text, and the tooltips you get by hovering. The count under the tab list says how many tabs match. Open a tab and every occurrence in its labels is highlighted too, with the tab scrolled to the first; a setting that matched only through its tooltip has its name shaded amber instead. The search stays while you click from tab to tab; clear the box (the ✕) to drop the highlights. Like Help's, the text is matched as one phrase, ignoring case: `rest if` finds "Rest if below", `rest below` doesn't. A renamed tab is still found by its old name: `periodic damage` finds Room Spell Config.
 
@@ -5989,7 +5989,7 @@ If a jump lands somewhere other than the room in its row, a yellow `[Sys goto �
 
 A fresh install seeds the usual starter towns (newhaven, silvermere, rhudaur, khazarad, lostcity). A `sys goto` produces no message in-game — only a statline redisplay — so MudPlay sends a bare Enter afterward to pull up the room you landed in and re-fix your position on the map. You can `sys goto` out of a room full of hostiles, but **not while you're actively in combat**: if an attack is in progress MudPlay sends `break` first, then sends the `sys goto` itself as soon as combat stops. If the break isn't answered within a few seconds the goto is dropped, and you run it again. With **Auto-All** off, a typed `sys goto` is sent exactly as you typed it, whether or not it is in the table: MudPlay still re-fixes your position afterwards when the table names the place, or when you typed a room and map number (`sys goto 2863 2`, on boards that take that form). Refused (and harmless) without real sysop access.
 
-The Health tab's **Sys goto wimpy instead of hanging** also uses this power: at your hang-up threshold it sends `break` and a `sys goto` to your chosen location instead of disconnecting.
+The Health + Healing tab's **Sys goto wimpy instead of hanging** also uses this power: at your hang-up threshold it sends `break` and a `sys goto` to your chosen location instead of disconnecting.
 
 Beyond the menus, the **navigation engine routes through your goto locations automatically**: when you walk somewhere, if firing a `sys goto` and walking from the landing is shorter than the overland path (or the only way there), MudPlay takes the jump as part of the walk — no manual step. When the walk-to brings up the route picker, the jump is a card of its own instead, and a route picked from the other cards takes no jump (see *A sys goto on the cards* under navigation). The walk from the landing keeps the walk's own rules: a walk on foot uses no teleport after the jump unless there is no way there on foot at all, a walk round traps goes round them from the landing too, and avoided rooms stay avoided.
 
@@ -6064,7 +6064,7 @@ Once `sys st` has answered even once, it's trusted for the rest of the session a
 **Important notes:** These settings **record the board's rule**. They do **not** change when MudPlay hangs up, and no hang-up is held back, delayed or swapped for something else because of them. Whether and when MudPlay hangs up stays with the toolbar's **Disable hangups** toggle, the **Health** tab's hang-up trigger, the **PvP** tab's actions, and a partymate's `@panic` (unless you ignore it). What they set in motion comes afterwards, on the way back into the game: see *Picking up what a hang-up dropped* and *A hang-up that killed you* below.
 
 Where the record shows up:
-- **The program log.** When MudPlay sends a hang-up (the Health tab's, the PvP response's, one for a monster whose relationship is **Hangup**, or one from `@panic`, `@hangup` or `@relog`) on a realm with a penalty recorded, one `[Hangup]` line says what the board takes: for example *This realm penalises a hang-up in PvP: 25–50% of max HP and up to 3 items.* It names the PvP side when a fight with a player is under way or the hang-up is the PvP response's, and the monster side when you are in combat. When MudPlay can't tell either way it gives the whole rule without picking a side. A hang-up from a fight with a monster on a realm that only penalises PvP logs nothing. A hang-up you make yourself with the Connect / Disconnect button is not logged this way.
+- **The program log.** When MudPlay sends a hang-up (the Health + Healing tab's, the PvP response's, one for a monster whose relationship is **Hangup**, or one from `@panic`, `@hangup` or `@relog`) on a realm with a penalty recorded, one `[Hangup]` line says what the board takes: for example *This realm penalises a hang-up in PvP: 25–50% of max HP and up to 3 items.* It names the PvP side when a fight with a player is under way or the hang-up is the PvP response's, and the monster side when you are in combat. When MudPlay can't tell either way it gives the whole rule without picking a side. A hang-up from a fight with a monster on a realm that only penalises PvP logs nothing. A hang-up you make yourself with the Connect / Disconnect button is not logged this way.
 - **Bug reports.** The Session section's **Realm hang-up penalty** line carries the recorded penalties, or `none`.
 
 **Picking up what a hang-up dropped.** On a realm where an **Items dropped (up to)** figure that applies is above 0 (the PvP one, or the PvE one with its box ticked), MudPlay checks for dropped items each time you come back into the game. It runs only on such a realm, and it never changes when or whether MudPlay hangs up.
@@ -6487,11 +6487,11 @@ A flee sends one move per room. A **text exit** on the way (a trail you leave wi
 
 **What a profile remembers (a full loadout):**
 - on the **Combat tab**: the **action order** (spells-first / physical-first / custom cycle), the **weapons & attack commands** (primary / alternate + off-hands and the normal / alternate verbs), the **backstab options** (including stealth running), the **room thresholds** (min / max monsters, run distance, **kill all engaged**, and **when running away** — go backwards, break before running), and the **spell combat** slots with their per-slot gates (Min enemies, Max casts, Min mana per cast, **Ignore mana**), the mana-threshold mode and the drain settings;
-- the **entire Health tab** — rest / flee / hangup thresholds, meditate / shadowrest, the emergency escape, and the pre-/post-rest commands;
+- the **Health + Healing tab's health groups** — rest / flee / hangup thresholds, meditate / shadowrest, the emergency escape, and the pre-/post-rest commands;
 - on the **Spells tab**: the **between-round spell-type priority order**;
 - on the **Healing tab** (the same as the **Party & Healing** window's Healing tab): **Healing yourself** (the heal spells and lines, the heals over time, the resting mana floor), **Healing the party** (the party heals, the heals over time, the member lines, the whole-party count) and **Frame Click Healing**. Each has its own **In profile** box, which works as *Include in combat profile* does here (see *The Healing tab*). A profile added here gets its healing on the Healing tab before you save it.
 
-The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and @heal fields on the Healing tab, the ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
+The rest stays per-character and never swaps: targeting and display on the Combat tab, the cures and @heal fields in the Healing on the Health + Healing tab, the ailment gates on the Spells tab, the Buff Watchdog self-bless slots, and the Party tab's **Rank** and options.
 
 **Include in combat profile.** Each of those groups has an **Include in combat profile** checkbox at the right of its header, checked by default. Uncheck it and that group stops swapping: **one set of values is shared by every combat profile**, and switching profiles leaves it as it is. The values you're looking at when you uncheck it become the shared ones. Check it again and every profile starts from that shared value, which you can then change per profile. The checkboxes belong to the character, not to a profile, and like everything else on these tabs they're saved with **Apply** / **OK**.
 
@@ -6502,8 +6502,8 @@ Every group a profile can carry has the checkbox on its header. While it's inclu
 **Weapons — how they stay in sync:** a profile's weapons *are* the Workshop → Equipment Manager **Default** gear set's weapon slots (the surface the combat engine actually reads). So editing a profile's weapon pickers here and editing the Default set's Weapon / Off-Hand / Alt rows in the Workshop are the **same loadout, kept in sync** — and the Workshop shows a matching amber "Combat profile: `<name>`" marker over those rows. Switching a profile writes its stored weapons into the Default set, so your equipped weapon changes with the profile. (Backstab gear stays global on the Backstab set.) **Once you enable any gear set besides Default** (Backstab, a Pre-rest set, While Moving or Bossing), the weapon pickers here are locked and read *Adjust your weapons in the Equipment Manager*: set them on the Default set's rows there, next to the Backstab set's weapon, so the weapon you fight with after a backstab isn't left unset. With only the Default set enabled, or no sets, you can set weapons in either place. The attack commands stay editable here either way.
 
 **Setting them up (in Settings → Combat):** your current setup is already **Profile 1** — you always have at least one. The **Combat profile** selector sits near the top of the tab:
-- Numbered **chips** (`1 2 3 …`) are your profiles; the **active one has a ring**. Click a chip to load that profile into every per-profile group on the Combat, Health, Healing, Spells and Party tabs.
-- **The same chips, with ＋ and ✕, sit at the top of the Health, Healing, Spells and Party tabs,** so you can flip between, add or remove profiles from whichever tab you're on, without going back to Combat. The name box stays on the Combat tab.
+- Numbered **chips** (`1 2 3 …`) are your profiles; the **active one has a ring**. Click a chip to load that profile into every per-profile group on the Combat, Health + Healing, Spells and Party tabs.
+- **The same chips, with ＋ and ✕, sit at the top of the Health + Healing, Spells and Party tabs,** so you can flip between, add or remove profiles from whichever tab you're on, without going back to Combat. The name box stays on the Combat tab.
 - **＋** adds a new, empty profile and switches to it, ready to fill in; **✕** removes the one you're on (the last one can't be removed).
 - The **name box** just below the chips names the profile you're viewing.
 
@@ -6646,7 +6646,7 @@ A choice below them sets how same-named monsters show — one or the other:
 
 ## Spells (+ Ailments)
 
-Settings → Spells. This tab sets the *priority order* the caster walks through each tick, the ailment handling, and the spells cast when a pool is full. **The heal and cure spells are on the Healing tab** (see *Healing*), the same as the Party & Healing window's Healing tab (this page's **Open Party & Healing** button opens it there).
+Settings → Spells. This tab sets the *priority order* the caster walks through each tick, the ailment handling, and the spells cast when a pool is full. **The heal and cure spells are on the Health + Healing tab** (see *Healing on this tab*), the same as the Party & Healing window's Healing tab (this page's **Open Party & Healing** button opens it there).
 
 The **Combat profile** chips at the top switch profiles from here. **Spell type priority** swaps with the profile while its **Include in combat profile** box is ticked (see *Combat profiles*).
 
@@ -6700,7 +6700,7 @@ A **buff** you want kept up only while a pool is topped off is set in the **Buff
 ### Cast when HP full / Cast when mana full
 
 **Default:** unset; target blank; **Cast while resting** on
-**What it does:** Any spell, not just a buff: a utility spell, a spell you cast to train it, a mana burn. It is cast **once**, out of combat, when the pool comes **up to full**, and again only after that pool has **dropped and refilled**. "Full" is the **Rest max** level on the Health tab (the same mark the Buff Watchdog's when-full buffs use), not 100%. So a spell that doesn't change the pool (an HP-full utility spell) goes out once and isn't repeated while you stay full, and a mana-full mana burn goes out every time your mana refills. The two slots don't look at each other's pool: the mana slot goes off whether your HP is full or not.
+**What it does:** Any spell, not just a buff: a utility spell, a spell you cast to train it, a mana burn. It is cast **once**, out of combat, when the pool comes **up to full**, and again only after that pool has **dropped and refilled**. "Full" is the **Rest max** level on the Health + Healing tab (the same mark the Buff Watchdog's when-full buffs use), not 100%. So a spell that doesn't change the pool (an HP-full utility spell) goes out once and isn't repeated while you stay full, and a mana-full mana burn goes out every time your mana refills. The two slots don't look at each other's pool: the mana slot goes off whether your HP is full or not.
 
 - **A drop under Rest max** (a fight, a burn) fires it again as soon as the pool is back up to Rest max.
 - **A smaller drop** that leaves the pool above Rest max (a cheap spell's own cost, such as a 5-mana *healing rain* cast at full mana) fires it again once the pool is back at its **top**, its full 100%. It isn't repeated while the pool climbs back.
@@ -6733,9 +6733,9 @@ The self-buff slots (which spells, `#item`-cast buffs, per-slot recast timers) l
 
 ---
 
-## Health
+## Health + Healing
 
-Settings → Health. **The heal lines and the heal mana floor are on the Healing tab** (see *Healing*), the same as the Party & Healing window's Healing tab (this page's **Open Party & Healing** button opens it there). A **Combat profile** chip bar sits at the top, then five groups: **Health (HP)**, **Mana / Kai**, **Resting Options**, **Emergency escape** and **Resting commands**. The HP and Mana groups each switch on their own between percentage and raw-number thresholds.
+Settings → Health + Healing. A **Combat profile** chip bar sits at the top, then five groups for resting and escaping: **Health (HP)**, **Mana / Kai**, **Resting Options**, **Emergency escape** and **Resting commands**. The HP and Mana groups each switch on their own between percentage and raw-number thresholds. Below them is the **Healing** (see *Healing on this tab*): the heal lines, heals over time, the heal mana floor, frame-click healing and the cures.
 
 ### Percentage / Value (mode picker)
 
@@ -6812,21 +6812,21 @@ The mana floor for re-casting buffs is set on each buff now: **Buff Watchdog →
 **Default:** empty (both)
 **What it does:** Custom commands sent right before entering rest/meditate, and right after standing back up — e.g. checking your surroundings first, or re-arming something the moment you stand. The post-rest commands follow a rest that ran its course; a rest given up because the room began to bar it (see *No resting in a room that hurts* under Health) sends none.
 
----
 
-## Healing
+### Healing on this tab
 
-Settings → Healing. **The same settings as the Party & Healing window's Healing tab**, laid out the same way (see *The Healing tab* for each group), with the Settings window's **Combat profile** chips at the top in place of the window's own. It suits setting up a new combat profile: add one with the chips and set its healing here before you save it.
+**The same settings as the Party & Healing window's Healing tab**, laid out the same way (see *The Healing tab* for each group), under this tab's **Combat profile** chips in place of the window's own. It suits setting up a new combat profile: add one with the chips and set its healing here before you save it.
 
-- **Saved with OK or Apply**, with the Combat, Health and Spells tabs, as one unit; **Cancel** drops what you changed. The Party & Healing window saves as you edit instead.
+- **Saved with OK or Apply**, with the Combat and Spells tabs, as one unit; **Cancel** drops what you changed. The Party & Healing window saves as you edit instead.
 - **The two mirror each other.** What you save here shows in the Party & Healing window. A change made in the Party & Healing window shows here at once, until you change something on this tab; from then on this tab keeps what you see, and **OK** saves it over the window's later change.
-- **In profile** boxes work as they do in the window, staged like *Include in combat profile* on the other tabs.
+- **In profile** boxes work as they do in the window, staged like *Include in combat profile* on the other tabs. A group kept per combat profile is tinted the active profile's colour and named, like the health groups above it, here and in the window.
+- **Open Party & Healing**, at the top of the healing, opens the window straight at its Healing tab.
 
 ---
 
 ## Party
 
-Settings → Party. **Party healing is on the Healing tab** (see *Healing*), the same as the Party & Healing window's Healing tab (this page's **Open Party & Healing** button opens it there).
+Settings → Party. **Party healing is on the Health + Healing tab** (see *Healing on this tab*), the same as the Party & Healing window's Healing tab (this page's **Open Party & Healing** button opens it there).
 
 ### Rank
 
@@ -6877,7 +6877,7 @@ These two boxes are gone from this tab. Each buff has its own **Cast while resti
 ### Ignore @panics
 
 **Default:** Off
-**What it does:** When **unchecked** (the default), a partymate's `@panic` makes you bail the same way your own low-HP emergency would — hang up, or break + `sys goto <wimpy>` if you've set that up on the Health tab. Check this to ignore others' panics and stay put. (A received panic always respects the *Disable hangups* master switch: you'll still `sys goto` wimpy if configured, but you're never force-disconnected by someone else.)
+**What it does:** When **unchecked** (the default), a partymate's `@panic` makes you bail the same way your own low-HP emergency would — hang up, or break + `sys goto <wimpy>` if you've set that up on the Health + Healing tab. Check this to ignore others' panics and stay put. (A received panic always respects the *Disable hangups* master switch: you'll still `sys goto` wimpy if configured, but you're never force-disconnected by someone else.)
 **When you might change it:** Check it if you'd rather decide for yourself when to flee than have a partymate's panic drop you.
 
 ### Reset statistics on loop start
@@ -6989,7 +6989,7 @@ Settings → PvP. What MudPlay does about a player you marked **Enemy** (Game Da
 
 **Who is answered.** Party members never. A **Friend** never, even one who attacks you, unless *Flip a Friend to Enemy if they attack you* is ticked. A **Neutral** is left alone until they attack you; that marks them Enemy on the spot, saved, and the response follows. An **Enemy** is answered on sight. A player's own **PvP response** in Game Data → Players replaces the action chosen here for that one player.
 
-**A Hangup monster waits for PvP.** While a fight with a player is under way, or an Enemy is in the room, a monster whose relationship is **Hangup** is not hung up on; it is when the fight ends or the Enemy has left, if it is still there. The Health tab's hang-up is not held back.
+**A Hangup monster waits for PvP.** While a fight with a player is under way, or an Enemy is in the room, a monster whose relationship is **Hangup** is not hung up on; it is when the fight ends or the Enemy has left, if it is still there. The Health + Healing tab's hang-up is not held back.
 
 **One response per encounter.** A player just answered is not answered again for 30 seconds on sight, or 10 seconds when they attack. The terminal shows each response as `[PvP: …]`, and the program log carries it under `PvP`.
 
@@ -6998,7 +6998,7 @@ Settings → PvP. What MudPlay does about a player you marked **Enemy** (Game Da
 **Default:** Hang up immediately
 **What it does:** The general response. There is no "do nothing" choice: on a realm without PvP the realm simply isn't ticked as a PvP realm, and nothing here applies.
 
-- **Hang up immediately** — sends your exit command and drops the connection. The **Disable hangups** toggle (toolbar, or File → **Disable hangups**) is honoured, and when the Health tab's sysop wimpy jump is set up it is taken in place of the hang-up.
+- **Hang up immediately** — sends your exit command and drops the connection. The **Disable hangups** toggle (toolbar, or File → **Disable hangups**) is honoured, and when the Health + Healing tab's sysop wimpy jump is set up it is taken in place of the hang-up.
 - **Flee, then hang up** — starts a flee, then hangs up once the *Flee hangup delay* has passed. With nowhere to flee it hangs up at once. Nothing else is answered while the hang-up is pending.
 - **Flee (come back later)** — flees, stays away for *Come back after*, then picks the interrupted walk or loop up again. If the Enemy is still there when you return, the response fires again.
 - **Attack (dangerous)** — attacks an Enemy on sight and stops when they leave the room. The running walk or loop is stopped for the fight and picked up again after it, and monsters in the room are left alone meanwhile. The attack is your Combat tab's normal attack spell when the game lets that spell be aimed at a player, otherwise your normal attack command.
@@ -7668,7 +7668,7 @@ Click a spell to list its rooms under the table. A spell can sit on a couple of 
 
 Settings → Other. A catch-all tab for safety thresholds and walker (auto-pathing) behavior. Most fields here are character-tier; everything under **Global client settings** (the two solver toggles, the Paradigm token-route options, the Navigation map hold and the player-database cleanup) is Global-tier (install-wide).
 
-Looking for a way to escape instead of hanging up? That's **Sys goto wimpy instead of hanging** on the Health tab. There is no separate *search rooms if item needed* switch either: the master **Auto-Search** toggle does the searching, and the route picker's **Search en route** card turns it on for the leg.
+Looking for a way to escape instead of hanging up? That's **Sys goto wimpy instead of hanging** on the Health + Healing tab. There is no separate *search rooms if item needed* switch either: the master **Auto-Search** toggle does the searching, and the route picker's **Search en route** card turns it on for the leg.
 
 ### Block @suicide commands when lives ≤
 
@@ -7915,7 +7915,7 @@ Settings → Events. Lets you define per-character events. Each has three parts,
 - **Command** — sends free-form text to the game; an empty command is valid (useful for paging through a prompt). Separate several commands with `;` or `^M` (e.g. `stat; who`) to send them as separate lines. Done as soon as it's sent. A command with **Nothing** after it doesn't interrupt anything — handy for a periodic `stat`.
 - **Roomba** — starts a Roomba sweep of your actively-managed rooms: **Sort** (a full sweep) or **Inventory only** (walks the circuit and refreshes the item log without moving anything). Done when the sweep finishes. If the sweep can't start (fewer than 2 rooms set to Actively Manage, or a sweep already running), the reason is written to the Program Log.
 - **Wait** — stand still for that many seconds.
-- **Rest up** — stand still and rest / meditate to your rest max (Settings → Health), as a loop room flagged *rest up here* does. Done once resting stops.
+- **Rest up** — stand still and rest / meditate to your rest max (Settings → Health + Healing), as a loop room flagged *rest up here* does. Done once resting stops.
 - **Bank trip** — walk to your Settings → Cash bank or stash room and deposit / stash there, then stop (the Then step decides where to go next).
 - **Stash transfer** — carry one of your stash rooms' coin to a bank you pick, trip by trip, until the stash is empty: the same run as the map's **Transfer Stash to Bank** (see [Banking](#banking)). Pick the stash room and the bank from the two dropdowns. Done when the transfer ends, in the bank; if it gives up (no route, nothing could be picked up) the Then step still runs, and if you stop it yourself the Then step is dropped.
 

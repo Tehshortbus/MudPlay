@@ -338,7 +338,6 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
             "autolight" => GuideActions.AutoLightSectionShown,
             "autotrainer" => GuideActions.AutoTrainerSectionShown,
             "health" => GuideActions.HealthSectionShown,
-            "healing" => GuideActions.HealingSectionShown,
             "cash" => GuideActions.CashSectionShown,
             "party" => GuideActions.PartySectionShown,
             "teleports" => GuideActions.TeleportsSectionShown,
@@ -416,7 +415,6 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         };
         bbsSection.SysopGotos.CollectionChanged += (_, _) => healthSection.NotifyLiveSysGotoChanged();
 
-        Sections.Add(new HealingSectionViewModel(_profileSession));
         Sections.Add(new SpellsSectionViewModel(_profileSession));
         Sections.Add(new CombatSectionViewModel(_profileSession));
         Sections.Add(new PartySectionViewModel());

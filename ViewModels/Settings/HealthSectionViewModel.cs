@@ -1,15 +1,19 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MudPlay.Game.Spells;
 using MudPlay.Models.Profile;
 using MudPlay.Services;
 using MudPlay.Views.Settings;
 
 namespace MudPlay.ViewModels.Settings;
 
-// "Health" tab — two-column layout (HP left, Mana / Kai right) with a Percentage
-// / Value mode picker per column so the user can express a threshold either way.
-// Persists as the "Health" entry in CharacterProfile.Settings.
+// "Health + Healing" tab. The rest / run / hang-up thresholds for HP and Mana / Kai,
+// each with a Percentage / Value mode picker, then the healing: the same panel as the
+// Party & Healing window's Healing tab, on the same staged combat profiles and saved
+// with OK like the rest of the tab. The two mirror each other: an edit made in the
+// Party & Healing window shows here at once (until this tab has edits of its own), and
+// OK here shows there.
 //
 // Wires DTO storage only. There's no ApplyToServices call — the engines that read
 // these values, HealthManager (rest / hang / run flow) and CastingDirector
@@ -22,7 +26,7 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     private bool _suppressDirty;
 
     public override string Id => "health";
-    public override string Title => "Health";
+    public override string Title => "Health + Healing";
 
     // The whole Health tab is now PER COMBAT PROFILE — its dirtiness + commit are
     // owned by the shared staging session the Combat tab also drives, so a Health
@@ -55,7 +59,14 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
         "Use meditate ability", "Meditate before resting",
         "Pre-rest", "Post-rest", "Pre-meditate", "Post-meditate",
         "Percentage", "Value", "Absolute",
+        "Healing", "Heal", "Minor heal", "Major heal", "Emergency heal", "Heal while resting",
+        "Heal over time", "HoT", "Cooldown", "Party healing", "Party heal", "Member",
+        "Cure", "Cure holds", "Cure poison", "Cure disease", "Cure blindness",
+        "@heal", "Frame click", "Left click", "Right click",
     };
+
+    // The healing half of the tab.
+    public HealingPanelViewModel Panel { get; }
 
     // ----- HP column ------------------------------------------------
 
@@ -144,10 +155,13 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
         AppServices.Current.Profile,
         TryGetPlayerState(),
         TryGetDeathFloor,
-        TryGetGameData()) { }
+        TryGetGameData(),
+        AppServices.CurrentOrNull?.Spellbook,
+        AppServices.CurrentOrNull?.CastDirector is { } director ? director.SpellDurationSec : null) { }
 
     public HealthSectionViewModel(CombatProfileStagingSession session, ProfileService profile,
-        Game.PlayerState? state = null, Func<int>? readDeathFloor = null, GameDataCache? gameData = null)
+        Game.PlayerState? state = null, Func<int>? readDeathFloor = null, GameDataCache? gameData = null,
+        SpellbookState? spellbook = null, Func<string, int?>? spellDurationSec = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(profile);
@@ -183,6 +197,14 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
         RestingOptionsInProfile = new CombatProfileGroupToggle(_session, Models.Profile.CombatProfileGroup.RestingOptions, MarkDirty);
         EmergencyEscapeInProfile = new CombatProfileGroupToggle(_session, Models.Profile.CombatProfileGroup.EmergencyEscape, MarkDirty);
         RestingCommandsInProfile = new CombatProfileGroupToggle(_session, Models.Profile.CombatProfileGroup.RestingCommands, MarkDirty);
+        // Staged edits cost nothing to send, so they go at once: OK never has to wait
+        // for one still pausing.
+        Panel = new HealingPanelViewModel(_session, spellbook, SendNow, () => PreviewHp, () => PreviewMa, spellDurationSec)
+        {
+            ShowsProfileChips = false,
+        };
+        Panel.Edited += RaiseDirty;
+        ((Game.Combat.IHealingEditor)_session).Changed += RaiseDirty;
 
         RefreshShadowRestAvailability();
         OnDispose(() =>
@@ -204,6 +226,9 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
             RestingOptionsInProfile.Dispose();
             EmergencyEscapeInProfile.Dispose();
             RestingCommandsInProfile.Dispose();
+            Panel.Edited -= RaiseDirty;
+            ((Game.Combat.IHealingEditor)_session).Changed -= RaiseDirty;
+            Panel.Dispose();
         });
         _suppressDirty = true;
         LoadHealthBoxesFrom(_session.Active.Health);
@@ -223,6 +248,20 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     }
 
     private void OnSessionCommitted() => OnPropertyChanged(nameof(IsDirty));
+
+    private void RaiseDirty() => OnPropertyChanged(nameof(IsDirty));
+
+    private static IDisposable SendNow(TimeSpan _, Action send)
+    {
+        send();
+        return NoWait.Instance;
+    }
+
+    private sealed class NoWait : IDisposable
+    {
+        public static readonly NoWait Instance = new();
+        public void Dispose() { }
+    }
 
     private void OnSessionChipsChanged()
     {
@@ -392,6 +431,7 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
             OnPropertyChanged(nameof(RunIfBelowHpConverted));
             OnPropertyChanged(nameof(HangIfBelowHpConverted));
             OnPropertyChanged(nameof(HangMinimum));   // % floor tracks live max
+            Panel.RefreshConversions();
         }
         else if (e.PropertyName == nameof(Game.PlayerState.MaxMa))
         {
@@ -399,6 +439,7 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
             OnPropertyChanged(nameof(RestMaxMaConverted));
             OnPropertyChanged(nameof(RestIfBelowMaConverted));
             OnPropertyChanged(nameof(RunIfBelowMaConverted));
+            Panel.RefreshConversions();
         }
     }
 
@@ -582,6 +623,7 @@ public sealed partial class HealthSectionViewModel : SettingsSectionViewModel
     {
         RefreshAllHpConverted();
         RefreshAllMaConverted();
+        Panel.RefreshConversions();
     }
 
     private void RefreshAllHpConverted()

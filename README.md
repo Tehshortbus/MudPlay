@@ -1,13 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.237.0**
+> **Version 3.237.2**
 >
-> - Debuff Watchdog lists every debuff you can cast for every boss, ticked; untick per boss
-> - Its bosses include the boss list's, not just the game data's
-> - Apply to all bosses copies one boss's ticks to every other, leaving what can't land unticked
-> - Keep-up in a boss fight only after a debuff cycle on that boss, until it dies
-> - New @debuff <boss> remote command runs the cycle and answers "debuffing <boss>"; @debuff config <boss> lists and toggles its debuffs
+> - Settings: the Health and Healing tabs are one tab, Health + Healing
+> - Healing groups kept per combat profile are tinted the profile's colour, as the other tabs' are
 <!-- current-version:end -->
 
 

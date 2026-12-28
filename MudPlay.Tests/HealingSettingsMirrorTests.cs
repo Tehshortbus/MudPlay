@@ -7,7 +7,7 @@ using Xunit;
 
 namespace MudPlay.Tests;
 
-// The healing set in two places: Settings → Healing stages its edits on the Settings
+// The healing set in two places: Settings → Health + Healing stages its edits on the Settings
 // window's combat profiles until OK, and the Party & Healing window edits the live
 // copy at once. Each shows what the other saved. Also the Combat Round Meter's menu,
 // which sets the terminal's round table, and the meter showing its options as saved
@@ -21,7 +21,7 @@ public sealed class HealingSettingsMirrorTests
         public HealingSettings Healing { get; private set; } = new() { AoeMinMembers = 2 };
         public ManualTimers Timers { get; } = new();
         public CombatProfileStagingSession Session { get; }
-        public HealingSectionViewModel SettingsTab { get; }
+        public HealthSectionViewModel SettingsTab { get; }
         public HealingPanelViewModel PartyWindowTab { get; }
 
         public Harness()
@@ -48,7 +48,7 @@ public sealed class HealingSettingsMirrorTests
                 equipment: () => null, save: () => { },
                 readHealing: () => Healing.Clone(), writeHealing: h => Healing = h);
             Session = new CombatProfileStagingSession(Live, Profile, () => null);
-            SettingsTab = new HealingSectionViewModel(Session, Profile, spellbook: null);
+            SettingsTab = new HealthSectionViewModel(Session, Profile);
             PartyWindowTab = new HealingPanelViewModel(Live, spellbook: null, Timers.Arm);
         }
 
