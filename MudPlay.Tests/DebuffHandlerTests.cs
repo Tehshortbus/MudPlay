@@ -284,25 +284,25 @@ public sealed class DebuffHandlerTests
         Assert.False(rig.Cycle.Active);
     }
 
-    // The window's Apply to all bosses gives every other boss this one's ticks; a debuff
-    // a boss is immune to stays unticked for it, so ticking it there is still refused and
-    // it is never cast on it.
+    // The window's Apply to all bosses, with slow unticked and fog and hex ticked: every
+    // boss has slow off and fog on, and hex on only for the giant, since it can't land on
+    // the dragon. Read back with config, and the dragon's next cycle casts fog alone.
     [Fact]
-    public void ApplyToAll_GivesEveryBossTheseTicks_ButNotWhatCantLand()
+    public void ApplyToAll_TicksWhereItLands_UnticksEverywhere()
     {
         using Rig rig = new();
-        rig.Hear("@debuff config frost giant fogs off");
         int from = rig.Wire.Sent.Count;
 
-        Assert.Equal(1, rig.Choices.ApplyToAll(102, "Frost Giant"));
+        Assert.Equal(2, rig.Choices.ApplyToAll(new Dictionary<string, bool> { ["slow"] = false, ["fogs"] = true, ["hex"] = true }));
 
         rig.Hear("@debuff config ancient dragon");
         rig.Hear("@debuff config frost giant");
         Assert.Equal(new[]
         {
-            "/Tank {Ancient Dragon: 1 slow on, 2 fog of sorrow (fogs) off}",
-            "/Tank {Frost Giant: 1 slow on, 2 fog of sorrow (fogs) off, 3 quick hex (hex) on}",
+            "/Tank {Ancient Dragon: 1 slow off, 2 fog of sorrow (fogs) on}",
+            "/Tank {Frost Giant: 1 slow off, 2 fog of sorrow (fogs) on, 3 quick hex (hex) on}",
         }, rig.RepliesSince(from));
-        Assert.Equal(new[] { "slow" }, rig.Choices.UsedOn(101).Select(s => s.Code));
+        Assert.Equal(new[] { "fogs" }, rig.Choices.UsedOn(101).Select(s => s.Code));
+        Assert.False(rig.Choices.SetupFor(101)!.Debuffs.Single(d => d.Spell == "hex").Enabled);
     }
 }

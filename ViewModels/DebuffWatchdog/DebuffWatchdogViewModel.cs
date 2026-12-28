@@ -137,21 +137,39 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         AfterSetupEdit();
     }
 
-    // Gives every other boss this boss's ticks and keep-up, after asking: it replaces what
-    // was set for each of them. A debuff that can't land on a boss is saved unticked for it.
-    [RelayCommand]
-    private async Task ApplyToAllBosses()
+    // The Apply to all bosses menu: every debuff in the spell book, ticked as the boss on
+    // show has it (all ticked with no boss picked), filled each time the menu opens.
+    public ObservableCollection<ApplyAllDebuffRowViewModel> ApplyAllDebuffs { get; } = new();
+    [ObservableProperty] private bool _hasApplyAllDebuffs;
+
+    public void PrepareApplyAll()
     {
-        if (SelectedBoss is not { } row || _sim is not null) return;
-        int others = _allBosses.Select(b => b.Number).Distinct().Count(n => n != row.Boss.Number);
-        if (others == 0) return;
-        bool go = await _svc.Confirm.ConfirmAsync("Apply to all bosses",
-            $"Give the other {others} bosses the debuffs ticked for {row.Boss.Name}, and its Keep up during the fight?\n\n"
-            + "This replaces what you set for each of them. A debuff a boss is immune to is left unticked for it.",
-            "Apply to all");
-        if (!go || SelectedBoss?.Boss.Number != row.Boss.Number) return;
+        ApplyAllDebuffs.Clear();
+        IReadOnlyList<BossDebuffSpell> known = KnownDebuffs();
+        List<int> bosses = _allBosses.Select(b => b.Number).Distinct().ToList();
+        Dictionary<int, int> immunity = bosses.ToDictionary(n => n, _svc.BossSpellImmunity);
+        IReadOnlyList<BossDebuffOption>? shown = SelectedBoss is { } row
+            ? BossDebuffOption.For(SetupFor(row, create: false), known, immunity.GetValueOrDefault(row.Boss.Number))
+            : null;
+        foreach (BossDebuffSpell spell in known.OrderByDescending(s => s.Lasts))
+        {
+            bool on = shown?.FirstOrDefault(o => o.Spell.Code == spell.Code).Enabled ?? true;
+            int lands = bosses.Count(n => spell.WhyItCantLand(immunity[n]) is null);
+            ApplyAllDebuffs.Add(new ApplyAllDebuffRowViewModel(spell, on, lands, bosses.Count));
+        }
+        HasApplyAllDebuffs = ApplyAllDebuffs.Count > 0;
+    }
+
+    // Sets every boss's debuffs as the menu has them: one ticked is turned on wherever it
+    // can land and left off where it can't; one unticked is turned off everywhere.
+    [RelayCommand]
+    private void ApplyToAllBosses()
+    {
+        if (_sim is not null || ApplyAllDebuffs.Count == 0) return;
+        Dictionary<string, bool> ticks = new(StringComparer.OrdinalIgnoreCase);
+        foreach (ApplyAllDebuffRowViewModel row in ApplyAllDebuffs) ticks[row.Spell.Code] = row.On;
         _ownTick = true;
-        try { _svc.DebuffChoices.ApplyToAll(row.Boss.Number, row.Boss.Name); }
+        try { _svc.DebuffChoices.ApplyToAll(ticks); }
         finally { _ownTick = false; }
         AfterSetupEdit();
     }
