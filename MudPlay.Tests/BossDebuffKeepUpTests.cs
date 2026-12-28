@@ -8,7 +8,8 @@ namespace MudPlay.Tests;
 
 // Keeping a boss's debuffs up in its fight: what the Debuff Watchdog offers
 // CastingDirector's Debuffing slot each round, and the success lines, fed as game text,
-// that land what it cast.
+// that land what it cast. Only a boss a cycle was run on is kept debuffed, until it dies,
+// and every debuff in the book is used on it unless the user unticked it.
 public sealed class BossDebuffKeepUpTests
 {
     private static readonly BossDebuffSpell Slow =
@@ -29,20 +30,23 @@ public sealed class BossDebuffKeepUpTests
             BossName = "ancient dragon",
             Debuffs = { new BossDebuffSlot { Spell = "slow" }, new BossDebuffSlot { Spell = "fogs" } },
         };
+        public BossDebuffSetup? SetupShown { get; set; }
         public bool Fighting { get; set; } = true;
         public bool BossHere { get; set; } = true;
         public bool CycleRunning { get; set; }
         public int SpellImmunity { get; set; }
 
-        public Rig()
+        // cycled: whether a cycle was run on the boss before its fight.
+        public Rig(bool cycled = true)
         {
             DefaultPatterns.Seed(Router);
             Feed = new ServerFeed(Router, () => Clock.Now);
             Timers = new BossDebuffTimers(Router, () => Clock.Now);
-            KeepUp = new BossDebuffKeepUp(Timers, () => new[] { Setup },
+            SetupShown = Setup;
+            KeepUp = new BossDebuffKeepUp(Timers, n => n == 101 ? SetupShown : null, () => new[] { Slow, Fog },
                 n => BossHere && n == 101 ? "ancient dragon" : null,
-                code => code switch { "slow" => Slow, "fogs" => Fog, _ => null },
                 () => Fighting, () => CycleRunning, spellImmunity: n => n == 101 ? SpellImmunity : 0);
+            if (cycled) KeepUp.Arm(101, "ancient dragon");
         }
 
         // The slot cast what was offered, and the game answered with line.
@@ -153,5 +157,44 @@ public sealed class BossDebuffKeepUpTests
 
         rig.SpellImmunity = 10;
         Assert.Equal(("slow", "ancient dragon"), rig.KeepUp.Pick());
+    }
+
+    // A boss fought with no cycle run on it first is fought as the combat profile has it.
+    [Fact]
+    public void NoCycleRun_NothingOffered()
+    {
+        using Rig rig = new(cycled: false);
+
+        Assert.Null(rig.KeepUp.Pick());
+        Assert.False(rig.KeepUp.Commit());
+    }
+
+    // The boss died: its next fight needs a cycle of its own.
+    [Fact]
+    public void BossDeath_EndsTheKeepUp()
+    {
+        using Rig rig = new();
+        Assert.NotNull(rig.KeepUp.Pick());
+
+        rig.KeepUp.Disarm(101);
+
+        Assert.Null(rig.KeepUp.Pick());
+    }
+
+    // A boss never set up uses every debuff in the book; one the user unticked isn't cast.
+    [Fact]
+    public void EveryDebuffInTheBook_IsUsed_UntilUnticked()
+    {
+        using Rig rig = new() { SetupShown = null };
+        Assert.Equal(("slow", "ancient dragon"), rig.KeepUp.Pick());
+
+        rig.SetupShown = new BossDebuffSetup
+        {
+            MonsterNumber = 101,
+            BossName = "ancient dragon",
+            Debuffs = { new BossDebuffSlot { Spell = "slow", Enabled = false } },
+        };
+
+        Assert.Equal(("fogs", (string?)null), rig.KeepUp.Pick());
     }
 }

@@ -169,15 +169,54 @@ public static class BossCatalog
         {
             int number = GetInt(row, "Number");
             if (!IsBoss(gameData, number, GetInt(row, "GameLimit")) || InGameFlag.IsOutOfPlay(row)) continue;
-            string name = GetString(row, "Name").Trim();
-            if (name.Length == 0) continue;
-            string summonedBy = GetString(row, "Summoned By").Trim();
-            int multi = GetInt(row, "ExpMulti");
-            long exp = (long)GetInt(row, "EXP") * (multi > 0 ? multi : 1);
-            found.Add(new BossCandidate(number, name, Math.Max(0, GetInt(row, "RegenTime")), exp,
-                SpawnRooms(summonedBy), summonedBy));
+            if (Candidate(row) is { } boss) found.Add(boss);
         }
         return found;
+    }
+
+    // The bosses the Debuff Watchdog lists: every boss monster in the set (AllBosses),
+    // and each boss of the boss list that isn't one of them, such as a monster the list
+    // tracks whatever its GameLimit (user, 2026-12-27). A listed boss counts only with a
+    // Monsters record, its own or the first of its name, since a debuff needs a monster
+    // to land on; its rooms are the list's.
+    public static IReadOnlyList<BossCandidate> DebuffTargets(GameDataCache gameData, IEnumerable<BossDef> tracked)
+    {
+        ArgumentNullException.ThrowIfNull(gameData);
+        ArgumentNullException.ThrowIfNull(tracked);
+        List<BossCandidate> found = AllBosses(gameData).ToList();
+        if (gameData.GetTable("Monsters") is not { } doc) return found;
+        HashSet<int> numbers = found.Select(b => b.Number).ToHashSet();
+        HashSet<string> names = new(found.Select(b => b.Name), StringComparer.OrdinalIgnoreCase);
+        foreach (BossDef def in tracked)
+        {
+            string name = def.MatchName.Trim();
+            if (def.MonsterNumber is { } n ? numbers.Contains(n) : names.Contains(name)) continue;
+            BossCandidate? boss = null;
+            foreach (GameRow r in doc.Rows)
+            {
+                if (def.MonsterNumber is { } num
+                        ? GetInt(r, "Number") != num
+                        : !string.Equals(GetString(r, "Name").Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                boss = Candidate(r);
+                break;
+            }
+            if (boss is null || !numbers.Add(boss.Number)) continue;
+            names.Add(boss.Name);
+            found.Add(def.Rooms.Count > 0 ? boss with { Rooms = def.Rooms.ToList() } : boss);
+        }
+        return found;
+    }
+
+    private static BossCandidate? Candidate(GameRow row)
+    {
+        string name = GetString(row, "Name").Trim();
+        if (name.Length == 0) return null;
+        string summonedBy = GetString(row, "Summoned By").Trim();
+        int multi = GetInt(row, "ExpMulti");
+        long exp = (long)GetInt(row, "EXP") * (multi > 0 ? multi : 1);
+        return new BossCandidate(GetInt(row, "Number"), name, Math.Max(0, GetInt(row, "RegenTime")), exp,
+            SpawnRooms(summonedBy), summonedBy);
     }
 
     // The rooms a boss is placed in ("Room m/r") or lairs in ("Group(lair): m/r"), the

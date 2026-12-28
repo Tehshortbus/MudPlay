@@ -453,8 +453,8 @@ How to keep it current:
 
 ### BossDebuffKeepUpTests.cs
 - Covers: keeping a boss's debuffs up in its fight (BossDebuffKeepUp.Pick / Commit), with the success lines fed through ServerFeed into BossDebuffTimers.
-- Checks: each down debuff is offered in turn until all are up; one about to wear off within the next round is offered again; a cast with no success line leaves it down and marked failed; nothing is offered out of the fight, with the boss gone, keep-up off or the cycle running; a boss's death forgets its debuffs; a single-target debuff learned below the boss's spell immunity is never offered, a room debuff still is.
-- Why: issue 1288 (the Debuff Watchdog's "keep up during the fight").
+- Checks: each down debuff is offered in turn until all are up; one about to wear off within the next round is offered again; a cast with no success line leaves it down and marked failed; nothing is offered out of the fight, with the boss gone, keep-up off or the cycle running; a boss's death forgets its debuffs; a single-target debuff learned below the boss's spell immunity is never offered, a room debuff still is; nothing is offered for a boss no cycle was run on, or once it died; a boss never set up uses every debuff in the book (BossDebuffOption), and an unticked one isn't cast.
+- Why: issue 1288 (the Debuff Watchdog's "keep up during the fight"); keep-up only after a cycle, and every debuff listed for every boss (user, 2026-12-27).
 
 ### BossDeathLootTests.cs
 - Covers: Game/Inventory/BossDeathLoot
@@ -462,9 +462,9 @@ How to keep it current:
 - Why: Grab All must target the record that drops (Lallim, Chisholm).
 
 ### BossFinderTests.cs
-- Covers: Game/GameData/BossCatalog.FindUntracked, ViewModels/CharacterWorkshop/ManageBossesDialogViewModel (Find bosses to add, Anomaly column), FindBossesDialogViewModel, Services/BossStore (IsOn / PutOn / OnAnomaly)
-- Checks: only in-play GameLimit 1 monsters the list doesn't cover by number (or by name, for a boss with no number) are offered, never one whose single room has a shop (a shop among several rooms doesn't count), and such a shopkeeper gives a list entry no game-data timer, with exp × multiplier and placed/lair rooms ahead of roam rooms; a picked boss whose name the list holds gets its room after the name and keeps the game's name and its own timer; one listed for another realm comes back as that entry; Anomaly's data shows Anomaly-ticked bosses, an unstated tick following ParaMUD; the finder opens filtered to bosses worth 1,000 exp and hands back only the ticked.
-- Why: Manage Bosses' Find bosses to add and Anomaly column; a shopkeeper isn't a boss (user, 2026-12-03).
+- Covers: Game/GameData/BossCatalog.FindUntracked and DebuffTargets, ViewModels/CharacterWorkshop/ManageBossesDialogViewModel (Find bosses to add, Anomaly column), FindBossesDialogViewModel, Services/BossStore (IsOn / PutOn / OnAnomaly)
+- Checks: only in-play GameLimit 1 monsters the list doesn't cover by number (or by name, for a boss with no number) are offered, never one whose single room has a shop (a shop among several rooms doesn't count), and such a shopkeeper gives a list entry no game-data timer, with exp × multiplier and placed/lair rooms ahead of roam rooms; a picked boss whose name the list holds gets its room after the name and keeps the game's name and its own timer; one listed for another realm comes back as that entry; Anomaly's data shows Anomaly-ticked bosses, an unstated tick following ParaMUD; the finder opens filtered to bosses worth 1,000 exp and hands back only the ticked; the Debuff Watchdog's bosses are the set's and each monster the list tracks besides (at the list's rooms, once each), never a listed boss with no monster record.
+- Why: Manage Bosses' Find bosses to add and Anomaly column; a shopkeeper isn't a boss (user, 2026-12-03); the Watchdog lists the boss table's bosses too (user, 2026-12-27).
 - Named seam: ManageBossesDialogViewModel.AddFound is internal, since the button that calls it opens a window first.
 
 ### BossGotoRoomsTests.cs
@@ -1139,6 +1139,11 @@ How to keep it current:
 - Covers: Game/Map/DeathSummonCascade.
 - Checks: cascade folding, room cap (Paradigm 20 whole casts, Stock 15 per summon), seed clamp.
 - Why: GAME_MECHANICS "Death-summon cascades"; exp estimates.
+
+### DebuffHandlerTests.cs
+- Covers: Game/Remote/DebuffHandler, through RemoteCommandManager with chat fed by ChatLines and replies read off the wire.
+- Checks: @debuff hands on the boss's name (several words joined) and answers `debuffing <boss>` on the channel it came in on; a cycle that won't start is refused with the reason under WarnOnDenial; a bare @debuff is refused; a sender without Execute commands starts nothing; the cycle's own `@debuffing` line starts nothing.
+- Why: a party member starting a boss's debuff cycle by remote command (user, 2026-12-27).
 
 ### DebuffTargetingTests.cs
 - Covers: Game/Combat/DebuffTargeting.

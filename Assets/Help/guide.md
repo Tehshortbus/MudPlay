@@ -193,7 +193,7 @@ Each is modeless; pressing its key again brings it to the front if it's buried, 
 - **Player Workshop** (F1) — your gear sets and the Item Finder, CP allocation and level projection, quest log, boss timers, and death history. See the **Player Workshop** section for how to use it.
 - **Game Data Browser** (F3) — the imported game-data tables (rooms, items, monsters, spells) you can browse and override per-character. See the **Game Data** section for how to use it.
 - **Buff Watchdog** (View → Buff Watchdog, or a **Buff Watchdog** toolbar button you can add — no default hotkey) — the one place you configure every automated buff and watch each one's live recast timer. See the **Buff Watchdog** section for how to use it.
-- **Debuff Watchdog** (View → Debuff Watchdog, or a **Debuff Watchdog** toolbar button you can add — no default hotkey) — the debuffs you want on each boss, set up once per boss, the cycle that puts them on from the next room, and how long each has left on the boss. See **Debuffing a boss** under **Quests, Bosses, and Deaths**.
+- **Debuff Watchdog** (View → Debuff Watchdog, or a **Debuff Watchdog** toolbar button you can add — no default hotkey) — every debuff you can cast, listed for every boss, ticked or unticked per boss, the cycle that puts them on from the next room (or a party member's `@debuff`), and how long each has left on the boss. See **Debuffing a boss** under **Quests, Bosses, and Deaths**.
 - **Spell Book** (F2), **Monster Intel** (View menu, the terminal's right-click menu, or a *Monster Intel* toolbar button you can add — no default hotkey), **Session Stats**, **Combat Round Meter** (View menu — each fight's damage as bars, with a history of past fights) and **Wire Inspector** (F5) round out the set — a read-only spell reference, a monster reference, session counters, the damage meter, and raw wire I/O for troubleshooting. The Spell Book is covered under **Healing & Spells**; Monster Intel under **Game Data**; Session Stats and the Wire Inspector under **Tools & Diagnostics**.
 
 The **Settings** window follows the same modeless rule — the terminal stays interactive while it's open — and **OK / Apply / Cancel** decide whether your edits stick.
@@ -1417,7 +1417,7 @@ There are seventeen permissions:
 | Query spells | `@spells` |
 | Request invite | `@invite`, `@join` |
 | Move player | `@goto`, `@loop`, `@loop send`, `@lair`, `@stop`, `@rego` |
-| Execute commands | `@do`, `@kill`, `@heal`, `@trap`, `@train`, `@equip`, `@get-all`, `@get-stash`, `@drop-all`, `@hide-all`, `@deposit-all`, and relaying a `&@` command |
+| Execute commands | `@do`, `@kill`, `@debuff`, `@heal`, `@trap`, `@train`, `@equip`, `@get-all`, `@get-stash`, `@drop-all`, `@hide-all`, `@deposit-all`, and relaying a `&@` command |
 | Hangup/disconnect | `@hangup`, `@relog` |
 | Alter settings | `@auto-all`, the eleven `@auto-…` toggles, `@auto-get <item>`, `@relation`, `@settings`, `@atkprio`, `@atkorder`, `@profile`, `@events`, `@event`, `@reset`. **Careful:** with `@relation` the holder can make your client hang up or run from a monster (see below). |
 | Divert conversations | `@divert` |
@@ -1529,6 +1529,7 @@ One row per command. **Needs** is the box the sender must have ticked on your Pl
 | `@comeback` | `@comeback` · `@comeback <map/room>` | Party member, or one who just dropped | You go back for the sender. |
 | `@forget` | `@forget` | Party member, one who just dropped, or the leader you were following | Calls a pickup off. |
 | `@kill` | `@kill <target>` | Execute commands | You attack that target now. |
+| `@debuff` | `@debuff <boss>` | Execute commands | You run the Debuff Watchdog's cycle on that boss. |
 | `@atkprio` | `@atkprio` · `@atkprio 1` · `@atkprio 2` · `@atkprio 3 <player>` | Alter settings | Reports or sets your Target Priority. |
 | `@atkorder` | `@atkorder` · `@atkorder 1` to `@atkorder 5` · `@atkorder 4 <player>` | Alter settings | Reports or sets your Attack Order. |
 | `@profile` | `@profile` · `@profile <number>` · `@profile <name>` | Alter settings | Reports your combat profiles, or switches to one. |
@@ -2173,6 +2174,35 @@ Has you attack a named target now, for the sender.
 - **Master switch off:** ignored, no answer.
 - **The sending side:** a MudPlay leader who starts a fight with a player says `.@kill <player>` by itself when that is set under Settings → PvP. A fight your client starts on such an order can also switch your evil warnings off first, if you set it to.
 - **On your own screen:** the program log records the order with the sender's name.
+
+#### @debuff
+
+Has you run the Debuff Watchdog's debuff cycle on a boss, as if you had pressed **Run debuff cycle** in its window.
+
+**Forms:**
+
+- `@debuff ancient black dragon`: everything after `@debuff` is the boss's name.
+
+**How the boss is found:** among the bosses the Debuff Watchdog lists, the one with exactly that name (ignoring case); failing any, the only boss whose name holds what was sent. Of bosses that share a name, the one whose room you stand next to is the one debuffed. The debuffs cast are the ones ticked for that boss in the window, every one you can cast on it for a boss you never set up.
+
+**Who may send it:** a player with **Execute commands**, on any channel remote commands are read on.
+
+| Reply | When |
+|---|---|
+| `debuffing <boss>` | The cycle started; the first step in goes on the next round. |
+| `no boss named <name>` | **Refusal:** no boss's name matches. |
+| `'<name>' names more than one boss` | **Refusal:** what was sent is part of several bosses' names. |
+| `you aren't in a room next to <boss>'s` | **Refusal:** the cycle starts only from the room next to the boss's. |
+| `no debuffs are ticked for this boss` | **Refusal:** nothing you can cast on it is ticked. |
+| `already debuffing <boss>` | **Refusal:** a cycle is running. |
+| the Failure message | **Refusal:** nothing followed `@debuff`, or the sender doesn't hold Execute commands. |
+
+**Situations:**
+
+- **Keep up during the fight:** a boss debuffed by `@debuff` has its debuffs kept up in the fight that follows, as one you ran the cycle on yourself.
+- **The `@debuffing` line** a cycling party member says as it starts is a different word, and never starts a cycle.
+- **Master switch off:** ignored, no answer.
+- **On your own screen:** the program log records who asked and for which boss.
 
 #### @atkprio and @atkorder
 
@@ -4143,15 +4173,15 @@ Bosses are matched by the monster itself (not by room), so it works even if you 
 
 The **Debuff Watchdog** (View → Debuff Watchdog) puts your debuffs on a boss before you fight it, from the room next to its own, and can keep them up through the fight.
 
-**Setting a boss up.** The boss button at the top opens the list of every boss in the game data; type in **Filter bosses** to find one, and tick **Show Configured** to see just the bosses you've set up. A boss shows **green** when you stand next to its room, where the cycle can start, and **yellow** when you don't; the line beside the button gives its room and where you are. Pick a boss, choose a debuff from your spell book and **+ Add**, or **Add all**; **Copy** takes another boss's list. Each row says whether the debuff is aimed at the boss or cast at the room, and how long it lasts at your level; untick **On** to leave one out without removing it. A setup is kept per character and saved as you make it, so you set each boss up once.
+**Setting a boss up.** The boss button at the top opens the list of every boss: each boss monster in the game data, and each monster on your boss list (the Bosses tab) besides. Type in **Filter bosses** to find one, and tick **Show Configured** to see just the bosses you've changed something for (they say *set up*). A boss shows **green** when you stand next to its room, where the cycle can start, and **yellow** when you don't; the line beside the button gives its room and where you are. Pick a boss and every debuff in your spell book is listed for it, longest-lasting first, each ticked. Each row says whether the debuff is aimed at the boss or cast at the room, and how long it lasts at your level; untick **On** to leave one off this boss. What you tick and untick is kept per character for that boss and saved as you click. A debuff you learn later is listed for every boss, ticked, so a boss you never touched is ready to run with everything you know. **Copy** ticks and unticks this boss's debuffs, and its keep-up, as another boss you set up has them.
 
-**Spell immunity.** A boss that is spell-immune below some level shows it on the line beside the boss button. A debuff that can't land on it, a single-target one learned below that level, is listed grayed and struck through, can't be added, and says why when you hover over it. A room debuff lands whatever the immunity. A debuff already on the boss's list that it is immune to is struck through too, and is never cast; copying another boss's debuffs leaves those out.
+**Spell immunity.** A boss that is spell-immune below some level shows it on the line beside the boss button. A debuff that can't land on it, a single-target one learned below that level, is listed last, grayed and struck through, can't be ticked, is never cast, and says why when you hover over it. A room debuff lands whatever the immunity.
 
-**Running the cycle.** Stand in a room next to the boss's room (the window says *next to its room — ready*) and press **Run debuff cycle**. On each combat round MudPlay steps in, casts one debuff, and steps straight back out, until every ticked debuff is up. The longest-lasting go on first, so they're still up when the last one lands. A debuff counts as up only when its success line shows; one that shows none (resisted, or it failed) is tried again on a later round, and left off after four tries. A debuff still up from before is skipped. While the cycle runs, the round's one cast is the debuff's: MudPlay doesn't attack, and holds every other between-round cast (heals, cures, buffs) until the cycle ends. If you're held in the boss's room, it abandons the cycle at once, so your heals, cures and combat go out as you've configured them. It stops if you walk off, die, or press **Stop**.
+**Running the cycle.** Stand in a room next to the boss's room (the window says *next to its room — ready*) and press **Run debuff cycle**, or have a party member send you `@debuff <boss>` (they need your **Execute commands** permission; see *@debuff*). On each combat round MudPlay steps in, casts one debuff, and steps straight back out, until every ticked debuff is up. The longest-lasting go on first, so they're still up when the last one lands. A debuff counts as up only when its success line shows; one that shows none (resisted, or it failed) is tried again on a later round, and left off after four tries. A debuff still up from before is skipped. While the cycle runs, the round's one cast is the debuff's: MudPlay doesn't attack, and holds every other between-round cast (heals, cures, buffs) until the cycle ends. If you're held in the boss's room, it abandons the cycle at once, so your heals, cures and combat go out as you've configured them. It stops if you walk off, die, or press **Stop**.
 
 **In a party.** A leader disbands the party first, since walking in would drag everyone with it. A follower just runs the cycle. Each says `@debuffing` on say as it starts, and *Debuffing complete.* (or *Debuffing stopped.*) when it ends. A leader then invites the party back: the game only lets you invite someone in the room with you, so it invites the members standing there, and anyone who has wandered off is left for you to invite. It checks `par` first and skips anyone already on the party list, and invites each member only once. It skips a member still running its own cycle, who asks for an invite when done. If the cycle ended because you were held in the boss's room, it invites each member as they come into the room with you. A follower asks its leader for an invite (`@invite`) and joins when it comes. An invite asked of a leader mid-cycle waits until the cycle ends.
 
-**Keep up during the fight.** With it ticked, while you fight the boss in its room, MudPlay recasts a debuff in the round before it would wear off. It uses the between-round cast at the **Debuffing** rank you set under **Settings → Spells + Ailments**, ahead of your combat profile's own debuff: a heal, cure or buff ranked above Debuffing goes first, and nothing else is held back for it.
+**Keep up during the fight.** With it ticked (it is, until you untick it), once a debuff cycle has been run on the boss (with **Run** or `@debuff`), while you fight it in its room, MudPlay recasts a debuff in the round before it would wear off, until the boss dies. A boss you fight without running a cycle on it first isn't debuffed at all, and after it dies its next fight needs a cycle of its own. It uses the between-round cast at the **Debuffing** rank you set under **Settings → Spells + Ailments**, ahead of your combat profile's own debuff: a heal, cure or buff ranked above Debuffing goes first, and nothing else is held back for it.
 
 **The bars** under *On <boss>* show each ticked debuff's time left on the boss, *down*, or *no success line · next round* after a cast that didn't land, and the time to the next round, counting down in milliseconds. The game prints nothing when a debuff wears off a monster, so the bars count down from the success line. A boss's bars clear when it dies.
 

@@ -1,11 +1,12 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.236.6**
+> **Version 3.237.0**
 >
-> - Settings has a Healing tab, the same as Party & Healing's, saved with OK; each shows the other's changes
-> - A combat profile added in Settings gets its healing before it's saved
-> - Round meter's menu sets the terminal round table too; Settings → Combat has the meter's options; each mirrors the other
+> - Debuff Watchdog lists every debuff you can cast for every boss, ticked; untick per boss
+> - Its bosses include the boss list's, not just the game data's
+> - Keep-up in a boss fight only after a debuff cycle on that boss, until it dies
+> - New @debuff <boss> remote command runs the cycle and answers "debuffing <boss>"
 <!-- current-version:end -->
 
 

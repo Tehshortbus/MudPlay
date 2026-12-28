@@ -1625,13 +1625,18 @@ public static class BugReportBuilder
     // A spell whose ReqLevel / EnergyCost / learned flag reads wrong here explains
     // a mis-cast or a "spell never fires / looks blocked" report at a glance (the
     // duplicate-short-code ReqLevel corruption would have jumped straight out).
-    // The Debuff Watchdog: the cycle's step and party role, what is on each boss, and
-    // every boss setup this character has, with what the spell book makes of each debuff.
+    // The Debuff Watchdog: the cycle's step and party role, what is on each boss, the
+    // bosses whose fight keeps them up, the debuffs the spell book offers every boss, and
+    // what this character ticked or unticked for each boss it set up.
     private static string BuildDebuffWatchdog(AppServices svc)
     {
         StringBuilder sb = new();
         Kv(sb, "Cycle", svc.DebuffCycle.Describe());
         Kv(sb, "On the bosses", svc.BossDebuffs.Describe());
+        Kv(sb, "Kept up in their fight", svc.DebuffKeepUp.Describe());
+        IReadOnlyList<Game.Spells.BossDebuffSpell> known = svc.KnownBossDebuffs();
+        Kv(sb, "Debuffs in the book", known.Count == 0 ? "(none)"
+            : string.Join(", ", known.Select(s => $"{s.Code} (level {s.ReqLevel})")));
         IReadOnlyList<Models.Profile.BossDebuffSetup> setups =
             svc.Profile.Current?.BossDebuffs ?? (IReadOnlyList<Models.Profile.BossDebuffSetup>)Array.Empty<Models.Profile.BossDebuffSetup>();
         if (setups.Count == 0) Kv(sb, "Setups", "(none)");
@@ -1643,7 +1648,8 @@ public static class BugReportBuilder
                     : $"{d.Spell} (not a castable debuff for this character)")
                 + (d.Enabled ? "" : " off"));
             Kv(sb, $"{setup.BossName} (#{setup.MonsterNumber})",
-                $"{string.Join(", ", debuffs)}; keep up during the fight {(setup.KeepUpInFight ? "on" : "off")}");
+                $"{string.Join(", ", debuffs)}; keep up during the fight {(setup.KeepUpInFight ? "on" : "off")}; "
+                + $"cycle casts {string.Join(", ", Game.Spells.BossDebuffOption.UsedOn(setup, known, svc.BossSpellImmunity(setup.MonsterNumber)).Select(s => s.Code))}");
         }
         return sb.ToString();
     }

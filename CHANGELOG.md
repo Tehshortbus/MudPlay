@@ -1,5 +1,12 @@
 # Version history
 
+## 3.237.0
+
+- Debuff Watchdog lists every debuff you can cast for every boss, ticked; untick per boss
+- Its bosses include the boss list's, not just the game data's
+- Keep-up in a boss fight only after a debuff cycle on that boss, until it dies
+- New @debuff <boss> remote command runs the cycle and answers "debuffing <boss>"
+
 ## 3.236.6
 
 - Settings has a Healing tab, the same as Party & Healing's, saved with OK; each shows the other's changes
