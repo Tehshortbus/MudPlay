@@ -116,7 +116,6 @@ public static class GuideActions
     public const string AutoLightSectionShown = "AutoLightSectionShown";
     public const string AutoTrainerSectionShown = "AutoTrainerSectionShown";
     public const string HealthSectionShown = "HealthSectionShown";
-    public const string HealingSectionShown = "HealingSectionShown";
     public const string CashSectionShown = "CashSectionShown";
     public const string PartySectionShown = "PartySectionShown";
     public const string TeleportsSectionShown = "TeleportsSectionShown";

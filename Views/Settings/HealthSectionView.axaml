@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MudPlay.ViewModels.Settings"
              xmlns:settings="using:MudPlay.Views.Settings"
+             xmlns:views="using:MudPlay.Views"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="640" d:DesignHeight="600"
@@ -30,11 +31,11 @@
             <Border IsVisible="{Binding !HasProfile}" Padding="22"
                     HorizontalAlignment="Stretch" VerticalAlignment="Top">
                 <StackPanel Spacing="10" MaxWidth="520" HorizontalAlignment="Left">
-                    <TextBlock Text="Health"
+                    <TextBlock Text="Health + Healing"
                                Foreground="{StaticResource ChromeFgBrush}"
                                FontSize="{StaticResource FontSizeLg}"
                                FontWeight="SemiBold"/>
-                    <TextBlock Text="Load or create a character profile to edit health thresholds."
+                    <TextBlock Text="Load or create a character profile to edit health thresholds and healing."
                                Foreground="{StaticResource ChromeFgSecBrush}"
                                FontSize="{StaticResource FontSizeMd}"
                                TextWrapping="Wrap"/>
@@ -48,7 +49,7 @@
                  readout 100) fits any window width. -->
             <StackPanel IsVisible="{Binding HasProfile}"
                         Margin="22" Spacing="4"
-                        MaxWidth="560" HorizontalAlignment="Left">
+                        MaxWidth="620" HorizontalAlignment="Left">
 
                 <TextBlock Classes="SettingsSectionBanner first" Text="Character profile settings"/>
                 <TextBlock Classes="SettingsSectionSub"
@@ -83,7 +84,7 @@
 
                         <StackPanel Margin="0,0,0,6" Spacing="4" HorizontalAlignment="Left">
                             <TextBlock Foreground="{StaticResource ChromeFgMutedBrush}" FontSize="11" TextWrapping="Wrap"
-                                       Text="Healing (heal spells, the HP they are cast under, the mana they leave and the cures) is on the Healing tab here, and the same in the Party &amp; Healing window: View → Party &amp; Healing → Healing."/>
+                                       Text="Healing (heal spells, the HP they are cast under, the mana they leave and the cures) is further down this tab, and the same in the Party &amp; Healing window: View → Party &amp; Healing → Healing."/>
                             <Button Content="Open Party &amp; Healing" HorizontalAlignment="Left" Command="{Binding OpenPartyHealingCommand}"
                                     ToolTip.Tip="Open the Party &amp; Healing window at its Healing tab."/>
                         </StackPanel>
@@ -296,6 +297,13 @@
                         </Grid>
                     </StackPanel>
                 </Panel>
+
+                <!-- ============ Healing ============ -->
+                <TextBlock Classes="SettingsSectionBanner" Text="Healing"/>
+                <TextBlock Classes="SettingsSectionSub" TextWrapping="Wrap"
+                           Text="The same healing as the Party &amp; Healing window's Healing tab (View → Party &amp; Healing). Changes here save with OK or Apply and then show there; a change made there shows here until you change something on this tab."/>
+                <Border Classes="SettingsSectionRule"/>
+                <views:HealingPanelView DataContext="{Binding Panel}" Margin="-10,0,0,0"/>
 
             </StackPanel>
         </Grid>

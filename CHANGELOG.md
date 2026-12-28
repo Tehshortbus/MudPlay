@@ -1,5 +1,9 @@
 # Version history
 
+## 3.237.1
+
+- Settings: the Health and Healing tabs are one tab, Health + Healing
+
 ## 3.237.0
 
 - Debuff Watchdog lists every debuff you can cast for every boss, ticked; untick per boss

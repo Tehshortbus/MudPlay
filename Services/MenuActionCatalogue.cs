@@ -167,8 +167,7 @@ public static class MenuActionCatalogue
         new("settings.toolbar", "Settings: Toolbar + Shortcuts", Kind.SettingsTab, "Settings tabs", Parameter: "toolbar"),
         new("settings.bbs", "Settings: BBS + Status Bar", Kind.SettingsTab, "Settings tabs", Parameter: "bbs"),
         new("settings.display", "Settings: Display", Kind.SettingsTab, "Settings tabs", Parameter: "display"),
-        new("settings.health", "Settings: Health", Kind.SettingsTab, "Settings tabs", Parameter: "health"),
-        new("settings.healing", "Settings: Healing", Kind.SettingsTab, "Settings tabs", Parameter: "healing"),
+        new("settings.health", "Settings: Health + Healing", Kind.SettingsTab, "Settings tabs", Parameter: "health"),
         new("settings.spells", "Settings: Spells + Ailments", Kind.SettingsTab, "Settings tabs", Parameter: "spells"),
         new("settings.combat", "Settings: Combat", Kind.SettingsTab, "Settings tabs", Parameter: "combat"),
         new("settings.party", "Settings: Party", Kind.SettingsTab, "Settings tabs", Parameter: "party"),
@@ -244,6 +243,17 @@ public static class MenuActionCatalogue
     // folders in the editor — there are no pre-canned whole-menu submenus.
     public static IReadOnlyList<Entry> AllEntries => _all;
 
+    // Ids saved in a user's right-click menu before their entry was folded into another.
+    private static readonly FrozenDictionary<string, string> _folded =
+        new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase)
+        {
+            ["settings.healing"] = "settings.health",
+        }.ToFrozenDictionary(System.StringComparer.OrdinalIgnoreCase);
+
     public static Entry? Find(string? id)
-        => id is not null && _byId.TryGetValue(id, out Entry? e) ? e : null;
+    {
+        if (id is null) return null;
+        if (_folded.TryGetValue(id, out string? into)) id = into;
+        return _byId.TryGetValue(id, out Entry? e) ? e : null;
+    }
 }
