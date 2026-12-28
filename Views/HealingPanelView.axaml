@@ -149,7 +149,7 @@
                     gh:GuideHighlight.Key="{x:Static gt:GuideTargets.SelfHealingSection}">
                 <StackPanel Spacing="6">
                     <DockPanel>
-                        <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11"
+                        <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11" Margin="12,0,0,0" VerticalAlignment="Bottom"
                                   IsChecked="{Binding SelfInProfile, Mode=TwoWay}" IsVisible="{Binding HasProfiles}"
                                   ToolTip.Tip="Keep healing yourself per combat profile. Unticked, every profile shares the one you see now."/>
                         <TextBlock DockPanel.Dock="Right" Classes="ProfileGroupHeader" Text="{Binding ActiveProfileLabel}"
@@ -248,7 +248,7 @@
                     gh:GuideHighlight.Key="{x:Static gt:GuideTargets.PartyHealingSection}">
                 <StackPanel Spacing="6">
                     <DockPanel>
-                        <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11"
+                        <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11" Margin="12,0,0,0" VerticalAlignment="Bottom"
                                   IsChecked="{Binding PartyInProfile, Mode=TwoWay}" IsVisible="{Binding HasProfiles}"
                                   ToolTip.Tip="Keep healing the party per combat profile. Unticked, every profile shares the one you see now."/>
                         <TextBlock DockPanel.Dock="Right" Classes="ProfileGroupHeader" Text="{Binding ActiveProfileLabel}"
@@ -340,7 +340,7 @@
                     gh:GuideHighlight.Key="{x:Static gt:GuideTargets.FrameClickSection}">
                 <StackPanel Spacing="6">
                     <DockPanel>
-                        <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11"
+                        <CheckBox DockPanel.Dock="Right" Content="In profile" FontSize="11" Margin="12,0,0,0" VerticalAlignment="Bottom"
                                   IsChecked="{Binding ClickInProfile, Mode=TwoWay}" IsVisible="{Binding HasProfiles}"
                                   ToolTip.Tip="Keep the click spells per combat profile. Unticked, every profile shares them."/>
                         <TextBlock DockPanel.Dock="Right" Classes="ProfileGroupHeader" Text="{Binding ActiveProfileLabel}"
