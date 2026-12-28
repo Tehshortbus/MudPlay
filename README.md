@@ -1,10 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.237.2**
+> **Version 3.237.3**
 >
-> - Settings: the Health and Healing tabs are one tab, Health + Healing
-> - Healing groups kept per combat profile are tinted the profile's colour, as the other tabs' are
+> - Debuff Watchdog's Apply to all bosses opens a menu of your debuffs to tick on or off for every boss; one ticked goes on only where it can land
 <!-- current-version:end -->
 
 

@@ -86,18 +86,32 @@ public sealed class BossDebuffChoices
         Changed?.Invoke();
     }
 
-    // Gives every other boss the Watchdog lists this boss's ticks and keep-up, by Copy's
-    // rule. Returns how many bosses were set.
-    public int ApplyToAll(int fromNumber, string fromName)
+    // Sets the debuffs named in ticks (by cast code: on or off) for every boss the
+    // Watchdog lists. A debuff ticked on is ticked only for the bosses it can land on;
+    // for the rest it is left unticked. One ticked off is unticked everywhere. A debuff
+    // not named, and each boss's keep-up, are left as they are (user, 2026-12-28).
+    // Returns how many bosses were set.
+    public int ApplyToAll(IReadOnlyDictionary<string, bool> ticks)
     {
-        IReadOnlyList<BossDebuffOption> from = OptionsFor(fromNumber);
-        bool keepUp = SetupFor(fromNumber)?.KeepUpInFight ?? true;
+        ArgumentNullException.ThrowIfNull(ticks);
+        List<(BossDebuffSpell Spell, bool On)> named = new();
+        foreach (BossDebuffSpell spell in _known())
+            if (ticks.TryGetValue(spell.Code, out bool on)) named.Add((spell, on));
+        if (named.Count == 0) return 0;
         int count = 0;
-        foreach (BossCandidate boss in _bosses().Where(b => b.Number != fromNumber).DistinctBy(b => b.Number))
-            if (CopyInto(from, keepUp, boss)) count++;
+        foreach (BossCandidate boss in _bosses().DistinctBy(b => b.Number))
+        {
+            if (SetupOrNew(boss.Number, boss.Name) is not { } setup) continue;
+            int immunity = _spellImmunity(boss.Number);
+            foreach ((BossDebuffSpell spell, bool on) in named)
+                Tick(setup, spell.Code, on && spell.WhyItCantLand(immunity) is null);
+            count++;
+        }
         if (count == 0) return 0;
         _save();
-        _log?.Info(BossDebuffTimers.LogSource, $"{fromName}'s debuff ticks and keep-up applied to {count} other bosses");
+        string Codes(bool on) => string.Join(", ", named.Where(n => n.On == on).Select(n => n.Spell.Code));
+        _log?.Info(BossDebuffTimers.LogSource,
+            $"debuffs applied to all {count} bosses: on [{Codes(true)}] where they land, off [{Codes(false)}]");
         Changed?.Invoke();
         return count;
     }

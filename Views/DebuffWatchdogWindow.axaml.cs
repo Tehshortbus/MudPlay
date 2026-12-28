@@ -23,6 +23,15 @@ public partial class DebuffWatchdogWindow : Window
     private void OnBossTapped(object? sender, TappedEventArgs e) =>
         this.FindControl<DropDownButton>("BossPicker")!.Flyout?.Hide();
 
+    // The Apply to all bosses menu starts from the boss on show each time it opens.
+    private void OnApplyAllOpening(object? sender, EventArgs e)
+    {
+        if (DataContext is DebuffWatchdogViewModel vm) vm.PrepareApplyAll();
+    }
+
+    private void OnApplyAllDone(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        this.FindControl<DropDownButton>("ApplyAllPicker")!.Flyout?.Hide();
+
     private void OnClosed(object? sender, EventArgs e)
     {
         if (DataContext is DebuffWatchdogViewModel vm) vm.Dispose();

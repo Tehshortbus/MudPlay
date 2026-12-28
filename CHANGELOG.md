@@ -1,5 +1,9 @@
 # Version history
 
+## 3.237.3
+
+- Debuff Watchdog's Apply to all bosses opens a menu of your debuffs to tick on or off for every boss; one ticked goes on only where it can land
+
 ## 3.237.2
 
 - Settings: the Health and Healing tabs are one tab, Health + Healing

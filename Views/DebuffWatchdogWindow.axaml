@@ -98,9 +98,40 @@
                 </ComboBox>
                 <Button Margin="0,0,10,4" Content="Copy" Command="{Binding CopyDebuffsCommand}"
                         ToolTip.Tip="Tick and untick this boss's debuffs as the chosen boss has them, keep-up included; one this boss is immune to stays unticked"/>
-                <Button Margin="0,0,0,4" Content="Apply to all bosses" Command="{Binding ApplyToAllBossesCommand}"
-                        IsVisible="{Binding !Simulating}"
-                        ToolTip.Tip="Give every other boss this boss's ticks and keep-up (asks first). A debuff a boss is immune to is left unticked for it."/>
+                <DropDownButton x:Name="ApplyAllPicker" Margin="0,0,0,4" Content="Apply to all bosses"
+                                IsVisible="{Binding !Simulating}"
+                                ToolTip.Tip="Pick which debuffs every boss uses: ticked ones go on for each boss they can land on, unticked ones go off for all of them">
+                    <DropDownButton.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedLeft" Opening="OnApplyAllOpening">
+                            <StackPanel Width="300" Spacing="6">
+                                <TextBlock Classes="Muted" TextWrapping="Wrap"
+                                           Text="Ticked: on for every boss it can land on. Unticked: off for every boss. Keep-up is left as it is."/>
+                                <TextBlock Classes="Muted" IsVisible="{Binding !HasApplyAllDebuffs}"
+                                           Text="No debuffs in your spell book."/>
+                                <ScrollViewer MaxHeight="300" IsVisible="{Binding HasApplyAllDebuffs}">
+                                    <ItemsControl ItemsSource="{Binding ApplyAllDebuffs}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ApplyAllDebuffRowViewModel">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <CheckBox Grid.Column="0" IsChecked="{Binding On, Mode=TwoWay}">
+                                                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                                                    </CheckBox>
+                                                    <TextBlock Grid.Column="1" Classes="Muted" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                               Text="{Binding LandsText}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                    <Button Content="Apply" Command="{Binding ApplyToAllBossesCommand}" Click="OnApplyAllDone"
+                                            IsEnabled="{Binding HasApplyAllDebuffs}"/>
+                                    <Button Content="Cancel" Click="OnApplyAllDone"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
             </WrapPanel>
 
             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,48,70,34" Margin="2,2,0,2">
