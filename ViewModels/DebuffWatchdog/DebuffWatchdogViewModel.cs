@@ -10,10 +10,11 @@ using MudPlay.Services;
 
 namespace MudPlay.ViewModels.DebuffWatchdog;
 
-// The Debuff Watchdog window: a filterable boss picker, the selected boss's debuff
-// setup (saved per character as it is edited, so the window has no pending state), the
-// cycle's Run / Stop, and bars for what is on the boss now. Simulate swaps the profile
-// and the engines for DebuffWatchdogSimulation until it is pressed again.
+// The Debuff Watchdog window: a filterable boss picker (the set's bosses and the boss
+// list's), the selected boss's debuffs (every debuff in the spell book, each ticked or
+// unticked for this boss and saved per character as it is clicked, so the window has no
+// pending state), the cycle's Run / Stop, and bars for what is on the boss now. Simulate
+// swaps the profile and the engines for DebuffWatchdogSimulation until it is pressed again.
 public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposable
 {
     // Fast enough for the round countdown's milliseconds to run, not just its seconds.
@@ -28,6 +29,8 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     // Why the last Run was refused, shown until the next cycle starts.
     private string? _refusal;
     private bool _disposed;
+    // Set while the window saves a tick of its own, so the save's Changed isn't re-shown.
+    private bool _ownTick;
 
     public DebuffWatchdogViewModel()
     {
@@ -37,6 +40,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         _svc.Spellbook.Changed += OnSpellbookChanged;
         _svc.BossDebuffs.Changed += OnEngineChanged;
         _svc.DebuffCycle.Changed += OnEngineChanged;
+        _svc.DebuffChoices.Changed += OnChoicesChanged;
         _svc.RoomTracker.StateChanged += OnRoomChanged;
         _svc.Tick.CombatTickElapsed += OnCombatTick;
         _diagnostics = _svc.LogDiagnostics;
@@ -50,7 +54,6 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     public ObservableCollection<DebuffBossRowViewModel> Bosses { get; } = new();
     public ObservableCollection<DebuffSlotRowViewModel> Debuffs { get; } = new();
     public ObservableCollection<DebuffTimerRowViewModel> Timers { get; } = new();
-    public ObservableCollection<DebuffChoice> AvailableDebuffs { get; } = new();
     public ObservableCollection<DebuffBossRowViewModel> CopySources { get; } = new();
 
     [ObservableProperty] private string _filter = string.Empty;
@@ -60,7 +63,6 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     [ObservableProperty] private DebuffBossRowViewModel? _pickedRow;
     [ObservableProperty] private DebuffBossRowViewModel? _selectedBoss;
     [ObservableProperty] private string _whereText = string.Empty;
-    [ObservableProperty] private DebuffChoice? _debuffToAdd;
     [ObservableProperty] private DebuffBossRowViewModel? _copyFrom;
     [ObservableProperty] private bool _keepUpInFight = true;
     [ObservableProperty] private string _cycleStatus = string.Empty;
@@ -75,7 +77,8 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     public string PickerText => SelectedBoss?.Name ?? "Pick a boss…";
 
     public bool HasSelection => SelectedBoss is not null;
-    public bool HasDebuffs => Debuffs.Count > 0;
+    // Run needs a ticked debuff that lands on the boss.
+    public bool HasDebuffs => Debuffs.Any(d => d.Used);
     public bool NoDebuffsYet => SelectedBoss is not null && Debuffs.Count == 0;
 
     partial void OnFilterChanged(string value) => RebuildList();
@@ -91,7 +94,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(PickerText));
         if (value?.Boss.Number == _loadedBoss) return;
-        if (_sim is not null && value is not null && _sim.SetupFor(value.Boss.Number) is null)
+        if (_sim is not null && value is not null && !_sim.IsSeeded(value.Boss.Number))
         {
             _sim.Seed(value.Boss.Number, value.Boss.Name, DateTimeOffset.Now);
             RebuildList();
@@ -103,85 +106,68 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
 
     partial void OnKeepUpInFightChanged(bool value)
     {
-        if (SetupFor(SelectedBoss, create: false) is not { } setup || setup.KeepUpInFight == value) return;
+        if (SelectedBoss is null || (SetupFor(SelectedBoss, create: false)?.KeepUpInFight ?? true) == value) return;
+        if (SetupFor(SelectedBoss, create: true) is not { } setup) return;
         setup.KeepUpInFight = value;
         Save();
+        RebuildList();
     }
 
     // ----- Commands ----------------------------------------------------------
 
-    [RelayCommand]
-    private void AddDebuff()
-    {
-        if (DebuffToAdd is not { CanAdd: true } choice || SetupFor(SelectedBoss, create: true) is not { } setup) return;
-        setup.Debuffs.Add(new BossDebuffSlot { Spell = choice.Spell.Code });
-        Save();
-        AfterSetupEdit();
-    }
-
-    [RelayCommand]
-    private void AddAllDebuffs()
-    {
-        if (!AvailableDebuffs.Any(c => c.CanAdd) || SetupFor(SelectedBoss, create: true) is not { } setup) return;
-        foreach (DebuffChoice choice in AvailableDebuffs.Where(c => c.CanAdd))
-            setup.Debuffs.Add(new BossDebuffSlot { Spell = choice.Spell.Code });
-        Save();
-        AfterSetupEdit();
-    }
-
+    // Takes the other boss's ticks and keep-up; a debuff that can't land on this boss is
+    // saved unticked here, whatever the other boss had for it.
     [RelayCommand]
     private void CopyDebuffs()
     {
-        if (CopyFrom is null || SetupFor(CopyFrom, create: false) is not { } from
-            || SetupFor(SelectedBoss, create: true) is not { } setup || ReferenceEquals(from, setup)) return;
-        // Only what lands on this boss comes across: the other boss may be immune to less.
-        int immunity = _svc.BossSpellImmunity(SelectedBoss!.Boss.Number);
-        List<BossDebuffSlot> landing = from.Debuffs
-            .Where(d => SpellFor(d.Spell)?.WhyItCantLand(immunity) is null)
-            .Select(d => new BossDebuffSlot { Spell = d.Spell, Enabled = d.Enabled }).ToList();
-        if (landing.Count < from.Debuffs.Count)
-            _svc.Log.Info(BossDebuffTimers.LogSource, $"copied {from.BossName}'s debuffs to {SelectedBoss.Boss.Name}: "
-                + $"{from.Debuffs.Count - landing.Count} left out, {SelectedBoss.Boss.Name} is spell-immune below level {immunity}");
-        setup.Debuffs = landing;
-        setup.KeepUpInFight = from.KeepUpInFight;
-        Save();
+        if (CopyFrom is null || SelectedBoss is not { } row || CopyFrom.Boss.Number == row.Boss.Number) return;
+        if (_sim is not null)
+        {
+            if (_sim.SetupFor(CopyFrom.Boss.Number) is not { } from) return;
+            BossDebuffSetup setup = _sim.SetupFor(row.Boss.Number) ?? _sim.Create(row.Boss.Number, row.Boss.Name);
+            setup.Debuffs = from.Debuffs.Select(d => new BossDebuffSlot { Spell = d.Spell, Enabled = d.Enabled }).ToList();
+            setup.KeepUpInFight = from.KeepUpInFight;
+        }
+        else
+        {
+            _ownTick = true;
+            try { _svc.DebuffChoices.Copy(CopyFrom.Boss.Number, row.Boss); }
+            finally { _ownTick = false; }
+        }
         AfterSetupEdit();
     }
 
+    // Gives every other boss this boss's ticks and keep-up, after asking: it replaces what
+    // was set for each of them. A debuff that can't land on a boss is saved unticked for it.
     [RelayCommand]
-    private void RemoveDebuff(DebuffSlotRowViewModel? row)
+    private async Task ApplyToAllBosses()
     {
-        if (row is null || SetupFor(SelectedBoss, create: false) is not { } setup) return;
-        setup.Debuffs.Remove(row.Slot);
-        if (setup.Debuffs.Count == 0)
-        {
-            if (_sim is not null) _sim.Remove(setup);
-            else _svc.Profile.Current?.BossDebuffs?.Remove(setup);
-        }
-        Save();
+        if (SelectedBoss is not { } row || _sim is not null) return;
+        int others = _allBosses.Select(b => b.Number).Distinct().Count(n => n != row.Boss.Number);
+        if (others == 0) return;
+        bool go = await _svc.Confirm.ConfirmAsync("Apply to all bosses",
+            $"Give the other {others} bosses the debuffs ticked for {row.Boss.Name}, and its Keep up during the fight?\n\n"
+            + "This replaces what you set for each of them. A debuff a boss is immune to is left unticked for it.",
+            "Apply to all");
+        if (!go || SelectedBoss?.Boss.Number != row.Boss.Number) return;
+        _ownTick = true;
+        try { _svc.DebuffChoices.ApplyToAll(row.Boss.Number, row.Boss.Name); }
+        finally { _ownTick = false; }
         AfterSetupEdit();
     }
 
     [RelayCommand]
     private void RunCycle()
     {
-        if (SelectedBoss is not { } row || SetupFor(row, create: false) is not { } setup) return;
+        if (SelectedBoss is not { } row) return;
         if (_sim is not null)
         {
             _sim.StartCycle(row.Boss.Number, row.Boss.Name);
             RefreshCycle();
             return;
         }
-        int immunity = _svc.BossSpellImmunity(row.Boss.Number);
-        List<BossDebuffSpell> spells = setup.Debuffs.Where(d => d.Enabled)
-            .Select(d => SpellFor(d.Spell)).OfType<BossDebuffSpell>()
-            .Where(s => s.WhyItCantLand(immunity) is null).ToList();
-        string? refused = _svc.DebuffCycle.Start(row.Boss.Number, row.Boss.Name, row.Rooms, spells);
-        if (refused is not null)
-        {
-            _svc.Log.Info(BossDebuffTimers.LogSource, $"cycle on {row.Boss.Name} not started: {refused}");
+        if (_svc.DebuffRunner.Start(row.Boss) is { } refused)
             _refusal = $"Can't start: {refused}.";
-        }
         RefreshCycle();
     }
 
@@ -201,7 +187,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         if (_sim is null)
         {
             SelectedBoss ??= Bosses.FirstOrDefault();
-            _sim = new DebuffWatchdogSimulation(DateTimeOffset.Now, _svc.Tick.RoundLength);
+            _sim = new DebuffWatchdogSimulation(DateTimeOffset.Now, _svc.Tick.RoundLength, _svc.BossSpellImmunity);
             if (SelectedBoss is { } row) _sim.Seed(row.Boss.Number, row.Boss.Name, DateTimeOffset.Now);
             _svc.Log.Info(BossDebuffTimers.LogSource, "window simulation started (nothing is saved or sent)");
         }
@@ -218,7 +204,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
 
     private void LoadBosses()
     {
-        _allBosses = BossCatalog.AllBosses(_svc.GameData).OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        _allBosses = _svc.DebuffBosses().OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
         if (SelectedBoss is { } row && !_allBosses.Any(b => b.Number == row.Boss.Number)) SelectedBoss = null;
         RebuildList();
         LoadSelected();
@@ -231,24 +217,23 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         Bosses.Clear();
         foreach (BossCandidate boss in _allBosses)
         {
-            int count = SetupFor(boss.Number)?.Debuffs.Count ?? 0;
-            if (ShowConfigured && count == 0) continue;
+            bool setUp = SetupFor(boss.Number) is not null;
+            if (ShowConfigured && !setUp) continue;
             if (filter.Length > 0 && !boss.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
-            Bosses.Add(new DebuffBossRowViewModel(boss, count));
+            Bosses.Add(new DebuffBossRowViewModel(boss, setUp));
         }
         BossCountText = $"{Bosses.Count} of {_allBosses.Count} bosses";
         PickedRow = Bosses.FirstOrDefault(b => b.Boss.Number == keep);
         CopySources.Clear();
         foreach (BossCandidate boss in _allBosses)
-            if (SetupFor(boss.Number) is { Debuffs.Count: > 0 } s && boss.Number != keep)
-                CopySources.Add(new DebuffBossRowViewModel(boss, s.Debuffs.Count));
+            if (SetupFor(boss.Number) is not null && boss.Number != keep)
+                CopySources.Add(new DebuffBossRowViewModel(boss, setUp: true));
         RefreshWhere();
     }
 
     private void LoadSelected()
     {
         Debuffs.Clear();
-        AvailableDebuffs.Clear();
         _loadedBoss = SelectedBoss?.Boss.Number;
         if (SelectedBoss is not { } row)
         {
@@ -258,22 +243,10 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
             return;
         }
         BossDebuffSetup? setup = SetupFor(row, create: false);
-        int immunity = _svc.BossSpellImmunity(row.Boss.Number);
-        if (setup is not null)
-            foreach (BossDebuffSlot slot in setup.Debuffs
-                         .OrderByDescending(d => SpellFor(d.Spell)?.Lasts ?? TimeSpan.Zero))
-            {
-                BossDebuffSpell? spell = SpellFor(slot.Spell);
-                Debuffs.Add(new DebuffSlotRowViewModel(slot, spell, OnSlotToggled, spell?.WhyItCantLand(immunity)));
-            }
-        HashSet<string> taken = new(Debuffs.Select(d => d.Code), StringComparer.OrdinalIgnoreCase);
-        IEnumerable<BossDebuffSpell> offered = _sim?.Spells
-            ?? _svc.Spellbook.Available.Select(s => _svc.BossDebuffSpellFor(s.Short)).OfType<BossDebuffSpell>();
         // Every debuff in the book is listed; one the boss is immune to is shown, struck
         // through, with the reason, rather than left out with no word why.
-        foreach (BossDebuffSpell spell in offered.OrderBy(s => s.WhyItCantLand(immunity) is not null))
-            if (taken.Add(spell.Code)) AvailableDebuffs.Add(new DebuffChoice(spell, spell.WhyItCantLand(immunity)));
-        DebuffToAdd = AvailableDebuffs.FirstOrDefault(c => c.CanAdd);
+        foreach (BossDebuffOption option in BossDebuffOption.For(setup, KnownDebuffs(), _svc.BossSpellImmunity(row.Boss.Number)))
+            Debuffs.Add(new DebuffSlotRowViewModel(option, OnSlotToggled));
         KeepUpInFight = setup?.KeepUpInFight ?? true;
         TimersHeader = $"On {row.Boss.Name}";
         RebuildTimers();
@@ -288,11 +261,27 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         LoadSelected();
     }
 
-    private void OnSlotToggled()
+    // A tick saves the choice for this boss; the first one sets the boss up.
+    private void OnSlotToggled(string code, bool enabled)
     {
-        Save();
+        if (SelectedBoss is not { } row) return;
+        bool first = !row.SetUp;
+        if (_sim is not null)
+        {
+            BossDebuffSetup setup = _sim.SetupFor(row.Boss.Number) ?? _sim.Create(row.Boss.Number, row.Boss.Name);
+            if (BossDebuffOption.SlotFor(setup, code) is { } slot) slot.Enabled = enabled;
+            else setup.Debuffs.Add(new BossDebuffSlot { Spell = code, Enabled = enabled });
+        }
+        else
+        {
+            _ownTick = true;
+            try { _svc.DebuffChoices.SetEnabled(row.Boss.Number, row.Boss.Name, code, enabled, "Debuff Watchdog window"); }
+            finally { _ownTick = false; }
+        }
+        if (first) RebuildList();
         RebuildTimers();
         RefreshCycle();
+        NotifyDebuffCounts();
     }
 
     private void NotifyDebuffCounts()
@@ -307,7 +296,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     {
         Timers.Clear();
         foreach (DebuffSlotRowViewModel d in Debuffs)
-            if (d.Enabled && d.CanCast) Timers.Add(new DebuffTimerRowViewModel(d.Code, d.Name));
+            if (d.Used) Timers.Add(new DebuffTimerRowViewModel(d.Code, d.Name));
         RefreshTimers();
     }
 
@@ -383,6 +372,13 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
     });
 
     private void OnEngineChanged() => Post(() => { RefreshTimers(); RefreshCycle(); });
+
+    // A tick from @debuff config: show it. The window's own ticks are already shown.
+    private void OnChoicesChanged()
+    {
+        if (_ownTick || _sim is not null) return;
+        Post(AfterSetupEdit);
+    }
     private void OnRoomChanged(RoomTransition _) => Post(RefreshWhere);
     private void OnSpellbookChanged() => Post(LoadSelected);
     private void OnSetChanged(string? _) => Post(LoadBosses);
@@ -398,7 +394,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
 
     private BossDebuffSetup? SetupFor(int monsterNumber) => _sim is not null
         ? _sim.SetupFor(monsterNumber)
-        : _svc.Profile.Current?.BossDebuffs?.FirstOrDefault(s => s.MonsterNumber == monsterNumber);
+        : _svc.DebuffChoices.SetupFor(monsterNumber);
 
     private BossDebuffSetup? SetupFor(DebuffBossRowViewModel? row, bool create)
     {
@@ -417,7 +413,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         if (_sim is null) _svc.Profile.Save();
     }
 
-    private BossDebuffSpell? SpellFor(string code) => _sim is not null ? _sim.SpellFor(code) : _svc.BossDebuffSpellFor(code);
+    private IReadOnlyList<BossDebuffSpell> KnownDebuffs() => _sim?.Spells ?? _svc.KnownBossDebuffs();
 
     public void Dispose()
     {
@@ -432,6 +428,7 @@ public sealed partial class DebuffWatchdogViewModel : ObservableObject, IDisposa
         _diagnostics.Changed -= OnDiagnosticsChanged;
         _svc.BossDebuffs.Changed -= OnEngineChanged;
         _svc.DebuffCycle.Changed -= OnEngineChanged;
+        _svc.DebuffChoices.Changed -= OnChoicesChanged;
         _svc.RoomTracker.StateChanged -= OnRoomChanged;
     }
 }

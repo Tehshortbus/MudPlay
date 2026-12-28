@@ -59,7 +59,7 @@
                             <TextBox Text="{Binding Filter}" PlaceholderText="Filter bosses"/>
                             <Grid ColumnDefinitions="*,Auto">
                                 <CheckBox Grid.Column="0" Content="Show Configured" FontSize="11" IsChecked="{Binding ShowConfigured}"
-                                          ToolTip.Tip="List only the bosses this character has debuffs set up for."/>
+                                          ToolTip.Tip="List only the bosses this character has changed a debuff or keep-up box for."/>
                                 <TextBlock Grid.Column="1" Classes="Muted" VerticalAlignment="Center" Text="{Binding BossCountText}"/>
                             </Grid>
                             <ListBox Tapped="OnBossTapped" MaxHeight="300" ItemsSource="{Binding Bosses}" SelectedItem="{Binding PickedRow}">
@@ -86,24 +86,8 @@
                    Text="Pick a boss to set up its debuffs."/>
         <DockPanel Grid.Row="1" Margin="0,8,0,0" IsVisible="{Binding HasSelection}">
             <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal">
-                <ComboBox MinWidth="170" Margin="0,0,4,4" ItemsSource="{Binding AvailableDebuffs}" SelectedItem="{Binding DebuffToAdd}"
-                          ToolTip.Tip="Debuffs in your spell book not yet on this boss's list; struck through when the boss is immune to it">
-                    <ComboBox.ItemContainerTheme>
-                        <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}" x:DataType="vm:DebuffChoice">
-                            <Setter Property="IsEnabled" Value="{Binding CanAdd}"/>
-                            <Setter Property="ToolTip.Tip" Value="{Binding Tip}"/>
-                            <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
-                        </ControlTheme>
-                    </ComboBox.ItemContainerTheme>
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:DebuffChoice">
-                            <TextBlock Text="{Binding Text}" Classes.Blocked="{Binding !CanAdd}"/>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button Margin="0,0,4,4" Content="+ Add" Command="{Binding AddDebuffCommand}"/>
-                <Button Margin="0,0,10,4" Content="Add all" Command="{Binding AddAllDebuffsCommand}"
-                        ToolTip.Tip="Add every debuff in your spell book"/>
+                <TextBlock Classes="Muted" Margin="0,0,10,4" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Text="Every debuff in your spell book; untick one to leave it off this boss."/>
                 <ComboBox MinWidth="130" Margin="0,0,4,4" ItemsSource="{Binding CopySources}" SelectedItem="{Binding CopyFrom}"
                           PlaceholderText="Copy from…">
                     <ComboBox.ItemTemplate>
@@ -112,11 +96,14 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Margin="0,0,0,4" Content="Copy" Command="{Binding CopyDebuffsCommand}"
-                        ToolTip.Tip="Replace this boss's debuffs with the chosen boss's"/>
+                <Button Margin="0,0,10,4" Content="Copy" Command="{Binding CopyDebuffsCommand}"
+                        ToolTip.Tip="Tick and untick this boss's debuffs as the chosen boss has them, keep-up included; one this boss is immune to stays unticked"/>
+                <Button Margin="0,0,0,4" Content="Apply to all bosses" Command="{Binding ApplyToAllBossesCommand}"
+                        IsVisible="{Binding !Simulating}"
+                        ToolTip.Tip="Give every other boss this boss's ticks and keep-up (asks first). A debuff a boss is immune to is left unticked for it."/>
             </WrapPanel>
 
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,48,70,34,26" Margin="2,2,0,2">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,48,70,34" Margin="2,2,0,2">
                 <TextBlock Grid.Column="0" Classes="Muted" Text="Debuff (longest first)"/>
                 <TextBlock Grid.Column="1" Classes="Muted" Text="Aim"/>
                 <TextBlock Grid.Column="2" Classes="Muted" Text="Lasts"/>
@@ -126,13 +113,13 @@
 
             <Grid>
                 <TextBlock Classes="Muted" Margin="2,6" IsVisible="{Binding NoDebuffsYet}" TextWrapping="Wrap"
-                           Text="No debuffs set up for this boss yet. Add them above; the cycle casts the longest-lasting first."/>
+                           Text="Your spell book has no debuff the Watchdog can cast: one aimed at a monster or the room, cast between rounds, that lasts."/>
                 <ScrollViewer>
                     <ItemsControl ItemsSource="{Binding Debuffs}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DebuffSlotRowViewModel">
                                 <Border BorderBrush="{StaticResource ChromeBorderSoftBrush}" BorderThickness="0,0,0,1" Padding="2,1">
-                                    <Grid ColumnDefinitions="*,48,70,34,26">
+                                    <Grid ColumnDefinitions="*,48,70,34">
                                         <TextBlock Grid.Column="0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12"
                                                    Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                                                    Classes.Blocked="{Binding IsBlocked}" ToolTip.Tip="{Binding BlockedTip}"/>
@@ -140,14 +127,10 @@
                                                    ToolTip.Tip="Aimed at the boss, or cast at the room"/>
                                         <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="12" Text="{Binding LastsText}"
                                                    TextTrimming="CharacterEllipsis"
-                                                   ToolTip.Tip="How long it lasts at your level; not known when it isn't in your spell book"/>
+                                                   ToolTip.Tip="How long it lasts at your level"/>
                                         <CheckBox Grid.Column="3" MinHeight="0" Padding="0" HorizontalAlignment="Left"
                                                   IsChecked="{Binding Enabled}" IsEnabled="{Binding CanCast}"
-                                                  ToolTip.Tip="Use this debuff"/>
-                                        <Button Grid.Column="4" Content="⨯" Width="20" Height="20" Padding="0"
-                                                ToolTip.Tip="Remove this debuff"
-                                                Command="{Binding $parent[ItemsControl].((vm:DebuffWatchdogViewModel)DataContext).RemoveDebuffCommand}"
-                                                CommandParameter="{Binding}"/>
+                                                  ToolTip.Tip="Use this debuff on this boss"/>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -162,11 +145,11 @@
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                 <Button Grid.Column="0" Content="▶ Run debuff cycle" Command="{Binding RunCycleCommand}"
                         IsVisible="{Binding !CycleActive}" IsEnabled="{Binding HasDebuffs}"
-                        ToolTip.Tip="From the room next to the boss: step in on each round, cast one debuff, step out, until every ticked debuff is up"/>
+                        ToolTip.Tip="From the room next to the boss: step in on each round, cast one debuff, step out, until every ticked debuff is up. A party member can start it with @debuff &lt;boss&gt;."/>
                 <Button Grid.Column="0" Content="■ Stop" Command="{Binding StopCycleCommand}" IsVisible="{Binding CycleActive}"/>
                 <CheckBox Grid.Column="1" Margin="10,0,0,0" FontSize="12" Content="Keep up during the fight"
                           IsChecked="{Binding KeepUpInFight}" IsEnabled="{Binding HasDebuffs}"
-                          ToolTip.Tip="While you fight this boss, recast a debuff in the round before it would wear off."/>
+                          ToolTip.Tip="After a debuff cycle on this boss, recast its debuffs in the fight, each in the round before it would wear off, until the boss dies. A boss you fight with no cycle run on it first isn't debuffed."/>
                 <TextBlock Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" Text="{Binding ProgressText}"/>
                 <Button Grid.Column="3" Content="{Binding SimulateText}" Command="{Binding ToggleSimulationCommand}"
                         IsVisible="{Binding ShowSimulate}"

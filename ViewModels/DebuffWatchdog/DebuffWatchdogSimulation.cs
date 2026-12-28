@@ -21,15 +21,19 @@ public sealed class DebuffWatchdogSimulation
     private readonly Dictionary<int, BossDebuffSetup> _setups = new();
     private readonly Dictionary<(int Boss, string Code), BossDebuffTimer> _timers = new();
     private readonly Dictionary<string, int> _tries = new(StringComparer.OrdinalIgnoreCase);
+    // The bosses whose made-up fight keeps their debuffs up: those cycled or seeded.
+    private readonly HashSet<int> _armed = new();
     private readonly DateTimeOffset _roundZero;
     private readonly TimeSpan _round;
+    private readonly Func<int, int> _spellImmunity;
     private long _roundsSeen;
     private int? _cycleBoss;
 
-    public DebuffWatchdogSimulation(DateTimeOffset now, TimeSpan round)
+    public DebuffWatchdogSimulation(DateTimeOffset now, TimeSpan round, Func<int, int> spellImmunity)
     {
         _roundZero = now;
         _round = round;
+        _spellImmunity = spellImmunity;
     }
 
     public IReadOnlyList<BossDebuffSpell> Spells { get; } = new[]
@@ -45,31 +49,18 @@ public sealed class DebuffWatchdogSimulation
     public string CycleBossName { get; private set; } = string.Empty;
     public string Status { get; private set; } = "idle";
 
-    public BossDebuffSpell? SpellFor(string code)
-    {
-        foreach (BossDebuffSpell s in Spells)
-            if (string.Equals(s.Code, code, StringComparison.OrdinalIgnoreCase)) return s;
-        return null;
-    }
-
     public BossDebuffSetup? SetupFor(int monsterNumber) => _setups.GetValueOrDefault(monsterNumber);
-
-    public IEnumerable<BossDebuffSetup> Setups => _setups.Values;
 
     public BossDebuffSetup Create(int monsterNumber, string bossName) =>
         _setups[monsterNumber] = new BossDebuffSetup { MonsterNumber = monsterNumber, BossName = bossName };
 
-    public void Remove(BossDebuffSetup setup) => _setups.Remove(setup.MonsterNumber);
+    public bool IsSeeded(int monsterNumber) => _armed.Contains(monsterNumber);
 
-    // Gives the boss every made-up debuff when it has none yet, and scatters its timers:
-    // some up part-way through, one with no success line, the rest down.
+    // Scatters the boss's timers, as if a cycle had run on it and its fight were on: some
+    // up part-way through, one with no success line, the rest down.
     public void Seed(int monsterNumber, string bossName, DateTimeOffset now)
     {
-        if (SetupFor(monsterNumber) is not { Debuffs.Count: > 0 })
-        {
-            BossDebuffSetup setup = Create(monsterNumber, bossName);
-            foreach (BossDebuffSpell s in Spells) setup.Debuffs.Add(new BossDebuffSlot { Spell = s.Code });
-        }
+        _armed.Add(monsterNumber);
         bool failedOne = false;
         foreach (BossDebuffSpell s in Spells)
         {
@@ -97,6 +88,7 @@ public sealed class DebuffWatchdogSimulation
     public void StartCycle(int monsterNumber, string bossName)
     {
         _cycleBoss = monsterNumber;
+        _armed.Add(monsterNumber);
         CycleBossName = bossName;
         _tries.Clear();
         Status = "waiting for the round";
@@ -143,16 +135,17 @@ public sealed class DebuffWatchdogSimulation
         Status = landed ? $"cast {spell.Name}: stepping out" : $"no success line for {spell.Name}: stepping out";
     }
 
-    // As if fighting the boss with Keep up on: one debuff about to wear off is recast a round.
+    // As if fighting each boss a cycle ran on, with Keep up on: one debuff about to wear
+    // off is recast a round.
     private void KeepUpRound(DateTimeOffset now)
     {
-        foreach (BossDebuffSetup setup in _setups.Values)
+        foreach (int boss in _armed)
         {
-            if (!setup.KeepUpInFight) continue;
-            BossDebuffSpell? due = Wanted(setup.MonsterNumber)
-                .Where(s => TimerFor(setup.MonsterNumber, s.Code).Until is { } until && until - now < RecastAhead)
+            if (!(SetupFor(boss)?.KeepUpInFight ?? true)) continue;
+            BossDebuffSpell? due = Wanted(boss)
+                .Where(s => TimerFor(boss, s.Code).Until is { } until && until - now < RecastAhead)
                 .Cast<BossDebuffSpell?>().FirstOrDefault();
-            if (due is { } spell) Cast(setup.MonsterNumber, spell, now);
+            if (due is { } spell) Cast(boss, spell, now);
         }
     }
 
@@ -168,7 +161,5 @@ public sealed class DebuffWatchdogSimulation
 
     private bool IsUp(int boss, string code, DateTimeOffset now) => TimerFor(boss, code).Until > now;
 
-    private IEnumerable<BossDebuffSpell> Wanted(int boss) =>
-        SetupFor(boss)?.Debuffs.Where(d => d.Enabled).Select(d => SpellFor(d.Spell)).OfType<BossDebuffSpell>()
-        ?? Enumerable.Empty<BossDebuffSpell>();
+    private IEnumerable<BossDebuffSpell> Wanted(int boss) => BossDebuffOption.UsedOn(SetupFor(boss), Spells, _spellImmunity(boss));
 }

@@ -2057,6 +2057,11 @@ public sealed partial class AppServices
     public Game.Spells.BossDebuffTimers BossDebuffs { get; private set; } = null!;
     public Game.Spells.BossDebuffCycle DebuffCycle { get; private set; } = null!;
     public Game.Spells.BossDebuffKeepUp DebuffKeepUp { get; private set; } = null!;
+    public Game.Remote.DebuffHandler DebuffRemote { get; private set; } = null!;
+    // What the character ticks for each boss, shared by the window and @debuff.
+    public Game.Spells.BossDebuffChoices DebuffChoices { get; private set; } = null!;
+    // Starts the cycle, for the window's Run and @debuff alike.
+    public Game.Spells.BossDebuffRunner DebuffRunner { get; private set; } = null!;
 
     // Stops every tracked buff's timer while the character is out of the game, and
     // carries what each had left across a client restart in the character's profile.
@@ -5176,6 +5181,12 @@ public sealed partial class AppServices
         // Ahead of the roster resync, which drops the dead monster this reads its
         // number from. PartyAilment is built further down; a death can't come first.
         MonsterDeath.MonsterDied += ClearAilmentsEndedByDeathSpell;
+        // A boss that died no longer has its debuffs kept up; the next fight with it needs
+        // a cycle of its own. Ahead of the resync for the reason above.
+        MonsterDeath.MonsterDied += evt =>
+        {
+            foreach (int number in DyingMonsterNumbers(evt)) DebuffKeepUp.Disarm(number);
+        };
         // A fight that ends with no kill of ours still owes the look its kills asked for.
         CombatTracker.FightEnded += FloorCheck.NoteFightEnded;
         MonsterDeath.MonsterDied += evt =>
@@ -6185,14 +6196,23 @@ public sealed partial class AppServices
         // The held casts go as soon as the cycle ends, not a heartbeat later.
         DebuffCycle.Changed += () => { if (!DebuffCycle.Active) CastDirector.Evaluate(); };
         Tick.CombatTickElapsed += DebuffCycle.OnCombatTick;
-        DebuffKeepUp = new Game.Spells.BossDebuffKeepUp(BossDebuffs,
-            () => Profile.Current?.BossDebuffs ?? (IReadOnlyList<Models.Profile.BossDebuffSetup>)Array.Empty<Models.Profile.BossDebuffSetup>(),
-            BossShownHere, BossDebuffSpellFor, () => CombatTracker.IsServerEngaged, () => DebuffCycle.Active, Log,
+        DebuffChoices = new Game.Spells.BossDebuffChoices(() => Profile.Current, () => Profile.Save(), KnownBossDebuffs,
+            BossSpellImmunity, DebuffBosses, Log);
+        DebuffKeepUp = new Game.Spells.BossDebuffKeepUp(BossDebuffs, DebuffChoices.SetupFor, KnownBossDebuffs,
+            BossShownHere, () => CombatTracker.IsServerEngaged, () => DebuffCycle.Active, Log,
             spellImmunity: BossSpellImmunity);
-        BossTimers.BossKilled += def => BossDebuffs.Forget(def.MatchName);
+        BossTimers.BossKilled += def =>
+        {
+            BossDebuffs.Forget(def.MatchName);
+            if (def.MonsterNumber is { } number) DebuffKeepUp.Disarm(number);
+            DebuffKeepUp.Disarm(def.MatchName);
+        };
         PartyEssentials.SetInviteHold(DebuffCycle.HoldsInvite);
         // Another character's timers and cycle don't carry over.
-        Profile.ProfileLoaded += _ => { DebuffCycle.Stop(); BossDebuffs.ForgetAll(); };
+        Profile.ProfileLoaded += _ => { DebuffCycle.Stop(); BossDebuffs.ForgetAll(); DebuffKeepUp.DisarmAll(); };
+        // @debuff <boss> — a party member asks us to run the cycle, as Run would.
+        DebuffRunner = new Game.Spells.BossDebuffRunner(DebuffCycle, DebuffKeepUp, DebuffChoices, Log);
+        DebuffRemote = new Game.Remote.DebuffHandler(RemoteCommands, DebuffChoices, DebuffRunner, Log);
         CastDirector.SetCombatDebuffSource(
             () => DebuffKeepUp.Pick() ?? Combat.PickInBetweenDebuff(),
             () => { if (!DebuffKeepUp.Commit()) Combat.CommitInBetweenDebuff(); });
@@ -13497,6 +13517,14 @@ public sealed partial class AppServices
 
     // A monster's spell immunity (ability 139) in the active set, 0 for none.
     public int BossSpellImmunity(int monsterNumber) => MonsterMagic?.SpellImmunity(monsterNumber) ?? 0;
+
+    // Every debuff in the spell book the Debuff Watchdog can cast (BossDebuffSpellFor).
+    public IReadOnlyList<Game.Spells.BossDebuffSpell> KnownBossDebuffs() =>
+        Spellbook.Available.Select(s => BossDebuffSpellFor(s.Short)).OfType<Game.Spells.BossDebuffSpell>().ToList();
+
+    // The bosses the Debuff Watchdog and @debuff know: the set's and the boss list's.
+    public IReadOnlyList<Game.GameData.BossCandidate> DebuffBosses() =>
+        Game.GameData.BossCatalog.DebuffTargets(GameData, Bosses.ResolveForRealm(GameData.ActiveRealm));
 
     // The name a boss (by its Monsters number) shows in this room's roster, or null when
     // the roster doesn't list it.

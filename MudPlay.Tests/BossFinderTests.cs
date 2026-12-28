@@ -13,8 +13,9 @@ using Xunit;
 namespace MudPlay.Tests;
 
 // The Manage bosses window's Find bosses to add (the game data's boss monsters the
-// list doesn't track, and how a picked one lands as a row) and its Anomaly column
-// (which bosses Anomaly's game data shows).
+// list doesn't track, and how a picked one lands as a row), its Anomaly column
+// (which bosses Anomaly's game data shows), and the Debuff Watchdog's bosses (the set's
+// and the list's).
 public sealed class BossFinderTests : IDisposable
 {
     private readonly string _set = "boss-finder-test-" + Path.GetRandomFileName();
@@ -216,5 +217,26 @@ public sealed class BossFinderTests : IDisposable
         vm.AddCommand.Execute(null);
 
         Assert.Equal(new[] { 2 }, got!.Select(c => c.Number));
+    }
+
+    // The Debuff Watchdog lists every boss the set has and every monster the boss list
+    // tracks besides, at the list's rooms; a listed boss with no monster record (a box)
+    // has nothing to debuff, and a boss both know is listed once.
+    [Fact]
+    public void DebuffTargets_AreTheSetsBosses_AndTheListsMonsters()
+    {
+        SeedGameData("Paradigm",
+            new Mob(10, "ogre king"),
+            new Mob(30, "giant warden", GameLimit: 5, SummonedBy: "Room 3/30"),
+            new Mob(31, "test dragon", InGame: 0));
+        BossDef warden = Boss("giant warden", 30);
+        warden.Rooms.Add("3/31");
+        SeedBosses(Boss("ogre king", 10), warden, Boss("wooden box", null));
+        (BossStore bosses, GameDataCache cache) = NewStores();
+
+        IReadOnlyList<BossCandidate> found = BossCatalog.DebuffTargets(cache, bosses.Resolve());
+
+        Assert.Equal(new[] { "ogre king", "giant warden" }, found.Select(b => b.Name));
+        Assert.Equal(new[] { "3/31" }, found[1].Rooms);
     }
 }
