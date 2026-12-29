@@ -23,6 +23,14 @@ public sealed class PromptParser : IDisposable
 {
     private readonly WirePromptScanner _scanner;
     private bool _disposed;
+
+    // The mana / Kai ceiling was read off the game (a stat or health screen, the
+    // server's vitals) rather than learned from prompts. While it was, a prompt above
+    // it doesn't raise it: gear just put on or a potion can carry the pool over its
+    // max, and the next tick brings it back (GAME_MECHANICS "Max mana and Kai: gear
+    // bonuses and readings over the max"). A level gained releases it, since the
+    // new level's ceiling is higher and only a prompt or the next stat shows it.
+    private bool _manaCeilingRead;
     public Func<bool>? GmcpOwnsVitals { get; set; }
     public Func<bool>? GmcpOwnsStatus { get; set; }
 
@@ -53,7 +61,7 @@ public sealed class PromptParser : IDisposable
             else
             {
                 State.Ma = obs.Mana;
-                if (obs.Mana > State.MaxMa) State.MaxMa = obs.Mana;
+                if (obs.Mana > State.MaxMa && !_manaCeilingRead) State.MaxMa = obs.Mana;
             }
 
         }
@@ -83,8 +91,28 @@ public sealed class PromptParser : IDisposable
         // (HasPromptData false) the stat screen stays authoritative, so a caster
         // read before its first prompt still learns its max.
         bool knownNoMana = State.HasPromptData && State.ManaType == ManaType.None;
-        if (maxMa > 0 && !knownNoMana) State.MaxMa = maxMa;
+        if (maxMa > 0 && !knownNoMana)
+        {
+            State.MaxMa = maxMa;
+            _manaCeilingRead = true;
+        }
     }
+
+    // A stat screen's ceilings, or a saved one's. A class has one pool, mana or Kai,
+    // and the screen prints whichever it is: a Mystic's comes as Kai with Mana 0.
+    // readHits / readPool say whether this screen showed that line; an `exp` screen's
+    // snapshot still carries the last `stat`'s figures, read under other gear.
+    public void ApplyStatScreen(Models.Profile.LastKnownStats? screen, bool readHits = true, bool readPool = true)
+    {
+        if (screen is null) return;
+        ApplyStatScreenMax(readHits ? screen.MaxHits : 0,
+            readPool ? (screen.MaxMana > 0 ? screen.MaxMana : screen.MaxKai) : 0);
+    }
+
+    // The character gained a level: its mana / Kai ceiling grew, so prompts may raise it.
+    public void ReleaseManaCeiling() => _manaCeilingRead = false;
+
+    public bool ManaCeilingRead => _manaCeilingRead;
 
     // Wipe live status state to "no data" when the character changes out from
     // under us (a profile swap). The HP / MA / position fields describe the
@@ -106,6 +134,7 @@ public sealed class PromptParser : IDisposable
         State.ManaType = ManaType.None;
         State.Position = default;
         State.HasPromptData = false;
+        _manaCeilingRead = false;
     }
 
     // Adjust MaxHp / MaxMa by a signed delta when the worn set's flat pool
@@ -113,12 +142,14 @@ public sealed class PromptParser : IDisposable
     // composes with whatever base the ratchet/stat-screen already
     // established rather than guessing an absolute ceiling. Routed through
     // the parser to keep it the sole writer of the max fields. Floors each
-    // pool at 0 so an unexpected combination of deltas can't go negative.
+    // pool at 0 so an unexpected combination of deltas can't go negative. Gear's
+    // +max mana never changes a Kai pool (GAME_MECHANICS "Max mana and Kai: gear
+    // bonuses and readings over the max"), so a Mystic's ceiling takes no mana delta.
     public void ApplyEquipmentMaxDelta(int hpDelta, int maDelta)
     {
         if (GmcpOwnsVitals?.Invoke() == true) return;
         if (hpDelta != 0) State.MaxHp = Math.Max(0, State.MaxHp + hpDelta);
-        if (maDelta != 0) State.MaxMa = Math.Max(0, State.MaxMa + maDelta);
+        if (maDelta != 0 && State.ManaType != ManaType.Kai) State.MaxMa = Math.Max(0, State.MaxMa + maDelta);
     }
 
     public void ApplyGmcpVitals(int hp, int maxHp, int mana, int maxMana, ManaType manaType)
@@ -129,6 +160,7 @@ public sealed class PromptParser : IDisposable
         State.MaxMa = maxMana;
         State.ManaType = manaType;
         State.HasPromptData = true;
+        _manaCeilingRead = maxMana > 0;
     }
 
     public void ApplyGmcpPosition(bool resting, bool meditating)

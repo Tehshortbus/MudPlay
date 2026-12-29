@@ -2033,6 +2033,9 @@ public static class BugReportBuilder
         StringBuilder sb = new();
         sb.Append("**Live vitals (PlayerState)**\n\n");
         sb.Append(Json(svc.PlayerState)).Append('\n');
+        Kv(sb, "Max mana / Kai comes from", svc.Player.ManaCeilingRead
+            ? "read off the game (stat, health or the server's vitals); a prompt above it is an overshoot"
+            : "the highest prompt seen (no stat or health read since the last level or load)");
         // Self ailment flags (ConditionTracker) — the authoritative self view that
         // gates poison-sensitive behavior (e.g. the downtime-rest paths skip a
         // poisoned character). Distinct from the party self-row's broadcast flags.

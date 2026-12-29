@@ -1,5 +1,11 @@
 # Version history
 
+## 3.238.1
+
+- A Mystic's `stat` screen sets its max Kai, and gear's +max mana no longer adds to Kai
+- Mana or Kai over the max after a potion or new gear is no longer taken as the new max
+- bug reports addressed: paradigm-20261228-201704
+
 ## 3.238.0
 
 - Settings → Discord posts the moments you tick — deaths, boss kills, level ups, status reports, watched items, chat, remote commands — to Discord channels through webhooks

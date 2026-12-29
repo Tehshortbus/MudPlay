@@ -3726,10 +3726,10 @@ public sealed partial class AppServices
             // ceilings — snap PlayerState.MaxHp/MaxMa to them (routed through
             // PromptParser to keep it the sole writer of the max fields) — but only the
             // ones this screen actually showed: an `exp` screen's snapshot still carries
-            // the last `stat`'s maxima, read under whatever gear was worn then.
-            Player.ApplyStatScreenMax(
-                Stats.LastCaptureReadHits ? snapshot.MaxHits : 0,
-                Stats.LastCaptureReadPool ? snapshot.MaxMana : 0);
+            // the last `stat`'s maxima, read under whatever gear was worn then. A
+            // Mystic's ceiling is its Kai line (report paradigm-20261228-201704: its
+            // `stat` read Kai 10/10 time after time while the client held 19).
+            Player.ApplyStatScreen(snapshot, Stats.LastCaptureReadHits, Stats.LastCaptureReadPool);
             NotePoolType(snapshot.MaxMana, snapshot.MaxKai);
             // A full `stat` with the Default set on records the rest engine's basis.
             // A class with no magery prints no pool line at all, so for it Hits is the
@@ -3809,7 +3809,7 @@ public sealed partial class AppServices
             // returning session starts correct instead of re-learning the
             // high-water mark from prompts. Null / never-stat'd passes 0,
             // which ApplyStatScreenMax ignores.
-            Player.ApplyStatScreenMax(p.LastKnownStats?.MaxHits ?? 0, p.LastKnownStats?.MaxMana ?? 0);
+            Player.ApplyStatScreen(p.LastKnownStats);
             NotePoolType(p.LastKnownStats?.MaxMana ?? 0, p.LastKnownStats?.MaxKai ?? 0);
             SeedSpellbook(p.LastKnownStats);
             // Restore the learned checkmarks. Seed the names AUTHORITATIVELY (not
@@ -6773,6 +6773,14 @@ public sealed partial class AppServices
             if (Inventory.IsLoaded) equipmentMaxSync.OnEquippedItemsChanged(Inventory.Snapshot.EquippedItems);
         });
         Profile.ProfileLoaded += _ => equipmentMaxSync.Reset();
+        // A level gained raises the mana / Kai ceiling, which prompts may then learn.
+        int levelSeen = 0;
+        PlayerStats.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(Game.PlayerStats.Level)) return;
+            if (levelSeen > 0 && PlayerStats.Level > levelSeen) Player.ReleaseManaCeiling();
+            levelSeen = PlayerStats.Level;
+        };
         GameData.ActiveSetChanged += _ => equipmentMaxSync.Reset();
 
         // Death-recovery deathpile capture. RoomTracker.NoteDeath
@@ -13312,7 +13320,7 @@ public sealed partial class AppServices
     private int DefaultBasisMaxMa()
         => !DefaultSetInUse() ? 0
             : PoolBaseline.Current is { MaxMa: > 0 } b ? b.MaxMa
-            : DefaultSetMaxPool(static t => t.PlusMaxMana, PlayerState.MaxMa);
+            : DefaultSetMaxPool(GearMaxPool, PlayerState.MaxMa);
 
     // A disabled Default set is never put on by automation, so the gear worn is
     // whatever the user put on and the maxima it would give are no basis: the rest
@@ -13332,8 +13340,14 @@ public sealed partial class AppServices
         if (items.Count == 0) return null;
         Game.Calculators.EquipmentStatSummary t = Game.Calculators.CharacterCalculator
             .AggregateEquipmentStats(items, GameData).Totals;
-        return (t.PlusMaxHp, t.PlusMaxMana);
+        return (t.PlusMaxHp, GearMaxPool(t));
     }
+
+    // Gear's +max mana, as it moves this character's pool: none for a Kai pool, which
+    // +max mana never changes (GAME_MECHANICS "Max mana and Kai: gear bonuses and
+    // readings over the max").
+    private int GearMaxPool(Game.Calculators.EquipmentStatSummary t) =>
+        PlayerState.ManaType == Game.ManaType.Kai ? 0 : t.PlusMaxMana;
 
     // The Default set is on: every Default item we own is worn, and the worn gear's
     // max-pool bonus matches the Default set's (so nothing else worn shifts the maxima).
@@ -13350,7 +13364,7 @@ public sealed partial class AppServices
         }
         Game.Calculators.EquipmentStatSummary w = Game.Calculators.CharacterCalculator
             .AggregateEquipmentStats(Inventory.Snapshot.EquippedItems, GameData).Totals;
-        return DefaultGearPoolBonus() is { } d && d.Hp == w.PlusMaxHp && d.Ma == w.PlusMaxMana;
+        return DefaultGearPoolBonus() is { } d && d.Hp == w.PlusMaxHp && d.Ma == GearMaxPool(w);
     }
 
     // The max HP or mana the DEFAULT gear set would give (selector picks the pool

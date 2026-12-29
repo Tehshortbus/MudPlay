@@ -1505,6 +1505,17 @@ How a character is named, how it earns and spends character points (CP), how exp
 - The CP tooltip lists mana regen only under the character's actual casting stat(s).
 - The Stat Breakpoints window shows the base tick amount as a Mana / tick column under the same stat(s) (`StatBreakpoints`); a Druid's two columns each hold the other stat at the character's own value. Mystics and non-casters get no column.
 
+### Max mana and Kai: gear bonuses and readings over the max
+*Status: CONFIRMED 2026-12-28 (user; report `paradigm-20261228-201704`) · Realm: not recorded*
+
+- **An item's +max mana (`Abil` 69 `MaxMana`) does not add to a Kai pool** *([CONFIRMED] 2026-12-28, user: "if an item adds +mana, that does not add +kai")*. The report's level 11 Mystic wore the black and white serpent ring (#645, `69=10`) and its `stat` read `Kai:     10/10` four times over.
+  - **No item carries a +max Kai ability** *([OBSERVED] 2026-12-28, game-data lookup of Stock 1.11p, Paradigm 1.9 and Anomaly v1.16.0)*. The Kai items there, the Kai battle-staff (#1691) and the kai stone (#3314, Paradigm and Anomaly), carry `145` `ManaRgn` 100: one more Kai a tick (*Health, resting & recovery → Mana regeneration & the ManaRgn breakpoints*), not a higher maximum. The user believed some items add +Kai; none of the three sets has one.
+- **The pool can read over its maximum for a while, and the next mana tick brings it back to the maximum** *([CONFIRMED] 2026-12-28, user)*. Putting on gear that raises the max, or drinking a potion that restores more mana or Kai than the pool has room for, both do it.
+
+**Client use:**
+- `PromptParser.ApplyEquipmentMaxDelta` takes no mana delta for a Kai pool, and `AppServices.GearMaxPool` counts no gear mana for one in the Default-set rest basis (report `paradigm-20261228-201704`: the ring's +10 took the client's maximum to 19).
+- `PromptParser.ApplyStatScreen` takes a Mystic's ceiling from its `Kai:` line. Once a ceiling has been read off the game (`stat`, `health`, the server's vitals), a prompt above it doesn't raise it; a level gained lets prompts raise it again (`ReleaseManaCeiling`).
+
 ### Spellcasting skill (spellLvl, 0x604)
 *Status: CONFIRMED Stock (RE'd DLL `dll-stats-map.md`, verified asm 0x41aae0); Paradigm: MMUD-Explorer uses the same five blends on both realms [OBSERVED] 2026-09-28*
 
