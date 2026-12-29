@@ -1,11 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.238.0**
+> **Version 3.238.1**
 >
-> - Settings → Discord posts the moments you tick — deaths, boss kills, level ups, status reports, watched items, chat, remote commands — to Discord channels through webhooks
-> - Each Discord moment picks its channel and can ping you; webhook addresses are saved encrypted
-> - Triggers and Events can post their own Discord message
+> - A Mystic's `stat` screen sets its max Kai, and gear's +max mana no longer adds to Kai
+> - Mana or Kai over the max after a potion or new gear is no longer taken as the new max
 <!-- current-version:end -->
 
 

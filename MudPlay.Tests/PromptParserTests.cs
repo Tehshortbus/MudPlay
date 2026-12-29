@@ -200,6 +200,81 @@ public sealed class PromptParserTests
         Assert.Equal(184, state.MaxMa);
     }
 
+    // A Mystic's `stat` screen as the game prints it, read by the client's StatParser
+    // and handed to the parser as AppServices does on ScreenParsed.
+    private static void StatScreen(PromptParser parser, int kai, int maxKai)
+    {
+        ManualTimers timers = new();
+        ServerFeed feed = new();
+        PlayerStats stats = new();
+        StatParser stat = new(stats, schedule: timers.Arm);
+        stat.AttachLineExtractor(feed.Lines);
+        stat.ScreenParsed += snap => parser.ApplyStatScreen(snap, stat.LastCaptureReadHits, stat.LastCaptureReadPool);
+        stat.ObserveOutbound(Encoding.Latin1.GetBytes("stat\r"));
+        feed.Line("Name: Arax Spindreft                  Lives/CP:           9/1");
+        feed.Line("Race: Half-Orc     Exp: 879739     Perception:         58");
+        feed.Line("Class: Mystic      Level: 11       Stealth:            75");
+        feed.Line("Hits:     135/138      Armour Class:  21/0    Thievery:     0");
+        feed.Line($"Kai:     {kai}/{maxKai}                         Traps:           0");
+        timers.RunAll();
+    }
+
+    [Fact]
+    public void AMysticsStatScreen_SetsTheKaiCeiling_EvenBelowWhatTheClientHeld()
+    {
+        // Report paradigm-20261228-201704: the stat screen read Kai 10/10 over and
+        // over while the client held 19, since only its Mana line was applied.
+        var (scanner, state, parser) = Setup();
+        Feed(scanner, "[HP=138/KAI=12]:");
+        Assert.Equal(12, state.MaxMa);
+
+        StatScreen(parser, 10, 10);
+
+        Assert.Equal(10, state.MaxMa);
+        Assert.Equal(138, state.MaxHp);
+    }
+
+    [Fact]
+    public void PlusMaxManaGear_LeavesAKaiPoolAlone()
+    {
+        var (scanner, state, parser) = Setup();
+        Feed(scanner, "[HP=138/KAI=10]:");
+
+        parser.ApplyEquipmentMaxDelta(0, 10);          // the serpent ring's +10 max mana
+        Assert.Equal(10, state.MaxMa);
+
+        parser.ApplyEquipmentMaxDelta(0, -10);         // and taking it off again
+        Assert.Equal(10, state.MaxMa);
+    }
+
+    [Fact]
+    public void AReadingOverTheReadCeiling_IsAnOvershoot_NotANewMax()
+    {
+        // A potion that restores more than the pool holds reads over the max until
+        // the next tick brings it back.
+        var (scanner, state, parser) = Setup();
+        StatScreen(parser, 8, 10);
+        Feed(scanner, "[HP=138/KAI=15]:");
+
+        Assert.Equal(15, state.Ma);
+        Assert.Equal(10, state.MaxMa);
+
+        Feed(scanner, "[HP=138/KAI=10]:");
+        Assert.Equal(10, state.MaxMa);
+    }
+
+    [Fact]
+    public void ALevelGained_LetsPromptsRaiseTheCeilingAgain()
+    {
+        var (scanner, state, parser) = Setup();
+        StatScreen(parser, 10, 10);
+
+        parser.ReleaseManaCeiling();
+        Feed(scanner, "[HP=138/KAI=11]:");
+
+        Assert.Equal(11, state.MaxMa);
+    }
+
     [Fact]
     public void NoPromptDataYet_HasPromptDataIsFalse()
     {

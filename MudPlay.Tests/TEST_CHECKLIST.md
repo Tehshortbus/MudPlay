@@ -3437,9 +3437,9 @@ How to keep it current:
 - Named seam: ProgramLogFile's `session` constructor parameter: the client passes AppServices' session names; the test passes names it changes between files.
 
 ### PromptParserTests.cs
-- Covers: Game/PromptParser
-- Checks: HP, MA and KAI parse; position; max high-water mark; stat-screen max is authoritative (no phantom MaxMa for no-mana classes); equipment delta; reset on profile swap; a gossip-quoted prompt is ignored.
-- Why: reports paradigm-20260824-010304, stock-20260730-150957.
+- Covers: Game/PromptParser, with a Mystic's `stat` screen read by the real StatParser
+- Checks: HP, MA and KAI parse; position; max high-water mark; stat-screen max is authoritative (no phantom MaxMa for no-mana classes); equipment delta; reset on profile swap; a gossip-quoted prompt is ignored. A Mystic's `stat` screen sets the Kai ceiling, even below what the client held; +max mana gear leaves a Kai pool alone; a reading over a ceiling read off the game (a potion) is not taken as the max; a level gained lets prompts raise the ceiling again.
+- Why: reports paradigm-20260824-010304, stock-20260730-150957, paradigm-20261228-201704.
 
 ### PvpAttackWatcherTests.cs
 - Covers: Game/Pvp/PvpAttackWatcher
