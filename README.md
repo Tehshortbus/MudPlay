@@ -1,9 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.237.3**
+> **Version 3.238.0**
 >
-> - Debuff Watchdog's Apply to all bosses opens a menu of your debuffs to tick on or off for every boss; one ticked goes on only where it can land
+> - Settings → Discord posts the moments you tick — deaths, boss kills, level ups, status reports, watched items, chat, remote commands — to Discord channels through webhooks
+> - Each Discord moment picks its channel and can ping you; webhook addresses are saved encrypted
+> - Triggers and Events can post their own Discord message
 <!-- current-version:end -->
 
 

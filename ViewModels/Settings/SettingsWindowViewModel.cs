@@ -344,6 +344,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
             "spells" => GuideActions.SpellsSectionShown,
             PeriodicDamageRoomSpellsSectionViewModel.SectionId => GuideActions.RoomSpellsSectionShown,
             "sounds" => GuideActions.SoundsSectionShown,
+            "discord" => GuideActions.DiscordSectionShown,
             "pvp" => GuideActions.PvpSectionShown,
             "display" => GuideActions.DisplaySectionShown,
             "statline" => GuideActions.StatlineSectionShown,
@@ -430,5 +431,6 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         Sections.Add(new OtherSectionViewModel());
         Sections.Add(new EventsSectionViewModel());
         Sections.Add(new SoundsSectionViewModel());
+        Sections.Add(new DiscordSectionViewModel());
     }
 }

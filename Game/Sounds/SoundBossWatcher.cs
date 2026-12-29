@@ -14,6 +14,9 @@ namespace MudPlay.Game.Sounds;
 // Walks the boss list rather than the store's running timers: a timer leaves that
 // list the moment it expires, which is exactly when the respawn cue is due.
 //
+// MomentReached says which boss reached which moment, for the Discord posts, so
+// they come at the same moments as the sounds, once each.
+//
 // Evaluated on the Events scheduler's 30 s clock. A timed boss's two moments are
 // worked out once per kill and kept, so a tick is a few date comparisons with no
 // game-data read.
@@ -32,6 +35,9 @@ public sealed class SoundBossWatcher
     private readonly HashSet<(string Boss, DateTimeOffset Killed, string Cue)> _fired = new();
 
     private readonly Func<DateTimeOffset> _now;
+
+    // (boss name, SoundCues.BossWindow or SoundCues.BossReady), raised as the cue fires.
+    public event Action<string, string>? MomentReached;
 
     public SoundBossWatcher(
         SoundCueEngine sounds, BossStore bosses, BossTimerStore timers, GameDataCache gameData, Func<bool> inGame,
@@ -74,7 +80,9 @@ public sealed class SoundBossWatcher
     private void Check(string boss, DateTimeOffset killed, string cue, DateTimeOffset? at, DateTimeOffset now)
     {
         if (at is not { } when || now < when || now - when > StaleAfter) return;
-        if (_fired.Add((boss, killed, cue))) _sounds.Fire(cue);
+        if (!_fired.Add((boss, killed, cue))) return;
+        _sounds.Fire(cue);
+        MomentReached?.Invoke(boss, cue);
     }
 
     // A boss whose respawn length game data can't resolve has neither moment.

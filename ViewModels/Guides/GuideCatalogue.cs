@@ -518,6 +518,22 @@ internal static class GuideCatalogue
                     Note("▶ plays it as set")),
                 SaveSettings(),
             }),
+        new GuideDefinition("discord", Settings, "Discord",
+            "Post deaths, boss kills, status reports, chat and more to a Discord channel.", new[]
+            {
+                OpenSettingsPage("Discord", "discord", A.DiscordSectionShown),
+                Step("Add a destination", null,
+                    Note("In Discord: Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL"),
+                    Note("Add destination, then paste the address; it is saved encrypted"),
+                    Note("Mention user id (optional): Developer Mode → right-click a user → Copy User ID"),
+                    Note("Send test posts a card to check it works")),
+                Step("Pick the moments", null,
+                    Note("Tick a moment to post it — none is ticked to start"),
+                    Note("Pick its destination; blank is the first one"),
+                    Note("Mention pings the destination's user"),
+                    Note("Watched items posts the item names listed at the bottom")),
+                SaveSettings(),
+            }),
         new GuideDefinition("talk", Automation, "Talk: chat and @-command safety",
             "Who may steer your character with @-commands, what they're told when refused, and chat logging.", new[]
             {

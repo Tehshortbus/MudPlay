@@ -12,7 +12,7 @@ namespace MudPlay.ViewModels.GameData.Edit;
 
 // Per-record edit dialog for Game Data Browser → Triggers. Editable fields cover the full Trigger
 // record: Name / Enabled / Scope / MatchType / Pattern / Response, plus an optional Sound sidecar,
-// and where it is kept (Applies to: Trigger.Level).
+// an optional Discord message with the destination it posts to, and where it is kept (Applies to: Trigger.Level).
 //
 // Validation is live: name + pattern must be non-empty, and regex patterns must compile. The
 // capture-hints panel parses the current pattern for {name} placeholders (Literal mode) or
@@ -137,7 +137,14 @@ public sealed partial class TriggerEditDialogViewModel : ObservableObject, Servi
         }
     }
 
-    public TriggerEditDialogViewModel(Trigger original, bool isNew, IReadOnlyList<TriggerLevel>? levels = null)
+    // The loaded character's Discord destinations, for the Discord message's picker.
+    public IReadOnlyList<string> DiscordDestinationOptions { get; }
+
+    [ObservableProperty] private string _discordMessage = string.Empty;
+    [ObservableProperty] private string _discordDestination = Settings.DiscordDestinationChoices.RowDefault;
+
+    public TriggerEditDialogViewModel(Trigger original, bool isNew, IReadOnlyList<TriggerLevel>? levels = null,
+        IReadOnlyList<string>? discordDestinations = null)
     {
         _original = original;
         _isNew    = isNew;
@@ -152,6 +159,9 @@ public sealed partial class TriggerEditDialogViewModel : ObservableObject, Servi
         Pattern   = original.Pattern;
         Response  = original.Response;
         SoundFile = original.SoundFile ?? string.Empty;
+        DiscordMessage = original.DiscordMessage ?? string.Empty;
+        DiscordDestinationOptions = Settings.DiscordDestinationChoices.Options(discordDestinations, original.DiscordDestination);
+        DiscordDestination = Settings.DiscordDestinationChoices.Selected(DiscordDestinationOptions, original.DiscordDestination);
     }
 
     // Returns the first validation problem, or null when the record is savable.
@@ -200,7 +210,10 @@ public sealed partial class TriggerEditDialogViewModel : ObservableObject, Servi
             MatchType: MatchType,
             Pattern:   Pattern,
             Response:  Response ?? string.Empty,
-            SoundFile: string.IsNullOrWhiteSpace(SoundFile) ? null : SoundFile.Trim())
+            SoundFile: string.IsNullOrWhiteSpace(SoundFile) ? null : SoundFile.Trim(),
+            DiscordMessage: string.IsNullOrWhiteSpace(DiscordMessage) ? null : DiscordMessage.Trim(),
+            DiscordDestination: string.IsNullOrWhiteSpace(DiscordMessage)
+                ? null : Settings.DiscordDestinationChoices.ToSaved(DiscordDestination))
         {
             Level = Level,
         };

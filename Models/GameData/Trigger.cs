@@ -8,7 +8,9 @@ namespace MudPlay.Models.GameData;
 // filtering each emitted line by Scope, matching with MatchType + Pattern,
 // capturing {name} / {1} placeholders into the trigger-wildcard store
 // (TriggerEngine.Variables — trigger-only, not shared with aliases/macros),
-// then dispatching Response + the optional SoundFile.
+// then dispatching Response, the optional SoundFile and the optional Discord
+// message (posted to DiscordDestination by name, or the Discord tab's Trigger and
+// event messages row's own when that is blank or isn't one of the character's).
 //
 // Scope selects which subset of incoming lines this trigger considers.
 // MatchType is Literal (with * wildcards and {name} / {1} captures) or full
@@ -27,7 +29,9 @@ public sealed record Trigger(
     TriggerMatchType MatchType,
     string Pattern,
     string Response,
-    string? SoundFile = null)
+    string? SoundFile = null,
+    string? DiscordMessage = null,
+    string? DiscordDestination = null)
 {
     // Where the trigger is kept, and so who it fires for. Not written out: the file
     // it is kept in says.

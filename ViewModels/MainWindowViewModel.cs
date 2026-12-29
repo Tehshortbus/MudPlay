@@ -3629,6 +3629,7 @@ public partial class MainWindowViewModel : ObservableObject
             AppServices.Current.Log.Info("Telnet", $"Connected to {Host}:{Port}");
             Dispatcher.UIThread.Post(() =>
             {
+                AppServices.Current.NoteDiscordConnected(reconnected: _soundOwesReconnect);
                 if (_soundOwesReconnect)
                 {
                     _soundOwesReconnect = false;
@@ -3928,11 +3929,13 @@ public partial class MainWindowViewModel : ObservableObject
                 AppServices.Current.HangupItems.NoteDisconnected();
                 // A drop we didn't ask for plays the Disconnected sound, and arms the
                 // Reconnected one for when the link comes back.
-                if (_lastDisconnectCause is DisconnectCause.CarrierLost or DisconnectCause.NoResponse)
+                bool dropped = _lastDisconnectCause is DisconnectCause.CarrierLost or DisconnectCause.NoResponse;
+                if (dropped)
                 {
                     _soundOwesReconnect = true;
                     AppServices.Current.Sounds.Fire(Game.Sounds.SoundCues.Disconnected);
                 }
+                AppServices.Current.NoteDiscordDisconnected(dropped);
 
                 // A remote @relog forces the dial-back unconditionally —
                 // the sender explicitly asked to relog, so we bypass the

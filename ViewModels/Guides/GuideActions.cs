@@ -122,6 +122,7 @@ public static class GuideActions
     public const string SpellsSectionShown = "SpellsSectionShown";
     public const string RoomSpellsSectionShown = "RoomSpellsSectionShown";
     public const string SoundsSectionShown = "SoundsSectionShown";
+    public const string DiscordSectionShown = "DiscordSectionShown";
     public const string PvpSectionShown = "PvpSectionShown";
     public const string BugReportWritten = "BugReportWritten";
 }

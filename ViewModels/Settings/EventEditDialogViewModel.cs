@@ -62,7 +62,9 @@ public sealed partial class EventEditDialogViewModel : ObservableObject, IDialog
         IReadOnlyList<(string Label, RoomRef Room)>? banks = null,
         // The boss whose room this is, when that boss is marked "stop before
         // entering" on the Bosses tab; null for any other room.
-        Func<RoomKey, string?>? stopBeforeBoss = null)
+        Func<RoomKey, string?>? stopBeforeBoss = null,
+        // The loaded character's Discord destinations, for the Discord message's picker.
+        IReadOnlyList<string>? discordDestinations = null)
     {
         _stopBeforeBoss = stopBeforeBoss;
         ArgumentNullException.ThrowIfNull(existing);
@@ -99,6 +101,10 @@ public sealed partial class EventEditDialogViewModel : ObservableObject, IDialog
             SelectedSound = SoundFileLabel;
             SoundFile = existing.Sound;
         }
+
+        DiscordMessage = existing.DiscordMessage ?? string.Empty;
+        DiscordDestinationOptions = DiscordDestinationChoices.Options(discordDestinations, existing.DiscordDestination);
+        DiscordDestination = DiscordDestinationChoices.Selected(DiscordDestinationOptions, existing.DiscordDestination);
 
         switch (existing.TriggerType)
         {
@@ -177,6 +183,12 @@ public sealed partial class EventEditDialogViewModel : ObservableObject, IDialog
 
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private bool _disabledFlag;
+
+    // ----- Discord ---------------------------------------------------
+
+    public IReadOnlyList<string> DiscordDestinationOptions { get; }
+    [ObservableProperty] private string _discordMessage = string.Empty;
+    [ObservableProperty] private string _discordDestination = DiscordDestinationChoices.RowDefault;
 
     // ----- Sound -----------------------------------------------------
 
@@ -465,6 +477,9 @@ public sealed partial class EventEditDialogViewModel : ObservableObject, IDialog
             Name = Name?.Trim() ?? string.Empty,
             Disabled = DisabledFlag,
             Sound = SelectedSoundValue(),
+            DiscordMessage = string.IsNullOrWhiteSpace(DiscordMessage) ? null : DiscordMessage.Trim(),
+            DiscordDestination = string.IsNullOrWhiteSpace(DiscordMessage)
+                ? null : DiscordDestinationChoices.ToSaved(DiscordDestination),
             TriggerType = SelectedTriggerType(),
             ActionType = SelectedActionType(),
             Then = SelectedThen(),
