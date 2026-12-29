@@ -4463,6 +4463,7 @@ Each shows the same surface: a **Filter…** box, an **Add** button, a **Remove*
 
     Leave the box blank to send a bare Enter.
   - **Sound** (optional) — a sound file to play when the trigger matches. WAV plays on every system; MP3, OGG and FLAC depend on your system's player. **Settings → Sounds → Trigger sounds** turns trigger sounds on (it starts off) and sets how loud they play.
+  - **Discord** (optional) — a message to post to Discord when the trigger matches, and the destination it goes to. Wildcards work here as they do in Response (`{name}`, `{1}`). **Settings → Discord → Trigger and event messages** turns these on (it starts off); left at *(the Discord tab's choice)*, the message goes to that row's destination. A trigger with only a Discord message still sends its Response, so a blank Response still sends a bare Enter.
 
 **Triggers follow the master switch (Auto-All).** While it is off a trigger that matches is skipped whole: nothing is captured, nothing is sent and no sound plays. Macros and aliases are things you fire by hand, so they always work.
 
@@ -7875,6 +7876,11 @@ Settings → Events. Lets you define per-character events. Each has three parts,
 **What it does:** Next to the event's name, **Sound** picks what plays when the event fires: **(no sound)** (the default), one of the built-in tones, or **Custom file…** with a path box and **Browse…**. **▶** plays it at the Event sounds volume.
 **Important notes:** Whether event sounds play at all, and how loud, is the **Event sounds** row on **Settings → Sounds** — it starts off, so tick it there. The sound plays when the event fires, before its action runs.
 
+### Event editor — Discord
+
+**What it does:** Under the name, **Discord** is a message to post to Discord when the event fires, with the destination it goes to beside it. Leave it blank to post nothing.
+**Important notes:** Whether event messages post at all is the **Trigger and event messages** row on **Settings → Discord** — it starts off. Left at *(the Discord tab's choice)*, the message goes to that row's destination; so does one whose destination you have since renamed or removed.
+
 ### Event editor — trigger types
 
 - **Logon** — fires on every successful game entry, including the first connect of a session and every reconnect.
@@ -8037,6 +8043,73 @@ The two timer cues are checked every 30 seconds while you're in the game, and ea
 ### What plays the sounds
 
 MudPlay uses the player your system already has, so there's nothing to install on Windows or macOS. On Linux it uses `pw-play` (PipeWire), else `paplay` (PulseAudio), else `aplay` (ALSA); `aplay` plays WAV only and ignores the volume settings. If a sound can't be played — no player found, or a custom file that's missing or in a format the player can't read — the program log gets a `Sounds` warning saying why. The built-in tones are written to the `Sounds` folder inside the app folder the first time each is used.
+
+---
+
+## Discord
+
+**What it does:** Posts to Discord when something you care about happens — you die, a boss is killed, an item you're hunting turns up, someone telepaths you — and, if you like, a status report every so often. Each post is a coloured card with the character's name and BBS:realm at the bottom. A post can **mention** you, so your phone pings even when the channel is muted. Everything on this tab saves to the loaded character.
+
+MudPlay posts through a channel's **webhook**: an address Discord gives you for one channel, which takes posts with no bot and no login. A webhook can only post into a server channel, not to someone's private messages. For a personal feed, make a private channel only you can see and have the posts mention you.
+
+**It never slows the client.** A post joins a queue that goes out in the background, one at a time. When Discord asks the client to slow down, it waits as long as Discord says and sends the post then. If more than 50 posts are waiting (Discord unreachable for a long while), the oldest is dropped and the program log says so.
+
+### Setting up a webhook
+
+1. In Discord, open the server and choose **Server Settings → Integrations → Webhooks → New Webhook**. You need the *Manage Webhooks* permission there.
+2. Pick the channel it posts to, and optionally give it a name and picture.
+3. Click **Copy Webhook URL**.
+4. On this tab, click **Add destination** and paste the address into it.
+5. To be pinged, turn on **Developer Mode** in Discord (User Settings → Advanced), right-click your name, choose **Copy User ID**, and paste it into **Mention user id**.
+6. Click **Send test**. A test card should appear in the channel; if not, the row says what Discord answered.
+
+**Treat a webhook address like a password:** anyone who has it can post to that channel. MudPlay saves it encrypted (as it does BBS passwords), never writes it to the program log, and leaves it out of bug reports. To stop an address working, delete the webhook in Discord.
+
+### Master
+
+- **Send to Discord** — off posts nothing, the Trigger and Event messages included. Default on; nothing posts anyway until a moment is ticked.
+
+### Destinations
+
+One row per channel you post to.
+
+- **Name** — what the moments pick the destination by. Renaming it keeps the moments that go there.
+- **Webhook address** — the address you copied. It shows as dots; tick **Show** to read it. Only Discord's own webhook addresses (`https://discord.com/api/webhooks/…`) are accepted; anything else is refused, and saving asks first.
+- **Mention user id** (optional) — the Discord user a mention pings.
+- **Post as** (optional) — the name the posts appear under. Blank is the character's name, so two characters sharing a channel can be told apart.
+- **Send test** — posts a test card to the destination as it is set right now, saved or not.
+- **✕** — removes the destination. Moments that went there go to the first destination instead.
+
+### Each moment's row
+
+- **The tick** — whether this moment posts. **Every moment starts unticked.** Hover the name for exactly when it posts.
+- **Destination** — where it posts. Left blank, the first destination.
+- **Mention** — the post pings the destination's user. Nothing else in a post can ping anyone: an `@everyone` in a gossip line stays plain text.
+- **every** (the milestones and the status report) — how many kills or laps between posts, or how many minutes between status reports.
+
+### The moments
+
+**Danger** — **You died** (the game says *You have been killed!*; not a `suicide`), **Mortally wounded** (you drop to the ground, with your HP), **Fleeing** (a flee starts, with your HP and the room), **Party member down**, **Navigation stopped** (a walk or loop fails, or the client loses track of the room).
+
+**Connection** — **Disconnected** (the connection drops or the server stops answering; a hang-up MudPlay makes, a relog and a failed connect are not posted) and **Reconnected** (it comes back after such a drop).
+
+**Progress** — **Level up** (with the level reached, where the game says it), **Boss killed**, **Kill milestone** *(every 300)*, **Loop milestone** *(every 100)*, **Walk finished**. These count as the Sounds tab's cues do.
+
+**Bosses** — **Boss spawn window opens** and **Boss timer done**, at the same moments as the Sounds tab's timer cues: checked every 30 seconds in the game, once per kill, and quiet for a timer that ran out more than ten minutes ago.
+
+**Status** — **Status report** *(every 30 minutes)*: health, mana, level, experience, experience to the next level, exp/hr, kills and time online, the room, and what the character is doing (looping, Auto-Lair, walking, fighting or idle). The interval starts when you enter the game, and again after a reconnect, so a report never lands the moment you log in. **Session summary**: when the connection ends or the client closes, the time online, experience gained, exp/hr, kills and level. It posts once per session that reached the game; closing the client waits up to three seconds for it to go out. The experience, exp/hr, kills and time online are the **Session Stats** window's Session Statistics figures, counted from its last reset.
+
+**Items** — **Watched items**: an item on the **Watched items list** at the bottom of the tab is picked up, handed to you by another player, or bought. Write one item name per line, as the game prints it; a `*` stands for anything, so `*ring*` matches every ring. Case doesn't matter.
+
+**Chat** — **Telepaths** (to you, not `@` commands), **Gangpaths**, **Gossip** (and auctions), **Broadcast**, **Server notices**. Your own lines aren't posted. Lines are gathered for five seconds and posted as one card per channel, so a busy channel is a post every few seconds rather than one per line.
+
+**Remote commands** — another player sends you an `@`-command that needs a permission you grant per player (see *Remote @-commands*): who sent it, the command, the channel, and whether it ran or was refused and why. The party's own upkeep — the party-wide commands and the clients' `sync` shares — isn't posted.
+
+**Triggers and events** — **Trigger and event messages**: whether Triggers and Events with a Discord message post it, and the destination they go to unless they name their own. Each trigger or event writes its own message in its editor.
+
+### When a post doesn't arrive
+
+The **Send test** result says what Discord answered: *Unknown Webhook* means the webhook was deleted or the address is wrong. Each failed post leaves a `Discord` warning in the program log, naming the destination (never the address), and the bug report's **Discord** section shows which moments are on, where they go, and the last failure.
 
 ---
 
@@ -8495,7 +8568,7 @@ Saved in the character's `"Healing"` section; a combat profile keeps its own cop
 | Show emoji / emotes in the conversation window | `true` | bool | `ConvoShowEmotes` | Models/Profile/TalkSettings.cs |
 | Conversation font / size (channel colours: see Display) | defaults | bundled + every installed font / 8-32pt | `ConvoFont`, `ConvoFontSize` | Models/Profile/TalkSettings.cs |
 
-### Auto-Light / Auto-Lair / Auto-Trainer / Other / Events / Sounds
+### Auto-Light / Auto-Lair / Auto-Trainer / Other / Events / Sounds / Discord
 
 | Setting | Default | Allowed Values | Config Key | Location |
 |---|---|---|---|---|
@@ -8544,6 +8617,10 @@ Saved in the character's `"Healing"` section; a combat profile keeps its own cop
 | Event (Name/Disabled/Sound/Trigger/Action fields) | see above | see above | `ScheduledEvent.*` | Models/GameData/ScheduledEvent.cs |
 | Sounds enabled / Master volume | true / 80 | bool / 0–100 | `SoundSettings.Enabled` / `MasterVolume` | Models/Profile/SoundSettings.cs |
 | Sound cue (on / sound / volume / every) | off / per cue, see **Sounds** / 100 / per cue | bool / built-in tone or file path / 0–100 / 1–1000000 (0 = the cue's default) | `SoundSettings.Cues[<cue>].Enabled` / `Sound` / `Volume` / `Every` | Models/Profile/SoundSettings.cs |
+| Send to Discord | true | bool | `DiscordSettings.Enabled` | Models/Profile/DiscordSettings.cs |
+| Discord destination (name / webhook / mention / post as) | none | text / a Discord webhook address, saved encrypted / a Discord user id / text | `DiscordSettings.Destinations[].Name` / `EncryptedWebhookUrl` / `MentionUserId` / `PostAs` | Models/Profile/DiscordSettings.cs |
+| Discord moment (on / destination / mention / every) | off / first destination / off / per moment, see **Discord** | bool / a destination's name / bool / 1–1000000 (0 = the moment's default) | `DiscordSettings.Events[<moment>].Enabled` / `Destination` / `Mention` / `Every` | Models/Profile/DiscordSettings.cs |
+| Discord watched items | none | item names, `*` wildcard | `DiscordSettings.WatchedItems` | Models/Profile/DiscordSettings.cs |
 
 ### Diagnostics / Log Pane / Equipment
 

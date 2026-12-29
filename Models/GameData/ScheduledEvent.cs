@@ -31,6 +31,13 @@ public sealed class ScheduledEvent
     // "Event sounds" row on Settings → Sounds.
     public string? Sound { get; set; }
 
+    // A message to post to Discord when the event fires, and the destination it
+    // goes to by name. Null = no post. Whether it posts, and where when the
+    // destination is blank or not one of the character's, is the "Trigger and event
+    // messages" row on Settings → Discord.
+    public string? DiscordMessage { get; set; }
+    public string? DiscordDestination { get; set; }
+
     // Which lifecycle / schedule trigger fires this event.
     public EventTriggerType TriggerType { get; set; }
 

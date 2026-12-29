@@ -32,6 +32,10 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
     // The close questions (confirm exit, the unnamed profile) are up.
     private bool _askingToClose;
 
+    // The exit saves have run; a close held for a Discord post comes back through
+    // the handler without running them again.
+    private bool _savedForExit;
+
     // The free-floating Visual Guide step card (shown left of the main window).
     private GuideCardWindow? _guideCard;
 
@@ -294,6 +298,9 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
                 return;
             }
 
+            // The second pass of a close held for Discord, below: everything is saved.
+            if (_savedForExit) return;
+
             // Clean shutdown forgets the party we were following: a deliberate
             // quit must NOT auto-rejoin on next launch (only a crash, which
             // never runs this handler, leaves the memory populated). Clearing
@@ -318,6 +325,18 @@ public partial class MainWindow : Window, MudPlay.Services.IShowsNoGameData
 
             // The unrecognized lines still waiting for their deferred write.
             AppServices.Current.MessageCandidates.Save();
+            _savedForExit = true;
+
+            // A session summary owed to Discord gets a moment to go out before the
+            // client is gone: the close waits for the post, three seconds at most.
+            // Last, after every save, since an app-initiated shutdown ignores the
+            // cancel and goes on.
+            if (AppServices.Current.NoteDiscordClientClosing())
+            {
+                e.Cancel = true;
+                await Task.WhenAny(AppServices.Current.DiscordSender.WhenIdleAsync(), Task.Delay(TimeSpan.FromSeconds(3)));
+                Close();
+            }
         };
     }
 

@@ -181,6 +181,7 @@ public static class MenuActionCatalogue
         new("settings.other", "Settings: Other", Kind.SettingsTab, "Settings tabs", Parameter: "other"),
         new("settings.events", "Settings: Events", Kind.SettingsTab, "Settings tabs", Parameter: "events"),
         new("settings.sounds", "Settings: Sounds", Kind.SettingsTab, "Settings tabs", Parameter: "sounds"),
+        new("settings.discord", "Settings: Discord", Kind.SettingsTab, "Settings tabs", Parameter: "discord"),
     };
 
     // ----- Game Data Browser section deep-links -----

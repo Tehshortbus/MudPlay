@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MudPlay.ViewModels.Settings"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="700"
+             x:Class="MudPlay.Views.Settings.DiscordSectionView"
+             x:DataType="vm:DiscordSectionViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.SectionHeader">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,14,0,4"/>
+        </Style>
+        <Style Selector="TextBlock.FieldLabel">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgSecBrush}"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSizeMd}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.ColumnHead">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
+        </Style>
+        <Style Selector="TextBlock.Readout">
+            <Setter Property="Foreground" Value="{StaticResource ChromeFgMutedBrush}"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSm}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <Grid>
+            <Border IsVisible="{Binding !HasProfile}" Padding="22" VerticalAlignment="Top">
+                <TextBlock Text="Load or create a character profile to set up Discord."
+                           Foreground="{StaticResource ChromeFgSecBrush}"
+                           FontSize="{StaticResource FontSizeMd}" TextWrapping="Wrap"/>
+            </Border>
+
+            <StackPanel IsVisible="{Binding HasProfile}" Margin="22" Spacing="4" HorizontalAlignment="Left">
+                <TextBlock Classes="SettingsSectionBanner first" Text="Character profile settings"/>
+                <TextBlock Classes="SettingsSectionSub"
+                           Text="Everything on this tab saves to the loaded character — each character keeps its own copy."/>
+                <Border Classes="SettingsSectionRule"/>
+
+                <TextBlock Classes="SectionHeader" Text="Master"/>
+                <CheckBox Content="Send to Discord" IsChecked="{Binding DiscordEnabled, Mode=TwoWay}"
+                          ToolTip.Tip="Off posts nothing, the Trigger and Event messages included."/>
+                <TextBlock Classes="Readout" MaxWidth="820" HorizontalAlignment="Left"
+                           Text="MudPlay posts to a Discord channel through the channel's webhook. Add a destination for each channel you want to post to, then tick the moments below and pick where each one goes. Nothing posts until you tick it. A mention pings the user a destination names, so they hear about it on their phone even when the channel is muted."/>
+
+                <Expander Header="How do I get a webhook address?" Margin="0,6,0,0" MaxWidth="820" HorizontalAlignment="Left">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="Readout" Text="1. In Discord, open the server and choose Server Settings → Integrations → Webhooks → New Webhook. You need the Manage Webhooks permission on that server."/>
+                        <TextBlock Classes="Readout" Text="2. Pick the channel it posts to. A private channel only you can see works like a personal alert feed."/>
+                        <TextBlock Classes="Readout" Text="3. Click Copy Webhook URL and paste it into a destination below. Treat it like a password: anyone who has it can post to that channel."/>
+                        <TextBlock Classes="Readout" Text="4. To be pinged, turn on Developer Mode (User Settings → Advanced), right-click your name and choose Copy User ID, and paste it into Mention user id. Then tick Mention on the moments that should ping you."/>
+                        <TextBlock Classes="Readout" Text="5. Press Send test. A card should appear in the channel."/>
+                    </StackPanel>
+                </Expander>
+
+                <TextBlock Classes="SectionHeader" Text="Destinations"/>
+                <TextBlock Classes="Readout" IsVisible="{Binding HasNoDestinations}"
+                           Text="No destinations yet. Add one for each Discord channel you want to post to."/>
+                <Grid ColumnDefinitions="140,360,60,170,140,Auto,Auto" ColumnSpacing="8"
+                      IsVisible="{Binding !HasNoDestinations}">
+                    <TextBlock Grid.Column="0" Classes="ColumnHead" Text="Name"/>
+                    <TextBlock Grid.Column="1" Classes="ColumnHead" Text="Webhook address"/>
+                    <TextBlock Grid.Column="3" Classes="ColumnHead" Text="Mention user id"/>
+                    <TextBlock Grid.Column="4" Classes="ColumnHead" Text="Post as"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Destinations}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DiscordDestinationRowViewModel">
+                            <StackPanel Margin="0,2,0,4">
+                                <Grid ColumnDefinitions="140,360,60,170,140,Auto,Auto" ColumnSpacing="8">
+                                    <TextBox Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"
+                                             ToolTip.Tip="What the moments below pick this destination by."/>
+                                    <TextBox Grid.Column="1" Text="{Binding WebhookUrl, Mode=TwoWay}"
+                                             PasswordChar="•" RevealPassword="{Binding ShowUrl}"
+                                             PlaceholderText="https://discord.com/api/webhooks/…"
+                                             ToolTip.Tip="The channel's webhook address. It is saved encrypted and never written to the log or a bug report."/>
+                                    <CheckBox Grid.Column="2" Content="Show" IsChecked="{Binding ShowUrl, Mode=TwoWay}"
+                                              VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="3" Text="{Binding MentionUserId, Mode=TwoWay}"
+                                             PlaceholderText="optional"
+                                             ToolTip.Tip="A Discord user id. Moments with Mention ticked ping this user."/>
+                                    <TextBox Grid.Column="4" Text="{Binding PostAs, Mode=TwoWay}"
+                                             PlaceholderText="character's name"
+                                             ToolTip.Tip="The name the posts appear under. Blank is the character's name."/>
+                                    <Button Grid.Column="5" Content="Send test" Command="{Binding SendTestCommand}"
+                                            VerticalAlignment="Center"
+                                            ToolTip.Tip="Post a test card to this destination as it is set now, saved or not."/>
+                                    <Button Grid.Column="6" Content="✕" Command="{Binding RemoveCommand}"
+                                            VerticalAlignment="Center" ToolTip.Tip="Remove this destination."/>
+                                </Grid>
+                                <TextBlock Classes="Readout" Margin="148,2,0,0" Text="{Binding UrlProblem}"
+                                           IsVisible="{Binding HasUrlProblem}"/>
+                                <TextBlock Classes="Readout" Margin="148,2,0,0" Text="{Binding TestResult}"
+                                           IsVisible="{Binding TestResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Add destination" Command="{Binding AddDestinationCommand}" HorizontalAlignment="Left"
+                        Margin="0,4,0,0"/>
+
+                <ItemsControl ItemsSource="{Binding Groups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DiscordEventGroup">
+                            <StackPanel>
+                                <TextBlock Classes="SectionHeader" Text="{Binding Title}"/>
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DiscordEventRowViewModel">
+                                            <Grid ColumnDefinitions="240,180,90,Auto" ColumnSpacing="10" Margin="0,2,0,2">
+                                                <CheckBox Grid.Column="0" Content="{Binding Label}"
+                                                          IsChecked="{Binding Enabled, Mode=TwoWay}"
+                                                          VerticalAlignment="Center"
+                                                          ToolTip.Tip="{Binding Description}"/>
+                                                <ComboBox Grid.Column="1" ItemsSource="{Binding Destinations}"
+                                                          SelectedItem="{Binding Destination, Mode=TwoWay}"
+                                                          PlaceholderText="first destination"
+                                                          HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                                          ToolTip.Tip="Which destination this posts to. Left blank, the first one."/>
+                                                <CheckBox Grid.Column="2" Content="Mention"
+                                                          IsChecked="{Binding Mention, Mode=TwoWay}"
+                                                          VerticalAlignment="Center"
+                                                          ToolTip.Tip="Ping the user the destination names."/>
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6"
+                                                            IsVisible="{Binding HasEvery}" VerticalAlignment="Center">
+                                                    <TextBlock Classes="FieldLabel" Text="every"/>
+                                                    <NumericUpDown Value="{Binding Every, Mode=TwoWay}" Minimum="1" Maximum="1000000"
+                                                                   Increment="1" FormatString="0" Width="130"/>
+                                                    <TextBlock Classes="FieldLabel" Text="{Binding EveryUnit}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Classes="SectionHeader" Text="Watched items list"/>
+                <TextBlock Classes="Readout" MaxWidth="820" HorizontalAlignment="Left"
+                           Text="One item name per line, as the game prints it. A * stands for anything: *ring* matches every ring. Watched items, above, posts when one of these is picked up, handed to you or bought."/>
+                <TextBox Text="{Binding WatchedItemsText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="NoWrap"
+                         MinHeight="90" MaxHeight="220" Width="420" HorizontalAlignment="Left"/>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

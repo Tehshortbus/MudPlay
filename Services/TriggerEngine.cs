@@ -50,6 +50,11 @@ public sealed class TriggerEngine
     // Plays a trigger's sound file. Bound by AppServices to the sound engine's
     // trigger cue; unbound, a trigger's sound is only logged.
     public Action<string>? PlaySound { get; set; }
+
+    // Posts a trigger's Discord message: (trigger name, the message with its
+    // wildcards filled in, the destination it names). Bound by AppServices to the
+    // Discord notifier.
+    public Action<string, string, string?>? PostToDiscord { get; set; }
     private LineExtractor? _lines;
     private Action<byte[]>? _sender;
     // Names the game-data set the loaded profile runs on. Only for a profile from
@@ -411,6 +416,12 @@ public sealed class TriggerEngine
         {
             _log?.Log(LogSeverity.Debug, LogSource, $"'{t.Name}' fired — sound: {t.SoundFile}");
             PlaySound?.Invoke(t.SoundFile);
+        }
+
+        if (!string.IsNullOrWhiteSpace(t.DiscordMessage) && TryInterpolate(t.DiscordMessage, t.Name, out string discordOut))
+        {
+            _log?.Log(LogSeverity.Debug, LogSource, $"'{t.Name}' fired — Discord message");
+            PostToDiscord?.Invoke(t.Name, discordOut, t.DiscordDestination);
         }
     }
 

@@ -246,7 +246,8 @@ public sealed partial class EventsSectionViewModel : SettingsSectionViewModel
             // this window is open shows up as the room is typed.
             stopBeforeBoss: room => AppServices.Current.BossStopRooms().Contains(room)
                 ? AppServices.Current.BossInRoom(room) ?? "A boss"
-                : null);
+                : null,
+            discordDestinations: DiscordDestinationChoices.NamesOf(AppServices.Current.Profile.Current));
 
     // The Bosses tab's early-window columns for the realm, in the tab's order. Anomaly's
     // one column is each boss's own point, so its fraction is left to the boss (null).

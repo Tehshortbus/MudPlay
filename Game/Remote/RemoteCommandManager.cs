@@ -133,6 +133,21 @@ public sealed class RemoteCommandManager : IDisposable
 
     public const string MasterSwitchCommand = "@auto-all";
 
+    // Raised for a command another player sent that needs a per-player permission,
+    // once it is settled: run, or refused and why. The party-whitelist commands are
+    // the party's own upkeep (polls, sync signals) and a "sync" argument is a share
+    // between clients, so neither is raised: what is left is what a player asked us
+    // to do or tell.
+    public event Action<RemoteCommandHeard>? CommandHeard;
+
+    private void Heard(ChatLogEntry entry, string command, string[] args, RemoteChannel channel,
+        PlayerRemoteControls category, bool ran, string? why = null)
+    {
+        if (CommandHeard is null || category == PlayerRemoteControls.None || entry.Speaker is null) return;
+        if (args.Length > 0 && args[0].Equals("sync", StringComparison.OrdinalIgnoreCase)) return;
+        CommandHeard(new RemoteCommandHeard(entry.Speaker, command, args, channel, ran, why));
+    }
+
     // Senders already told about (in the log) since the switch went off, so the
     // Info line is written once each and a chatty party can't flood it.
     private readonly HashSet<string> _masterOffNoticed = new(StringComparer.OrdinalIgnoreCase);
@@ -550,6 +565,9 @@ public sealed class RemoteCommandManager : IDisposable
         {
             _log?.Log(SilentBlockSeverity(channel.Value), "RemoteCmd",
                 $"Blocked {command} from {entry.Speaker}: {reason}");
+            Heard(entry, command, args, channel.Value,
+                RemoteCommandCatalog.TryGetCategory(command, out PlayerRemoteControls blocked) ? blocked : PlayerRemoteControls.None,
+                ran: false, why: reason);
             return;
         }
 
@@ -603,6 +621,8 @@ public sealed class RemoteCommandManager : IDisposable
         {
             _log?.Log(LogSeverity.Debug, "RemoteCmd",
                 $"Denied {command} from {entry.Speaker} on {TransferChannels.NameOf(channel.Value)} (lacks {registration.RequiredCategory}).");
+            Heard(entry, command, args, channel.Value, registration.RequiredCategory, ran: false,
+                why: $"not granted {registration.RequiredCategory}");
             // Only the commands let through with the master switch off reach here
             // then, and they must not be the ones that answer a stranger: no
             // denial either.
@@ -626,6 +646,7 @@ public sealed class RemoteCommandManager : IDisposable
         {
             _log?.Log(LogSeverity.Info, "RemoteCmd",
                 $"Forcible-suicide blocked from {entry.Speaker}: {forcedSuicideRedirect}");
+            Heard(entry, command, args, channel.Value, registration.RequiredCategory, ran: false, why: forcedSuicideRedirect);
             SendDenialReply(channel.Value, entry.Speaker, specificReason: forcedSuicideRedirect, answer: answer);
             return;
         }
@@ -635,6 +656,7 @@ public sealed class RemoteCommandManager : IDisposable
         {
             _log?.Log(LogSeverity.Info, "RemoteCmd",
                 $"Suicide policy-blocked from {entry.Speaker}: {suicideReply}");
+            Heard(entry, command, args, channel.Value, registration.RequiredCategory, ran: false, why: suicideReply);
             SendDenialReply(channel.Value, entry.Speaker, specificReason: suicideReply, answer: answer);
             return;
         }
@@ -658,6 +680,7 @@ public sealed class RemoteCommandManager : IDisposable
         {
             Refusal = why => SendDenialReply(channel.Value, entry.Speaker, specificReason: why, answer: answer),
         };
+        Heard(entry, command, args, channel.Value, registration.RequiredCategory, ran: true);
         try { registration.Handler(ctx); }
         catch (Exception ex)
         {

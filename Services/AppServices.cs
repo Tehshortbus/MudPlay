@@ -1295,6 +1295,10 @@ public sealed partial class AppServices
     // loud. Both are built in WireSounds.
     public SoundPlayer SoundPlayer { get; private set; } = null!;
     public Game.Sounds.SoundCueEngine Sounds { get; private set; } = null!;
+    // Settings → Discord: the webhook queue and what decides which moments post.
+    // Both built in WireDiscord, before the first line can arrive.
+    public global::MudPlay.Services.Discord.DiscordWebhookSender DiscordSender { get; private set; } = null!;
+    public Game.Discord.DiscordNotifier Discord { get; private set; } = null!;
 
     // The watcher is UI-thread-confined like the rest of the events stack; stat and
     // inventory changes can be raised off it.
@@ -11339,6 +11343,7 @@ public sealed partial class AppServices
         Events.SetBossStopCheck(EventBoss.StopReached);
         BossTimers.BossKilled += EventBoss.OnBossKilled;
 
+        WireDiscord();
         WireSounds();
         WireMasterSwitch();
 
@@ -12036,6 +12041,13 @@ public sealed partial class AppServices
         BossTimers.BossKilled += _ => Sounds.Fire(Game.Sounds.SoundCues.BossKilled);
         Game.Sounds.SoundBossWatcher bossSounds = new(Sounds, Bosses, BossTimers, GameData, () => EventScheduler.IsInGame);
         EventScheduler.ClockTick += bossSounds.Evaluate;
+        bossSounds.MomentReached += (boss, cue) =>
+        {
+            if (cue == Game.Sounds.SoundCues.BossWindow)
+                Discord.Notify(Game.Discord.DiscordEvents.BossWindow, $"{boss}: spawn window open", "Its timer reached its first early spawn window.");
+            else if (cue == Game.Sounds.SoundCues.BossReady)
+                Discord.Notify(Game.Discord.DiscordEvents.BossReady, $"{boss}: timer done", "Its guaranteed respawn time has come.");
+        };
 
         // Chat and party. An "@" telepath is a remote command, not someone talking.
         Chat.EntryClassified += entry =>
@@ -12059,6 +12071,151 @@ public sealed partial class AppServices
         };
         Health.FleeStarted += () => Sounds.Fire(Game.Sounds.SoundCues.Flee);
     }
+
+    // Discord posts: every hook is a listener on a signal the client already raises,
+    // and a post only joins the sender's queue, which works off the UI thread, so no
+    // handler here adds work to the path that raised it. The moments read off the
+    // game's text are hooked in DiscordGameSignals, the rest here. Called once every
+    // service below exists, ahead of WireSounds, which hooks the boss-timer moments.
+    private bool _discordSessionLive;
+
+    // A session that reached the game and has had no summary posted yet.
+    public bool DiscordSessionLive => _discordSessionLive;
+
+    private void WireDiscord()
+    {
+        DiscordSender = new global::MudPlay.Services.Discord.DiscordWebhookSender(Log);
+        Discord = new Game.Discord.DiscordNotifier(
+            () => ReadSection<Models.Profile.DiscordSettings>(Profile.Current, ViewModels.Settings.DiscordSectionViewModel.TabKey),
+            Passwords.Unprotect, DiscordSender.Enqueue, DiscordIdentity, log: Log);
+        Game.Discord.DiscordGameSignals.Attach(Discord, Router, DeathWatcher, Inventory, Chat, Triggers, RemoteCommands);
+        Profile.ProfileLoaded += _ => Discord.ResetCounts();
+        Profile.ProfileClosed += Discord.Invalidate;
+
+        // Progress.
+        MonsterDeath.MonsterDied += _ => Discord.NoteKill();
+        BossTimers.BossKilled += def => Discord.Notify(Game.Discord.DiscordEvents.BossKilled, $"{def.Name} killed", "Its respawn timer has started.");
+        LoopRunner.Event += e =>
+        {
+            if (e.Kind == Game.Map.LoopEventKind.RepeatStarted) Discord.NoteLap(LoopRunner.CompletedLaps, LoopRunner.CurrentLoop?.Name);
+            else if (e.Kind == Game.Map.LoopEventKind.Failed)
+                Discord.Notify(Game.Discord.DiscordEvents.NavigationStopped, "Loop stopped", $"{LoopRunner.LastRunLoopName ?? "The loop"} failed.");
+        };
+        Walker.Event += e =>
+        {
+            // A walk-to the player asked for, not a loop's approach or a detour's leg.
+            if (e.Kind == Game.Map.WalkEventKind.Finished)
+            {
+                if (LoopRunner.State == Game.Map.LoopState.Idle && !AutoDeposit.IsRerouting
+                    && !SellDetour.IsDetouring && !TrainerWalk.IsBusy && !StashTransfer.IsBusy)
+                    Discord.Notify(Game.Discord.DiscordEvents.WalkFinished, "Walk finished",
+                        RoomTracker.State.CurrentRoom is { } room ? $"Arrived at {room.DisplayName}." : null);
+            }
+            else if (e.Kind == Game.Map.WalkEventKind.Failed)
+                Discord.Notify(Game.Discord.DiscordEvents.NavigationStopped, "Walk stopped", "The walk failed.");
+        };
+        RoomTracker.StateChanged += Game.Map.RoomTracker.Named("discord", t =>
+        {
+            if (t.NewConfidence == Game.Map.RoomConfidence.Lost && t.PreviousConfidence != Game.Map.RoomConfidence.Lost)
+                Discord.Notify(Game.Discord.DiscordEvents.NavigationStopped, "Lost track of the room", "The client no longer knows where the character is.");
+        });
+
+        // Danger.
+        AllyDropped.AllyDown += name => Discord.Notify(Game.Discord.DiscordEvents.PartyMemberDown, $"{name} is down", "A party member dropped to the ground.");
+        bool down = false;
+        PlayerState.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(Game.PlayerState.Hp)) return;
+            bool now = PlayerState.IsMortallyWounded;
+            if (now && !down)
+                Discord.Notify(Game.Discord.DiscordEvents.MortallyWounded, "Mortally wounded", $"Dropped to the ground at {PlayerState.Hp}/{PlayerState.MaxHp} HP.");
+            down = now;
+        };
+        Health.FleeStarted += () => Discord.Notify(Game.Discord.DiscordEvents.Flee, "Fleeing",
+            $"At {PlayerState.Hp}/{PlayerState.MaxHp} HP" + (RoomTracker.State.CurrentRoom is { } room ? $", from {room.DisplayName}." : "."));
+
+        // Status, and the event messages. The clock ticks in the game only.
+        EventScheduler.ClockTick += () =>
+        {
+            _discordSessionLive = true;
+            Discord.Tick(DiscordStatusFields);
+        };
+        Events.Fired += e =>
+        {
+            if (!string.IsNullOrWhiteSpace(e.DiscordMessage))
+                Discord.Message(string.IsNullOrWhiteSpace(e.Name) ? "Event" : e.Name, e.DiscordMessage, e.DiscordDestination);
+        };
+    }
+
+    // Who the posts are for: the character's name in the game (the profile's until
+    // it is read), and the BBS:realm it plays.
+    public Game.Discord.DiscordNotifier.Identity DiscordIdentity() => new(
+        PlayerStats.Name is { Length: > 0 } name ? name : Profile.CurrentProfileName ?? string.Empty,
+        ResolveActiveRealm() is { } active ? $"{active.Bbs.Name}:{active.Realm.Name}" : Profile.CurrentBbsName ?? string.Empty);
+
+    // The connection came up; reconnected when it had dropped on its own.
+    public void NoteDiscordConnected(bool reconnected)
+    {
+        Discord.RestartStatusClock();
+        if (reconnected) Discord.Notify(Game.Discord.DiscordEvents.Reconnected, "Reconnected", "The connection is back.");
+    }
+
+    // The connection ended: dropped when nobody asked it to. The session summary
+    // posts once per session that reached the game.
+    public void NoteDiscordDisconnected(bool dropped)
+    {
+        if (dropped) Discord.Notify(Game.Discord.DiscordEvents.Disconnected, "Disconnected", "The connection dropped.");
+        PostDiscordSessionSummary("The connection ended.");
+    }
+
+    // The client is closing: the session summary, if one is owed. True when a post
+    // was queued, so the caller can give it a moment to go out.
+    public bool NoteDiscordClientClosing()
+    {
+        bool owed = _discordSessionLive && Discord.IsOn(Game.Discord.DiscordEvents.SessionSummary);
+        PostDiscordSessionSummary("The client closed.");
+        return owed;
+    }
+
+    private void PostDiscordSessionSummary(string why)
+    {
+        if (!_discordSessionLive) return;
+        _discordSessionLive = false;
+        Game.Combat.SessionActivityStats a = SessionActivity.Snapshot();
+        double rate = a.ExperiencePerHour;
+        Discord.Notify(Game.Discord.DiscordEvents.SessionSummary, "Session summary", why,
+        [
+            new("Time online", DiscordDuration(a.TimeOnline)),
+            new("Experience gained", $"{a.ExperienceEarned:N0}"),
+            new("Exp/hr", rate > 0 ? Game.Remote.ExperienceQueryHandler.FormatExpRate(rate) : "—"),
+            new("Kills", $"{a.MonstersKilled:N0}"),
+            new("Level", PlayerStats.Level > 0 ? PlayerStats.Level.ToString(System.Globalization.CultureInfo.InvariantCulture) : "?"),
+        ]);
+    }
+
+    private IReadOnlyList<global::MudPlay.Services.Discord.DiscordPost.Field> DiscordStatusFields()
+    {
+        Game.Combat.SessionActivityStats a = SessionActivity.Snapshot();
+        double rate = a.ExperiencePerHour;
+        List<global::MudPlay.Services.Discord.DiscordPost.Field> fields = [new("Health", $"{PlayerState.Hp}/{PlayerState.MaxHp}")];
+        if (PlayerState.MaxMa > 0) fields.Add(new("Mana", $"{PlayerState.Ma}/{PlayerState.MaxMa}"));
+        fields.Add(new("Level", PlayerStats.Level > 0 ? PlayerStats.Level.ToString(System.Globalization.CultureInfo.InvariantCulture) : "?"));
+        fields.Add(new("Experience", $"{PlayerStats.Exp:N0}"));
+        if (PlayerStats.ExpToNext > 0) fields.Add(new("To next level", $"{PlayerStats.ExpToNext:N0}"));
+        fields.Add(new("Exp/hr", rate > 0 ? Game.Remote.ExperienceQueryHandler.FormatExpRate(rate) : "—"));
+        fields.Add(new("Kills", $"{a.MonstersKilled:N0}"));
+        fields.Add(new("Time online", DiscordDuration(a.TimeOnline)));
+        fields.Add(new("Room", RoomTracker.State.CurrentRoom?.DisplayName ?? "unknown", Inline: false));
+        fields.Add(new("Doing", LoopRunner.State != Game.Map.LoopState.Idle ? $"Looping {LoopRunner.CurrentLoop?.Name}".TrimEnd()
+            : AutoLair.IsActive ? "Auto-Lair"
+            : Walker.State != Game.Map.WalkState.Idle ? "Walking"
+            : PlayerState.InCombat ? "Fighting"
+            : "Idle", Inline: false));
+        return fields;
+    }
+
+    private static string DiscordDuration(TimeSpan t) =>
+        t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes:00}m" : $"{t.Minutes}m";
 
     // The master switch reaches the automatic systems that have no toggle of their
     // own. Each is handed the probe here, under the name its skips are counted by

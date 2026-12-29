@@ -187,6 +187,7 @@ public static class BugReportBuilder
             new("Monster HP estimates", SafeSection(() => BuildMonsterHpEstimates(svc))),
             new("Spell resolution", SafeSection(() => BuildSpellResolution(svc))),
             new("Debuff Watchdog", SafeSection(() => BuildDebuffWatchdog(svc))),
+            new(BugReportDiscord.Heading, SafeSection(() => BugReportDiscord.Build(svc))),
             new("Exp/Hr estimator", SafeSection(() => BuildExpEstimator(svc))),
             new("Loop simulator", SafeSection(() => BuildSimulator(svc))),
             new("Incoming-hit defence", SafeSection(() => BuildIncomingHitDefence(svc))),
@@ -3602,7 +3603,10 @@ public static class BugReportBuilder
 
         Dictionary<string, JsonElement> filtered = tier
             .Where(kv => !kv.Key.Equals("Bbs", StringComparison.OrdinalIgnoreCase)
-                      && !kv.Key.Equals("Display", StringComparison.OrdinalIgnoreCase))
+                      && !kv.Key.Equals("Display", StringComparison.OrdinalIgnoreCase)
+                      // Holds the webhook addresses, even encrypted; its own section says
+                      // what a report needs of it.
+                      && !kv.Key.Equals(ViewModels.Settings.DiscordSectionViewModel.TabKey, StringComparison.OrdinalIgnoreCase))
             .ToDictionary(kv => kv.Key, kv => kv.Value);
 
         if (filtered.Count == 0) sb.Append("_(only BBS/Display overrides — omitted)_\n\n");

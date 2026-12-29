@@ -113,7 +113,8 @@ public sealed class TriggersSectionViewModel : GameDataTableSectionViewModel, IE
             MatchType: TriggerMatchType.Literal,
             Pattern:   string.Empty,
             Response:  string.Empty);
-        TriggerEditDialogViewModel vm = new(blank, isNew: true, _engine.Levels);
+        TriggerEditDialogViewModel vm = new(blank, isNew: true, _engine.Levels,
+            Settings.DiscordDestinationChoices.NamesOf(AppServices.CurrentOrNull?.Profile.Current));
         Trigger? created = await _dialogs.OpenWindowAsync<TriggerEditDialogViewModel, Trigger>(vm);
         if (created is null) return;
         _engine.Add(created);
@@ -160,7 +161,8 @@ public sealed class TriggersSectionViewModel : GameDataTableSectionViewModel, IE
         if (row is null || _dialogs is null) return;
         if (!_rowToTrigger.TryGetValue(row, out Trigger? original)) return;
 
-        TriggerEditDialogViewModel vm = new(original, isNew: false, _engine.Levels);
+        TriggerEditDialogViewModel vm = new(original, isNew: false, _engine.Levels,
+            Settings.DiscordDestinationChoices.NamesOf(AppServices.CurrentOrNull?.Profile.Current));
         Trigger? updated = await _dialogs.OpenWindowAsync<TriggerEditDialogViewModel, Trigger>(vm);
         if (updated is null) return;
         _engine.Replace(original, updated);
