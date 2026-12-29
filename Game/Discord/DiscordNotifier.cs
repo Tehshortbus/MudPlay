@@ -99,10 +99,14 @@ public sealed class DiscordNotifier
 
     private static string DisplayName(string name) => string.IsNullOrWhiteSpace(name) ? "(unnamed)" : name.Trim();
 
-    // A moment's setting: the user's entry, or off at its catalogue default.
+    // A moment's setting: the user's entry, or off at its catalogue default. An
+    // Every of 0 (a file written by hand) is the moment's default, never "each one".
     public static DiscordEventSettings SettingFor(DiscordSettings settings, DiscordEvent moment) =>
         settings.Events.TryGetValue(moment.Id, out DiscordEventSettings? set)
-            ? set
+            ? set.Every > 0 || !moment.HasEvery ? set : new DiscordEventSettings
+            {
+                Enabled = set.Enabled, Destination = set.Destination, Mention = set.Mention, Every = moment.DefaultEvery,
+            }
             : new DiscordEventSettings { Every = moment.DefaultEvery };
 
     // On and with somewhere to go.
@@ -164,8 +168,15 @@ public sealed class DiscordNotifier
 
     public static bool IsUserId(string? id) => id is { Length: >= 15 and <= 25 } && id.All(char.IsAsciiDigit);
 
+    // Discord refuses a whole post whose name holds "discord" or "clyde", so such a
+    // Post as is passed over for the character's name.
     private static string PostName(string postAs, string character) =>
-        postAs.Length > 0 ? postAs : character.Length > 0 ? character : "MudPlay";
+        postAs.Length > 0 && IsPostName(postAs) ? postAs
+        : character.Length > 0 && IsPostName(character) ? character
+        : "MudPlay";
+
+    public static bool IsPostName(string name) =>
+        !name.Contains("discord", StringComparison.OrdinalIgnoreCase) && !name.Contains("clyde", StringComparison.OrdinalIgnoreCase);
 
     private static DiscordPost.Footer Footer(Identity who) =>
         new(string.Join(" · ", new[] { who.Character, who.Where }.Where(s => s.Length > 0)) is { Length: > 0 } text
@@ -247,7 +258,7 @@ public sealed class DiscordNotifier
     // "handed over by Bob").
     public void ItemObtained(string name, int count, string how)
     {
-        if (!IsOn(DiscordEvents.WatchedItem) || string.IsNullOrWhiteSpace(name)) return;
+        if (!IsOn(DiscordEvents.WatchedItem) || string.IsNullOrWhiteSpace(name) || how.Length == 0) return;
         if (!Current.Watched.Any(w => w.IsMatch(name.Trim()))) return;
         string what = count > 1 ? $"{count} × {name.Trim()}" : name.Trim();
         Notify(DiscordEvents.WatchedItem, what, $"{char.ToUpperInvariant(how[0])}{how[1..]}.");

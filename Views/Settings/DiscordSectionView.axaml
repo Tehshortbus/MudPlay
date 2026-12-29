@@ -46,17 +46,21 @@
 
                 <TextBlock Classes="SectionHeader" Text="Master"/>
                 <CheckBox Content="Send to Discord" IsChecked="{Binding DiscordEnabled, Mode=TwoWay}"
-                          ToolTip.Tip="Off posts nothing, the Trigger and Event messages included."/>
+                          ToolTip.Tip="The switch for the whole tab. Off posts nothing, the Trigger and Event messages included; your destinations and ticks are kept for when you turn it back on."/>
                 <TextBlock Classes="Readout" MaxWidth="820" HorizontalAlignment="Left"
                            Text="MudPlay posts to a Discord channel through the channel's webhook. Add a destination for each channel you want to post to, then tick the moments below and pick where each one goes. Nothing posts until you tick it. A mention pings the user a destination names, so they hear about it on their phone even when the channel is muted."/>
 
-                <Expander Header="How do I get a webhook address?" Margin="0,6,0,0" MaxWidth="820" HorizontalAlignment="Left">
+                <Expander Header="How do I get a webhook address?" Margin="0,6,0,0" MaxWidth="820" HorizontalAlignment="Left"
+                          IsExpanded="{Binding HasNoDestinations, Mode=OneTime}"
+                          ToolTip.Tip="Step-by-step: making a webhook in Discord and pasting it here.">
                     <StackPanel Spacing="4">
-                        <TextBlock Classes="Readout" Text="1. In Discord, open the server and choose Server Settings → Integrations → Webhooks → New Webhook. You need the Manage Webhooks permission on that server."/>
-                        <TextBlock Classes="Readout" Text="2. Pick the channel it posts to. A private channel only you can see works like a personal alert feed."/>
-                        <TextBlock Classes="Readout" Text="3. Click Copy Webhook URL and paste it into a destination below. Treat it like a password: anyone who has it can post to that channel."/>
-                        <TextBlock Classes="Readout" Text="4. To be pinged, turn on Developer Mode (User Settings → Advanced), right-click your name and choose Copy User ID, and paste it into Mention user id. Then tick Mention on the moments that should ping you."/>
-                        <TextBlock Classes="Readout" Text="5. Press Send test. A card should appear in the channel."/>
+                        <TextBlock Classes="Readout" Text="A webhook is an address Discord gives one channel: whatever is sent to it appears in that channel. No bot and no login are needed, but it can only post into a server's channel, not to someone's private messages. You need a Discord server where you have the Manage Webhooks permission — a server you made yourself always works (+ in Discord's server list → Create My Own)."/>
+                        <TextBlock Classes="Readout" Text="1. In Discord, hover the channel to post to, click its gear (Edit Channel), then Integrations → Webhooks → New Webhook. (Server Settings → Integrations → Webhooks does the same for any channel.)"/>
+                        <TextBlock Classes="Readout" Text="2. Click the new webhook to open it. Its name and picture are what the posts show unless Post as, below, gives a name. Check the channel it posts to."/>
+                        <TextBlock Classes="Readout" Text="3. Click Copy Webhook URL, then Add destination below and paste it into Webhook address. It starts https://discord.com/api/webhooks/. Treat it like a password: anyone who has it can post to that channel, and deleting the webhook in Discord stops it working."/>
+                        <TextBlock Classes="Readout" Text="4. To be pinged on your phone: in Discord turn on User Settings → Advanced → Developer Mode, right-click your own name and choose Copy User ID, and paste it into Mention user id. Then tick Mention on the moments that should ping you."/>
+                        <TextBlock Classes="Readout" Text="5. Press Send test. A test card should appear in the channel; if not, the line under the destination says what Discord answered."/>
+                        <TextBlock Classes="Readout" Text="6. Tick the moments below and press Save. A private channel only you can see makes a personal alert feed; one channel per kind (alerts, chat) keeps a busy chat feed from burying a death."/>
                     </StackPanel>
                 </Expander>
 
@@ -65,10 +69,14 @@
                            Text="No destinations yet. Add one for each Discord channel you want to post to."/>
                 <Grid ColumnDefinitions="140,360,60,170,140,Auto,Auto" ColumnSpacing="8"
                       IsVisible="{Binding !HasNoDestinations}">
-                    <TextBlock Grid.Column="0" Classes="ColumnHead" Text="Name"/>
-                    <TextBlock Grid.Column="1" Classes="ColumnHead" Text="Webhook address"/>
-                    <TextBlock Grid.Column="3" Classes="ColumnHead" Text="Mention user id"/>
-                    <TextBlock Grid.Column="4" Classes="ColumnHead" Text="Post as"/>
+                    <TextBlock Grid.Column="0" Classes="ColumnHead" Text="Name"
+                               ToolTip.Tip="Your own label for the destination, such as Alerts or Chat. The moments below pick where they go by this name."/>
+                    <TextBlock Grid.Column="1" Classes="ColumnHead" Text="Webhook address"
+                               ToolTip.Tip="The address from Copy Webhook URL in Discord (Edit Channel → Integrations → Webhooks)."/>
+                    <TextBlock Grid.Column="3" Classes="ColumnHead" Text="Mention user id"
+                               ToolTip.Tip="Optional. The Discord user a mention pings. Developer Mode → right-click the user → Copy User ID."/>
+                    <TextBlock Grid.Column="4" Classes="ColumnHead" Text="Post as"
+                               ToolTip.Tip="Optional. The name posts appear under. Blank is the character's name."/>
                 </Grid>
                 <ItemsControl ItemsSource="{Binding Destinations}">
                     <ItemsControl.ItemTemplate>
@@ -76,24 +84,27 @@
                             <StackPanel Margin="0,2,0,4">
                                 <Grid ColumnDefinitions="140,360,60,170,140,Auto,Auto" ColumnSpacing="8">
                                     <TextBox Grid.Column="0" Text="{Binding Name, Mode=TwoWay}"
-                                             ToolTip.Tip="What the moments below pick this destination by."/>
+                                             PlaceholderText="name"
+                                             ToolTip.Tip="Your own label for this destination, such as Alerts or Chat. The moments below pick where they go by this name; renaming it keeps the moments that go here."/>
                                     <TextBox Grid.Column="1" Text="{Binding WebhookUrl, Mode=TwoWay}"
                                              PasswordChar="•" RevealPassword="{Binding ShowUrl}"
                                              PlaceholderText="https://discord.com/api/webhooks/…"
-                                             ToolTip.Tip="The channel's webhook address. It is saved encrypted and never written to the log or a bug report."/>
+                                             ToolTip.Tip="Paste the address from Discord's Copy Webhook URL (Edit Channel → Integrations → Webhooks → your webhook). It starts https://discord.com/api/webhooks/. Anyone with it can post to the channel, so it shows as dots, is saved encrypted, and is never written to the log or a bug report."/>
                                     <CheckBox Grid.Column="2" Content="Show" IsChecked="{Binding ShowUrl, Mode=TwoWay}"
-                                              VerticalAlignment="Center"/>
+                                              VerticalAlignment="Center"
+                                              ToolTip.Tip="Show the webhook address instead of dots, to check it."/>
                                     <TextBox Grid.Column="3" Text="{Binding MentionUserId, Mode=TwoWay}"
                                              PlaceholderText="optional"
-                                             ToolTip.Tip="A Discord user id. Moments with Mention ticked ping this user."/>
+                                             ToolTip.Tip="Optional. The Discord user that moments with Mention ticked ping — usually you, so your phone buzzes even with the channel muted. In Discord turn on User Settings → Advanced → Developer Mode, then right-click the user and choose Copy User ID: a long number. They must be able to see the channel."/>
                                     <TextBox Grid.Column="4" Text="{Binding PostAs, Mode=TwoWay}"
                                              PlaceholderText="character's name"
-                                             ToolTip.Tip="The name the posts appear under. Blank is the character's name."/>
+                                             ToolTip.Tip="Optional. The name the posts appear under. Blank is the character's name, so two characters sharing a channel can be told apart. Discord refuses names holding &quot;discord&quot; or &quot;clyde&quot;."/>
                                     <Button Grid.Column="5" Content="Send test" Command="{Binding SendTestCommand}"
-                                            VerticalAlignment="Center"
-                                            ToolTip.Tip="Post a test card to this destination as it is set now, saved or not."/>
+                                            VerticalAlignment="Center" ToolTip.ShowOnDisabled="True"
+                                            ToolTip.Tip="Post a test card to this destination as it is set now, saved or not, and say what Discord answered. Needs a Discord webhook address first."/>
                                     <Button Grid.Column="6" Content="✕" Command="{Binding RemoveCommand}"
-                                            VerticalAlignment="Center" ToolTip.Tip="Remove this destination."/>
+                                            VerticalAlignment="Center"
+                                            ToolTip.Tip="Remove this destination. Moments that went here go to the first destination. The webhook itself stays in Discord until you delete it there."/>
                                 </Grid>
                                 <TextBlock Classes="Readout" Margin="148,2,0,0" Text="{Binding UrlProblem}"
                                            IsVisible="{Binding HasUrlProblem}"/>
@@ -104,7 +115,11 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Button Content="Add destination" Command="{Binding AddDestinationCommand}" HorizontalAlignment="Left"
-                        Margin="0,4,0,0"/>
+                        Margin="0,4,0,0"
+                        ToolTip.Tip="Add a place to post: one Discord channel, through its webhook address."/>
+                <TextBlock Classes="SectionHeader" Text="Moments"/>
+                <TextBlock Classes="Readout" MaxWidth="820" HorizontalAlignment="Left"
+                           Text="Tick what should post. Each moment goes to the destination picked beside it (blank is the first destination) and, with Mention ticked, pings that destination's user. Hover a moment for exactly when it posts."/>
 
                 <ItemsControl ItemsSource="{Binding Groups}">
                     <ItemsControl.ItemTemplate>
@@ -123,16 +138,17 @@
                                                           SelectedItem="{Binding Destination, Mode=TwoWay}"
                                                           PlaceholderText="first destination"
                                                           HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                                                          ToolTip.Tip="Which destination this posts to. Left blank, the first one."/>
+                                                          ToolTip.Tip="Which destination this posts to. Left blank, the first one; a destination removed later sends it back to the first."/>
                                                 <CheckBox Grid.Column="2" Content="Mention"
                                                           IsChecked="{Binding Mention, Mode=TwoWay}"
                                                           VerticalAlignment="Center"
-                                                          ToolTip.Tip="Ping the user the destination names."/>
+                                                          ToolTip.Tip="Ping the user in the destination's Mention user id, so they get a notification. Does nothing while that box is blank."/>
                                                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6"
                                                             IsVisible="{Binding HasEvery}" VerticalAlignment="Center">
                                                     <TextBlock Classes="FieldLabel" Text="every"/>
                                                     <NumericUpDown Value="{Binding Every, Mode=TwoWay}" Minimum="1" Maximum="1000000"
-                                                                   Increment="1" FormatString="0" Width="130"/>
+                                                                   Increment="1" FormatString="0" Width="130"
+                                                                   ToolTip.Tip="How often this posts: every this many minutes for the status report, kills or laps for the milestones."/>
                                                     <TextBlock Classes="FieldLabel" Text="{Binding EveryUnit}"/>
                                                 </StackPanel>
                                             </Grid>
@@ -148,7 +164,9 @@
                 <TextBlock Classes="Readout" MaxWidth="820" HorizontalAlignment="Left"
                            Text="One item name per line, as the game prints it. A * stands for anything: *ring* matches every ring. Watched items, above, posts when one of these is picked up, handed to you or bought."/>
                 <TextBox Text="{Binding WatchedItemsText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="NoWrap"
-                         MinHeight="90" MaxHeight="220" Width="420" HorizontalAlignment="Left"/>
+                         MinHeight="90" MaxHeight="220" Width="420" HorizontalAlignment="Left"
+                         PlaceholderText="ruby ring&#x0a;*key*"
+                         ToolTip.Tip="One item name per line, as the game prints it; case doesn't matter. * stands for anything: *key* matches every key. Tick Watched items, above, for these to post."/>
             </StackPanel>
         </Grid>
     </ScrollViewer>

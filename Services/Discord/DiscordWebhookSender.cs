@@ -101,25 +101,22 @@ public sealed class DiscordWebhookSender
     {
         await foreach (Item item in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            // Nothing a post throws may stop the pump: every post after it would wait
-            // in the queue for good.
-            try { await PostAsync(item).ConfigureAwait(false); }
-            catch (Exception ex)
-            {
-                _log?.Warn("Discord", $"{item.Destination}: post not sent ({ex.GetType().Name}).");
-            }
+            await PostAsync(item).ConfigureAwait(false);
             Settle();
         }
     }
 
+    // Never throws: a throw would stop the pump, leaving every later post queued for
+    // good, and would reach the tab's Send test button as a crash. What went wrong is
+    // handed back in words instead.
     private async Task<string?> PostAsync(Item item)
     {
-        string json = item.Post.ToJson();
         for (int attempt = 0; ; attempt++)
         {
             string? error;
             try
             {
+                string json = item.Post.ToJson();
                 using HttpRequestMessage request = new(HttpMethod.Post, item.Url)
                 {
                     Content = new StringContent(json, Encoding.UTF8, "application/json"),
@@ -146,6 +143,11 @@ public sealed class DiscordWebhookSender
                 // text can quote the address it was posting to.
                 error = "Discord could not be reached: " + ex.Message.Replace(item.Url, "[webhook]", StringComparison.Ordinal);
             }
+            catch (Exception ex)
+            {
+                // Only the type: the message could quote the address.
+                error = $"The post could not be sent ({ex.GetType().Name}).";
+            }
             lock (_stateLock)
             {
                 _lastFailure = $"{item.Destination}: {error}";
@@ -164,7 +166,9 @@ public sealed class DiscordWebhookSender
         try
         {
             using JsonDocument doc = JsonDocument.Parse(body);
-            if (doc.RootElement.TryGetProperty("retry_after", out JsonElement after) && after.TryGetDouble(out double s))
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("retry_after", out JsonElement after)
+                && after.ValueKind == JsonValueKind.Number && after.TryGetDouble(out double s))
                 seconds = s;
         }
         catch (JsonException)
@@ -180,7 +184,9 @@ public sealed class DiscordWebhookSender
         try
         {
             using JsonDocument doc = JsonDocument.Parse(body);
-            return doc.RootElement.TryGetProperty("message", out JsonElement m) && m.GetString() is { Length: > 0 } text
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("message", out JsonElement m)
+                && m.ValueKind == JsonValueKind.String && m.GetString() is { Length: > 0 } text
                 ? $" ({text})" : string.Empty;
         }
         catch (JsonException)

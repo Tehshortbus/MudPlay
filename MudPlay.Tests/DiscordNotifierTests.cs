@@ -331,4 +331,59 @@ public sealed class DiscordNotifierTests
         Assert.Equal("Sent. Look in the channel.", row.TestResult);
         Assert.Equal($"<@{UserId}>", rig.Discord.Requests[^1].Body.RootElement.GetProperty("content").GetString());
     }
+
+    [Fact]
+    public async Task AnErrorPageInsteadOfDiscordsAnswer_IsSaidInWords_AndLaterPostsStillGo()
+    {
+        Rig rig = new();
+        DiscordDestinationRowViewModel row = rig.AddDestination(Webhook);
+        rig.Tick(DiscordEvents.Death);
+        rig.Tab.Apply();
+        rig.Discord.Replies.Enqueue(new HttpResponseMessage(HttpStatusCode.BadGateway)
+        {
+            Content = new StringContent("<html><body>502 Bad Gateway</body></html>", Encoding.UTF8, "text/html"),
+        });
+
+        await row.SendTestCommand.ExecuteAsync(null);
+        Assert.Equal("Discord answered 502 Bad Gateway", row.TestResult);
+
+        rig.Feed.Line("You have been killed!");
+        Assert.Equal("You died", Embed((await rig.Posted())[^1].Body).GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task APostAsNameDiscordRefuses_IsFlagged_AndPostsGoOutUnderTheCharactersName()
+    {
+        Rig rig = new();
+        DiscordDestinationRowViewModel row = rig.AddDestination(Webhook);
+        row.PostAs = "Discord alerts";
+        Assert.Contains("discord", row.UrlProblem, StringComparison.Ordinal);
+        rig.Tick(DiscordEvents.Death);
+        rig.Tab.Apply();
+
+        rig.Feed.Line("You have been killed!");
+
+        Assert.Equal("Fujin", Assert.Single(await rig.Posted()).Body.RootElement.GetProperty("username").GetString());
+    }
+
+    [Fact]
+    public async Task TwoDestinationsWithOneName_AreFlagged_AndRenamingOneLeavesTheMomentsWhereTheyWere()
+    {
+        Rig rig = new();
+        DiscordDestinationRowViewModel first = rig.AddDestination(Webhook, "Alerts");
+        DiscordDestinationRowViewModel second = rig.AddDestination(Other, "Alerts");
+        rig.Tick(DiscordEvents.Death, destination: "Alerts");
+        Assert.True(first.HasUrlProblem && second.HasUrlProblem);
+        Assert.NotNull(rig.Tab.SaveWarning);
+
+        second.Name = "Chat";
+        Assert.False(first.HasUrlProblem || second.HasUrlProblem);
+        Assert.Null(rig.Tab.SaveWarning);
+        rig.Tab.Apply();
+
+        rig.Feed.Line("You have been killed!");
+
+        Assert.Equal("Alerts", rig.Moment(DiscordEvents.Death).Destination);
+        Assert.Equal(Webhook, Assert.Single(await rig.Posted()).Url);
+    }
 }

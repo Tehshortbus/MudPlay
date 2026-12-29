@@ -87,6 +87,14 @@ public sealed record DiscordPost(
         };
     }
 
-    private static string Cut(string text, int cap) =>
-        cap <= 0 ? string.Empty : text.Length <= cap ? text : text[..Math.Max(0, cap - 1)] + "…";
+    // Never between the halves of a character outside the basic plane (an emoji in
+    // a trigger's message): half of one is text JSON can't carry.
+    private static string Cut(string text, int cap)
+    {
+        if (cap <= 0) return string.Empty;
+        if (text.Length <= cap) return text;
+        int keep = Math.Max(0, cap - 1);
+        if (keep > 0 && char.IsHighSurrogate(text[keep - 1])) keep--;
+        return text[..keep] + "…";
+    }
 }

@@ -89,7 +89,9 @@ public sealed partial class DiscordSectionViewModel : SettingsSectionViewModel
     public override string? SaveWarning =>
         Destinations.Any(d => d.WebhookUrl.Trim().Length > 0 && !DiscordWebhookSender.IsWebhookUrl(d.WebhookUrl))
             ? "A destination's webhook address isn't a Discord webhook address, so nothing will post there."
-            : null;
+        : Destinations.Any(d => d.NameTaken)
+            ? "Two destinations share a name, so the moments that pick it all go to the first of them."
+        : null;
 
     [RelayCommand]
     private void AddDestination()
@@ -105,6 +107,15 @@ public sealed partial class DiscordSectionViewModel : SettingsSectionViewModel
         DiscordDestinationRowViewModel row = new(name, url, mention, postAs, OnRenamed, MarkDirty, SendTest, RemoveRow);
         Destinations.Add(row);
         _names.Add(name);
+        CheckNames();
+    }
+
+    private static bool SameName(string a, string b) => a.Trim().Equals(b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private void CheckNames()
+    {
+        foreach (DiscordDestinationRowViewModel row in Destinations)
+            row.NameTaken = row.Name.Trim().Length > 0 && Destinations.Any(d => d != row && SameName(d.Name, row.Name));
     }
 
     // A rename carries the moments that went to the old name with it.
@@ -112,9 +123,13 @@ public sealed partial class DiscordSectionViewModel : SettingsSectionViewModel
     {
         int index = Destinations.IndexOf(row);
         if (index < 0) return;
-        List<DiscordEventRowViewModel> following = _rows.Where(r => r.Destination == oldName).ToList();
+        // While another destination shares the old name, the moments on it may be that
+        // one's: they stay put rather than be carried off.
+        bool shared = Destinations.Any(d => d != row && d.Name == oldName);
+        List<DiscordEventRowViewModel> following = shared ? new() : _rows.Where(r => r.Destination == oldName).ToList();
         _names[index] = newName;
         foreach (DiscordEventRowViewModel r in following) r.Destination = newName;
+        CheckNames();
     }
 
     private void RemoveRow(DiscordDestinationRowViewModel row)
@@ -124,14 +139,18 @@ public sealed partial class DiscordSectionViewModel : SettingsSectionViewModel
         foreach (DiscordEventRowViewModel r in _rows.Where(r => r.Destination == row.Name)) r.Destination = null;
         _names.RemoveAt(index);
         Destinations.RemoveAt(index);
+        CheckNames();
         MarkDirty();
     }
 
-    private Task<string?> SendTest(DiscordDestinationRowViewModel row)
+    private async Task<string?> SendTest(DiscordDestinationRowViewModel row)
     {
         DiscordPost post = DiscordNotifier.TestPost(row.PostAs, row.MentionUserId, _identity(), DateTimeOffset.Now);
-        AppServices.CurrentOrNull?.Log.Info("Discord", $"Test message sent to {row.Name.Trim()}.");
-        return _sendTest(row.Name.Trim(), row.WebhookUrl.Trim(), post);
+        string? error = await _sendTest(row.Name.Trim(), row.WebhookUrl.Trim(), post);
+        AppServices.CurrentOrNull?.Log.Info("Discord", error is null
+            ? $"Test message sent to {row.Name.Trim()}."
+            : $"Test message to {row.Name.Trim()} not sent: {error}");
+        return error;
     }
 
     public override void Apply()

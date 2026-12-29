@@ -8056,12 +8056,17 @@ MudPlay posts through a channel's **webhook**: an address Discord gives you for 
 
 ### Setting up a webhook
 
-1. In Discord, open the server and choose **Server Settings → Integrations → Webhooks → New Webhook**. You need the *Manage Webhooks* permission there.
-2. Pick the channel it posts to, and optionally give it a name and picture.
+You need a Discord server where you have the *Manage Webhooks* permission; a server you made yourself always works (**+** in Discord's server list → **Create My Own**).
+
+1. In Discord, hover the channel to post to, click its gear (**Edit Channel**), then **Integrations → Webhooks → New Webhook**. (**Server Settings → Integrations → Webhooks** does the same for any channel.)
+2. Click the new webhook to open it. Check the channel it posts to; optionally give it a name and picture.
 3. Click **Copy Webhook URL**.
-4. On this tab, click **Add destination** and paste the address into it.
+4. On this tab, click **Add destination** and paste the address into **Webhook address**.
 5. To be pinged, turn on **Developer Mode** in Discord (User Settings → Advanced), right-click your name, choose **Copy User ID**, and paste it into **Mention user id**.
 6. Click **Send test**. A test card should appear in the channel; if not, the row says what Discord answered.
+7. Tick the moments you want and press **Save**.
+
+The tab opens with these steps showing until it has a destination, and every box on it has a tooltip saying what goes in it.
 
 **Treat a webhook address like a password:** anyone who has it can post to that channel. MudPlay saves it encrypted (as it does BBS passwords), never writes it to the program log, and leaves it out of bug reports. To stop an address working, delete the webhook in Discord.
 
@@ -8073,10 +8078,10 @@ MudPlay posts through a channel's **webhook**: an address Discord gives you for 
 
 One row per channel you post to.
 
-- **Name** — what the moments pick the destination by. Renaming it keeps the moments that go there.
+- **Name** — what the moments pick the destination by. Renaming it keeps the moments that go there. Give each destination its own name: the row says so when two share one, and saving warns, since the moments picking that name all go to the first of them.
 - **Webhook address** — the address you copied. It shows as dots; tick **Show** to read it. Only Discord's own webhook addresses (`https://discord.com/api/webhooks/…`) are accepted; anything else is refused, and saving asks first.
 - **Mention user id** (optional) — the Discord user a mention pings.
-- **Post as** (optional) — the name the posts appear under. Blank is the character's name, so two characters sharing a channel can be told apart.
+- **Post as** (optional) — the name the posts appear under. Blank is the character's name, so two characters sharing a channel can be told apart. Discord refuses a name holding "discord" or "clyde"; the row says so, and the posts go out under the character's name instead.
 - **Send test** — posts a test card to the destination as it is set right now, saved or not.
 - **✕** — removes the destination. Moments that went there go to the first destination instead.
 
@@ -8101,7 +8106,7 @@ One row per channel you post to.
 
 **Items** — **Watched items**: an item on the **Watched items list** at the bottom of the tab is picked up, handed to you by another player, or bought. Write one item name per line, as the game prints it; a `*` stands for anything, so `*ring*` matches every ring. Case doesn't matter.
 
-**Chat** — **Telepaths** (to you, not `@` commands), **Gangpaths**, **Gossip** (and auctions), **Broadcast**, **Server notices**. Your own lines aren't posted. Lines are gathered for five seconds and posted as one card per channel, so a busy channel is a post every few seconds rather than one per line.
+**Chat** — **Telepaths** (to you, not `@` commands), **Gangpaths**, **Gossip**, **Broadcast**, **Server notices**. Your own lines aren't posted. Lines are gathered for five seconds and posted as one card per channel, so a busy channel is a post every few seconds rather than one per line.
 
 **Remote commands** — another player sends you an `@`-command that needs a permission you grant per player (see *Remote @-commands*): who sent it, the command, the channel, and whether it ran or was refused and why. The party's own upkeep — the party-wide commands and the clients' `sync` shares — isn't posted.
 
