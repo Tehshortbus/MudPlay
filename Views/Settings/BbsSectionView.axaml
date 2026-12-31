@@ -112,7 +112,7 @@
                         </DropDownButton>
                     </StackPanel>
 
-                    <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                    <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="Name:"/>
                         <TextBox   Grid.Row="0" Grid.Column="1"
                                    Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
@@ -120,21 +120,93 @@
                                    HorizontalAlignment="Left"
                                    ToolTip.Tip="Display name and on-disk folder name. Renaming moves the BBS's folder, characters included, when applied."/>
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Host:"/>
-                        <TextBox   Grid.Row="1" Grid.Column="1"
+                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Connect with:"/>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                            <RadioButton GroupName="BbsTransport" Content="Telnet"
+                                         IsChecked="{Binding IsTelnet, Mode=TwoWay}"
+                                         ToolTip.Tip="A plain Telnet connection, as most boards take. Server data (GMCP) only comes over Telnet."/>
+                            <RadioButton GroupName="BbsTransport" Content="SSH"
+                                         IsChecked="{Binding UseSsh, Mode=TwoWay}"
+                                         ToolTip.Tip="An encrypted SSH connection, for a board that takes SSH logins. Needs the character's SSH login below; the board's host key is checked on the first connection."/>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="FieldLabel" Text="Host:"/>
+                        <TextBox   Grid.Row="2" Grid.Column="1"
                                    Text="{Binding Host, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                    PlaceholderText="bbs.example.com" Width="280"
                                    gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BbsHostPort}"
                                    HorizontalAlignment="Left"/>
 
-                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="FieldLabel" Text="Port:"/>
-                        <NumericUpDown Grid.Row="2" Grid.Column="1"
+                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="FieldLabel" Text="Port:"/>
+                        <NumericUpDown Grid.Row="3" Grid.Column="1"
                                        Value="{Binding Port, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                        Minimum="1" Maximum="65535" Increment="1"
                                        FormatString="0" Width="140"
                                        gh:GuideHighlight.Key="{x:Static gt:GuideTargets.BbsHostPort}"
-                                       HorizontalAlignment="Left"/>
+                                       HorizontalAlignment="Left"
+                                       ToolTip.Tip="Telnet's usual port is 23, SSH's 22; picking one above moves a port still on the other's."/>
                     </Grid>
+
+                    <!-- The SSH login, shown while SSH is picked. Saved with the loaded
+                         character (BbsCredentials), as the BBS login under Credentials is. -->
+                    <StackPanel IsVisible="{Binding UseSsh}" Spacing="6" Margin="0,8,0,0">
+                        <TextBlock Classes="CredHint" FontSize="{StaticResource FontSizeSm}" TextWrapping="Wrap"
+                                   Text="SSH login for the loaded character, saved with it like its BBS login under Credentials. The SSH login can differ from the board's own: a board whose SSH hands you straight to its login screen still uses the logon steps and the BBS login below."/>
+                        <Grid IsEnabled="{Binding HasProfile}"
+                              ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="FieldLabel" Text="SSH username:"/>
+                            <TextBox   Grid.Row="0" Grid.Column="1"
+                                       Text="{Binding SshUsername, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                       Width="280" HorizontalAlignment="Left"
+                                       ToolTip.Tip="The account the SSH server signs you in as. SSH can't connect without one."/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="FieldLabel" Text="Sign in with:"/>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                                <RadioButton GroupName="SshAuth" Content="Password"
+                                             IsChecked="{Binding SshUsesPassword, Mode=TwoWay}"
+                                             ToolTip.Tip="Send a password, also as the answer to the server's password prompt. Left empty, the server is offered no secret, which a guest gateway can take."/>
+                                <RadioButton GroupName="SshAuth" Content="Key file"
+                                             IsChecked="{Binding SshUsesKeyFile, Mode=TwoWay}"
+                                             ToolTip.Tip="Sign in with a private key (OpenSSH, PuTTY or PEM). Its public half goes on the board's account."/>
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="FieldLabel" Text="SSH password:"
+                                       IsVisible="{Binding SshUsesPassword}"/>
+                            <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="280,6,Auto" HorizontalAlignment="Left"
+                                  IsVisible="{Binding SshUsesPassword}">
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding SshPassword, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         PasswordChar="{Binding ShowSshPassword, Converter={x:Static vm:PasswordCharConverter.Instance}}"
+                                         PlaceholderText="(leave empty to keep the existing password)"/>
+                                <ToggleButton Grid.Column="2" IsChecked="{Binding ShowSshPassword, Mode=TwoWay}"
+                                              Content="Show" MinWidth="60"/>
+                            </Grid>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="FieldLabel" Text="Key file:"
+                                       IsVisible="{Binding SshUsesKeyFile}"/>
+                            <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="280,6,Auto" HorizontalAlignment="Left"
+                                  IsVisible="{Binding SshUsesKeyFile}">
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding SshKeyFile, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="~/.ssh/id_ed25519"
+                                         ToolTip.Tip="Where your private key file is. The key stays there; only its path is saved."/>
+                                <Button Grid.Column="2" Content="Browse…" MinWidth="60"
+                                        Command="{Binding BrowseSshKeyFileCommand}"/>
+                            </Grid>
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="FieldLabel" Text="Key passphrase:"
+                                       IsVisible="{Binding SshUsesKeyFile}"/>
+                            <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="280,6,Auto" HorizontalAlignment="Left"
+                                  IsVisible="{Binding SshUsesKeyFile}">
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding SshKeyPassphrase, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                         PasswordChar="{Binding ShowSshKeyPassphrase, Converter={x:Static vm:PasswordCharConverter.Instance}}"
+                                         PlaceholderText="(only for an encrypted key; empty keeps what's saved)"/>
+                                <ToggleButton Grid.Column="2" IsChecked="{Binding ShowSshKeyPassphrase, Mode=TwoWay}"
+                                              Content="Show" MinWidth="60"/>
+                            </Grid>
+                        </Grid>
+                    </StackPanel>
 
                     <TextBlock Classes="GroupHeader" Text="Retry behaviour"/>
 

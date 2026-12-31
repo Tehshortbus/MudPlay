@@ -1,5 +1,12 @@
 # Version history
 
+## 3.239.0
+
+- Boards can be reached over SSH: Settings → BBS picks Telnet or SSH beside the host
+- Each character keeps its own SSH login: username with a password or a key file (and its passphrase)
+- A board's SSH host key is shown on first connect and kept; a changed key warns before connecting
+- A login the SSH server refuses isn't redialed
+
 ## 3.238.2
 
 - MudPlay builds on .NET 11; building from source needs the .NET 11 SDK

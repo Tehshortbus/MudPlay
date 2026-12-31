@@ -14,6 +14,7 @@ public sealed class BbsProfileFieldsTests
         Assert.Equal(string.Empty, dto.Name);
         Assert.Equal(string.Empty, dto.Host);
         Assert.Equal(23,           dto.Port);
+        Assert.Equal(BbsTransport.Telnet, dto.Transport);
         Assert.Null(dto.WebsiteUrl);
 
         Assert.Equal(3, dto.MaxRedials);
@@ -50,6 +51,7 @@ public sealed class BbsProfileFieldsTests
             Name = "PlayPen BBS",
             Host = "playpenbbs.com",
             Port = 2323,
+            Transport = BbsTransport.Ssh,
             WebsiteUrl = "https://playpenbbs.com",
             MaxRedials = 5,
             RedialPauseSeconds = 10,
@@ -77,6 +79,7 @@ public sealed class BbsProfileFieldsTests
         Assert.Equal(original.Name,                     round!.Name);
         Assert.Equal(original.Host,                     round.Host);
         Assert.Equal(original.Port,                     round.Port);
+        Assert.Equal(original.Transport,                round.Transport);
         Assert.Equal(original.WebsiteUrl,               round.WebsiteUrl);
         Assert.Equal(original.MaxRedials,               round.MaxRedials);
         Assert.Equal(original.RedialPauseSeconds,       round.RedialPauseSeconds);
@@ -107,6 +110,7 @@ public sealed class BbsProfileFieldsTests
         Assert.Equal("Old File",      dto!.Name);
         Assert.Equal("old.example",   dto.Host);
         Assert.Equal(23,              dto.Port);
+        Assert.Equal(BbsTransport.Telnet, dto.Transport);         // a board saved before SSH is a Telnet one
         Assert.Equal(3,               dto.MaxRedials);            // default
         Assert.False(dto.InfiniteRetries);                       // default
         Assert.Equal(80,              dto.TerminalCols);          // default

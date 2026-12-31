@@ -17,8 +17,10 @@ namespace MudPlay.Net;
 //   • Auto-negotiate a small set of options (BINARY, ECHO, SUP-GA,
 //     TERM-TYPE, NAWS) the way a typical terminal client would.
 //   • Forward user keystrokes back to the server (with IAC byte escaping).
-public sealed class TelnetClient : IAsyncDisposable
+public sealed class TelnetClient : IBbsTransport
 {
+    public string Kind => "Telnet";
+
     private readonly TcpClient _tcp = new();
     private NetworkStream? _stream;
     private CancellationTokenSource? _cts;
@@ -308,9 +310,6 @@ public sealed class TelnetClient : IAsyncDisposable
 
     // ----- Read loop -----------------------------------------------------
 
-    public const string ServerClosed = "the server closed the connection";
-    public const string ClosedByClient = "closed by the client";
-
     private async Task ReadLoopAsync(CancellationToken ct)
     {
         var inBuf = new byte[16 * 1024];
@@ -322,7 +321,7 @@ public sealed class TelnetClient : IAsyncDisposable
                 int n = await _stream.ReadAsync(inBuf.AsMemory(0, inBuf.Length), ct);
                 if (n == 0)
                 {
-                    EndedBecause = ServerClosed;
+                    EndedBecause = IBbsTransport.ServerClosed;
                     break;
                 }
 
@@ -336,7 +335,7 @@ public sealed class TelnetClient : IAsyncDisposable
                 }
             }
         }
-        catch (OperationCanceledException) { EndedBecause = ClosedByClient; }
+        catch (OperationCanceledException) { EndedBecause = IBbsTransport.ClosedByClient; }
         catch (IOException ex) { EndedBecause = ex.Message; }
         catch (SocketException ex) { EndedBecause = ex.Message; }
         finally

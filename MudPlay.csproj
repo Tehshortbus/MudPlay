@@ -34,7 +34,7 @@
          (~1000+ line) rewrite/expansion of an existing one, PATCH = bug
          fixes AND ordinary enhancements to existing features (one bump per
          report handled or per enhancement). -->
-    <Version>3.238.2</Version>
+    <Version>3.239.0</Version>
 
     <!-- Memory footprint: pin the Workstation GC (one small heap) rather than
          the Server GC (a heap + background thread per core), which on a
@@ -116,30 +116,19 @@
     <NavSeedParadigm Include="Defaults\nav-seed\paradigm\**\*" />
   </ItemGroup>
   <Target Name="ListNavSeed">
-    <WriteLinesToFile File="$(IntermediateOutputPath)nav-seed.stock.list" Lines="@(NavSeedStock)"
-                      Overwrite="true" WriteOnlyWhenDifferent="true" />
-    <WriteLinesToFile File="$(IntermediateOutputPath)nav-seed.paradigm.list" Lines="@(NavSeedParadigm)"
-                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)nav-seed.stock.list" Lines="@(NavSeedStock)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)nav-seed.paradigm.list" Lines="@(NavSeedParadigm)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
-  <Target Name="ZipNavSeedStock" DependsOnTargets="ListNavSeed"
-          Inputs="@(NavSeedStock);$(IntermediateOutputPath)nav-seed.stock.list"
-          Outputs="$(IntermediateOutputPath)nav-seed.stock.zip">
-    <ZipDirectory SourceDirectory="Defaults\nav-seed\stock"
-                  DestinationFile="$(IntermediateOutputPath)nav-seed.stock.zip" Overwrite="true" />
+  <Target Name="ZipNavSeedStock" DependsOnTargets="ListNavSeed" Inputs="@(NavSeedStock);$(IntermediateOutputPath)nav-seed.stock.list" Outputs="$(IntermediateOutputPath)nav-seed.stock.zip">
+    <ZipDirectory SourceDirectory="Defaults\nav-seed\stock" DestinationFile="$(IntermediateOutputPath)nav-seed.stock.zip" Overwrite="true" />
   </Target>
-  <Target Name="ZipNavSeedParadigm" DependsOnTargets="ListNavSeed"
-          Inputs="@(NavSeedParadigm);$(IntermediateOutputPath)nav-seed.paradigm.list"
-          Outputs="$(IntermediateOutputPath)nav-seed.paradigm.zip">
-    <ZipDirectory SourceDirectory="Defaults\nav-seed\paradigm"
-                  DestinationFile="$(IntermediateOutputPath)nav-seed.paradigm.zip" Overwrite="true" />
+  <Target Name="ZipNavSeedParadigm" DependsOnTargets="ListNavSeed" Inputs="@(NavSeedParadigm);$(IntermediateOutputPath)nav-seed.paradigm.list" Outputs="$(IntermediateOutputPath)nav-seed.paradigm.zip">
+    <ZipDirectory SourceDirectory="Defaults\nav-seed\paradigm" DestinationFile="$(IntermediateOutputPath)nav-seed.paradigm.zip" Overwrite="true" />
   </Target>
-  <Target Name="ZipAndEmbedNavSeed" BeforeTargets="AssignTargetPaths"
-          DependsOnTargets="ZipNavSeedStock;ZipNavSeedParadigm">
+  <Target Name="ZipAndEmbedNavSeed" BeforeTargets="AssignTargetPaths" DependsOnTargets="ZipNavSeedStock;ZipNavSeedParadigm">
     <ItemGroup>
-      <EmbeddedResource Include="$(IntermediateOutputPath)nav-seed.stock.zip"
-                        LogicalName="MudPlay.Defaults.nav-seed.stock.zip" />
-      <EmbeddedResource Include="$(IntermediateOutputPath)nav-seed.paradigm.zip"
-                        LogicalName="MudPlay.Defaults.nav-seed.paradigm.zip" />
+      <EmbeddedResource Include="$(IntermediateOutputPath)nav-seed.stock.zip" LogicalName="MudPlay.Defaults.nav-seed.stock.zip" />
+      <EmbeddedResource Include="$(IntermediateOutputPath)nav-seed.paradigm.zip" LogicalName="MudPlay.Defaults.nav-seed.paradigm.zip" />
     </ItemGroup>
   </Target>
 
@@ -179,6 +168,10 @@
          Azure and identity libraries for symbol-server downloads the client never
          makes. Loaded only when a hang report is written. -->
     <PackageReference Include="Microsoft.Diagnostics.Runtime" Version="3.1.512801" />
+    <!-- The SSH transport (Net/SshTransport.cs): a pty shell channel to boards that
+         take SSH logins. Fully managed (it brings Bouncy Castle, also managed), so
+         the single-file builds need no native library for it. -->
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
     <!-- Pure-managed Jet (.mdb / .accdb) reader for the Phase 5 MdbImporter.
          Vendored in Vendor/JetDatabaseReader/ rather than pulled from the
          NuGet so we can patch a false-positive encryption-flag check that

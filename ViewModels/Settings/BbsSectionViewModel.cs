@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MudPlay.Models.Profile;
@@ -31,6 +34,8 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     private readonly SettingsService _globalSettings;
     private readonly Dictionary<string, BbsProfile> _loaded = new(StringComparer.OrdinalIgnoreCase);
     private string? _pendingPassword;          // null = unchanged; "" = clear; else write
+    private string? _pendingSshPassword;       // the same, for the SSH password
+    private string? _pendingSshPassphrase;     // and the SSH key's passphrase
     private bool _suppressDirty = true;
     private bool _dirty;
     // The user changed something. _dirty alone can also be the pin below: on a
@@ -68,6 +73,13 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         public bool SysopGoto;
         public List<SysopGotoLocation> SysopGotos = new();
         public List<MenuStep>? OwnLogonSteps;
+        public string SshUsername = string.Empty;
+        public SshAuthMethod SshAuth;
+        public string? SshKeyFile;
+        public bool SshPasswordTouched;
+        public string? EncryptedSshPassword;
+        public bool SshPassphraseTouched;
+        public string? EncryptedSshPassphrase;
     }
 
     public override string Id => "bbs";
@@ -110,7 +122,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
 
     public override IEnumerable<string> SearchableLabels => new[]
     {
-        "GMCP", "Server data", "Shadow", "BBS", "Host", "Port", "Telnet", "Redial", "Cleanup", "Reconnect",
+        "GMCP", "Server data", "Shadow", "BBS", "Host", "Port", "Telnet", "SSH", "Key file", "Passphrase", "Host key", "Redial", "Cleanup", "Reconnect",
         "Messages", "Sysop broadcast", "Broadcast", "Shutdown warning", "Time limit", "Page", "Paging",
         "Board disconnect line",
         "Status bar", "Marquee", "Status bar row", "Custom text",
@@ -199,6 +211,52 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private string _host = string.Empty;
     [ObservableProperty] private int _port = 23;
+
+    // Telnet or SSH, as the Connection group's two radio buttons. Picking one moves
+    // a port still on the other's well-known number to its own.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTelnet))]
+    private bool _useSsh;
+
+    public bool IsTelnet
+    {
+        get => !UseSsh;
+        set => UseSsh = !value;
+    }
+
+    // The loaded character's SSH login on the board, shown under the connection while
+    // SSH is picked and saved with the character, as its BBS login is. The password
+    // and passphrase boxes show empty, as the BBS password's does: left empty, what's
+    // stored stays.
+    [ObservableProperty] private string _sshUsername = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SshUsesPassword))]
+    private bool _sshUsesKeyFile;
+
+    public bool SshUsesPassword
+    {
+        get => !SshUsesKeyFile;
+        set => SshUsesKeyFile = !value;
+    }
+
+    [ObservableProperty] private string _sshPassword = string.Empty;
+    [ObservableProperty] private bool _showSshPassword;
+    [ObservableProperty] private string _sshKeyFile = string.Empty;
+    [ObservableProperty] private string _sshKeyPassphrase = string.Empty;
+    [ObservableProperty] private bool _showSshKeyPassphrase;
+
+    [RelayCommand]
+    private async Task BrowseSshKeyFile()
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } host }) return;
+        IReadOnlyList<IStorageFile> picked = await host.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Pick your SSH private key",
+            AllowMultiple = false,
+        });
+        if (picked.Count > 0) SshKeyFile = picked[0].Path.LocalPath;
+    }
     [ObservableProperty] private int _maxRedials = 3;
     [ObservableProperty] private int _redialPauseSeconds = 5;
     [ObservableProperty] private bool _infiniteRetries;
@@ -629,6 +687,8 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         _stagedCredentials.Clear();
         _credentialsTouched = false;
         _pendingPassword = null;
+        _pendingSshPassword = null;
+        _pendingSshPassphrase = null;
     }
 
     // Hydrate the four Confirm* observables from the Global-tier settings file.
@@ -719,6 +779,12 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         cred.LogonSteps = staged.OwnLogonSteps;
 
         if (staged.PasswordTouched) cred.EncryptedPassword = staged.EncryptedPassword;
+
+        cred.EncryptedSshUsername = string.IsNullOrEmpty(staged.SshUsername) ? null : _passwords.Protect(staged.SshUsername);
+        cred.SshAuth = staged.SshAuth;
+        cred.SshKeyFile = staged.SshKeyFile;
+        if (staged.SshPasswordTouched) cred.EncryptedSshPassword = staged.EncryptedSshPassword;
+        if (staged.SshPassphraseTouched) cred.EncryptedSshKeyPassphrase = staged.EncryptedSshPassphrase;
     }
 
     private void RenameSelected(string oldName, string newName)
@@ -862,7 +928,14 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
             SysopGoto = SysopGoto,
             SysopGotos = SysopGotos.Select(vm => vm.ToModel()).ToList(),
             OwnLogonSteps = LogonStepsForCharacter ? LogonSteps.Select(vm => vm.ToModel()).ToList() : null,
+            SshUsername = SshUsername.Trim(),
+            SshAuth = SshUsesKeyFile ? SshAuthMethod.KeyFile : SshAuthMethod.Password,
+            SshKeyFile = string.IsNullOrWhiteSpace(SshKeyFile) ? null : SshKeyFile.Trim(),
         };
+        (staged.SshPasswordTouched, staged.EncryptedSshPassword) =
+            StageSecret(_pendingSshPassword, previous?.SshPasswordTouched ?? false, previous?.EncryptedSshPassword);
+        (staged.SshPassphraseTouched, staged.EncryptedSshPassphrase) =
+            StageSecret(_pendingSshPassphrase, previous?.SshPassphraseTouched ?? false, previous?.EncryptedSshPassphrase);
 
         if (_pendingPassword is not null)
         {
@@ -882,6 +955,12 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
 
         _stagedCredentials[bbsName] = staged;
     }
+
+    // A secret box's pending edit, encrypted for staging: typed (or cleared) here, else
+    // the edit an earlier visit to the board staged, since the box shows empty either way.
+    private (bool Touched, string? Encrypted) StageSecret(string? pending, bool previousTouched, string? previousEncrypted) =>
+        pending is null ? (previousTouched, previousEncrypted)
+        : (true, pending.Length == 0 ? null : _passwords.Protect(pending));
 
     private void ReloadBbsList()
     {
@@ -908,6 +987,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
 
         Name = profile.Name;
         Host = profile.Host;
+        UseSsh = profile.Transport == BbsTransport.Ssh;
 
         LoadCredentialsFor(name);
         LoadLogonSteps(profile);
@@ -1175,13 +1255,18 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
     private void LoadCredentialsFor(string bbsName)
     {
         _pendingPassword = null;
+        _pendingSshPassword = null;
+        _pendingSshPassphrase = null;
         _credentialsTouched = false;
         SysopGotos.Clear();
+        SshPassword = string.Empty;
+        SshKeyPassphrase = string.Empty;
         if (!HasProfile)
         {
             Username = string.Empty;
             Password = string.Empty;
             SysopStatus = SysopGodLives = SysopGoto = false;
+            LoadSshLogin(string.Empty, SshAuthMethod.Password, null);
             return;
         }
 
@@ -1197,6 +1282,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
             SysopGoto = staged.SysopGoto;
             foreach (SysopGotoLocation loc in staged.SysopGotos)
                 SysopGotos.Add(SysopGotoRowViewModel.FromModel(loc, CredentialsDirty, RoomName));
+            LoadSshLogin(staged.SshUsername, staged.SshAuth, staged.SshKeyFile);
             return;
         }
 
@@ -1221,12 +1307,15 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
             {
                 SysopGotos.Add(SysopGotoRowViewModel.FromModel(loc, CredentialsDirty, RoomName));
             }
+            LoadSshLogin(cred.EncryptedSshUsername is { } sshEnc ? (_passwords.Unprotect(sshEnc) ?? string.Empty) : string.Empty,
+                cred.SshAuth, cred.SshKeyFile);
         }
         else
         {
             Username = string.Empty;
             Password = string.Empty;
             SysopStatus = SysopGodLives = SysopGoto = false;
+            LoadSshLogin(string.Empty, SshAuthMethod.Password, null);
             // A BBS with no credential yet still shows the starter goto locations, so
             // saving it persists them instead of an empty table — CommitCredentials
             // writes this collection wholesale over the model's own starter default,
@@ -1377,11 +1466,19 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         _suppressDirty = prev;
     }
 
+    private void LoadSshLogin(string username, SshAuthMethod auth, string? keyFile)
+    {
+        SshUsername = username;
+        SshUsesKeyFile = auth == SshAuthMethod.KeyFile;
+        SshKeyFile = keyFile ?? string.Empty;
+    }
+
     private void ResetFields()
     {
         BbsProfile defaults = new();
         Name = defaults.Name;
         Host = defaults.Host;
+        UseSsh = defaults.Transport == BbsTransport.Ssh;
         Port = defaults.Port;
         MaxRedials = defaults.MaxRedials;
         RedialPauseSeconds = defaults.RedialPauseSeconds;
@@ -1461,6 +1558,7 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         if (!_loaded.TryGetValue(name, out BbsProfile? profile)) return;
 
         profile.Host = Host;
+        profile.Transport = UseSsh ? BbsTransport.Ssh : BbsTransport.Telnet;
         profile.Port = Port;
         profile.MaxRedials = MaxRedials;
         profile.RedialPauseSeconds = RedialPauseSeconds;
@@ -1569,6 +1667,69 @@ public sealed partial class BbsSectionViewModel : SettingsSectionViewModel
         finally { _suppressDirty = false; }
     }
     partial void OnHostChanged(string value)                    { PushToCache(); Dirty(); MaybeSignalHostPort(); }
+
+    partial void OnUseSshChanged(bool value)
+    {
+        if (_suppressDirty) return;
+        if (value && Port == TelnetPort) Port = SshPort;
+        else if (!value && Port == SshPort) Port = TelnetPort;
+        PushToCache();
+        Dirty();
+    }
+
+    private const int TelnetPort = 23;
+    private const int SshPort = 22;
+
+    partial void OnSshUsernameChanged(string value)             { CredentialsDirty(); }
+    partial void OnSshUsesKeyFileChanged(bool value)            { CredentialsDirty(); }
+    partial void OnSshKeyFileChanged(string value)              { CredentialsDirty(); }
+    partial void OnSshPasswordChanged(string value)
+    {
+        if (_suppressDirty) return;
+        _pendingSshPassword = value;
+        CredentialsDirty();
+    }
+    partial void OnSshKeyPassphraseChanged(string value)
+    {
+        if (_suppressDirty) return;
+        _pendingSshPassphrase = value;
+        CredentialsDirty();
+    }
+
+    // Show reveals what's stored, as the BBS password's Show does.
+    partial void OnShowSshPasswordChanged(bool value)
+    {
+        if (value && SshPassword.Length == 0 && _pendingSshPassword is null
+            && StoredSecret(s => (s.SshPasswordTouched, s.EncryptedSshPassword), c => c.EncryptedSshPassword) is { } pw)
+            Reveal(() => SshPassword = pw);
+    }
+
+    partial void OnShowSshKeyPassphraseChanged(bool value)
+    {
+        if (value && SshKeyPassphrase.Length == 0 && _pendingSshPassphrase is null
+            && StoredSecret(s => (s.SshPassphraseTouched, s.EncryptedSshPassphrase), c => c.EncryptedSshKeyPassphrase) is { } phrase)
+            Reveal(() => SshKeyPassphrase = phrase);
+    }
+
+    // What OK would keep for a secret on the selected board: a staged edit, else the
+    // character's saved one; null when there is none.
+    private string? StoredSecret(Func<StagedCredentials, (bool Touched, string? Blob)> staged, Func<BbsCredentials, string?> saved)
+    {
+        if (!HasProfile || SelectedBbsName is not { } bbs) return null;
+        string? blob;
+        if (_stagedCredentials.TryGetValue(bbs, out StagedCredentials? s) && staged(s).Touched) blob = staged(s).Blob;
+        else if (_profile.Current?.BbsCredentials?.GetValueOrDefault(bbs) is { } cred) blob = saved(cred);
+        else return null;
+        return blob is null ? null : _passwords.Unprotect(blob) is { Length: > 0 } plain ? plain : null;
+    }
+
+    // A reveal fills the box without counting as the player's edit.
+    private void Reveal(Action fill)
+    {
+        _suppressDirty = true;
+        try { fill(); }
+        finally { _suppressDirty = false; }
+    }
     partial void OnPortChanged(int value)                       { PushToCache(); Dirty(); MaybeSignalHostPort(); }
 
     // First-run tour: the host/port line ticks once the USER enters a host (the

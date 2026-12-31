@@ -112,8 +112,8 @@ Picking the realm's game data set fills in only what's blank: an empty host and 
 
 First **add the board** in **Profile Management** (File → Profile Management → BBSes → Add) — that's where BBSes are created, renamed, and removed now. Add drops you straight into **Settings → BBS + Status Bar** for the new board (you can get back there any time with **BBS settings…**, or by double-clicking the board in the list). Fill in:
 
-- its **host** and **port**;
-- your **username / password**;
+- its **host** and **port**, and whether it's reached by **Telnet** (most boards) or **SSH** (see *Connect with: Telnet / SSH*);
+- your **username / password**, and for an SSH board your **SSH login**;
 - and — if the board needs it — the **automated logon** steps that walk you from the BBS menu into the game.
 
 Reconnect behavior and terminal size live here too. Host, port, reconnect, display and the **logon steps** are **BBS-tier**: shared by every character on that board, so a second character on it logs on the same way without setting them again. A character that answers the BBS's menus differently (its own character slot, say) can keep its own logon steps: tick **Only for this character** above the steps. Your **username/password** are kept **per character** (they sit under *Character profile settings* on the same tab), and each character's own fill the steps' `{username}` / `{password}`. (The board's **name** is set when you add it in Profile Management; rename it there, or in the **Name** field here.)
@@ -5891,11 +5891,28 @@ You can edit **several boards in one visit**: click between them freely and ever
 
 **Names that become folders.** A BBS, a realm, a character profile and a game-data set are each a folder on disk named after what you call it, so the same rule applies to all four, on every platform: the name can't be empty, `.` or `..`; can't contain `/`, `\`, `:` or a control character (on Windows also `<`, `>`, `"`, `|`, `?`, `*`); can't end with a dot or a space; and can't be one of the names Windows keeps for devices (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, with or without an extension). The naming boxes tell you as you type. A game-data set is named after the database file you import, so rename a file whose name breaks the rule before importing it. A profile, realm or BBS you already have under a name the rule now refuses still loads, saves and plays as before, and can be renamed, copied, moved to another BBS and deleted; it just can't be renamed to another such name. A realm or character that names a game-data set which can't be a folder (a name typed into a settings file, say) runs with no game data until you pick another from the Game Data menu; a red line on the terminal says why when the profile loads, and the program log keeps it. A realm whose own name can't be a folder has no "only for this realm" tier for game-data edits: the edit dialogs don't offer it, and the client reads no realm-tier overrides for it, so it never picks up another realm's. Loop and Auto-Lair folders in the Navigation window are folders on disk too, so a folder name follows the same rule; the naming box says why a name won't do and holds Save, and a folder made before under an odd name still works.
 
+### Connect with: Telnet / SSH
+
+**Default:** Telnet
+**What it does:** How MudPlay reaches the board. **Telnet** is what nearly every board takes. **SSH** is an encrypted connection, for a board that takes SSH logins: picking it shows the SSH login fields under the port (see *SSH login* below). Picking one moves a port still on the other's usual number (23 for Telnet, 22 for SSH) to its own; a port you set yourself stays.
+**Important notes:** Live server data (GMCP) only comes over Telnet, so on an SSH board every package reads the game's text. The board's logon steps and your BBS username / password work the same over either: SSH gets you to the board's screen, and the steps log you in from there. Takes effect on your next connect.
+
 ### Host / Port
 
 **Default:** Host empty; Port `23`
-**What it does:** The address and TCP port MudPlay dials. Port 23 is the standard Telnet port; some boards use a different port for their door-game access.
+**What it does:** The address and TCP port MudPlay dials. Port 23 is the standard Telnet port and 22 the standard SSH one; some boards use a different port for their door-game access.
 **Important notes:** Both only take effect on your *next* connect attempt — changing them mid-session doesn't affect an already-open connection.
+
+### SSH login (SSH username / Sign in with / SSH password / Key file / Key passphrase)
+
+**Default:** empty; Sign in with **Password**
+**What it does:** Shown while **Connect with** is **SSH**. The account the board's SSH server signs you in as, and how: with a **password**, or with a **key file** (an OpenSSH, PuTTY or PEM private key; **Browse…** picks it) and, for an encrypted key, its **passphrase**. These are kept **per character**, like your BBS username and password, and saved with the loaded character when you press **OK**; with no character loaded they can't be set. The username, password and passphrase are stored encrypted, as the BBS password is; for a key, only where the file is gets saved, never the key itself. The password and passphrase boxes show empty; left empty, what's saved stays, and **Show** reveals it.
+**When you might change it:** The SSH login and the board's own login are separate: many boards take a shared SSH account (or any name) and then show their usual login screen, which your logon steps answer as over Telnet. Use the board's own instructions for what to put here.
+**Important notes:**
+- **SSH can't connect without a username.** With none saved for the loaded character, Connect says so and doesn't dial.
+- **A refused login isn't redialed.** If the server turns the login away (wrong password, a key the account doesn't hold) or the key file can't be read (missing, not a key, a wrong or missing passphrase), the terminal says why and the client stops there, whatever the redial settings say: trying the same login again only repeats it, and could lock the account.
+- **The board's host key is checked.** The first time you connect to a board over SSH, MudPlay shows the key's fingerprint and asks: **Trust and connect** keeps the key, **Don't connect** stops. If the board publishes its fingerprint, check that it matches. On later connections the board has to show the same key. If it shows a different one, you're warned (with the old and new fingerprints) and asked again, the safe answer being **Don't connect**: the board may have replaced its key, but someone may also be listening between you and it, so ask the sysop before trusting it. Trusting a new key replaces the old one. The trusted keys are kept for every character, per host and port.
+- **No-response (s)** sets how often an SSH link sends a keepalive (every 30 s at `0`). A link that has died without closing is noticed once a command goes unanswered past that value plus 30 seconds (60 at `0`), as on a Telnet link.
 
 ### Max redials / Redial pause (s) / Infinite retries w/ 3 second pause
 

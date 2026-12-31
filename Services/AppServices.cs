@@ -989,6 +989,11 @@ public sealed partial class AppServices
     // per-user key lives at <data root>/.credkey.
     public PasswordProtector Passwords { get; } = new();
 
+    // The SSH host keys the player trusted (Global/ssh-known-hosts.json). Read on
+    // first use, so a client that never connects over SSH never opens the file.
+    public SshKnownHosts SshKnownHosts => _sshKnownHosts ??= new SshKnownHosts(log: Log);
+    private SshKnownHosts? _sshKnownHosts;
+
     // One-flag pause switch wrapping every engine's wire-sender.
     // Raised by Game.SuicidePasswordTracker while a
     // password-entry prompt is active so engine auto-sends don't

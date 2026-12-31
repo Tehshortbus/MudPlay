@@ -34,7 +34,7 @@ namespace MudPlay.ViewModels;
 // suitable for binding directly to a button.
 public partial class MainWindowViewModel : ObservableObject
 {
-    private TelnetClient? _telnet;
+    private IBbsTransport? _link;
     private LoginAutomator? _automator;
     private Action<PromptObservation>? _loginKillSwitch;
     private CancellationTokenSource? _cleanupReconnectCts;
@@ -1741,7 +1741,7 @@ public partial class MainWindowViewModel : ObservableObject
         AppServices.Current.Walker.SetDoorStopper(AppServices.Current.Door.StopAll);
         // A deliberate disconnect drops the client before its Disconnected runs, so a
         // loop failed beforehand isn't judged against it.
-        AppServices.Current.LoopRunner.SetLinkTimes(() => _telnet?.LastInputSent, () => _telnet?.LastDataReceived);
+        AppServices.Current.LoopRunner.SetLinkTimes(() => _link?.LastInputSent, () => _link?.LastDataReceived);
         // Loop runner shares the same door FSM so a closed door mid-circuit is
         // bashed/picked/keyed instead of detaching the whole lap.
         AppServices.Current.LoopRunner.SetDoorEnqueuer(AppServices.Current.Door.Enqueue);
@@ -1926,7 +1926,7 @@ public partial class MainWindowViewModel : ObservableObject
         // host; forward those onto the live telnet connection if any.
         Emulator.ResponseReady += bytes =>
         {
-            var t = _telnet;
+            var t = _link;
             if (t is not null) _ = FireSendAsync(t, bytes);
         };
 
@@ -2277,7 +2277,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (cols == Emulator.Screen.Cols && rows == Emulator.Screen.Rows)
         {
             // Same size — still re-send NAWS in case the server lost state.
-            _ = _telnet?.SendWindowSizeAsync(cols, rows);
+            _ = _link?.SendWindowSizeAsync(cols, rows);
             return;
         }
         Emulator.Resize(cols, rows);
@@ -2287,7 +2287,7 @@ public partial class MainWindowViewModel : ObservableObject
                 $"terminal size {cols}×{rows} is past the largest the screen makes; using {Emulator.Screen.Cols}×{Emulator.Screen.Rows}");
             (cols, rows) = (Emulator.Screen.Cols, Emulator.Screen.Rows);
         }
-        _ = _telnet?.SendWindowSizeAsync(cols, rows);
+        _ = _link?.SendWindowSizeAsync(cols, rows);
     }
 
     // The scrollback ring takes at most ScrollbackBuffer.MaxCapacity rows; a setting
@@ -2431,7 +2431,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async void ShowLostRecoveryDialogAsync(Game.Map.RecoveryFailedEvent e)
     {
         var vm = new ViewModels.Navigation.LostRecoveryDialogViewModel(e.EngineName, e.Detail, e.LastGoodRoom);
-        if (_telnet is { } link) _lostShown = (vm, link.LastInputSent);
+        if (_link is { } link) _lostShown = (vm, link.LastInputSent);
         await AppServices.Current.Dialogs
             .OpenWindowAsync<ViewModels.Navigation.LostRecoveryDialogViewModel, bool>(vm);
         if (_lostShown?.Vm == vm) _lostShown = null;
@@ -2717,7 +2717,7 @@ public partial class MainWindowViewModel : ObservableObject
         // DisconnectInternalAsync) so the Disconnected handler still consumes the
         // HangupSignal and classifies the drop as HangupInitiated. Guard on
         // IsConnected so a server that already dropped us inside the flush window
-        // (its handler leaves _telnet non-null) doesn't get a redundant teardown.
+        // (its handler leaves _link non-null) doesn't get a redundant teardown.
         await Task.Delay(HangupExitFlushDelay);
         if (IsConnected) await TearDownConnectionAsync();
     }
@@ -2756,10 +2756,11 @@ public partial class MainWindowViewModel : ObservableObject
         // when CleanupWarningWatcher recognises the BBS announcing
         // upcoming shutdown (EventScheduler subscribes to it directly).
 
+        string kind = _link?.Kind ?? "Telnet";
         try
         {
-            TelnetClient? t = _telnet;
-            _telnet = null;
+            IBbsTransport? t = _link;
+            _link = null;
             DetachLoginKillSwitch();
             _automator?.Dispose();
             _automator = null;
@@ -2769,7 +2770,7 @@ public partial class MainWindowViewModel : ObservableObject
         finally { IsDisconnecting = false; }
 
         WriteTerminalStatus($"[DISCONNECTED FROM: {Host} {Port}]", TerminalStatusKind.Notice);
-        AppServices.Current.Log.Info("Telnet", $"Disconnected from {Host}:{Port}");
+        AppServices.Current.Log.Info(kind, $"Disconnected from {Host}:{Port}");
     }
 
     private async Task ConnectWithRetriesAsync()
@@ -2800,6 +2801,15 @@ public partial class MainWindowViewModel : ObservableObject
             ? TimeSpan.FromSeconds(3)
             : TimeSpan.FromSeconds(Math.Max(1, activeBbs?.RedialPauseSeconds ?? 5));
         string ofMax = infiniteRetries ? "" : $"/{maxAttempts}";
+        bool ssh = activeBbs?.Transport == BbsTransport.Ssh;
+        if (ssh && SshLoginFor(activeBbs!) is null)
+        {
+            WriteTerminalStatus("[SSH NEEDS A USERNAME - SETTINGS > BBS + STATUS BAR > CONNECTION, WITH THE CHARACTER LOADED.]",
+                                TerminalStatusKind.Error);
+            AppServices.Current.Log.Warn("SSH", $"'{activeBbs!.Name}' connects over SSH and this character has no SSH username saved for it — not connecting.");
+            return;
+        }
+        string via = ssh ? " (SSH)" : "";
 
         _connectCts = new CancellationTokenSource();
         IsConnecting = true;
@@ -2809,11 +2819,11 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 if (_connectCts.IsCancellationRequested) break;
 
-                WriteTerminalStatus($"[CONNECTING TO: {Host} {Port}]", TerminalStatusKind.Notice);
+                WriteTerminalStatus($"[CONNECTING TO: {Host} {Port}{via}]", TerminalStatusKind.Notice);
                 AppServices.Current.Log.Info("Connect",
-                    $"Connecting to {Host}:{Port} (attempt {attempt}{ofMax})…");
+                    $"Connecting to {Host}:{Port}{via} (attempt {attempt}{ofMax})…");
 
-                TelnetClient client = BuildTelnetClient();
+                IBbsTransport client = BuildTransport();
 
                 // Per-attempt CTS: linked to the user-cancel token AND a
                 // ConnectAttemptTimeout so a dead host doesn't make us wait
@@ -2826,7 +2836,7 @@ public partial class MainWindowViewModel : ObservableObject
                 try
                 {
                     await client.ConnectAsync(Host, Port, attemptCts.Token);
-                    _telnet = client;
+                    _link = client;
                     _lastDisconnectCause = DisconnectCause.None;
                     ArmLoginAutomator(client);
                     return;  // success — IsConnected flips via Connected event handler.
@@ -2854,6 +2864,28 @@ public partial class MainWindowViewModel : ObservableObject
                 catch (Exception ex)
                 {
                     await client.DisposeAsync();
+                    // A host key nobody trusted yet, or one that changed, is put to the
+                    // player; trusted, the same attempt is made again at once.
+                    if (client is SshTransport { RefusedHostKey: { } hostKey })
+                    {
+                        if (await TrustSshHostKeyAsync(hostKey))
+                        {
+                            attempt--;
+                            continue;
+                        }
+                        WriteTerminalStatus($"[NOT CONNECTED: THE SSH HOST KEY OF {Host} {Port} ISN'T TRUSTED]", TerminalStatusKind.Error);
+                        _lastDisconnectCause = DisconnectCause.UserInitiated;
+                        return;
+                    }
+                    // The same login would only be turned away again, and redialing it
+                    // could lock the account.
+                    if (client is SshTransport { LoginRefused: { } refused })
+                    {
+                        WriteTerminalStatus($"[SSH LOGIN REFUSED: {refused}]", TerminalStatusKind.Error);
+                        AppServices.Current.Log.Error("SSH", $"Login refused, not retrying: {refused}");
+                        _lastDisconnectCause = DisconnectCause.FailedConnect;
+                        return;
+                    }
                     WriteTerminalStatus($"[CONNECTION FAILED: {ex.Message}]", TerminalStatusKind.Error);
                     AppServices.Current.Log.Error("Connect", $"Attempt {attempt} failed: {ex.Message}");
                     attemptFailed = true;
@@ -2898,7 +2930,7 @@ public partial class MainWindowViewModel : ObservableObject
     // against the live socket. No-op when no BBS record matches, no
     // profile is loaded, or the credentials are missing — the user just
     // gets the raw login prompt.
-    private void ArmLoginAutomator(TelnetClient client)
+    private void ArmLoginAutomator(IBbsTransport client)
     {
         DetachLoginKillSwitch();
         _automator?.Dispose();
@@ -3541,7 +3573,7 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     // GMCP went away while it owned state: a `look` rebuilds the room from text.
-    private static async Task RefreshTextAfterGmcpAsync(TelnetClient client)
+    private static async Task RefreshTextAfterGmcpAsync(IBbsTransport client)
     {
         try
         {
@@ -3553,17 +3585,87 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private TelnetClient BuildTelnetClient()
+    // The loaded character's SSH login for the board, decrypted; null without an SSH
+    // username, which SSH can't sign in without.
+    private static SshLogin? SshLoginFor(BbsProfile bbs)
+    {
+        if (AppServices.Current.Profile.Current?.BbsCredentials?.GetValueOrDefault(bbs.Name) is not { } cred) return null;
+        PasswordProtector passwords = AppServices.Current.Passwords;
+        string? Open(string? blob) => blob is null ? null : passwords.Unprotect(blob);
+        if (Open(cred.EncryptedSshUsername) is not { Length: > 0 } username) return null;
+        return cred.SshAuth == SshAuthMethod.KeyFile
+            ? new SshLogin(username, null, cred.SshKeyFile, Open(cred.EncryptedSshKeyPassphrase))
+            : new SshLogin(username, Open(cred.EncryptedSshPassword), null, null);
+    }
+
+    // Trust on first use: a host key the client has never seen is shown by its
+    // fingerprint and kept once the player trusts it. A key that differs from the one
+    // kept is a warning, never let through on its own; the safe answer is the default
+    // one, and closing the window answers it.
+    private async Task<bool> TrustSshHostKeyAsync(SshHostKey key)
+    {
+        SshKnownHosts known = AppServices.Current.SshKnownHosts;
+        SshHostKeyVerdict verdict = known.Check(key);
+        if (verdict == SshHostKeyVerdict.Trusted) return true;
+        bool changed = verdict == SshHostKeyVerdict.Changed;
+        AppServices.Current.Log.Warn("SSH", changed
+            ? $"{key.Host}:{key.Port} presented a different host key ({key.Algorithm} {key.Fingerprint}) from the one trusted "
+              + $"({string.Join(", ", known.FingerprintsFor(key.Host, key.Port))}) — asking before connecting."
+            : $"{key.Host}:{key.Port} presented a host key not seen before ({key.Algorithm} {key.Fingerprint}) — asking before connecting.");
+        bool trusted = changed
+            ? await AppServices.Current.Confirm.ChooseAsync(
+                "SSH host key changed",
+                $"The SSH server at {key.Host} port {key.Port} has a different key from the one you trusted.\n\n"
+                + $"Trusted before: {string.Join(", ", known.FingerprintsFor(key.Host, key.Port))}\n"
+                + $"Presented now: {key.Algorithm} {key.Fingerprint}\n\n"
+                + "The board may have replaced its key, or someone may be listening between you and it. "
+                + "Ask the board's sysop which fingerprint is right before trusting the new key. "
+                + "Trusting it replaces the old one.",
+                "Trust the new key", "Don't connect")
+            : await AppServices.Current.Confirm.ChooseAsync(
+                "Unknown SSH host",
+                $"This is the first SSH connection to {key.Host} port {key.Port}. Its key fingerprint is:\n\n"
+                + $"{key.Algorithm} {key.Fingerprint}\n\n"
+                + "If the board publishes its fingerprint, check that it matches. Trusted, the key is kept, "
+                + "and a later connection that presents a different one is warned about.",
+                "Trust and connect", "Don't connect");
+        if (!trusted)
+        {
+            AppServices.Current.Log.Info("SSH", $"Host key for {key.Host}:{key.Port} not trusted — not connecting.");
+            return false;
+        }
+        known.Trust(key);
+        return true;
+    }
+
+    private IBbsTransport BuildTransport()
     {
         BbsProfile? activeBbs = ResolveActiveBbs();
-        TelnetClient client = new()
+        int idle = activeBbs?.NoResponseTimeoutSeconds ?? 0;
+        IBbsTransport client;
+        if (activeBbs is { Transport: BbsTransport.Ssh } && SshLoginFor(activeBbs) is { } login)
         {
-            Cols = Emulator.Screen.Cols,
-            Rows = Emulator.Screen.Rows,
-            TerminalType = "ansi-bbs",
-            ClientVersion = AppInfo.Version,
-            NoResponseTimeoutSeconds = activeBbs?.NoResponseTimeoutSeconds ?? 0,
-        };
+            // Read here, on the UI thread: the handshake asks it on SSH.NET's.
+            SshKnownHosts known = AppServices.Current.SshKnownHosts;
+            client = new SshTransport(login, key => known.Check(key) == SshHostKeyVerdict.Trusted)
+            {
+                Cols = Emulator.Screen.Cols,
+                Rows = Emulator.Screen.Rows,
+                TerminalType = "ansi-bbs",
+                NoResponseTimeoutSeconds = idle,
+            };
+        }
+        else
+        {
+            client = new TelnetClient
+            {
+                Cols = Emulator.Screen.Cols,
+                Rows = Emulator.Screen.Rows,
+                TerminalType = "ansi-bbs",
+                ClientVersion = AppInfo.Version,
+                NoResponseTimeoutSeconds = idle,
+            };
+        }
 
         // Telnet client events fire on a background thread. Marshal anything
         // that touches UI state through the dispatcher so bindings stay safe.
@@ -3582,7 +3684,7 @@ public partial class MainWindowViewModel : ObservableObject
         client.DataReceived += data => monitor.NoteText(data.Span);
         client.GmcpReceived += message => Dispatcher.UIThread.Post(() =>
         {
-            if (!ReferenceEquals(_telnet, client)) return;
+            if (!ReferenceEquals(_link, client)) return;
             AppServices.Current.Gmcp.Receive(message);
             if (message.Package == "Anomaly.Server" && AppServices.Current.Gmcp.State.Compatible
                 && ResolveActiveBbs() is { GmcpOffered: false } board)
@@ -3596,7 +3698,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             if (!enabled) Dispatcher.UIThread.Post(() =>
             {
-                if (!ReferenceEquals(_telnet, client)) return;
+                if (!ReferenceEquals(_link, client)) return;
                 bool wasActive = Game.Gmcp.GmcpIntegration.Packages.Any(AppServices.Current.Gmcp.State.Owns);
                 AppServices.Current.Gmcp.Disconnected();
                 if (wasActive && client.EndedBecause is null) _ = RefreshTextAfterGmcpAsync(client);
@@ -3626,7 +3728,7 @@ public partial class MainWindowViewModel : ObservableObject
         };
         client.Connected += () =>
         {
-            AppServices.Current.Log.Info("Telnet", $"Connected to {Host}:{Port}");
+            AppServices.Current.Log.Info(client.Kind, $"Connected to {Host}:{Port}");
             Dispatcher.UIThread.Post(() =>
             {
                 AppServices.Current.NoteDiscordConnected(reconnected: _soundOwesReconnect);
@@ -3896,7 +3998,7 @@ public partial class MainWindowViewModel : ObservableObject
                     unasked = ConnectionLoss.Of(Host, Port, client.NoResponseTimeoutSeconds,
                         client.LastDataReceived, client.EndedBecause, DateTimeOffset.Now);
                     _lastDisconnectCause = unasked.WentSilent ? DisconnectCause.NoResponse : DisconnectCause.CarrierLost;
-                    AppServices.Current.Log.Warn("Telnet", unasked.LogLine);
+                    AppServices.Current.Log.Warn(client.Kind, unasked.LogLine);
                     WriteTerminalStatus(unasked.TerminalLine, TerminalStatusKind.Error);
                     CloseLostWindowTheDropExplains(client.LastDataReceived);
                     // An involuntary host-side drop must auto-enter on its
@@ -3967,10 +4069,10 @@ public partial class MainWindowViewModel : ObservableObject
                 if (unasked is not null) _lastConnectionLoss = unasked with { Reconnect = ReconnectOutcome(unasked) };
             });
         };
-        // TelnetClient's Log event carries IAC negotiation trace lines;
-        // route them into LogService at Debug severity so the Program Log
-        // shows them when its Debug box is ticked.
-        client.Log += msg => AppServices.Current.Log.Debug("Telnet", msg);
+        // The link's Log event carries its trace (Telnet's IAC negotiation, SSH's
+        // handshake and host key) at Debug, under the link's own name.
+        string kind = client.Kind;
+        client.Log += msg => AppServices.Current.Log.Debug(kind, msg);
 
         return client;
     }
@@ -4022,7 +4124,7 @@ public partial class MainWindowViewModel : ObservableObject
     // even be attempted (i.e. we have a live socket).
     private async Task<bool> SendTextFromSettings(string text)
     {
-        TelnetClient? t = _telnet;
+        IBbsTransport? t = _link;
         if (t is null) return false;
         try
         {
@@ -4321,7 +4423,7 @@ public partial class MainWindowViewModel : ObservableObject
     // SendUserInput / SendEngineWireRaw ends here, telepaths just a little later.
     private void WriteToWire(byte[] data)
     {
-        TelnetClient? t = _telnet;
+        IBbsTransport? t = _link;
         if (t is null) return;
         // A command going out is when the prompt is certain to be on the cursor's row:
         // the scanner checks it against Settings -> Statline (its input runs on the UI
@@ -4345,7 +4447,7 @@ public partial class MainWindowViewModel : ObservableObject
     // `_ =` discard can never carry an unobserved exception. The socket-death
     // path already logs the disconnect, so an expected drop is Debug noise;
     // anything unexpected still logs at Error but is never rethrown.
-    private static async Task FireSendAsync(TelnetClient t, byte[] data)
+    private static async Task FireSendAsync(IBbsTransport t, byte[] data)
     {
         try
         {
@@ -4353,11 +4455,11 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
         {
-            AppServices.Current.Log.Debug("Telnet", $"Send dropped (socket closed): {ex.Message}");
+            AppServices.Current.Log.Debug(t.Kind, $"Send dropped (socket closed): {ex.Message}");
         }
         catch (Exception ex)
         {
-            AppServices.Current.Log.Error("Telnet", $"Unexpected send failure: {ex.Message}");
+            AppServices.Current.Log.Error(t.Kind, $"Unexpected send failure: {ex.Message}");
         }
     }
 

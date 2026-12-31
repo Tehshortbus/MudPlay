@@ -82,6 +82,92 @@ public sealed class BbsSectionCredentialStagingTests
         finally { f.Dispose(); }
     }
 
+    // The SSH login is staged per board as the BBS login is: edits on two boards both
+    // land on Apply, the password encrypted and the key's path kept as typed.
+    [Fact]
+    public void SshLoginsOnTwoBoards_BothCommitOnApply()
+    {
+        Fixture f = Fixture.Create();
+        try
+        {
+            f.Vm.SelectedBbsName = f.BbsA;
+            f.Vm.UseSsh = true;
+            f.Vm.SshUsername = "gate";
+            f.Vm.SshPassword = "secret-a";
+            f.Vm.SelectedBbsName = f.BbsB;
+            f.Vm.UseSsh = true;
+            f.Vm.SshUsername = "keyed";
+            f.Vm.SshUsesKeyFile = true;
+            f.Vm.SshKeyFile = "/home/someone/.ssh/id_ed25519";
+            f.Vm.SshKeyPassphrase = "phrase-b";
+
+            f.Vm.SelectedBbsName = f.BbsA;   // back to A shows what was staged, not blanks
+            Assert.Equal("gate", f.Vm.SshUsername);
+            Assert.True(f.Vm.SshUsesPassword);
+
+            f.Vm.Apply();
+
+            BbsCredentials a = f.Credential(f.BbsA)!;
+            Assert.Equal("gate", f.Passwords.Unprotect(a.EncryptedSshUsername!));
+            Assert.Equal(SshAuthMethod.Password, a.SshAuth);
+            Assert.Equal("secret-a", f.Passwords.Unprotect(a.EncryptedSshPassword!));
+            BbsCredentials b = f.Credential(f.BbsB)!;
+            Assert.Equal(SshAuthMethod.KeyFile, b.SshAuth);
+            Assert.Equal("/home/someone/.ssh/id_ed25519", b.SshKeyFile);
+            Assert.Equal("phrase-b", f.Passwords.Unprotect(b.EncryptedSshKeyPassphrase!));
+            Assert.Equal(BbsTransport.Ssh, f.Store.Get(f.BbsA)!.Transport);
+        }
+        finally { f.Dispose(); }
+    }
+
+    // A password box left empty keeps what's saved, as the BBS password's does: a
+    // second visit that changes only the username mustn't wipe the SSH password.
+    [Fact]
+    public void SshPasswordLeftEmpty_KeepsTheSavedOne()
+    {
+        Fixture f = Fixture.Create();
+        try
+        {
+            f.Vm.SelectedBbsName = f.BbsA;
+            f.Vm.SshUsername = "gate";
+            f.Vm.SshPassword = "secret-a";
+            f.Vm.Apply();
+
+            f.Vm.SelectedBbsName = f.BbsB;
+            f.Vm.SelectedBbsName = f.BbsA;
+            Assert.Equal(string.Empty, f.Vm.SshPassword);
+            f.Vm.SshUsername = "gate2";
+            f.Vm.Apply();
+
+            BbsCredentials a = f.Credential(f.BbsA)!;
+            Assert.Equal("gate2", f.Passwords.Unprotect(a.EncryptedSshUsername!));
+            Assert.Equal("secret-a", f.Passwords.Unprotect(a.EncryptedSshPassword!));
+        }
+        finally { f.Dispose(); }
+    }
+
+    // Picking SSH moves a port still on Telnet's 23 to SSH's 22, and back; a port the
+    // player set themselves stays.
+    [Fact]
+    public void PickingTheTransport_MovesOnlyTheWellKnownPort()
+    {
+        Fixture f = Fixture.Create();
+        try
+        {
+            f.Vm.SelectedBbsName = f.BbsA;
+            Assert.True(f.Vm.IsTelnet);
+            f.Vm.UseSsh = true;
+            Assert.Equal(22, f.Vm.Port);
+            f.Vm.IsTelnet = true;
+            Assert.Equal(23, f.Vm.Port);
+
+            f.Vm.Port = 2222;
+            f.Vm.UseSsh = true;
+            Assert.Equal(2222, f.Vm.Port);
+        }
+        finally { f.Dispose(); }
+    }
+
     private sealed class Fixture : IDisposable
     {
         public required string BbsA { get; init; }
@@ -127,6 +213,9 @@ public sealed class BbsSectionCredentialStagingTests
             if (!creds.TryGetValue(bbs, out BbsCredentials? cred)) return null;
             return cred.EncryptedUsername is { } enc ? Passwords.Unprotect(enc) : null;
         }
+
+        public BbsCredentials? Credential(string bbs) =>
+            Profile.Current?.BbsCredentials?.GetValueOrDefault(bbs);
 
         public void Dispose()
         {

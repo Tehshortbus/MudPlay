@@ -16,10 +16,14 @@ public sealed class BbsProfile
     public string Name { get; set; } = string.Empty;
 
 
-    // Hostname or IP address the Telnet client connects to.
+    // Hostname or IP address the client connects to.
     public string Host { get; set; } = string.Empty;
 
-    // TCP port; defaults to the Telnet well-known port.
+    // How the board is reached. An SSH board's login is each character's own
+    // (BbsCredentials' Ssh fields), as its BBS login is.
+    public BbsTransport Transport { get; set; } = BbsTransport.Telnet;
+
+    // TCP port; defaults to the Telnet well-known port (22 is SSH's).
     [SettingRange(1, 65535)]
     public int Port { get; set; } = 23;
 
