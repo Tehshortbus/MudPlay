@@ -1,5 +1,12 @@
 # Version history
 
+## 3.239.3
+
+- Following the leader through a command exit and monster entrances work on newer game data exports again
+- A long memo that ends on a short last page imports whole: MudRev no longer warns on import
+- MDB import warnings name each cell, key and exit in the program log
+- bug reports addressed: stock-20261231-134022
+
 ## 3.239.0
 
 - Boards can be reached over SSH: Settings → BBS picks Telnet or SSH beside the host

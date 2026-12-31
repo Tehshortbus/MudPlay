@@ -18,10 +18,11 @@ namespace MudPlay.Game.GameData;
 //   - a monster's hit that prints no damage figure, on us or on someone else
 //     (Effects "Monster"). The hit lines with "for N damage" are read by shape
 //     already (DamageLineAttributor), so only the damage-free ones are kept here.
-// A set exported without the table has none, and these lines stay unknown to it.
+// A set exported without the table has none of them but the chase lines and monster
+// entrances, which every set gets from FixedRealmLines.
 public sealed class RealmEventLines
 {
-    public static RealmEventLines None { get; } = new([], [], [], [], [], [], [], [], "none: the set has no Messages table");
+    public static RealmEventLines None { get; } = FixedOnly("the set has no Messages table");
 
     // Death text → the monster it is the death of; null when the text is several
     // monsters' (the export then names it by its words, not by a monster).
@@ -60,12 +61,11 @@ public sealed class RealmEventLines
         ArgumentNullException.ThrowIfNull(isMonster);
         if (table is null) return None;
         if (MdbMessageRow.Unreadable(table) is { } why)
-            return new([], [], [], [], [], [], [], [], $"none: the set's Messages table isn't one this client reads ({why})");
+            return FixedOnly($"the set's Messages table isn't one this client reads ({why})");
 
         Dictionary<string, string?> deaths = new(StringComparer.Ordinal);
-        List<CasterMessageMatcher> chases = [];
-        HashSet<string> chaseTemplates = new(StringComparer.Ordinal);
-        HashSet<string> entrances = new(StringComparer.Ordinal);
+        (List<CasterMessageMatcher> chases, HashSet<string> chaseTemplates, HashSet<string> entrances) = Fixed();
+        int fixedChases = chases.Count, fixedEntrances = entrances.Count;
         HashSet<string> traps = new(StringComparer.Ordinal);
         List<CasterMessageMatcher> trapTemplates = [];
         List<MdbMessageRow> rows = MdbMessageRow.Read(table).ToList();
@@ -111,18 +111,37 @@ public sealed class RealmEventLines
                 deaths[row.Msg] = monster;
             }
             else if (row.HasEffect("Chase"))
-            {
-                if (chaseTemplates.Add(row.Msg) && CasterMessageMatcher.TryCreate(row.Msg, compiled: false) is { PinsTarget: true } m)
-                    chases.Add(m);
-            }
+                AddChase(row.Msg, chases, chaseTemplates);
             else if (row.HasEffect("CheckRoom"))
                 entrances.Add(row.Msg);
         }
         int named = deaths.Values.Count(n => n is not null);
         return new(deaths, chases, entrances, traps, trapTemplates, fails, hitsOnUs, hitsOnOthers,
             $"from the set's Messages table: {deaths.Count} death lines ({named} naming their monster), "
-            + $"{chases.Count} chase lines, {entrances.Count} monster entrances, {traps.Count + trapTemplates.Count} trap lines, "
-            + $"{fails.Count} failure lines, {hitsOnUs.Count + hitsOnOthers.Count} damage-free monster hits");
+            + $"{fails.Count} failure lines, {hitsOnUs.Count + hitsOnOthers.Count} damage-free monster hits, {traps.Count + trapTemplates.Count} trap lines; "
+            + $"{chases.Count} chase lines ({chases.Count - fixedChases} from the table) and {entrances.Count} monster entrances "
+            + $"({entrances.Count - fixedEntrances} from the table), the rest built in");
+    }
+
+    private static RealmEventLines FixedOnly(string why)
+    {
+        (List<CasterMessageMatcher> chases, _, HashSet<string> entrances) = Fixed();
+        return new(new(StringComparer.Ordinal), chases, entrances, [], [], new(StringComparer.Ordinal), [], [],
+            $"{why}: the {chases.Count} built-in chase lines and {entrances.Count} monster entrances only");
+    }
+
+    private static (List<CasterMessageMatcher> Chases, HashSet<string> Templates, HashSet<string> Entrances) Fixed()
+    {
+        List<CasterMessageMatcher> chases = [];
+        HashSet<string> templates = new(StringComparer.Ordinal);
+        foreach (string line in FixedRealmLines.Chases) AddChase(line, chases, templates);
+        return (chases, templates, new HashSet<string>(FixedRealmLines.Entrances, StringComparer.Ordinal));
+    }
+
+    private static void AddChase(string line, List<CasterMessageMatcher> chases, HashSet<string> templates)
+    {
+        if (templates.Add(line) && CasterMessageMatcher.TryCreate(line, compiled: false) is { PinsTarget: true } m)
+            chases.Add(m);
     }
 
     // Whether line is a death text, and the monster it names (null when shared).

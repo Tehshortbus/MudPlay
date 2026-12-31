@@ -72,6 +72,12 @@ namespace JetDatabaseReader
         // dropping the first 4 bytes = the first two UTF-16 characters of every
         // memo that spanned more than one LVAL page ("class 1" -> "ass 1"). Kept as
         // a tiny testable helper so the offset is pinned by a unit test.
+        // The row holds the 4-byte link and at least one byte of the memo. A last piece
+        // can be that short: a memo whose length leaves one UTF-16 character over for
+        // the final page is a 6-byte row, which an old minimum of 8 (from the wrong
+        // 8-byte header) threw away, losing the whole memo.
+        internal static bool IsLvalChainRow(int rowSize) => rowSize >= 5;
+
         internal static (uint NextDp, int DataStart, int DataLen) ParseLvalChainRow(
             byte[] page, int rowStart, int rowSize)
         {
@@ -121,9 +127,11 @@ namespace JetDatabaseReader
         private readonly object _catalogLock = new object();
 
         // Fields the last ReadTable call could not decode. Each came back empty rather
-        // than failing its row, so without this count a damaged cell is invisible.
-        private int _unreadableFields;
-        public int LastReadUnreadableFields => _unreadableFields;
+        // than failing its row, so without this list a damaged cell is invisible. A
+        // field's Row is -1 until ReadTable has added the row it was read for.
+        private readonly List<UnreadableField> _unreadableFields = new List<UnreadableField>();
+        public IReadOnlyList<UnreadableField> LastReadUnreadableFields => _unreadableFields;
+        private string _decodingColumn = string.Empty;
         private volatile List<CatalogEntry> _catalogCache;
         private volatile LruCache<long, byte[]> _pageCache;
         private bool _disposed;
@@ -1204,7 +1212,7 @@ namespace JetDatabaseReader
             if (td == null || td.Columns.Count == 0) return null;
 
             var dt = new DataTable(tableName);
-            _unreadableFields = 0;
+            _unreadableFields.Clear();
 
             // Create columns with proper CLR types
             foreach (var col in td.Columns)
@@ -1229,6 +1237,8 @@ namespace JetDatabaseReader
                         dataRow[i] = TypedValueParser.ParseValue(row[i], colType);
                     }
                     dt.Rows.Add(dataRow);
+                    for (int u = _unreadableFields.Count - 1; u >= 0 && _unreadableFields[u].Row < 0; u--)
+                        _unreadableFields[u] = _unreadableFields[u] with { Row = dt.Rows.Count - 1 };
                 }
                 progress?.Report(dt.Rows.Count);
             }
@@ -1393,6 +1403,7 @@ namespace JetDatabaseReader
             for (int i = 0; i < td.Columns.Count; i++)
             {
                 ColumnInfo col = td.Columns[i];
+                _decodingColumn = col.Name;
 
                 // null_mask bit index = col.ColNum (the descriptor's col_num field),
                 // NOT the loop index i.  JET rows index the mask by col_num,
@@ -1526,10 +1537,9 @@ namespace JetDatabaseReader
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                _unreadableFields++;
-                return string.Empty;
+                return Unreadable($"{ex.GetType().Name}: {ex.Message}");
             }
         }
 
@@ -1559,10 +1569,9 @@ namespace JetDatabaseReader
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                _unreadableFields++;
-                return string.Empty;
+                return Unreadable($"{ex.GetType().Name}: {ex.Message}");
             }
         }
         //
@@ -1657,7 +1666,7 @@ namespace JetDatabaseReader
                     }
 
                     int rowSize = rowEnd - rowStart + 1;
-                    if (rowSize < 8) return LvalChainResult.Failure($"rowSize {rowSize} < 8");
+                    if (!IsLvalChainRow(rowSize)) return LvalChainResult.Failure($"a {rowSize}-byte piece is too short to hold its link and any text");
 
                     // Chained-LVAL row layout: [next_dp(4)][data...]. The remainder
                     // of the row is the memo payload; there is NO per-row length
@@ -1771,7 +1780,7 @@ namespace JetDatabaseReader
         {
             // A memo that can't be read comes back empty and is counted: placeholder
             // text in its place would be imported as the field's real value.
-            if (len < 12) return isOle ? "(OLE)" : UnreadableMemo();
+            if (len < 12) return isOle ? "(OLE)" : Unreadable($"its memo header is {len} bytes, not 12");
 
             byte bitmask = row[start + 3];
             int  memoLen  = row[start] | (row[start + 1] << 8) | (row[start + 2] << 16);
@@ -1803,7 +1812,7 @@ namespace JetDatabaseReader
                                  : _ansiEncoding.GetString(lvalData);
                 }
 
-                return isOle ? "(OLE)" : UnreadableMemo();
+                return isOle ? "(OLE)" : Unreadable("its memo's page couldn't be read");
             }
 
             // Multi-page LVAL (0x00) — follow the chain
@@ -1818,12 +1827,12 @@ namespace JetDatabaseReader
                              : _ansiEncoding.GetString(chain.Data);
             }
 
-            return isOle ? $"(OLE chain error: {chain.Error})" : UnreadableMemo();
+            return isOle ? $"(OLE chain error: {chain.Error})" : Unreadable($"its memo's chain of pages broke off: {chain.Error}");
         }
 
-        private string UnreadableMemo()
+        private string Unreadable(string reason)
         {
-            _unreadableFields++;
+            _unreadableFields.Add(new UnreadableField(-1, _decodingColumn, reason));
             return string.Empty;
         }
 
