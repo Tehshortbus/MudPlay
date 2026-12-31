@@ -1,14 +1,15 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.238.1**
+> **Version 3.238.2**
 >
-> - A Mystic's `stat` screen sets its max Kai, and gear's +max mana no longer adds to Kai
-> - Mana or Kai over the max after a potion or new gear is no longer taken as the new max
+> - MudPlay builds on .NET 11; building from source needs the .NET 11 SDK
+> - A source build's update rebuilds into the folder it runs from, so it restarts on the new build
+> - Built from source on an older version: after updating, start MudPlay from `bin/<config>/net11.0` once
 <!-- current-version:end -->
 
 
-A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 10 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
+A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 11 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
 
 Linux is the primary platform; Windows and macOS are supported through Avalonia.
 
@@ -32,7 +33,7 @@ Linux is the primary platform; Windows and macOS are supported through Avalonia.
 
 ### Requirements
 
-- The [.NET 10 SDK](https://dotnet.microsoft.com/) (the exact version is pinned in `global.json`).
+- The [.NET 11 SDK](https://dotnet.microsoft.com/) (the exact version is pinned in `global.json`).
 
 ### Build & run
 

@@ -1,5 +1,11 @@
 # Version history
 
+## 3.238.2
+
+- MudPlay builds on .NET 11; building from source needs the .NET 11 SDK
+- A source build's update rebuilds into the folder it runs from, so it restarts on the new build
+- Built from source on an older version: after updating, start MudPlay from `bin/<config>/net11.0` once
+
 ## 3.238.1
 
 - A Mystic's `stat` screen sets its max Kai, and gear's +max mana no longer adds to Kai

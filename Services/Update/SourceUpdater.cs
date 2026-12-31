@@ -131,6 +131,7 @@ public sealed class SourceUpdater
         psi.Environment["MUDPLAY_SRC_ROOT"] = checkout.Root;
         psi.Environment["MUDPLAY_SRC_PROJECT"] = checkout.Project;
         psi.Environment["MUDPLAY_SRC_CONFIG"] = checkout.Configuration;
+        psi.Environment["MUDPLAY_SRC_OUT"] = checkout.OutputDirectory;
         psi.Environment["MUDPLAY_SRC_APPHOST"] = checkout.AppHost;
         psi.Environment["MUDPLAY_SRC_DLL"] = checkout.Assembly;
         psi.Environment["MUDPLAY_SRC_FAILED"] = Path.Combine(checkout.OutputDirectory, "MudPlay-update-failed.log");

@@ -1,6 +1,6 @@
 # MudPlay — Claude Code Instructions
 
-> C# / .NET 10 / Avalonia 12 BBS terminal client. Linux primary, cross-platform via Avalonia.
+> C# / .NET 11 / Avalonia 12 BBS terminal client. Linux primary, cross-platform via Avalonia.
 > This file is **workflow guidance**, not architecture documentation. Subsystem invariants live in code comments next to the code they constrain. If a rule here conflicts with what the code actually does, the code wins and this file gets updated.
 
 ## Project at a glance
