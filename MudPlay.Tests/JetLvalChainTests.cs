@@ -37,6 +37,25 @@ public sealed class JetLvalChainTests
         Assert.Equal("class 1:evilaligned", Encoding.Unicode.GetString(page, dataStart, dataLen));
     }
 
+    // A memo whose length leaves one UTF-16 character for its last page ends on a
+    // 6-byte row: the link and two bytes of text. The chain reader once wanted 8
+    // and dropped the whole memo (MudRev's gorgon #222, Summoned By, 28,506 bytes).
+    [Fact]
+    public void ALastPieceOfOneCharacter_IsAChainRow()
+    {
+        var page = new byte[16];
+        const int rowStart = 2;
+        byte[] payload = Encoding.Unicode.GetBytes("0");
+        System.Array.Copy(payload, 0, page, rowStart + 4, payload.Length);
+
+        Assert.True(AccessReader.IsLvalChainRow(4 + payload.Length));
+        (uint nextDp, int dataStart, int dataLen) = AccessReader.ParseLvalChainRow(page, rowStart, 4 + payload.Length);
+        Assert.Equal(0u, nextDp);
+        Assert.Equal("0", Encoding.Unicode.GetString(page, dataStart, dataLen));
+
+        Assert.False(AccessReader.IsLvalChainRow(4));
+    }
+
     [Fact]
     public void ParseLvalChainRow_ZeroNextPointer_MarksLastChunk()
     {

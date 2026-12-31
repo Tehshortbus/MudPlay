@@ -2125,9 +2125,9 @@ How to keep it current:
 - Why: the Items tab filter
 
 ### JetLvalChainTests.cs
-- Covers: Vendor JetDatabaseReader AccessReader.ParseLvalChainRow
-- Checks: the data in a chained memo page starts after the 4-byte pointer.
-- Why: the "class 1" → "ass 1" truncation when importing
+- Covers: Vendor JetDatabaseReader AccessReader.ParseLvalChainRow, IsLvalChainRow
+- Checks: the data in a chained memo page starts after the 4-byte pointer; a last piece holding the link and one UTF-16 character is a chain row, a bare link is not.
+- Why: the "class 1" → "ass 1" truncation when importing; MudRev's gorgon #222 `Summoned By` memo (28,506 bytes, ending on a 6-byte piece) imported empty with a decode warning (stock-20261231-134022).
 
 ### JsonEntryIdentityTests.cs
 - Covers: Services/JsonEntryIdentity

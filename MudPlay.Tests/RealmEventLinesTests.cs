@@ -63,7 +63,9 @@ public sealed class RealmEventLinesTests : IDisposable
         // A hit with a damage figure is read by shape already, so it isn't kept here.
         Assert.Null(lines.HitOnUs("The crab claws you with its pincers for 12 damage!"));
         Assert.False(lines.IsKnown("The goblin swings at you, but misses!"));
-        Assert.Equal("from the set's Messages table: 3 death lines (1 naming their monster), 1 chase lines, 1 monster entrances, 1 trap lines, 0 failure lines, 2 damage-free monster hits",
+        // The table's chase line and entrance are built-in ones too, so they add none.
+        Assert.Equal("from the set's Messages table: 3 death lines (1 naming their monster), 0 failure lines, 2 damage-free monster hits, 1 trap lines; "
+            + "78 chase lines (0 from the table) and 29 monster entrances (0 from the table), the rest built in",
             lines.Summary);
     }
 
@@ -73,7 +75,24 @@ public sealed class RealmEventLinesTests : IDisposable
         RealmEventLines lines = RealmEventLines.From(TestRows.Table("""[{"Number":1,"Text":"hello"}]"""), _ => true);
 
         Assert.False(lines.IsKnown("Thrag utters a deafening moan, and collapses."));
-        Assert.StartsWith("none: the set's Messages table isn't one this client reads", lines.Summary, StringComparison.Ordinal);
+        Assert.True(lines.IsChase("Ragnar slips into the dark alley.", out _));
+        Assert.StartsWith("the set's Messages table isn't one this client reads", lines.Summary, StringComparison.Ordinal);
+    }
+
+    // Exports since 2026-12-10 carry no chase or entrance rows, and a set exported
+    // without the table never had any: both still know the fixed lines.
+    [Fact]
+    public void ASetWhoseTableHasNoChaseOrEntranceRows_StillKnowsTheFixedLines()
+    {
+        RealmEventLines current = RealmEventLines.From(TestRows.Table("[" + Row("Thrag", "Thrag utters a deafening moan, and collapses.", "Death") + "]"), _ => true);
+
+        foreach (RealmEventLines lines in new[] { current, RealmEventLines.None })
+        {
+            Assert.True(lines.IsChase("Ragnar climbs down the mountain stair.", out string who));
+            Assert.Equal("Ragnar", who);
+            Assert.True(lines.IsEntrance("From the fresh corpse arises a vampire!"));
+        }
+        Assert.Equal("the set has no Messages table: the 78 built-in chase lines and 29 monster entrances only", RealmEventLines.None.Summary);
     }
 
     // ----- Death text ----------------------------------------------------------------
@@ -191,7 +210,7 @@ public sealed class RealmEventLinesTests : IDisposable
         ]
         """;
 
-    private (RoomTracker Tracker, ServerFeed Feed) Following(string leader, int room = 1)
+    private (RoomTracker Tracker, ServerFeed Feed) Following(string leader, int room = 1, RealmEventLines? events = null)
     {
         Directory.CreateDirectory(Path.Combine(_root, "alpha"));
         File.WriteAllText(Path.Combine(_root, "alpha", "Rooms.json"), GraphJson);
@@ -203,7 +222,7 @@ public sealed class RealmEventLinesTests : IDisposable
         MessageRouter router = new();
         DefaultPatterns.Seed(router);
         FollowMoveObserver observer = new(router, tracker);
-        RealmEventLines lines = Lines();
+        RealmEventLines lines = events ?? Lines();
         observer.SetChaseLines(() => lines, name => name == leader);
         tracker.SetLocated(new RoomKey(1, room));
         return (tracker, new ServerFeed(router));
@@ -221,6 +240,20 @@ public sealed class RealmEventLinesTests : IDisposable
 
         tracker.NoteRoomObserved(new RoomObservation("Dark Alley", new HashSet<Direction> { Direction.S }));
         Assert.Equal(RoomConfidence.Confirmed, tracker.State.Confidence);
+        Assert.Equal(new RoomKey(1, 2), tracker.State.CurrentRoom!.Key);
+    }
+
+    // A set whose export left the chase lines out still follows the leader through
+    // the command exit.
+    [Fact]
+    public void OurLeadersChaseLine_OnASetWithoutChaseRows_IsStillAFollowMove()
+    {
+        (RoomTracker tracker, ServerFeed feed) = Following("Ragnar", events: RealmEventLines.None);
+
+        feed.Line("Ragnar slips into the dark alley.");
+        Assert.Equal(RoomConfidence.Pending, tracker.State.Confidence);
+
+        tracker.NoteRoomObserved(new RoomObservation("Dark Alley", new HashSet<Direction> { Direction.S }));
         Assert.Equal(new RoomKey(1, 2), tracker.State.CurrentRoom!.Key);
     }
 

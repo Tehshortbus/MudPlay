@@ -438,14 +438,25 @@ public sealed class MdbImporter
         IReadOnlyList<string> missingColumns = MdbImportChecks.MissingColumns(tableName, columns);
         if (missingColumns.Count > 0)
             errors.Add($"{tableName}: no {string.Join(", ", missingColumns)} column, which MudPlay reads it by.");
-        if (reader.LastReadUnreadableFields > 0)
-            warnings.Add($"{tableName}: {reader.LastReadUnreadableFields:N0} field(s) couldn't be decoded and were left empty.");
+        // The summary names a few of each; the program log gets every one.
+        if (reader.LastReadUnreadableFields is { Count: > 0 } unreadable)
+        {
+            List<string> cells = unreadable.Select(f => $"{RowLabel(f.Row < 0 ? null : dt.Rows[f.Row])}, {f.Column}: {f.Reason}").ToList();
+            warnings.Add($"{tableName}: {cells.Count:N0} field(s) couldn't be decoded and were left empty: {Sample(cells, "; ")}");
+            LogEvery(tableName, "left empty", cells);
+        }
         if (MdbImportChecks.DuplicateKeys(tableName, rows) is { Count: > 0 } dupes)
+        {
             warnings.Add($"{tableName}: {dupes.Count:N0} key(s) on more than one row, only one of each is used: {Sample(dupes)}");
+            LogEvery(tableName, "key on more than one row", dupes);
+        }
         if (tableName.Equals("Rooms", StringComparison.OrdinalIgnoreCase)
             && missingColumns.Count == 0
             && MdbImportChecks.ExitsToMissingRooms(rows) is { Count: > 0 } dangling)
+        {
             notes.Add($"Rooms: {dangling.Count:N0} exit(s) lead to a room the table doesn't have: {Sample(dangling)}");
+            LogEvery(tableName, "exit to a room the table doesn't have", dangling);
+        }
 
         if (tableName.Equals("Items", StringComparison.OrdinalIgnoreCase))
             _roomCommandItems = rows.Count(r =>
@@ -470,8 +481,29 @@ public sealed class MdbImporter
         return new TableExport(rows.Count, warnings, notes, errors);
     }
 
-    private static string Sample(IReadOnlyList<string> items) =>
-        string.Join(", ", items.Take(5)) + (items.Count > 5 ? $", and {items.Count - 5:N0} more" : "");
+    private static string Sample(IReadOnlyList<string> items, string separator = ", ") =>
+        string.Join(separator, items.Take(5)) + (items.Count > 5 ? $"{separator}and {items.Count - 5:N0} more" : "");
+
+    // Each item a summary line could only sample, one log line apiece, so a read of
+    // the program log finds every one.
+    private void LogEvery(string tableName, string what, IReadOnlyList<string> items)
+    {
+        if (items.Count <= 5) return;
+        foreach (string item in items) OnStatusChanged?.Invoke($"  {tableName}, {what}: {item}");
+    }
+
+    // A row named the way the game data names it: its Number, and its Name when it has one.
+    private static string RowLabel(DataRow? row)
+    {
+        if (row is null) return "a row";
+        string? number = Cell("Number"), name = Cell("Name");
+        return number is null ? $"row {row.Table.Rows.IndexOf(row) + 1}"
+            : name is null ? $"#{number}" : $"#{number} {name}";
+
+        string? Cell(string column) =>
+            row.Table.Columns.Contains(column) && row[column] is not DBNull && row[column]?.ToString() is { Length: > 0 } text
+                ? text.Trim() : null;
+    }
 
     // Round-trip check for a just-written table file: true when it re-parses as
     // JSON.
