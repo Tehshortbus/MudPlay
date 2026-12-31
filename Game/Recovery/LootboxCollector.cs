@@ -101,7 +101,9 @@ public sealed class LootboxCollector : IDisposable
         LootboxLines.Outcome outcome = LootboxLines.Read(line.Text, out string owner);
         if (outcome is LootboxLines.Outcome.None or LootboxLines.Outcome.Begun) return;
         if (!_inFlight) return;
-        if (owner.Length > 0 && !IsOurs(owner)) return;
+        // With no box of ours left here, the game takes our name for a password and
+        // tries another player's box, which refuses: still the answer to our collect.
+        if (owner.Length > 0 && !IsOurs(owner) && outcome is not LootboxLines.Outcome.Refused) return;
         _inFlight = false;
         _gate?.NoteGetConfirmed();
         switch (outcome)

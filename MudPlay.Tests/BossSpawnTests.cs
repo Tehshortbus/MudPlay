@@ -195,7 +195,79 @@ public sealed class BossSpawnTests
         return (read, new ServerFeed(router), sent, listed);
     }
 
-    // The launch page's listing: a row per mark, then the charges and progress.
+    // The listing since 2026-12-31: the marks end at the empty line ahead of the charge
+    // part, whose timer row is shaped like a mark and isn't one.
+    [Fact]
+    public void SpawnsListing_EndsAtTheEmptyLine_TheTimerIsNoMark()
+    {
+        var (read, feed, _, listed) = SpawnsRead(() => true);
+        using (read)
+        {
+            feed.Line("");
+            feed.Line("Active boss spawn flags:");
+            feed.Line("ancient example dragon         2d 23h 59m");
+            feed.Line("example warlord                5h");
+            feed.Line("");
+            feed.Line("Summon charge progress:");
+            feed.Line("  Exp:                   146,763,984 to go");
+            feed.Line("  Kills:                 0/5");
+            feed.Line("  Unique monsters:       1/3");
+            feed.Line("  Next timed charge in:  2d 22h 59m");
+            feed.Line("");
+            feed.Line("Banked summon charges: 0/1");
+            feed.Line("Total available summon charges: 0/5");
+            feed.Line("");
+            feed.Prompt();
+        }
+
+        Assert.Equal(new[] { $"ancient example dragon {new TimeSpan(2, 23, 59, 0)}; example warlord {TimeSpan.FromHours(5)}" }, listed);
+        foreach (string row in new[]
+                 {
+                     "Summon charge progress:", "  Exp:                   0 to go  (ready, spend a charge to bank it)",
+                     "  Kills:                 2/5  (frozen)", "  Next timed charge in:  Now! (ready, charge bank is full)",
+                     "Banked summon charges: 2/1", "Total available summon charges: 3/5", "You have no active boss spawn flags.",
+                 })
+            Assert.True(BossSpawnLines.IsKnown(row), row);
+    }
+
+    // No marks is a listing of none, so every mark the client held has ended; a realm
+    // without summon charges ends the output after the marks.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SpawnsListing_OfNoMarks_EndsThemAll(bool charges)
+    {
+        var (read, feed, _, listed) = SpawnsRead(() => true);
+        using (read)
+        {
+            feed.Line("");
+            feed.Line("You have no active boss spawn flags.");
+            if (charges)
+            {
+                feed.Line("");
+                feed.Line("Summon charge progress:");
+                feed.Line("  Exp:                   1,104,350 to go  (frozen)");
+                feed.Line("  Next timed charge in:  2d 13h 59m  (frozen)");
+                feed.Line("");
+                feed.Line("Banked summon charges: 1/1");
+                feed.Line("Total available summon charges: 1/1");
+            }
+            feed.Line("");
+            feed.Prompt();
+        }
+
+        Assert.Equal(new[] { string.Empty }, listed);
+    }
+
+    // A full bank carries the earned line on with what to do, and the spend line
+    // has two spaces before its count.
+    [Theory]
+    [InlineData("You have earned a summoning charge.")]
+    [InlineData("You have earned a summoning charge. Spend one to start earning from exp again.")]
+    [InlineData("You expend a summoning charge.  (2 remaining)")]
+    public void SummonChargeLines_AreKnown(string line) => Assert.True(BossSpawnLines.IsSummonCharge(line));
+
+    // The listing before 2026-12-31: a row per mark, then the charges and progress.
     [Fact]
     public void SpawnsListing_IsRead()
     {

@@ -1,10 +1,11 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.239.5**
+> **Version 3.239.8**
 >
-> - Built-in spell messages corrected to the realm data's own lines, Stock and Paradigm
-> - Spells the built-in messages lacked now have the realm data's lines (146 records)
+> - `spawns` read in its new form: the summon-charge timer is no longer taken for a boss mark
+> - `spawns` with no marks now clears every mark the client held
+> - Summon-charge lines read in their corrected form; a lootbox collect refused on another player's box no longer hangs
 <!-- current-version:end -->
 
 

@@ -35,17 +35,23 @@ public static partial class BossSpawnLines
         return m.Success;
     }
 
-    // `You have earned a summoning charge. (<have>/<max>)` and `You expend a summoning
-    // charge. (<n> remaining)`.
+    // `You have earned a summoning charge.`, which a full bank carries on past (so only
+    // its start is matched), and `You expend a summoning charge.  (<n> remaining)`.
     public static bool IsSummonCharge(string line) => SummonCharge().IsMatch(line.TrimEnd());
 
-    // `spawns`: `Active boss spawn flags:`, a row per mark (the monster padded to a
-    // column, then <time>), then `Summon charges: <have>/<max>` and indented progress
-    // rows.
+    // `spawns`: `Active boss spawn flags:` and a row per mark (the monster padded to a
+    // column, then <time>), or `You have no active boss spawn flags.`; then, on a realm
+    // with summon charges, an empty line and the charge part, whose timer row reads
+    // like a mark. So the marks end at the first empty line.
     public const string SpawnsHeader = "Active boss spawn flags:";
+    public const string SpawnsNone = "You have no active boss spawn flags.";
 
     public static bool IsSpawnsHeader(string line) => line.Trim() == SpawnsHeader;
 
+    public static bool IsSpawnsNone(string line) => line.Trim() == SpawnsNone;
+
+    // The charge part's heading. Before 2026-12-31 it was `Summon charges: <n>/<max>`,
+    // with no empty line ahead of it.
     public static bool IsSpawnsCharges(string line) => SpawnsCharges().IsMatch(line.Trim());
 
     public static bool TrySpawnsRow(string line, out string monster, out TimeSpan left) =>
@@ -74,7 +80,8 @@ public static partial class BossSpawnLines
             || EngageRefused().IsMatch(t) || Marked().IsMatch(t) || NaturalKill().IsMatch(t)
             || LootboxAppeared().IsMatch(t) || SummonCharge().IsMatch(t)
             || WrappedOpener().IsMatch(t) || WrappedTail().IsMatch(t)
-            || IsSpawnsHeader(t) || IsSpawnsCharges(t) || SpawnsProgress().IsMatch(t)
+            || IsSpawnsHeader(t) || IsSpawnsNone(t) || IsSpawnsCharges(t) || SpawnsProgress().IsMatch(t)
+            || SpawnsTotal().IsMatch(t)
             || PaddedSpawnsRow().IsMatch(t);
     }
 
@@ -107,10 +114,10 @@ public static partial class BossSpawnLines
     [GeneratedRegex(@"^A lootbox for (?<name>[A-Za-z][\w'-]*) materializes on the ground!$", RegexOptions.CultureInvariant)]
     private static partial Regex LootboxAppeared();
 
-    [GeneratedRegex(@"^You (?:have earned a summoning charge\. \(\d+/\d+\)|expend a summoning charge\. \(\d+ remaining\))$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^You (?:have earned a summoning charge\.|expend a summoning charge\.\s+\(\d+ remaining\)$)", RegexOptions.CultureInvariant)]
     private static partial Regex SummonCharge();
 
-    [GeneratedRegex(@"^Summon charges: \d+/\d+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:Summon charge progress:|Summon charges: \d+/\d+)$", RegexOptions.CultureInvariant)]
     private static partial Regex SpawnsCharges();
 
     [GeneratedRegex(@"^(?<monster>\S.*?)\s+" + Time + @"$", RegexOptions.CultureInvariant)]
@@ -121,12 +128,15 @@ public static partial class BossSpawnLines
     [GeneratedRegex(@"^\S.*?\s{2,}" + Time + @"$", RegexOptions.CultureInvariant)]
     private static partial Regex PaddedSpawnsRow();
 
-    [GeneratedRegex(@"^(?:Exp|Unique monsters|Next timed charge in):\s+\S", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:Exp|Kills|Unique monsters|Next timed charge in):\s+\S", RegexOptions.CultureInvariant)]
     private static partial Regex SpawnsProgress();
+
+    [GeneratedRegex(@"^(?:Banked|Total available) summon charges: \d+/\d+$", RegexOptions.CultureInvariant)]
+    private static partial Regex SpawnsTotal();
 
     [GeneratedRegex(@"^(?:You are marked by the death of |Natural kill! |You have earned a summoning)", RegexOptions.CultureInvariant)]
     private static partial Regex WrappedOpener();
 
-    [GeneratedRegex(@"(?:^|\s)(?:for|in) " + Time + @"\.$|^(?:charge\. )?\(\d+/\d+\)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:^|\s)(?:for|in) " + Time + @"\.$", RegexOptions.CultureInvariant)]
     private static partial Regex WrappedTail();
 }
