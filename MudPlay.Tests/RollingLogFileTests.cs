@@ -18,6 +18,11 @@ public sealed class RollingLogFileTests
     private static string TempPath() =>
         Path.Combine(Path.GetTempPath(), $"mudplay-rolllog-{Guid.NewGuid():N}.log");
 
+    // The real file writer with a long Flush bound: the write runs on a pool thread,
+    // which a full parallel test run can starve past the client's 3 s, so a test that
+    // reads the file after Flush / Close / SetMaxLines / Truncate waits for it in full.
+    private static RollingLogFile Writing() => new(new LogService(), File.WriteAllLines, TimeSpan.FromSeconds(30));
+
     // Runs the call off the test thread so a hang fails the test instead of the run.
     private static async Task<bool> ReturnsPromptly(Action call)
     {
@@ -48,7 +53,7 @@ public sealed class RollingLogFileTests
         string path = TempPath();
         try
         {
-            RollingLogFile log = new(new LogService());
+            RollingLogFile log = Writing();
             log.Open(path, maxLines: 3);
             for (int i = 1; i <= 10; i++) log.Append($"line {i}");
             log.Flush();
@@ -66,7 +71,7 @@ public sealed class RollingLogFileTests
         string path = TempPath();
         try
         {
-            RollingLogFile log = new(new LogService());
+            RollingLogFile log = Writing();
             log.Open(path, maxLines: 5);
             log.Append("a");
             log.Append("b");
@@ -119,7 +124,7 @@ public sealed class RollingLogFileTests
         string path = TempPath();
         try
         {
-            RollingLogFile first = new(new LogService());
+            RollingLogFile first = Writing();
             first.Open(path, maxLines: 5);
             first.Append("a");
             first.Append("b");
@@ -127,7 +132,7 @@ public sealed class RollingLogFileTests
 
             // Simulate a restart: a fresh instance over the same file continues
             // where the old one left off rather than starting empty.
-            RollingLogFile second = new(new LogService());
+            RollingLogFile second = Writing();
             second.Open(path, maxLines: 5);
             second.Append("c");
             second.Flush();
@@ -145,7 +150,7 @@ public sealed class RollingLogFileTests
         {
             File.WriteAllLines(path, new[] { "1", "2", "3", "4", "5" });
 
-            RollingLogFile log = new(new LogService());
+            RollingLogFile log = Writing();
             log.Open(path, maxLines: 2);
             log.Append("6");
             log.Flush();
@@ -161,7 +166,7 @@ public sealed class RollingLogFileTests
         string path = TempPath();
         try
         {
-            RollingLogFile log = new(new LogService());
+            RollingLogFile log = Writing();
             log.Open(path, maxLines: 5);
             foreach (string s in new[] { "a", "b", "c", "d" }) log.Append(s);
 
@@ -178,7 +183,7 @@ public sealed class RollingLogFileTests
         string path = TempPath();
         try
         {
-            RollingLogFile log = new(new LogService());
+            RollingLogFile log = Writing();
             log.Open(path, maxLines: 5);
             log.Append("a");
             log.Append("b");
@@ -196,7 +201,7 @@ public sealed class RollingLogFileTests
         string path = TempPath();
         try
         {
-            RollingLogFile log = new(new LogService());
+            RollingLogFile log = Writing();
             log.Open(path, maxLines: 5);
             log.Append("a");
             log.Close();

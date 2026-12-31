@@ -2713,6 +2713,11 @@ How to keep it current:
 - Checks: pattern matching, fan-out, priority order, dispose unsubscribes, snapshot during dispatch, read-only probe.
 - Why: CLAUDE.md "MessageRouter is fan-out".
 
+### MessageSeedExportTests.cs
+- Covers: the shipped Stock and Paradigm Messages seeds, read by Game/Conditions/ConditionTracker
+- Checks: Stock runed cape (#867) is active from `Eldritch power surges within you!` to `The surge fades away!`; Paradigm white potion (#188) is active from `You are protected from evil!!` to `Your protection from evil returns to normal.` and confuses no one; Paradigm webstorm (#5139) holds from `You are entangled in dark webbing!` to `The dark webbing melts away.`
+- Why: the seeds are what a set exported without a Messages table reads; they carried other wordings, a confusion and empty records where the realm's export has these lines (2026-12-31). Each case fails on the seeds before that correction.
+
 ### MessageTemplateIndexTests.cs
 - Covers: Game/Spells/MessageTemplateIndex, CasterMessageMatcher
 - Checks: real seeds index templates, known casts recognised, uncatalogued lines not claimed, placeholder-only templates dropped, longest literal word.
@@ -3845,7 +3850,7 @@ How to keep it current:
 - Covers: Services/RollingLogFile
 - Checks: last-N cap, snapshot immediate, reopen continues, trims on open, SetMaxLines, Truncate, append after close ignored; a background write that throws a non-IO error is logged and Close still returns and writes; a write that never finishes is cut off by the bounded wait (Truncate / SetMaxLines return with a "may be unwritten" warning) and the file catches up once it does; reopening the same file after a timed-out Close keeps the unwritten tail rather than re-reading a file the stuck write emptied; repeated non-IO failures log one Error until a write succeeds, then one recovery line, and re-arm; a line written while another program reads the file (refusing the rewrite on Windows) reaches the file once it lets go, with no later line to carry it.
 - Why: talk.log and transactions.log persistence; a broken or stuck writer froze the UI thread on profile swap, Clear chatlog and the line-count picker; on Windows a reader holding the file lost the last lines of a quiet chat.
-- Named seam: RollingLogFile's internal constructor taking the file writer and the Flush wait: a failing or stuck disk can't be produced on demand, so the test passes a writer that throws or hangs and a short wait; the public constructor uses File.WriteAllLines and the 3 s default.
+- Named seam: RollingLogFile's internal constructor taking the file writer and the Flush wait: a failing or stuck disk can't be produced on demand, so the test passes a writer that throws or hangs and a short wait; the public constructor uses File.WriteAllLines and the 3 s default. The tests that read the file after a Flush use the same constructor with File.WriteAllLines and a 30 s wait, since a full parallel run can starve the pool thread the write runs on past 3 s (CI, 2026-12-31).
 
 ### RoomAwareMonsterResolverTests.cs
 - Covers: Game/Combat/RoomAwareMonsterResolver

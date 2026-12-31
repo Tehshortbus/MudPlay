@@ -1,5 +1,10 @@
 # Version history
 
+## 3.239.5
+
+- Built-in spell messages corrected to the realm data's own lines, Stock and Paradigm
+- Spells the built-in messages lacked now have the realm data's lines (146 records)
+
 ## 3.239.3
 
 - Following the leader through a command exit and monster entrances work on newer game data exports again
