@@ -7,8 +7,9 @@ namespace MudPlay.Game.Combat;
 // holds, with its time left (GAME_MECHANICS "Personal boss spawns, marks and
 // lootboxes"). It is sent once each time the character enters the game on a realm
 // ticked Experimental, so the marks are known before any boss is met; a listing is
-// read whenever it comes, typed or sent. Only there: elsewhere the word falls
-// through to `say`. Lines are read on the UI thread.
+// read whenever it comes, typed or sent, and `You have no active boss spawn flags.`
+// is a listing of none. Only there: elsewhere the word falls through to `say`. Lines
+// are read on the UI thread.
 public sealed class BossSpawnsRead : IDisposable
 {
     public const string Command = "spawns";
@@ -75,8 +76,14 @@ public sealed class BossSpawnsRead : IDisposable
             _rows.Clear();
             return;
         }
+        if (BossSpawnLines.IsSpawnsNone(text))
+        {
+            _rows.Clear();
+            Finish();
+            return;
+        }
         if (!_collecting) return;
-        if (BossSpawnLines.IsSpawnsCharges(text)) Finish();
+        if (text.Trim().Length == 0 || BossSpawnLines.IsSpawnsCharges(text)) Finish();
         else if (BossSpawnLines.TrySpawnsRow(text, out string monster, out TimeSpan left)) _rows.Add((monster, left));
     }
 

@@ -1,5 +1,11 @@
 # Version history
 
+## 3.239.8
+
+- `spawns` read in its new form: the summon-charge timer is no longer taken for a boss mark
+- `spawns` with no marks now clears every mark the client held
+- Summon-charge lines read in their corrected form; a lootbox collect refused on another player's box no longer hangs
+
 ## 3.239.5
 
 - Built-in spell messages corrected to the realm data's own lines, Stock and Paradigm

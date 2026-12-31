@@ -75,9 +75,10 @@ public static partial class LootboxLines
     [GeneratedRegex(@"^You may not collect the lootbox for (?<name>.+?)\.$", RegexOptions.CultureInvariant)]
     private static partial Regex Refused();
 
-    // No box named, none here that matches, a password lockout, and the stock line at
-    // 0 HP or below.
-    [GeneratedRegex(@"^(?:Syntax: Collect \[|You do not see lootbox for .+ here\.$|Too many wrong passwords\. Try again in \d+ minutes?\.$|You may not do that while you are mortally wounded!$)", RegexOptions.CultureInvariant)]
+    // No box named, none here that matches (the typed text without its last word, which
+    // was tried as a password: `You do not see lootbox for here.`), a password lockout,
+    // and the stock line at 0 HP or below.
+    [GeneratedRegex(@"^(?:Syntax: Collect \[|You do not see lootbox for(?: .+)? here\.$|Too many wrong passwords\. Try again in \d+ minutes?\.$|You may not do that while you are mortally wounded!$)", RegexOptions.CultureInvariant)]
     private static partial Regex Failed();
 
     [GeneratedRegex(@"^(?:You took .+ from the lootbox for .+\.|You took \d+ .+ from the lootbox for .+\.|There is no .+ in the lootbox for .+\.|You take no .+\.|You cannot carry that much weight!|You discard .+\.|\S+ begins to unpack the lootbox for .+\.\.\.|The lootbox for .+ crumbles to dust, (?:its contents lost forever|spilling its contents onto the ground!?)\.?|An unseen force prevents you from grabbing (?:an item|\d+ items)!)$", RegexOptions.CultureInvariant)]

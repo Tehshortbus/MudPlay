@@ -153,6 +153,25 @@ public sealed class LootboxTests
         Assert.NotNull(h.Collector.DescribePending());
     }
 
+    // With no box of ours left, the game tries our name as a password: on another
+    // player's box it refuses, with none it names the text less that word. Either is
+    // the answer to our collect, so nothing is left waiting on it.
+    [Theory]
+    [InlineData("You may not collect the lootbox for Bob.")]
+    [InlineData("You do not see lootbox for here.")]
+    public void NoBoxOfOurs_TheAnswerStillEndsTheCollect(string reply)
+    {
+        using Harness h = new();
+
+        h.Collector.NoteAppeared("Raijin");
+        h.Collector.OnRoomObserved();
+        h.Feed.Line(reply);
+        h.Collector.OnRoomObserved();
+
+        Assert.Single(h.Sent);
+        Assert.Contains("none in flight, given up on in this room", h.Collector.DescribePending());
+    }
+
     // ----- the password ----------------------------------------------------
 
     [Fact]
