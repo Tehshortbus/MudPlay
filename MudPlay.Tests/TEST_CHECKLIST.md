@@ -2713,6 +2713,11 @@ How to keep it current:
 - Checks: pattern matching, fan-out, priority order, dispose unsubscribes, snapshot during dispatch, read-only probe.
 - Why: CLAUDE.md "MessageRouter is fan-out".
 
+### MessageSeedExportTests.cs
+- Covers: the shipped Stock and Paradigm Messages seeds, read by Game/Conditions/ConditionTracker
+- Checks: Stock runed cape (#867) is active from `Eldritch power surges within you!` to `The surge fades away!`; Paradigm white potion (#188) is active from `You are protected from evil!!` to `Your protection from evil returns to normal.` and confuses no one; Paradigm webstorm (#5139) holds from `You are entangled in dark webbing!` to `The dark webbing melts away.`
+- Why: the seeds are what a set exported without a Messages table reads; they carried other wordings, a confusion and empty records where the realm's export has these lines (2026-12-31). Each case fails on the seeds before that correction.
+
 ### MessageTemplateIndexTests.cs
 - Covers: Game/Spells/MessageTemplateIndex, CasterMessageMatcher
 - Checks: real seeds index templates, known casts recognised, uncatalogued lines not claimed, placeholder-only templates dropped, longest literal word.

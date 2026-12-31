@@ -129,7 +129,7 @@
     "Name": "ancestral link",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "You utter a strange phrase.",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "You are empowered by an ancestral link!",
@@ -180,7 +180,7 @@
     "Name": "apostle's ward",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "{target} is encompassed by a protective barrier!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "A protective barrier surrounds you",
@@ -284,7 +284,7 @@
     "Name": "ashwood wand",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You point your {spellname} at {target}!",
+    "CasterMessage": "A brilliant flash surrounds {target}!",
     "TargetMessage": "{source} points a {spellname} at you!",
     "WitnessMessage": "{source} points a {spellname} at {target}!",
     "AppliedMessage": "You feel VERY lucky!",
@@ -559,7 +559,7 @@
     "Name": "black wind",
     "Flags": "Blinded",
     "RawFlagsHex": 1,
-    "CasterMessage": "A black wind sweeps throughout the room!",
+    "CasterMessage": "A cool wind blows throughout the room!",
     "TargetMessage": "A cool wind blows around you!",
     "WitnessMessage": "A cool wind blows throughout the room!",
     "AppliedMessage": "You are blind!",
@@ -629,7 +629,7 @@
     "Name": "blazing comet enchantment",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "{target}'s weapon emits a blinding light!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your attacks call down blazing comets!",
@@ -731,7 +731,7 @@
     "Name": "blizzard",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A storm of freezing hail smashes {target} for {damage} damage!",
+    "CasterMessage": "A storm of freezing hail smashes your foes for {damage} damage!",
     "TargetMessage": "A storm of freezing hail smashes you for {damage} damage!",
     "WitnessMessage": "A storm of freezing hail blows through the room!",
     "AppliedMessage": "{null}",
@@ -784,7 +784,7 @@
     "Name": "bola",
     "Flags": "MovementPrevented",
     "RawFlagsHex": 16,
-    "CasterMessage": "",
+    "CasterMessage": "You throw a whirling bola at {target}'s legs, entangling them!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your legs are entangled by a bola!",
@@ -818,12 +818,12 @@
   {
     "Id": "63c6e2d910b09347",
     "Name": "breathes",
-    "Flags": "Blinded, Confused",
-    "RawFlagsHex": 3,
+    "Flags": "Blinded",
+    "RawFlagsHex": 1,
     "CasterMessage": "{null}",
     "TargetMessage": "The {source} {spellname} on you!",
     "WitnessMessage": "The {source} {spellname} on {target}!",
-    "AppliedMessage": "You struggle for breath!",
+    "AppliedMessage": "You are blind!",
     "AppliedEndsWith": "The effects of the mummy's breath wears off!",
     "Links": [
       {
@@ -943,7 +943,7 @@
     "Name": "chain lightning",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Blue lightning streaks out and sears {target} for {damage} damage!",
+    "CasterMessage": "Blue lightning streaks among your foes for {damage} damage!",
     "TargetMessage": "Blue lightning streaks out and sears you for {damage} damage!",
     "WitnessMessage": "Blue lightning streaks out and sears {target} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -996,7 +996,7 @@
     "Name": "chaos storm",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A chaotic storm assaults {target} for {damage} damage!",
+    "CasterMessage": "A chaotic storm assaults your foe for {damage} damage!",
     "TargetMessage": "A chaotic storm assaults you for {damage} damage!",
     "WitnessMessage": "A chaotic storm assaults the room for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -1015,7 +1015,7 @@
     "Name": "chaos surge",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Chaotic energy crackles around {target}!",
+    "CasterMessage": "Chaotic energy crackles around chaos surge!",
     "TargetMessage": "Chaotic energy crackles around you!",
     "WitnessMessage": "Chaotic energy crackles around {target}!",
     "AppliedMessage": "Chaotic energy surrounds your being!",
@@ -1157,8 +1157,8 @@
     "CasterMessage": "You bring down condemnation upon {target}!",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "You bring down condemnation upon {target}!",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are judged and condemned!",
+    "AppliedEndsWith": "The condemnation fades from you.",
     "Links": [
       {
         "Table": "Spells",
@@ -1250,7 +1250,7 @@
     "TargetMessage": "A host of illusionary creatures appear!",
     "WitnessMessage": "A host of illusionary creatures appear and attack {source}!",
     "AppliedMessage": "You are distracted by illusionary attackers",
-    "AppliedEndsWith": "the illusionary attackers vanish",
+    "AppliedEndsWith": "Without a sound, the illusionary attackers vanish.",
     "Links": [
       {
         "Table": "Spells",
@@ -1417,7 +1417,7 @@
     "Name": "dark binding",
     "Flags": "None",
     "RawFlagsHex": 512,
-    "CasterMessage": "You lower your head and begin to chant in arcane tones.",
+    "CasterMessage": "An amber aura rises from the ground and surrounds you!",
     "TargetMessage": "{source} begins to chant in arcane tones.",
     "WitnessMessage": "{source} begins to chant in arcane tones.",
     "AppliedMessage": "Your energies are bound to the earth!",
@@ -1451,7 +1451,7 @@
     "Name": "dark flagellation",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "{target}'s lifeblood flows out as a powerful spell takes hold!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Unholy magic empowers you",
@@ -1587,7 +1587,7 @@
     "Name": "disrupt enchantment",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "{target}'s weapon pulsates with a blinding white light!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your attacks deal disruption damage to undead",
@@ -1740,7 +1740,7 @@
     "Name": "earthquake",
     "Flags": "MovementPrevented",
     "RawFlagsHex": 16,
-    "CasterMessage": "An earthquake rocks {target} for {damage} damage!",
+    "CasterMessage": "An earthquake rocks the room for {damage} damage!",
     "TargetMessage": "An earthquake rocks you for {damage} damage!",
     "WitnessMessage": "An earthquake rocks the room for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -1863,7 +1863,7 @@
     "Name": "warhorn blast",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "You let loose a bellowing blast from your warhorn!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "You feel inspired!",
@@ -2161,7 +2161,7 @@
     "CasterMessage": "You pull your cloak tight about you!",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} pulls their cloak tight around themself!",
-    "AppliedMessage": "You pull your cloak tight about you!",
+    "AppliedMessage": "You feel at one with the gods!",
     "AppliedEndsWith": "Your spiritual link fades to normal!",
     "Links": [
       {
@@ -2744,7 +2744,7 @@
     "Name": "greater vampiric enchantment",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "{target}'s weapon pulsates with unnatural red light!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your attacks absorb your target's life force!",
@@ -2812,7 +2812,7 @@
     "Name": "hand of death",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Destructive energy courses through {spellname}'s body!",
+    "CasterMessage": "Destructive energy courses through {target}'s body!",
     "TargetMessage": "Destructive energy courses through your body!",
     "WitnessMessage": "Destructive energy courses through {target}'s body!",
     "AppliedMessage": "You are affected by hand of death!",
@@ -2848,7 +2848,7 @@
     "Name": "hellfire shield",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A shimmering red glow surrounds {target}.",
+    "CasterMessage": "A shimmering red glow surrounds hellfire shield.",
     "TargetMessage": "A shimmering red glow surrounds you.",
     "WitnessMessage": "A shimmering red glow surrounds {target}.",
     "AppliedMessage": "You are surrounded by an aura of hellfire!",
@@ -2903,7 +2903,7 @@
     "TargetMessage": "The {source} utters a {spellname}!",
     "WitnessMessage": "The {source} utters a {spellname}!",
     "AppliedMessage": "You feel confused",
-    "AppliedEndsWith": "The effects of the death dog's shriek wear",
+    "AppliedEndsWith": "The effects of the death dog's shriek wear off!",
     "Links": [
       {
         "Table": "Spells",
@@ -2955,7 +2955,7 @@
     "TargetMessage": "{source} casts a spell on you, surrounding you with a white glow!",
     "WitnessMessage": "{source} casts {spellname}, surrounding everyone in the their party with a white glow!",
     "AppliedMessage": "You feel safe from evil",
-    "AppliedEndsWith": "The effects of protection from evil wear off",
+    "AppliedEndsWith": "You no longer feel safe from evil!",
     "Links": [
       {
         "Table": "Spells",
@@ -3002,7 +3002,7 @@
     "Name": "hypnotic hands",
     "Flags": "Confused",
     "RawFlagsHex": 2,
-    "CasterMessage": "{spellname} is mesmerized by the hypnotic movements!",
+    "CasterMessage": "{target} is mesmerized by the hypnotic movements!",
     "TargetMessage": "You are mesmerized by the hypnotic movements!",
     "WitnessMessage": "{target} is mesmerized by the hypnotic movements!",
     "AppliedMessage": "You are confused!",
@@ -3021,7 +3021,7 @@
     "Name": "ice shards enchantment",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "Shards of crystalline ice form on {target}'s weapon!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your attacks deal ice damage!",
@@ -3161,7 +3161,7 @@
     "Name": "iron tube",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A massive explosion blasts {target} for {damage} damage!",
+    "CasterMessage": "A massive explosion rocks the room for {damage} damage!",
     "TargetMessage": "A massive explosion blasts you for {damage} damage!",
     "WitnessMessage": "A massive explosion rocks the room for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -3214,7 +3214,7 @@
     "Name": "kai barrier",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "A kai barrier snaps into view around {target}!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "A kai barrier is absorbing damage dealt to you!",
@@ -3356,7 +3356,7 @@
     "Name": "lightning hits",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "{target} are shocked for {damage} damage!",
+    "CasterMessage": "Lightning strikes {target} for {damage} damage!",
     "TargetMessage": "Lightning strikes you for {damage} damage!",
     "WitnessMessage": "Lightning strikes {target} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -3409,7 +3409,7 @@
     "Name": "maelstrom",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A whirling maelstrom assaults {target} for {damage} damage!",
+    "CasterMessage": "A whirling maelstrom assaults your foe for {damage} damage!",
     "TargetMessage": "A whirling maelstrom assaults you for {damage} damage!",
     "WitnessMessage": "A whirling maelstrom assaults the room for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -3621,7 +3621,7 @@
     "Name": "mass frenzy",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You close your eyes and chant loudly. {target}",
+    "CasterMessage": "You close your eyes and chant loudly.",
     "TargetMessage": "A shimmering red glow fills the room!",
     "WitnessMessage": "A shimmering red glow fills the room!",
     "AppliedMessage": "You are in a battle frenzy",
@@ -3812,7 +3812,7 @@
     "Name": "nature tap",
     "Flags": "None",
     "RawFlagsHex": 512,
-    "CasterMessage": "You cast {spellname} on {target}!",
+    "CasterMessage": "You tap into the wild forces of nature!",
     "TargetMessage": "{source} casts {spellname} upon you!",
     "WitnessMessage": "{source} casts {spellname} on {target}!",
     "AppliedMessage": "You feel the power of a nature tap!",
@@ -3867,7 +3867,7 @@
     "Name": "opal ring",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Dark energy sears {target} for {damage} damage!",
+    "CasterMessage": "Dark energy drains {target} for {damage} damage!",
     "TargetMessage": "Dark energy sears you for {damage} damage!",
     "WitnessMessage": "Dark energy sears {target} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -4006,7 +4006,7 @@
     "Name": "pilgrimage",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "{target}'s pilgrimage is blessed by a higher power!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your pilgrimage is blessed by a higher power",
@@ -4119,8 +4119,8 @@
     "CasterMessage": "A feeling of peace and tranquility flows through you!",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} smiles and looks soothed!",
-    "AppliedMessage": "You feel weak, but tranquil and soothed",
-    "AppliedEndsWith": "The weakness and feeling of tranquility wears off",
+    "AppliedMessage": "You feel tranquil and soothed!",
+    "AppliedEndsWith": "The  feeling of tranquility wears off.",
     "Links": [
       {
         "Table": "Spells",
@@ -4254,7 +4254,7 @@
     "Name": "prismatic enchantment",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "{target}'s weapon radiates arcane prismatic energy!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your attacks inflict random status ailments!",
@@ -4356,7 +4356,7 @@
     "Name": "purifying enchantment",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "{target}'s weapon glows with bright light!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your attacks deal purifying damage to undead!",
@@ -4599,7 +4599,7 @@
     "CasterMessage": "You brandish your {spellname} at {target}!",
     "TargetMessage": "{source} brandishes a {spellname} at you!",
     "WitnessMessage": "{source} brandishes a {spellname} at {target}!",
-    "AppliedMessage": "You are healing faster!",
+    "AppliedMessage": "You feel your life recovering!",
     "AppliedEndsWith": "Your healing rate returns to normal.",
     "Links": [
       {
@@ -4613,7 +4613,7 @@
     "Name": "rotting flesh",
     "Flags": "Diseased",
     "RawFlagsHex": 8,
-    "CasterMessage": "You cast {spellname} on {target}!",
+    "CasterMessage": "You point your finger at {target} and utter a harsh word!",
     "TargetMessage": "{source} casts {spellname} upon you!",
     "WitnessMessage": "{source} casts {spellname} on {target}!",
     "AppliedMessage": "You are rotting",
@@ -4630,7 +4630,7 @@
     "Name": "ruby staff",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Fire burns {target} for {damage} damage!",
+    "CasterMessage": "A bolt of white-hot flame strikes {target} for {damage} damage!",
     "TargetMessage": "A bolt of white-hot flame strikes you for {damage} damage!",
     "WitnessMessage": "A bolt of white-hot flame strikes {target} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -4650,8 +4650,8 @@
     "CasterMessage": "You adjust the cape upon your shoulders!",
     "TargetMessage": "The runes on {source}'s cape glow faintly!",
     "WitnessMessage": "The runes on {source}'s cape glow faintly!",
-    "AppliedMessage": "You see the magical runes auras around you!",
-    "AppliedEndsWith": "The auras fade!",
+    "AppliedMessage": "Eldritch power surges within you!",
+    "AppliedEndsWith": "The surge fades away!",
     "Links": [
       {
         "Table": "Spells",
@@ -4819,7 +4819,7 @@
     "Name": "sharp blade",
     "Flags": "None",
     "RawFlagsHex": 8,
-    "CasterMessage": "{null}",
+    "CasterMessage": "Your sharp blade gives {target} a jagged wound!",
     "TargetMessage": "{null}",
     "WitnessMessage": "{null}",
     "AppliedMessage": "You are bleeding from a jagged, painful wound",
@@ -5536,7 +5536,7 @@
     "CasterMessage": "You sing the {spellname} to your party!",
     "TargetMessage": "{source} sings the {spellname} to you!",
     "WitnessMessage": "{source} sings the {spellname}!",
-    "AppliedMessage": "You feel protected from the elements.",
+    "AppliedMessage": "You are protected from the elements!",
     "AppliedEndsWith": "You are no longer protected from the elements!",
     "Links": [
       {
@@ -5739,7 +5739,7 @@
     "Name": "spirit barrier",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "Ancestral spirits shriek as they form a barrier around you!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "A spirit barrier is absorbing damage dealt to you!",
@@ -5756,7 +5756,7 @@
     "Name": "spirit horde",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A horde of shrieking spirits ravages {target} for {damage} damage!",
+    "CasterMessage": "A horde of shrieking spirits ravages your foe for {damage} damage!",
     "TargetMessage": "A horde of shrieking spirits ravages you for {damage} damage!",
     "WitnessMessage": "A horde of shrieking spirits sweeps through the room!",
     "AppliedMessage": "{null}",
@@ -5930,7 +5930,7 @@
     "Name": "summon fire elemental",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A fire elemental appears and scorches {target} for {damage} damage",
+    "CasterMessage": "A fire elemental appears and scorches {target} for {damage} damage, then vanishes!",
     "TargetMessage": "A fire elemental appears and scorches you for {damage} damage, then vanishes!",
     "WitnessMessage": "A fire elemental appears and scorches {target} for {damage} damage, then vanishes!",
     "AppliedMessage": "{null}",
@@ -5947,7 +5947,7 @@
     "Name": "summon ice elemental",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "An ice elemental appears and freezes {target} for {damage} damage",
+    "CasterMessage": "An ice elemental appears and freezes {target} for {damage} damage, then vanishes!",
     "TargetMessage": "An ice elemental appears and freezes you for {damage} damage, then vanishes!",
     "WitnessMessage": "An ice elemental appears and freezes {target} for {damage} damage, then vanishes!",
     "AppliedMessage": "{null}",
@@ -5964,7 +5964,7 @@
     "Name": "summon lightning elemental",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A lightning elemental appears and fries {target} for {damage} damage",
+    "CasterMessage": "A lightning elemental appears and fries {target} for {damage} damage, then vanishes!",
     "TargetMessage": "A lightning elemental appears and fries you for {damage} damage, then vanishes!",
     "WitnessMessage": "A lightning elemental appears and fries {target} for {damage} damage, then vanishes!",
     "AppliedMessage": "{null}",
@@ -5981,7 +5981,7 @@
     "Name": "summon stone elemental",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A stone elemental appears and crushes {target} for {damage} damage",
+    "CasterMessage": "A stone elemental appears and crushes {target} for {damage} damage, then vanishes!",
     "TargetMessage": "A stone elemental appears and crushes you for {damage} damage, then vanishes!",
     "WitnessMessage": "A stone elemental appears and crushes {target} for {damage} damage, then vanishes!",
     "AppliedMessage": "{null}",
@@ -5998,7 +5998,7 @@
     "Name": "summon water elemental",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A water elemental appears and drowns {target} for {damage} damage",
+    "CasterMessage": "A water elemental appears and drowns {target} for {damage} damage, then vanishes!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "{null}",
@@ -6263,7 +6263,7 @@
     "TargetMessage": "{spellname} casts a spell on you, surrounding you with a black glow!",
     "WitnessMessage": "{spellname} casts a spell, surrounding their foes with a black glow!",
     "AppliedMessage": "You feel safe from good",
-    "AppliedEndsWith": "The effects of protection from good wear off",
+    "AppliedEndsWith": "You no longer feel safe from good!",
     "Links": [
       {
         "Table": "Spells",
@@ -6533,7 +6533,7 @@
     "Name": "way of the cobra",
     "Flags": "Poisoned",
     "RawFlagsHex": 4,
-    "CasterMessage": "{spellname} is poisoned!",
+    "CasterMessage": "{target} is poisoned!",
     "TargetMessage": "You are poisoned!",
     "WitnessMessage": "{target} is poisoned!",
     "AppliedMessage": "You are poisoned",
@@ -6774,13 +6774,13 @@
   {
     "Id": "ff7c32fb2201ae71",
     "Name": "white potion",
-    "Flags": "Confused",
-    "RawFlagsHex": 2,
+    "Flags": "None",
+    "RawFlagsHex": 0,
     "CasterMessage": "You quaff a {spellname}.",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} quaffs a {spellname}.",
-    "AppliedMessage": "You are drugged",
-    "AppliedEndsWith": "Your body returns to normal",
+    "AppliedMessage": "You are protected from evil!!",
+    "AppliedEndsWith": "Your protection from evil returns to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -6932,7 +6932,7 @@
     "Name": "major healing",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You cast {spellname} on {target} for {damage} healing!",
+    "CasterMessage": "You cast {spellname} on {target}, healing {damage} damage!",
     "TargetMessage": "{source} casts {spellname} on you!",
     "WitnessMessage": "{source} casts {spellname} on {target}!",
     "AppliedMessage": "{null}",
@@ -6949,7 +6949,7 @@
     "Name": "mend",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You cast {spellname} on {target}, regenerating {damage} damage!",
+    "CasterMessage": "You cast {spellname} on {target}, healing {damage} damage!",
     "TargetMessage": "{source} casts {spellname} on you, regenerating some of your wounds!",
     "WitnessMessage": "{source} casts {spellname} on {target}!",
     "AppliedMessage": "{null}",
@@ -7153,7 +7153,7 @@
     "Name": "burning aura",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You cast {spellname} on {target}!",
+    "CasterMessage": "You clench a fist and point a finger at {target}.",
     "TargetMessage": "{source} casts {spellname} on you!",
     "WitnessMessage": "{source} casts {spellname} on {target}!",
     "AppliedMessage": "You are on fire",
@@ -7493,7 +7493,7 @@
     "Name": "heavy black rod",
     "Flags": "Blinded",
     "RawFlagsHex": 0,
-    "CasterMessage": "A strange darkness engulfs {spellname}!",
+    "CasterMessage": "A strange darkness engulfs {target}!",
     "TargetMessage": "A strange darkness engulfs you!",
     "WitnessMessage": "A strange darkness engulfs {source}!",
     "AppliedMessage": "You are blind",
@@ -7530,8 +7530,8 @@
     "CasterMessage": "You quaff a {spellname}, and your body starts to tingle!",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} quaffs a {spellname}.",
-    "AppliedMessage": "You feel ill",
-    "AppliedEndsWith": "The effects of the poison wear off",
+    "AppliedMessage": "Your magic ability is amplified!",
+    "AppliedEndsWith": "Your magic ability returns to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -7884,7 +7884,7 @@
     "Name": "solid fog",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You raise your hands in the air!",
+    "CasterMessage": "A dense grey cloud billows through the room!",
     "TargetMessage": "{source} casts {spellname}, and a grey mist rolls through the room!",
     "WitnessMessage": "{source} makes a sweeping gesture!",
     "AppliedMessage": "You feel slow",
@@ -7901,7 +7901,7 @@
     "Name": "corrosion",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You make an arcane gesture!",
+    "CasterMessage": "A yellowish-brown cloud billows through the room!",
     "TargetMessage": "The {source} casts {spellname}, and a brown tingling mist fills the room!",
     "WitnessMessage": "{source} makes an arcane gesture!",
     "AppliedMessage": "You feel vulnerable",
@@ -8445,7 +8445,7 @@
     "Name": "darkness hits",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A bolt of darkness hits {spellname}, blinding them!",
+    "CasterMessage": "A bolt of {spellname} {target}, blinding them!",
     "TargetMessage": "A bolt of darkness stabs at your eyes, blinding you!",
     "WitnessMessage": "A bolt of darkness hits {source}, blinding them!",
     "AppliedMessage": "An unnatural darkness surrounds you",
@@ -8462,7 +8462,7 @@
     "Name": "plague",
     "Flags": "Diseased",
     "RawFlagsHex": 0,
-    "CasterMessage": "A hideous plague consumes your foes!",
+    "CasterMessage": "A billowing yellow smoke fills the room!",
     "TargetMessage": "A hideous plague consumes you!",
     "WitnessMessage": "A hideous plague fills the room!",
     "AppliedMessage": "You are afflicted with a hideous plague!",
@@ -8839,8 +8839,8 @@
     "CasterMessage": "A snake shoots out of the staff and wraps around {spellname}!",
     "TargetMessage": "A snake shoots out of the staff and wraps around you!",
     "WitnessMessage": "A snake shoots out of the staff and wraps around {source}!",
-    "AppliedMessage": "You are being constricted by a magical serpent",
-    "AppliedEndsWith": "The serpent shrivels up and falls away",
+    "AppliedMessage": "You are caught in the snake's coils.",
+    "AppliedEndsWith": "You break free of the coils!",
     "Links": [
       {
         "Table": "Spells",
@@ -8870,7 +8870,7 @@
     "Name": "merciful grace",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You cast {spellname} on {target}!",
+    "CasterMessage": "You raise a hand to the heavens!",
     "TargetMessage": "{source} casts {spellname} upon you!",
     "WitnessMessage": "{source} casts {spellname} on {target}!",
     "AppliedMessage": "{null}",
@@ -9111,7 +9111,7 @@
     "CasterMessage": "You hurl a {spellname} at {target}!",
     "TargetMessage": "{source} hurls a {spellname} at you!",
     "WitnessMessage": "{source} hurls a {spellname} at {target}!",
-    "AppliedMessage": "{null}",
+    "AppliedMessage": "Your magical essence is disrupted!",
     "AppliedEndsWith": "The magic courses through your body once again",
     "Links": [
       {
@@ -9244,7 +9244,7 @@
     "Name": "drain life",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "{target} life is drained for {damage} damage!",
+    "CasterMessage": "{target}'s life is drained for {damage} damage!",
     "TargetMessage": "Your life is drained for {damage} damage!",
     "WitnessMessage": "{source}'s life is drained for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -9687,7 +9687,7 @@
     "Name": "chain lightning",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Blue lightning streaks among your foes for {damage} damage!",
+    "CasterMessage": "Blue lightning streaks out and sears your foes for {damage} damage!",
     "TargetMessage": "Blue lightning streaks out and sears you for {damage} damage!",
     "WitnessMessage": "Blue lightning streaks out and sears {source} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -9758,8 +9758,8 @@
     "CasterMessage": "You sing the {spellname} to your foes!",
     "TargetMessage": "{source} sings the {spellname} to you!",
     "WitnessMessage": "{source} sings the {spellname}!",
-    "AppliedMessage": "A dark, menacing cloud appears, flooding the room",
-    "AppliedEndsWith": "A dark, menacing cloud appears, flooding the room",
+    "AppliedMessage": "A dark feeling of hopelesness ovecomes you!",
+    "AppliedEndsWith": "The feeling of hopelessness suddenly lifts!",
     "Links": [
       {
         "Table": "Spells",
@@ -9823,7 +9823,7 @@
     "Name": "close wounds",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You cast {spellname} on {target} closing their wounds for {damage} damage!",
+    "CasterMessage": "You cast {spellname} on {target}, closing their wounds for {damage} damage!",
     "TargetMessage": "{source} casts {spellname} on you, closing your wounds!",
     "WitnessMessage": "{source} casts {spellname} on {target}, closing their wounds!",
     "AppliedMessage": "{null}",
@@ -9874,7 +9874,7 @@
     "Name": "divine healing",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "{spellname} is healed of {damage} damage!",
+    "CasterMessage": "{target} is healed of {damage} damage!",
     "TargetMessage": "You are healed of {damage} damage!",
     "WitnessMessage": "{source} is healed of {damage} damage!",
     "AppliedMessage": "{null}",
@@ -9891,7 +9891,7 @@
     "Name": "tainted word",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "An unholy symbol springs from your fingers and burns {spellname} for {damage} damage!",
+    "CasterMessage": "An unholy symbol springs forth and burns {target} for {damage} damage!",
     "TargetMessage": "An unholy symbol springs forth and burns you for {damage} damage!",
     "WitnessMessage": "An unholy symbol springs forth and burns {source} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -9925,7 +9925,7 @@
     "Name": "balanced word",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A symbol of power springs from your fingers and burns {spellname} for {damage} damage!",
+    "CasterMessage": "A symbol of power springs forth and burns {target} for {damage} damage!",
     "TargetMessage": "A symbol of power springs forth and burns you for {damage} damage",
     "WitnessMessage": "A symbol of power springs forth and burns {source} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -10096,7 +10096,7 @@
     "Name": "jagged lightning bolt",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Blue-white lightning strikes {spellname} for {damage} damage!",
+    "CasterMessage": "Blue-white lightning strikes {target} for {damage} damage!",
     "TargetMessage": "Blue-white lightning strikes you for {damage} damage!",
     "WitnessMessage": "Blue-white lightning strikes {source} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -10419,7 +10419,7 @@
     "Name": "purify",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "{spellname} is purified with divine power for {damage} damage!",
+    "CasterMessage": "You {spellname} your body of poisons!",
     "TargetMessage": "Purification burns you with divine power for {damage} damage!",
     "WitnessMessage": "{source} is purified with divine power for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -10453,7 +10453,7 @@
     "Name": "blessed vision",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You cast {spellname} on your party!",
+    "CasterMessage": "You close your eyes and recite a prayer.",
     "TargetMessage": "{source} casts {spellname} on you!",
     "WitnessMessage": "{source} casts {spellname}!",
     "AppliedMessage": "{null}",
@@ -10674,7 +10674,7 @@
     "Name": "dancing fire",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You raise and furl your skirts!",
+    "CasterMessage": "Dancing fire circles in on your foe for {damage} damage!",
     "TargetMessage": "Dancing fire circles in on you, burning you for {damage} damage!",
     "WitnessMessage": "{source} raises and furls their skirts",
     "AppliedMessage": "{null}",
@@ -11388,7 +11388,7 @@
     "Name": "hail of stones",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "Your foes are battered by a hail of stones for {damage} damage!",
     "TargetMessage": "The {source} launches a {spellname} that smashes you for {damage} damage!",
     "WitnessMessage": "",
     "AppliedMessage": "{null}",
@@ -11439,7 +11439,7 @@
     "Name": "soulstrike",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Spiritual power strikes {spellname} for {damage} damage!",
+    "CasterMessage": "Spiritual power strikes {target} for {damage} damage!",
     "TargetMessage": "Spiritual power strikes you for {damage} damage!",
     "WitnessMessage": "Spiritual power strikes {source} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -11490,7 +11490,7 @@
     "Name": "solid fog",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "A dense grey cloud billows through the room!",
     "TargetMessage": "{source} casts {spellname}, and a grey mist rolls through the room!",
     "WitnessMessage": "",
     "AppliedMessage": "You feel slow",
@@ -11814,7 +11814,7 @@
     "Name": "chaos shield",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Wild, uncontrolled energy writhes around {spellname}!",
+    "CasterMessage": "Wild, uncontrolled energy writhes around {target}!",
     "TargetMessage": "Wild, crackling energy writhes around you!",
     "WitnessMessage": "Wild, crackling energy writhes around {source}!",
     "AppliedMessage": "You are surrounded by a chaos shield",
@@ -11831,7 +11831,7 @@
     "Name": "blessed vision",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You cast {spellname} on your party!",
+    "CasterMessage": "You close your eyes and recite a prayer.",
     "TargetMessage": "{source} casts {spellname} on you!",
     "WitnessMessage": "{source} casts {spellname}!",
     "AppliedMessage": "{null}",
@@ -11868,8 +11868,8 @@
     "CasterMessage": "",
     "TargetMessage": "The {source} envelops you in flames!",
     "WitnessMessage": "The {source} {spellname} {target} in flames!",
-    "AppliedMessage": "You are on fire",
-    "AppliedEndsWith": "The flames enveloping you die down",
+    "AppliedMessage": "Fog obscures your vision!",
+    "AppliedEndsWith": "The obscuring fog dissipates.",
     "Links": [
       {
         "Table": "Spells",
@@ -11916,7 +11916,7 @@
     "Name": "soul rip",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A strange force rips into {spellname} for {damage} damage!",
+    "CasterMessage": "A strange force rips into {target} for {damage} damage!",
     "TargetMessage": "A strange force rips into you for {damage} damage!",
     "WitnessMessage": "A strange force rips into {source} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -12137,7 +12137,7 @@
     "Name": "blazing inferno",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "A blazing inferno sears {target} for {damage} damage!",
+    "CasterMessage": "A blazing inferno sears the room for {damage} damage!",
     "TargetMessage": "A blazing inferno sears you for {damage} damage!",
     "WitnessMessage": "A blazing inferno sweeps through the room!",
     "AppliedMessage": "{null}",
@@ -12171,7 +12171,7 @@
     "Name": "dark touch",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Dark energy sears {target} for {damage} damage!",
+    "CasterMessage": "Dark energy drains {target} for {damage} damage!",
     "TargetMessage": "Dark energy sears you for {damage} damage!",
     "WitnessMessage": "Dark energy sears {target} for {damage} damage!",
     "AppliedMessage": "{null}",
@@ -12307,11 +12307,11 @@
     "Name": "frothing pink potion",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "Your throat BURNS!",
+    "CasterMessage": "Your throat burns as POWER surges through you!",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} convulses in pain!",
-    "AppliedMessage": "{null}",
-    "AppliedEndsWith": "{null}",
+    "AppliedMessage": "Your combat skill is enhanced!!",
+    "AppliedEndsWith": "Your combat skill returns to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -13548,7 +13548,7 @@
     "Name": "pristine scroll",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "The scroll explodes with unfathomable force!",
+    "CasterMessage": "The scroll explodes with healing power!",
     "TargetMessage": "The scroll explodes with unfathomable force!",
     "WitnessMessage": "The scroll explodes with unfathomable force!",
     "AppliedMessage": "{null}",
@@ -14230,8 +14230,8 @@
     "CasterMessage": "{target} is healed of {damage} damage!",
     "TargetMessage": "You are healed of {damage} damage!",
     "WitnessMessage": "{target} is healed of {damage} damage!",
-    "AppliedMessage": "{null}",
-    "AppliedEndsWith": "{null}",
+    "AppliedMessage": "You are regenerating quickly!",
+    "AppliedEndsWith": "You stop regenerating.",
     "Links": [
       {
         "Table": "Spells",
@@ -15046,8 +15046,8 @@
     "CasterMessage": "{null}",
     "TargetMessage": "The {source}'s unearthly shriek strikes terror into your heart!",
     "WitnessMessage": "{null}",
-    "AppliedMessage": "You are afraid",
-    "AppliedEndsWith": "The effects of fear wear off",
+    "AppliedMessage": "You have gone mad!",
+    "AppliedEndsWith": "The effects of the madness wear off!",
     "Links": [
       {
         "Table": "Spells",
@@ -15842,11 +15842,11 @@
     "Name": "yellow potion",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You quaff a {spellname}, and your body starts to tingle!",
+    "CasterMessage": "The {spellname} goes down with a revolting taste.",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} quaffs a {spellname}.",
-    "AppliedMessage": "You feel ill",
-    "AppliedEndsWith": "The effects of the poison wear off",
+    "AppliedMessage": "Your magic ability is greatly amplified!",
+    "AppliedEndsWith": "Your magic ability returns to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -15862,8 +15862,8 @@
     "CasterMessage": "You quaff the crimson potion, it burns your throat going down!",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} lets out an agonizing cough as they drink the bubbling potion.",
-    "AppliedMessage": "{null}",
-    "AppliedEndsWith": "{null}",
+    "AppliedMessage": "Your magic resistance is greatly increased!!",
+    "AppliedEndsWith": "Your magic resistance returns to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -15876,7 +15876,7 @@
     "Name": "bubbling blue potion",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "You drink the bubbling potion and feel violently ill.",
+    "CasterMessage": "You drink the bubbling potion and your vision returns!",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} doesn't look so good.",
     "AppliedMessage": "You feel nauseous",
@@ -15896,8 +15896,8 @@
     "CasterMessage": "You choke and gag from swallowing the vile, oily potion.",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} chokes and gags from drinking an oily potion.",
-    "AppliedMessage": "{null}",
-    "AppliedEndsWith": "{null}",
+    "AppliedMessage": "Your feel very evasive!!",
+    "AppliedEndsWith": "Your evasiveness returns to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -15930,8 +15930,8 @@
     "CasterMessage": "You raise the rainbow potion to your lips and...",
     "TargetMessage": "{null}",
     "WitnessMessage": "{source} quaffs the rainbow potion.",
-    "AppliedMessage": "{null}",
-    "AppliedEndsWith": "{null}",
+    "AppliedMessage": "Your resistances are enhanced!",
+    "AppliedEndsWith": "The enhancement fades as the potion wears off.",
     "Links": [
       {
         "Table": "Spells",
@@ -16950,8 +16950,8 @@
     "CasterMessage": "",
     "TargetMessage": "The {source} beats his chest and roars deafeningly!",
     "WitnessMessage": "",
-    "AppliedMessage": "You are too scared to flee",
-    "AppliedEndsWith": "You feel braver",
+    "AppliedMessage": "You are demoralized!",
+    "AppliedEndsWith": "Your morale improves.",
     "Links": [
       {
         "Table": "Spells",
@@ -16967,8 +16967,8 @@
     "CasterMessage": "",
     "TargetMessage": "The {source} chortles wickedly and throws some gold dust at you!",
     "WitnessMessage": "The {source} chortles wickedly and throws some {spellname} at {target}!",
-    "AppliedMessage": "You are cursed by a leprechaun",
-    "AppliedEndsWith": "The leprechaun's curse wears off",
+    "AppliedMessage": "Your luck has run out!",
+    "AppliedEndsWith": "The bad luck fades.",
     "Links": [
       {
         "Table": "Spells",
@@ -17066,7 +17066,7 @@
     "Name": "chain",
     "Flags": "MovementPrevented",
     "RawFlagsHex": 0,
-    "CasterMessage": "You throw a {spellname} at {target}'s ankles, tripping them!",
+    "CasterMessage": "{target} is yanked off their feet, landing with a heavy thump!",
     "TargetMessage": "{source} throws a {spellname} at your ankles, tripping you!",
     "WitnessMessage": "{source} throws a {spellname} at {target}'s ankles, tripping them!",
     "AppliedMessage": "You are caught in a chain",
@@ -23230,11 +23230,11 @@
     "Name": "BCNS",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "{null}",
+    "CasterMessage": "You pull your cloak tight about you!",
     "TargetMessage": "{null}",
     "WitnessMessage": "{null}",
-    "AppliedMessage": "{null}",
-    "AppliedEndsWith": "{null}",
+    "AppliedMessage": "You are stunningly attractive!",
+    "AppliedEndsWith": "Your charm returns to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -24256,8 +24256,8 @@
     "CasterMessage": "{null}",
     "TargetMessage": "{null}",
     "WitnessMessage": "{null}",
-    "AppliedMessage": "{null}",
-    "AppliedEndsWith": "{null}",
+    "AppliedMessage": "Your mind is muddled!",
+    "AppliedEndsWith": "The muddling effects dissipate.",
     "Links": [
       {
         "Table": "Spells",
@@ -25614,7 +25614,7 @@
     "Name": "clay flask",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "You quaff a clay flask. A warming sensation fills you.",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "You are in a dream state",
@@ -25631,7 +25631,7 @@
     "Name": "nightfall",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "Night falls over {target}, enveloping them in darkness!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "An unnatural darkness surrounds you",
@@ -25648,7 +25648,7 @@
     "Name": "sunder armour",
     "Flags": "None",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "Their armor is sundered, leaving them exposed!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "Your defenses are vulnerable",
@@ -25818,7 +25818,7 @@
     "Name": "plague cask",
     "Flags": "Diseased",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "A cloud of choking green vapor fills the area!",
     "TargetMessage": "",
     "WitnessMessage": "",
     "AppliedMessage": "",
@@ -25838,8 +25838,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "Your flesh is corrupted!",
+    "AppliedEndsWith": "The corruption subsides.",
     "Links": [
       {
         "Table": "Spells",
@@ -25872,8 +25872,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are entangled in dark webbing!",
+    "AppliedEndsWith": "The dark webbing melts away.",
     "Links": [
       {
         "Table": "Spells",
@@ -25889,8 +25889,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "Your defenses are shattered!",
+    "AppliedEndsWith": "Your defenses return to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -25906,8 +25906,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "Your cannot move!",
+    "AppliedEndsWith": "Your movement returns to normal.",
     "Links": [
       {
         "Table": "Spells",
@@ -25940,8 +25940,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You struggle to reach the surface!",
+    "AppliedEndsWith": "You break free, reaching the surface.",
     "Links": [
       {
         "Table": "Spells",
@@ -25991,8 +25991,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are blinded by a cloud of bone dust!",
+    "AppliedEndsWith": "The cloud of bone dust dissipates.",
     "Links": [
       {
         "Table": "Spells",
@@ -26008,8 +26008,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are immobilized with terror!",
+    "AppliedEndsWith": "The terrifying shriek wears off.",
     "Links": [
       {
         "Table": "Spells",
@@ -26059,8 +26059,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "Dark coils constrict your body!",
+    "AppliedEndsWith": "The dark coils fall away and disappear.",
     "Links": [
       {
         "Table": "Spells",
@@ -26073,11 +26073,11 @@
     "Name": "pin",
     "Flags": "MovementPrevented",
     "RawFlagsHex": 0,
-    "CasterMessage": "",
+    "CasterMessage": "The arrow pins them to the ground!",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are pinned to the ground by an arrow!",
+    "AppliedEndsWith": "The incorporeal arrow dissolves into nothingness.",
     "Links": [
       {
         "Table": "Spells",
@@ -26093,8 +26093,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are trapped in sticky filament!",
+    "AppliedEndsWith": "The sticky filament binding you dissolves.",
     "Links": [
       {
         "Table": "Spells",
@@ -26144,8 +26144,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are trapped in temporal stasis!",
+    "AppliedEndsWith": "Time returns to normal as the stasis dissipates!",
     "Links": [
       {
         "Table": "Spells",
@@ -26161,8 +26161,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are restrained by platinum chains!",
+    "AppliedEndsWith": "The platinum chains restraining you shimmer and fade.",
     "Links": [
       {
         "Table": "Spells",
@@ -26178,8 +26178,8 @@
     "CasterMessage": "",
     "TargetMessage": "",
     "WitnessMessage": "",
-    "AppliedMessage": "",
-    "AppliedEndsWith": "",
+    "AppliedMessage": "You are blinded!",
+    "AppliedEndsWith": "The blindness subsides.",
     "Links": [
       {
         "Table": "Spells",
@@ -26466,5 +26466,2198 @@
         "Number": 5665
       }
     ]
+  },
+  {
+    "Id": "00aaea55939b9cf9",
+    "Name": "flame hits",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} takes {damage} fire damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 109
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "9a7e225c41fe26be",
+    "Name": "dark force",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} is struck by a dark force for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 124
+      },
+      {
+        "Table": "Spells",
+        "Number": 5162
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "0f30851c50020270",
+    "Name": "white satin gloves",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You lay hands on {target}.",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 161
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "a970d714923798a3",
+    "Name": "silvery mace",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A shining spark strikes {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 170
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "7e9510bc928747fd",
+    "Name": "dark fire",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Dark flame sears {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 172
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "fab0c517b50abdfc",
+    "Name": "serpent scourge-hits",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Venom sears {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 178
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "ca6f74b608f0ffaa",
+    "Name": "moonsword",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A brilliant beam zaps {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 180
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2f2823fa221ab62a",
+    "Name": "way of the exploding fist",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You deliver a swift punch to {target}!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 301
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2eaa96dd9b6bba85",
+    "Name": "vampiric hits",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "The dagger drains {target} of life for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 342
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "c3a77109d6b70d8a",
+    "Name": "poison blade",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} takes {damage} damage from the venom!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 354
+      },
+      {
+        "Table": "Spells",
+        "Number": 5113
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "df0686f4659642ff",
+    "Name": "drain life",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target}'s life is drained for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 361
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "451ecda9d2c40081",
+    "Name": "frost hits",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} takes {damage} damage from the cold!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 400
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2e43a772ee1cc2d7",
+    "Name": "sunsword",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} is scorched for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 408
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "17c87e663256471b",
+    "Name": "elemental earthquake",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "An earthquake rocks {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 416
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "4fa5afca72033eef",
+    "Name": "blazing comet",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A blazing comet strikes {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 420
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b93ea68e78faddb8",
+    "Name": "energy hits",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Energy sears {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 431
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "608a55113b7c32a0",
+    "Name": "crystal orb",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You rub your crystal orb!",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are regenerating quickly!",
+    "AppliedEndsWith": "You stop regenerating.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 665
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "4d3f58e9eaf351f5",
+    "Name": "teak wand",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You point your teak wand at {target}!",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 669
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e7e2beb758a36f7e",
+    "Name": "darkwood rod",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You brandish your darkwood rod at {target}!",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 672
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "c014751801216c4e",
+    "Name": "crescent moon staff",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You lift up your crescent moon staff, and invoke its power!",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 738
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "0fa48301785d0bf1",
+    "Name": "annointed hands",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} is healed of {damage} damage!",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 744
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "45edd0469282d9c4",
+    "Name": "sucks the life",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Your blackwood staff sucks the life from {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 787
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "f3cd35e5f8631990",
+    "Name": "absorb",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You absorb the energy from {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 950
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "55a93a2c9bf8e164",
+    "Name": "rocks shred",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Rocks shred {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 977
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2e0aba0566599297",
+    "Name": "fire burns",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Fire burns {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 979
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "ea1d85652ef7316b",
+    "Name": "lightning shocks",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Lightning strikes {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 981
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2520a7102f9f3372",
+    "Name": "purified",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} is purified with divine power for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 982
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b50df9cef568032a",
+    "Name": "gaunts",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You lay hands on {target}.",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 1006
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "dc6cdf412c67aacf",
+    "Name": "divine healing",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Your hand glows with a golden aura, and you touch {target}.",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 1059
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "d300c37dc275f488",
+    "Name": "glowing green potion",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You drink the green potion and feel fast!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your combat skill is enhanced!!",
+    "AppliedEndsWith": "Your combat skill returns to normal.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 1131
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "66b6a0d6dd422d41",
+    "Name": "grey potion heal",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You quickly drink the grey potion!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 1132
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "8b408a10a8ad68a3",
+    "Name": "shadowstrike",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A bolt of darkness strikes {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5046
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "0502841e7890c530",
+    "Name": "weapon  major valour",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You raise your weapon into the air, summoning its power!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You feel lucky!",
+    "AppliedEndsWith": "The effects of bless wear off!",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5053
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "26546b22ee766530",
+    "Name": "energy shock",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Celestial energy shocks {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5127
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "53a7a315185df732",
+    "Name": "dark energy hits",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Dark energy sears {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5130
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b382b03a6f55de35",
+    "Name": "deathchill",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "A deathly chill saps your energy!",
+    "AppliedEndsWith": "The deathly chill fades.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5136
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "5f0ca4f59dac2607",
+    "Name": "unseen force",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "An unseen force assails {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5141
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "4fb472b8f28957ca",
+    "Name": "headwind",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are slowed by strong winds!",
+    "AppliedEndsWith": "The headwind subsides.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5151
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "fc46cbc1a8394a1e",
+    "Name": "jolt",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "A shocking ball of lightning pursues you!",
+    "AppliedEndsWith": "The ball of lightning dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5155
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2c0a7d6cff6e241b",
+    "Name": "belches a noxious cloud",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "A flesh-eating gas is dissolving your flesh!",
+    "AppliedEndsWith": "The flesh-eating gas dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5161
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "d8493d1ceeef28a6",
+    "Name": "sap",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You sap the energy from {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5171
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "c60a8b7286d1fccd",
+    "Name": "frozen blast",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A frozen blast shreds {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5172
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "388769c3d7fd1556",
+    "Name": "greater mend",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You cast greater mend on {target}, healing {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5239
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "8a8b749b45096e14",
+    "Name": "thornblast",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A blast of thorns assails your foes for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5241
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e85e654d942bd27c",
+    "Name": "squid ink",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are enveloped in inky darkness!",
+    "AppliedEndsWith": "The inky darkness abates!",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5252
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "cff83f2e4159f57e",
+    "Name": "sucks the life",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Your bloodwood staff sucks the life from {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5267
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "fc09b4a0c877c1ea",
+    "Name": "starblast",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A brilliant beam of starlight strikes {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5274
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "c5ec9cb9d683e013",
+    "Name": "lunarblade",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A brilliant beam zaps {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5276
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "fad6d76f8be09c3c",
+    "Name": "razor talon",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are bleeding from a cut!",
+    "AppliedEndsWith": "You stop bleeding.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5403
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "87ff8a279e973c33",
+    "Name": "reverberation",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A wave of force slams {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5427
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e4bbb3b48da307e6",
+    "Name": "internal bleeding",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are bleeding internally!",
+    "AppliedEndsWith": "The internal bleeding subsides.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5428
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "c372b4e9ace9ac45",
+    "Name": "blast of cold",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A blast of cold pierces {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5475
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b76b4a389f549eb7",
+    "Name": "consume",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You consume the energy from {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5476
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "6994f1284c1e8693",
+    "Name": "puncture wound",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are bleeding out from a puncture wound!",
+    "AppliedEndsWith": "You staunch the flow of blood.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5478
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "9dd55872b3c97c81",
+    "Name": "water choke",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A gush of water chokes {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5481
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2361a7fe4747114f",
+    "Name": "sharp object",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are bleeding from a wide gash!",
+    "AppliedEndsWith": "The bleeding wound closes up.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5483
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "f926cded6167b1fb",
+    "Name": "shadow beam",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A beam of dark energy assails {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5485
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "6a398c1591bd18ec",
+    "Name": "golden elixir",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Golden energy surrounds you!",
+    "AppliedEndsWith": "The golden energy fades.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5496
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "8048cd0620d9c3ad",
+    "Name": "water shield",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "A water shield is deflecting physical damage!",
+    "AppliedEndsWith": "The water shield fades.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5499
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "7d5a2011e177b886",
+    "Name": "sporeblight",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are overwhelmed by spores!",
+    "AppliedEndsWith": "The yellow spores disperse.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5505
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "a3e647f6b86c3ec4",
+    "Name": "festering wound",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You wound festers!",
+    "AppliedEndsWith": "The wound heals up.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5515
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "4a6af371bceed3e8",
+    "Name": "purify",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A blast of light purifies {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5530
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "032ab54a9e9ce022",
+    "Name": "turn",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Sacred power turns {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5531
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "3c4950f29765182e",
+    "Name": "disrupt",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Divine power disrupts {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5532
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "899f5df212c07381",
+    "Name": "sear",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Blinding light sears {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5533
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "69de8c3349581967",
+    "Name": "exorcise",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Sacred power exorcises {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5534
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "1daa4da23f18b7e1",
+    "Name": "flame hits",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Flames burn {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5540
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "feb360823364cdf1",
+    "Name": "immolation",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "A flame consumes you!",
+    "AppliedEndsWith": "The flame dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5543
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "fe1597e38a6a6511",
+    "Name": "shatter",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "The vicious blow shatters their defenses!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your defenses are shattered!",
+    "AppliedEndsWith": "Your defenses recover.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5544
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "cc26901a823556a8",
+    "Name": "soul fracture",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your soul is wounded!",
+    "AppliedEndsWith": "Your spirit recovers.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5554
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "30554b62096620ee",
+    "Name": "plague shield",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "A shield of plague magic surrounds you!",
+    "AppliedEndsWith": "The plague shield wears off.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5556
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "f54d0ec26257df67",
+    "Name": "purifying tonic",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You quaff an purifying tonic, and a soothing wave washes over you.",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5557
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b8cce05d6963fab7",
+    "Name": "reduce defenses",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your physical defenses are reduced!",
+    "AppliedEndsWith": "Your defenses return to normal.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5569
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "9507e6599896448a",
+    "Name": "reduce resistance",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your magical defenses are reduced!",
+    "AppliedEndsWith": "Your magic defenses return to normal.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5571
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e5aaa02672c44118",
+    "Name": "curse of withering",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are afflicted by a curse of withering!",
+    "AppliedEndsWith": "The curse of withering wears off.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5586
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "30d5ed0f0e55fc45",
+    "Name": "eldritch blast",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A blast of eldritch power strikes {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5622
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "733dc424de9f2c61",
+    "Name": "illusionary foe",
+    "Flags": "Confused",
+    "RawFlagsHex": 2,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are distracted by an illusionary foe!",
+    "AppliedEndsWith": "Without a sound, the illusionary foe vanishes.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5639
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2ffaaa338228a8fd",
+    "Name": "break will",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your broken will leaves you vulnerable!",
+    "AppliedEndsWith": "Your will recovers from the intense magic.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5640
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "870a1af00f21ffda",
+    "Name": "hallowed flame",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Hallowed flames consume {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5645
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e523905a972df977",
+    "Name": "destroy quest item",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You destroy the quest item.",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5649
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "90617206af80873a",
+    "Name": "plague breath",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your mind is weakened by a plague!",
+    "AppliedEndsWith": "The plague dies down.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5656
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "767afc25f5b19136",
+    "Name": "gloom",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} is encircled by darkness!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5666
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b2112f40d3ebe950",
+    "Name": "stylus blast",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A blast of dark energy jolts {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5670
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b9d60ca8140330f2",
+    "Name": "drinks",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "The axe drinks the life from {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5673
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e37348ef5cf5d334",
+    "Name": "muck",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are covered in muck!",
+    "AppliedEndsWith": "The muck dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5680
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "4e2882fbc94872f4",
+    "Name": "deep wound",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are bleeding heavily from a deep wound!",
+    "AppliedEndsWith": "The bleeding subsides as the deep wound heals.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5684
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "d23e84d14a90ef71",
+    "Name": "shock vulnerability",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You feel vulnerable!",
+    "AppliedEndsWith": "The vulnerability fades away.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5689
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "c12b22de3361e7ad",
+    "Name": "absorbption field",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "An absorbption field surrounds {target}!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "A forcefield is absorbing damage dealt to you!",
+    "AppliedEndsWith": "The forcefield dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5692
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "03741bc5e2ca335b",
+    "Name": "ink blast",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are covered in black ink!",
+    "AppliedEndsWith": "The ink evaporates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5700
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "54e4d6959f2a752b",
+    "Name": "searing flame",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are engulfed in flames!",
+    "AppliedEndsWith": "The flame dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5709
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "72356ce448231665",
+    "Name": "destroy item",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You destroy the item.",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5736
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "a65da1d41c5d5ccb",
+    "Name": "mana flare",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A violent flare of mana obliterates {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5744
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "8aba1aae0e3ef0b2",
+    "Name": "draw mana",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your magical essence is being drained!",
+    "AppliedEndsWith": "The mana draw finally subsides.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5748
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "ae48d3af5525397d",
+    "Name": "invigorate",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are invigorated!",
+    "AppliedEndsWith": "The invigoration wears off.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5756
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "878ccfcad6d5738a",
+    "Name": "adrenaline rush",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You feel an adrenaline rush!",
+    "AppliedEndsWith": "The adrenaline rush wears off.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5757
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b6ebfcaff7618a0b",
+    "Name": "nimble",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your dodge chance is increased!",
+    "AppliedEndsWith": "The nimble feeling wears off.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5758
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "dd3fea17a799e967",
+    "Name": "sunder armour",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Their armor is sundered, leaving them exposed!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5763
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "a5266f2de565134c",
+    "Name": "dark smite",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A dark force smites {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5776
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e8584f6346b7f568",
+    "Name": "ignite",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your flesh is on fire!",
+    "AppliedEndsWith": "The flames finally subside.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5781
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "9875378802943e2b",
+    "Name": "crush armour",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Their armor is crushed, leaving them defenseless!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5782
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "63349df12b384298",
+    "Name": "stone phial",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You drink the stone phial potion and feel a surge of vitality!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are renerating rapidly!",
+    "AppliedEndsWith": "The rapid regeneration wears off.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5794
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "2ebdbdf58ec5663f",
+    "Name": "dematerialize",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "Gravitational energy dematerializes {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5801
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "d4001bb66bce8e9e",
+    "Name": "hemorrhage",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your blood is gushing from a deep wound!",
+    "AppliedEndsWith": "The bleeding stops.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5802
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "335c60ba48122eb7",
+    "Name": "corrosive acid",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your armour is weakened by corrosive acid!",
+    "AppliedEndsWith": "Your defenses return to normal.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5808
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b02d80cabe920525",
+    "Name": "lucid nightmare",
+    "Flags": "Confused",
+    "RawFlagsHex": 2,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are trapped in a lucid nightmare!",
+    "AppliedEndsWith": "You awaken from the disturbing dream.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5812
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e4f707c249741f1d",
+    "Name": "emits a putrid cloud",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "You are overwhelmed by putrid gas!",
+    "AppliedEndsWith": "The putrid gas dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5813
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "8d1b00d312fb3fa8",
+    "Name": "white velvet gloves",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{target} is healed of {damage} damage!",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5814
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "76ae3764d65542c4",
+    "Name": "white velvet gloves",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "You lay hands on {target}.",
+    "TargetMessage": "You are healed of {damage} damage!",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5814
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "ea4a8c0166319237",
+    "Name": "energy barrier",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A barrier of energy forms around you!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "An energy barrier is absorbing incoming damage!",
+    "AppliedEndsWith": "The energy barrier dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5815
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "cb133ada627b2212",
+    "Name": "blue ray",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "A ray of blue light fries {target} for {damage} damage!",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{null}",
+    "AppliedEndsWith": "{null}",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5816
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "e72cddda0dce4189",
+    "Name": "dissolve",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "{?}'s dissolve flesh leaves them in agony!",
+    "AppliedEndsWith": "dissolve's dissolving flesh leaves them in agony!",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5824
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "fc863dbbbc60fbd6",
+    "Name": "suspicion",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your vision is heightened!",
+    "AppliedEndsWith": "Your vision returns to normal.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5831
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "d9e7281e7adaf8e8",
+    "Name": "warp time",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Time itself is warped around you!",
+    "AppliedEndsWith": "The warping of time dissipates.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5834
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "45793b9d6b6a7a27",
+    "Name": "muddle",
+    "Flags": "Confused",
+    "RawFlagsHex": 2,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your mind is muddled!",
+    "AppliedEndsWith": "The muddling haze clears from your mind.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5853
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
+  },
+  {
+    "Id": "b3aefe535f3fcd93",
+    "Name": "touch of doom",
+    "Flags": "None",
+    "RawFlagsHex": 0,
+    "CasterMessage": "{null}",
+    "TargetMessage": "{null}",
+    "WitnessMessage": "{null}",
+    "AppliedMessage": "Your lifeforce wanes!",
+    "AppliedEndsWith": "The effects of touch of doom wear off.",
+    "Links": [
+      {
+        "Table": "Spells",
+        "Number": 5859
+      }
+    ],
+    "ConfuseFumbleLine": "",
+    "CastResponse": ""
   }
 ]

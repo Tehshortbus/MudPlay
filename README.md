@@ -1,11 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.239.3**
+> **Version 3.239.5**
 >
-> - Following the leader through a command exit and monster entrances work on newer game data exports again
-> - A long memo that ends on a short last page imports whole: MudRev no longer warns on import
-> - MDB import warnings name each cell, key and exit in the program log
+> - Built-in spell messages corrected to the realm data's own lines, Stock and Paradigm
+> - Spells the built-in messages lacked now have the realm data's lines (146 records)
 <!-- current-version:end -->
 
 
