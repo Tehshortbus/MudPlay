@@ -31,8 +31,8 @@ public sealed class SourceBuildUpdateTests : IDisposable
     {
         string checkout = Path.Combine(_root, "MudPlay");
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(checkout).FullName, SourceCheckout.ProjectFile), "<Project/>");
-        string debug = Directory.CreateDirectory(Path.Combine(checkout, "bin", "Debug", "net10.0")).FullName;
-        string release = Directory.CreateDirectory(Path.Combine(checkout, "bin", "Release", "net10.0", "linux-x64")).FullName;
+        string debug = Directory.CreateDirectory(Path.Combine(checkout, "bin", "Debug", "net11.0")).FullName;
+        string release = Directory.CreateDirectory(Path.Combine(checkout, "bin", "Release", "net11.0", "linux-x64")).FullName;
 
         SourceCheckout found = SourceCheckout.Find(debug)!;
         Assert.Equal(checkout, found.Root);
@@ -44,7 +44,7 @@ public sealed class SourceBuildUpdateTests : IDisposable
 
         // A published build, wherever it sits, and a bin/ folder with no project above it.
         Assert.Null(SourceCheckout.Find(Directory.CreateDirectory(Path.Combine(_root, "Downloads", "MudPlay")).FullName));
-        Assert.Null(SourceCheckout.Find(Directory.CreateDirectory(Path.Combine(_root, "other", "bin", "Debug", "net10.0")).FullName));
+        Assert.Null(SourceCheckout.Find(Directory.CreateDirectory(Path.Combine(_root, "other", "bin", "Debug", "net11.0")).FullName));
     }
 
     // ----- Bringing the checkout forward ----------------------------------------------
@@ -110,14 +110,14 @@ public sealed class SourceBuildUpdateTests : IDisposable
 
         string zip = Path.Combine(_root, "zip");
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(zip).FullName, SourceCheckout.ProjectFile), "<Project/>");
-        SourceCheckout unzipped = SourceCheckout.Find(Directory.CreateDirectory(Path.Combine(zip, "bin", "Debug", "net10.0")).FullName)!;
+        SourceCheckout unzipped = SourceCheckout.Find(Directory.CreateDirectory(Path.Combine(zip, "bin", "Debug", "net11.0")).FullName)!;
         Assert.Contains("isn't a git clone", await new SourceUpdater(unzipped, null, up.Path).WhyNotAsync(default));
     }
 
     // ----- The rebuild after the client exits (bash) ----------------------------------
 
-    // The rebuild runs in the build's own configuration, then the build in the output
-    // folder is started with the session's profile and reconnect, and the helper leaves
+    // The rebuild runs in the build's own configuration into its own folder, then the
+    // build in that folder is started with the session's profile and reconnect, and the helper leaves
     // nothing behind.
     [Fact]
     public void Posix_TheRebuild_StartsTheNewBuild_WithTheSession()
@@ -128,7 +128,7 @@ public sealed class SourceBuildUpdateTests : IDisposable
         box.Run(new UpdateRelaunch("Some BBS/Bob the Bard", Reconnect: true));
 
         Assert.Equal(new[] { "--profile", "Some BBS/Bob the Bard", "--reconnect" }, box.Launched());
-        Assert.Equal($"build {box.Checkout.Project} -c Debug -nologo", box.BuildArgs());
+        Assert.Equal($"build {box.Checkout.Project} -c Debug -o {box.Checkout.OutputDirectory} -nologo", box.BuildArgs());
         Assert.False(File.Exists(box.FailedLog));
         Assert.False(File.Exists(box.Script));
     }
@@ -159,11 +159,11 @@ public sealed class SourceBuildUpdateTests : IDisposable
     {
         string cmd = SourceRebuildScriptBuilder.BuildWindows();
         Assert.DoesNotContain(cmd.Replace("\r\n", ""), c => c == '\n');
-        foreach (string name in new[] { "PID", "ROOT", "PROJECT", "CONFIG", "APPHOST", "DLL", "FAILED", "PROFILE", "RECONNECT" })
+        foreach (string name in new[] { "PID", "ROOT", "PROJECT", "CONFIG", "OUT", "APPHOST", "DLL", "FAILED", "PROFILE", "RECONNECT" })
             Assert.Contains($"set \"{name}=%MUDPLAY_SRC_{name}%\"", cmd);
-        Assert.Contains("call dotnet build \"%PROJECT%\" -c \"%CONFIG%\" -nologo", cmd);
+        Assert.Contains("call dotnet build \"%PROJECT%\" -c \"%CONFIG%\" -o \"%OUT%\" -nologo", cmd);
         foreach (string line in cmd.Split("\r\n").Where(l => l.Contains('(') && !l.TrimStart().StartsWith("rem", StringComparison.Ordinal)))
-            Assert.DoesNotMatch(@"\(.*%(ROOT|PROJECT|APPHOST|DLL|FAILED|LOG)%", line);
+            Assert.DoesNotMatch(@"\(.*%(ROOT|PROJECT|OUT|APPHOST|DLL|FAILED|LOG)%", line);
     }
 
     // ----- Helpers --------------------------------------------------------------------
@@ -205,7 +205,7 @@ public sealed class SourceBuildUpdateTests : IDisposable
             Path = path;
             Directory.CreateDirectory(path);
             if (checkout)
-                Checkout = SourceCheckout.Find(Directory.CreateDirectory(System.IO.Path.Combine(path, "bin", "Debug", "net10.0")).FullName)!;
+                Checkout = SourceCheckout.Find(Directory.CreateDirectory(System.IO.Path.Combine(path, "bin", "Debug", "net11.0")).FullName)!;
         }
 
         public string Path { get; }
@@ -263,7 +263,7 @@ public sealed class SourceBuildUpdateTests : IDisposable
             _buildFails = buildFails;
             string checkout = Directory.CreateDirectory(Path.Combine(root, "MudPlay")).FullName;
             File.WriteAllText(Path.Combine(checkout, SourceCheckout.ProjectFile), "<Project/>");
-            Checkout = SourceCheckout.Find(Directory.CreateDirectory(Path.Combine(checkout, "bin", "Debug", "net10.0")).FullName)!;
+            Checkout = SourceCheckout.Find(Directory.CreateDirectory(Path.Combine(checkout, "bin", "Debug", "net11.0")).FullName)!;
             _bin = Directory.CreateDirectory(Path.Combine(root, "fakebin")).FullName;
             Marks = Directory.CreateDirectory(Path.Combine(root, "marks")).FullName;
             Executable(Checkout.AppHost, $"printf '%s\\n' \"$@\" > '{Marks}/argv.txt'; touch '{Marks}/launched'");

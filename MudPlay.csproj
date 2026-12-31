@@ -3,7 +3,7 @@
   <PropertyGroup>
     <!-- Build a desktop GUI executable; no console window opens on Windows. -->
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>MudPlay</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
@@ -34,7 +34,7 @@
          (~1000+ line) rewrite/expansion of an existing one, PATCH = bug
          fixes AND ordinary enhancements to existing features (one bump per
          report handled or per enhancement). -->
-    <Version>3.238.1</Version>
+    <Version>3.238.2</Version>
 
     <!-- Memory footprint: pin the Workstation GC (one small heap) rather than
          the Server GC (a heap + background thread per core), which on a
@@ -184,7 +184,7 @@
          NuGet so we can patch a false-positive encryption-flag check that
          rejects MajorMUD-distribution MDBs. See that folder's README for
          the patch detail. The vendored source's only runtime dep is
-         System.Text.Encoding.CodePages — bundled in .NET 10's framework,
+         System.Text.Encoding.CodePages — bundled in .NET's framework,
          so no PackageReference needed. -->
   </ItemGroup>
 
