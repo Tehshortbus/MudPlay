@@ -71,6 +71,9 @@ public static class AppPaths
     // character (AvoidRoomSetStore).
     public static string AvoidRoomSetsFile => Path.Combine(DataRoot, "Global", "avoid-room-sets.json");
 
+    // The SSH host keys the player has trusted, per host and port (SshKnownHosts).
+    public static string SshKnownHostsFile => Path.Combine(DataRoot, "Global", "ssh-known-hosts.json");
+
     // The marker that the default profile was put back to the installed defaults
     // (ProfileService.ResetDefaultProfileOnce).
     public static string DefaultProfileResetMarker => Path.Combine(DataRoot, "Global", ".default-profile-reset");

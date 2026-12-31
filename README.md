@@ -1,15 +1,16 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.238.2**
+> **Version 3.239.0**
 >
-> - MudPlay builds on .NET 11; building from source needs the .NET 11 SDK
-> - A source build's update rebuilds into the folder it runs from, so it restarts on the new build
-> - Built from source on an older version: after updating, start MudPlay from `bin/<config>/net11.0` once
+> - Boards can be reached over SSH: Settings → BBS picks Telnet or SSH beside the host
+> - Each character keeps its own SSH login: username with a password or a key file (and its passphrase)
+> - A board's SSH host key is shown on first connect and kept; a changed key warns before connecting
+> - A login the SSH server refuses isn't redialed
 <!-- current-version:end -->
 
 
-A modern Telnet terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 11 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
+A modern Telnet (and SSH) terminal client for **MajorMUD** and other BBS door games, built in C# / .NET 11 with [Avalonia](https://avaloniaui.net/). It renders a faithful CP437 cell grid with full VT100/ANSI parsing, and layers a MegaMUD-style automation suite (combat, party, navigation, healing, and more) on top — all in modeless, dockable windows so the terminal stays live while you configure anything.
 
 Linux is the primary platform; Windows and macOS are supported through Avalonia.
 

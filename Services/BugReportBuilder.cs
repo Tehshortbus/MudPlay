@@ -525,6 +525,9 @@ public static class BugReportBuilder
               + (bbs.ReconnectOnNoResponse ? " no-response" : "")
               + (bbs.ReconnectOnFailedConnect || bbs.ReconnectOnCarrierLost || bbs.ReconnectOnNoResponse ? "" : " none")
               + $"; no-response idle {(bbs.NoResponseTimeoutSeconds > 0 ? bbs.NoResponseTimeoutSeconds + "s" : "off")}");
+        // Telnet or SSH, and for SSH how the character signs in and how many host keys
+        // are trusted; never the login itself or where the key is kept.
+        Kv(sb, "Transport", bbs is null ? "(no active BBS)" : TransportLabel(bbs, svc));
         // Where the logon steps connect walks come from, not what they send: a step's
         // Response can hold a login typed in by hand.
         Kv(sb, "Logon steps", bbs is null ? "(no active BBS)" : LogonStepsLabel(bbs, svc.Profile.Current));
@@ -3727,6 +3730,19 @@ public static class BugReportBuilder
     }
 
     // ----- Helpers -------------------------------------------------------
+
+    private static string TransportLabel(Models.Settings.BbsProfile bbs, AppServices svc)
+    {
+        if (bbs.Transport != Models.Settings.BbsTransport.Ssh) return "Telnet";
+        Models.Profile.BbsCredentials? cred = svc.Profile.Current?.BbsCredentials?.GetValueOrDefault(bbs.Name);
+        string login = cred?.EncryptedSshUsername is null ? "no SSH username saved"
+            : cred.SshAuth == Models.Profile.SshAuthMethod.KeyFile
+                ? "key file " + (string.IsNullOrWhiteSpace(cred.SshKeyFile) ? "not set"
+                    : File.Exists(cred.SshKeyFile) ? "found" : "missing")
+                  + (cred.EncryptedSshKeyPassphrase is null ? ", no passphrase" : ", passphrase saved")
+                : "password " + (cred.EncryptedSshPassword is null ? "not saved" : "saved");
+        return $"SSH ({login}); trusted host keys {svc.SshKnownHosts.Count}; no server data (GMCP) over SSH";
+    }
 
     private static string LogonStepsLabel(Models.Settings.BbsProfile bbs, Models.Profile.CharacterProfile? character) =>
         character?.BbsCredentials?.GetValueOrDefault(bbs.Name)?.LogonSteps is { } own

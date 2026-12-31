@@ -125,7 +125,7 @@ Each fact carries its source: user confirmation, report ID, capture, or game-dat
 Top-level folders, each with one responsibility (no catch-all `Util/` / `Common/` / `Helpers/` — new code goes in the folder whose name already fits; domain logic never leaks into `Views/` or `Controls/`):
 
 - **`Terminal/`** — ANSI/VT100 parser, CP437 cell grid, palette (`TerminalEmulator.cs`, `TerminalScreen`).
-- **`Net/`** — Telnet protocol (`TelnetClient.cs`, `TelnetProtocol.cs`), off-UI-thread I/O.
+- **`Net/`** — the board link behind `IBbsTransport`: Telnet protocol (`TelnetClient.cs`, `TelnetProtocol.cs`) or an SSH pty channel (`SshTransport.cs`), off-UI-thread I/O.
 - **`Controls/`** — Avalonia custom controls (`TerminalControl.cs`); cell rendering + macro-key interception.
 - **`Views/`** — XAML windows (all modeless).
 - **`ViewModels/`** — MVVM presentation glue (CommunityToolkit.Mvvm source-gen).
@@ -148,6 +148,7 @@ All app data lives directly under the app folder, resolved per-platform by `AppP
 
 - `game data/{set}/*.json` — imported MDB tables (Defaults tier, read-only base); `game data/{set}/Loops/` holds the set's loops and Auto-Lair setups. `game data/{set}/discovered_items.json`, `discovered_monsters.json`, `discovered_rooms.json` and `discovered_shops.json` hold the records discovered in play (shops and the trainers the user marks among them) that the tables lack (and rooms updated to what the game shows), read as part of those tables.
 - `Global/global.json` — Global-tier setting + game-data deltas, default active set.
+- `Global/ssh-known-hosts.json` — the SSH host keys the player trusted, per host and port.
 - `BBS/{bbs}/bbs.json` — BBS-tier setting deltas + connection info (host / port / accounts) and the BBS's realms.
 - `BBS/{bbs}/Realms/{realm}/` — the BBS tier's game-data overrides (they follow the active realm) and the realm's shared files: players seen, bosses and boss timers, learned room names, staged message candidates, Roomba data.
 - `BBS/{bbs}/profiles/{char}/profile.json` — character workspace + Char-tier deltas (auth, macros / triggers / events, equipment sets, favorites, quest state, death history, statline); the character's side files (e.g. `DeathLogs/`) sit in the same folder.

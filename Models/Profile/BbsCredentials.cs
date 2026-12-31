@@ -24,6 +24,17 @@ public sealed class BbsCredentials
     // at the app data folder's .credkey. null when no password has been set.
     public string? EncryptedPassword { get; set; }
 
+    // The character's SSH login, used when the board's Transport is SSH: its own
+    // account, as the BBS login above is. The SSH login and the BBS login are kept
+    // apart, since a gateway's account needn't be the board's. The username, the
+    // password and the key's passphrase are encrypted as the password is; the key
+    // file is a path, the key itself staying where the player keeps it.
+    public string? EncryptedSshUsername { get; set; }
+    public SshAuthMethod SshAuth { get; set; } = SshAuthMethod.Password;
+    public string? EncryptedSshPassword { get; set; }
+    public string? SshKeyFile { get; set; }
+    public string? EncryptedSshKeyPassphrase { get; set; }
+
     // This character's own logon steps on the board, walked instead of the board's
     // (BbsProfile.LogonSteps): one account's characters can need different answers
     // at the BBS's menus, a character slot or a realm. Null = the board's.

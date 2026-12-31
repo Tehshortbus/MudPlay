@@ -36,13 +36,13 @@ public sealed class ConnectionLossTests
         }
         await dropped.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(TelnetClient.ServerClosed, client.EndedBecause);
+        Assert.Equal(IBbsTransport.ServerClosed, client.EndedBecause);
         Assert.NotEqual(DateTimeOffset.MinValue, client.LastDataReceived);
 
         ConnectionLoss loss = ConnectionLoss.Of("bbs", port, 20, client.LastDataReceived, client.EndedBecause, DateTimeOffset.UtcNow);
         Assert.False(loss.WentSilent);
         Assert.Equal("Carrier is lost mid-session", loss.Trigger);
-        Assert.Contains(TelnetClient.ServerClosed, loss.LogLine);
+        Assert.Contains(IBbsTransport.ServerClosed, loss.LogLine);
     }
 
     [Fact]
@@ -66,8 +66,8 @@ public sealed class ConnectionLossTests
         await dropped.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.False(string.IsNullOrWhiteSpace(client.EndedBecause));
-        Assert.NotEqual(TelnetClient.ServerClosed, client.EndedBecause);
-        Assert.NotEqual(TelnetClient.ClosedByClient, client.EndedBecause);
+        Assert.NotEqual(IBbsTransport.ServerClosed, client.EndedBecause);
+        Assert.NotEqual(IBbsTransport.ClosedByClient, client.EndedBecause);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class ConnectionLossTests
     [Fact]
     public void ShortSilence_LeavesTheTerminalLineBare()
     {
-        ConnectionLoss loss = ConnectionLoss.Of("bbs", 23, 20, Now - TimeSpan.FromSeconds(2), TelnetClient.ServerClosed, Now);
+        ConnectionLoss loss = ConnectionLoss.Of("bbs", 23, 20, Now - TimeSpan.FromSeconds(2), IBbsTransport.ServerClosed, Now);
         Assert.Equal("[CONNECTION LOST: bbs 23]", loss.TerminalLine);
     }
 

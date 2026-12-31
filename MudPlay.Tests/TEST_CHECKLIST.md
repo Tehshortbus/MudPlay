@@ -362,7 +362,7 @@ How to keep it current:
 
 ### BbsProfileFieldsTests.cs
 - Covers: Models/Settings/BbsProfile, RealmProfile
-- Checks: shipped connection, reconnect, terminal and realm defaults; JSON round trip; partial JSON falls back to defaults.
+- Checks: shipped connection, reconnect, terminal and realm defaults (Telnet transport); JSON round trip, the transport included; partial JSON falls back to defaults, a file from before SSH loading as a Telnet board.
 - Why: older bbs.json files must load with sane defaults.
 
 ### BbsProfilePeekTests.cs
@@ -393,8 +393,8 @@ How to keep it current:
 
 ### BbsSectionCredentialStagingTests.cs
 - Covers: ViewModels/Settings/BbsSectionViewModel
-- Checks: credential edits on several boards all commit on Apply; returning to a board shows the staged value; Discard drops edits on boards no longer selected.
-- Why: the first board's username, password and logon steps were silently dropped.
+- Checks: credential edits on several boards all commit on Apply; returning to a board shows the staged value; Discard drops edits on boards no longer selected. The SSH login is staged the same way: SSH usernames, passwords, key files and passphrases on two boards both land on Apply (encrypted, the key's path as typed) with the board's transport saved; an SSH password box left empty on a later visit keeps the saved password; picking SSH moves a port on 23 to 22 and back, and leaves a port the player set.
+- Why: the first board's username, password and logon steps were silently dropped; an SSH login lost the same way, or a password wiped by a visit that changed only the username, would fail to sign in.
 
 ### BbsSectionGmcpSectionTests.cs
 - Covers: ViewModels/Settings/BbsSectionViewModel (live server data section), Models/Settings/BbsProfile.GmcpOffered
@@ -4468,6 +4468,16 @@ How to keep it current:
 - Covers: Game/AutoPartyManager (party-split reform with the @join nag)
 - Checks: after a party-splitting teleport the leader invites each member as they land; the @join nag runs its 3 nags before the wait may end; a rejoin after the first nag is never uninvited; with no rejoin the existing fallback runs; longer waits and resend intervals; an `{Ok}` reply; nags turned off; the master switch at the split or midway holds the nags and the uninvite.
 - Why: user, 2026-10-17: "it should invite, wait for the @join nag to kick in. After the 3 nags, if they don't join, then follow the behavior we have in the client".
+
+### SshKnownHostsTests.cs
+- Covers: Services/SshKnownHosts on a real file in a temporary folder.
+- Checks: a host never seen is Unknown and Trusted once kept, the host matched without regard to case; another key for a kept host and port is Changed, another port on the same host Unknown, and the kept fingerprints are listed for the warning; trusting a changed key replaces the old one, which is then Changed; trusted keys survive reopening the file; an unreadable file trusts nothing.
+- Why: a replaced or spoofed server key must never connect without the player being warned, and a damaged file must ask again rather than let any key through.
+
+### SshTransportTests.cs
+- Covers: Net/SshTransport against a real OpenSSH server started as the test user on a free loopback port, with host and user keys made for the run and a shell script standing in for the board.
+- Checks: a host key the trust callback refuses fails the connect before signing in and is kept with its ssh-keygen fingerprint; a trusted link sees TERM `ansi-bbs` and 80x25, carries CP437 bytes untouched (0xFF included), delivers input, passes a resize, and the server hanging up ends it as ServerClosed; closing from the client ends it as ClosedByClient and raises Disconnected once; a key the account doesn't hold sets LoginRefused; an encrypted key signs in with its passphrase and is LoginRefused with a wrong or missing one; WentUnanswered ends a link only once input has gone unanswered past the Telnet dead-link cap. The server tests return at once without sshd or ssh-keygen, or when sshd won't start as an ordinary user.
+- Why: SSH boards (issue 494) must show the board exactly as Telnet does, never sign in to an unchecked server, and never redial a login the server refused.
 
 ### StackedPackEntryTests.cs
 - Covers: Game/Inventory/InventoryManager + InventorySnapshot (PackCount, PackNames, IsCarriedOrWorn), Game/Inventory/EquipmentManager
