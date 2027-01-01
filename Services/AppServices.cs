@@ -4393,6 +4393,7 @@ public sealed partial class AppServices
         Tick.HeartbeatElapsed += () => BossTimers.TakeInOutsideChanges();
         // Cleanup-boss DEAD/ALIVE state reads the active realm's nightly-cleanup time.
         BossTimers.SetCleanupConfig(ResolveBossCleanupConfig);
+        BossTimers.SetPersonalSpawnsProbe(PersonalBossSpawns);
 
         // ItemNameStore — int→name index for the active Items.json so
         // the keyed-door FSM can resolve KeyItemId → in-game name and
@@ -7182,9 +7183,11 @@ public sealed partial class AppServices
         ItemUsesQuery = new Game.Remote.ItemUsesQueryHandler(RemoteCommands, CarriedCharges);
         SpellsQuery = new Game.Remote.SpellsQueryHandler(RemoteCommands, Spellbook);
 
-        // @timer — read-only report of the boss respawn timers being tracked. Reads
-        // the boss catalog + persisted kill-times; no wire output beyond its reply.
-        BossTimerQuery = new Game.Remote.BossTimerQueryHandler(RemoteCommands, Bosses, BossTimers, GameData, Log);
+        // @timer — read-only report of the boss respawn timers being tracked, and on a
+        // realm with personal boss spawns the character's flags. Reads the boss catalog
+        // + persisted kill-times; no wire output beyond its reply.
+        BossTimerQuery = new Game.Remote.BossTimerQueryHandler(RemoteCommands, Bosses, BossTimers, GameData, Log,
+            () => PersonalBossSpawns() ? BossMarks.Running() : []);
         DeathQuery = new Game.Remote.DeathQueryHandler(RemoteCommands, () => DeathRecovery.Records,
             r => DeathRecovery.OtherGameDataRefusal(r) is not null);
         // Paced-send scheduler: a UI-thread one-shot (same shape as the combat

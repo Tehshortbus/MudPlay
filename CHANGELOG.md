@@ -1,5 +1,10 @@
 # Version history
 
+## 3.239.10
+
+- `@timer` on an Experimental realm reports your spawn flags beside the boss timers, ordered by whichever ends later
+- On an Experimental realm, killing a summoned boss no longer restarts its respawn timer
+
 ## 3.239.8
 
 - `spawns` read in its new form: the summon-charge timer is no longer taken for a boss mark

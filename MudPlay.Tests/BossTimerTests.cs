@@ -225,6 +225,32 @@ public sealed class BossTimerTests : IDisposable
         Assert.Null(timers.KilledAt("ogre king"));
     }
 
+    // On a realm with personal boss spawns a summoned boss's death leaves the boss's
+    // own timer where it was (user, 2027-01-01); only the `Natural kill!` line, which
+    // everyone in the room sees, sets it. The kill still reaches Grab All and the rest.
+    [Fact]
+    public void WithPersonalSpawns_AKillLeavesTheTimer_TheNaturalKillLineSetsIt()
+    {
+        SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
+        SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
+        var (_, timers, _) = NewStores();
+        timers.SetPersonalSpawnsProbe(() => true);
+        DateTimeOffset earlier = DateTimeOffset.UtcNow - TimeSpan.FromHours(3);
+        timers.MarkKilled("ogre king", earlier);
+        int killed = 0;
+        timers.BossKilled += _ => killed++;
+
+        timers.OnMonsterDied(Death(), new RoomKey(3, 300), engagedName: "ogre king");
+
+        Assert.Equal(1, killed);
+        Assert.Equal(earlier.ToUniversalTime(), timers.KilledAt("ogre king"));
+
+        timers.OnNaturalKill("ogre king", TimeSpan.FromHours(19.2), here: new RoomKey(3, 300));
+
+        TimeSpan since = DateTimeOffset.UtcNow - timers.KilledAt("ogre king")!.Value;
+        Assert.InRange(since.TotalHours, -0.05, 0.05);
+    }
+
     [Fact]
     public void MarkKilled_StartsActiveTimer_AndPersistsAcrossReload()
     {
@@ -670,9 +696,14 @@ public sealed class BossTimerTests : IDisposable
         players.EditCustomization("Bob", new PlayerCustomization(RemoteControls: PlayerRemoteControls.QueryBossTimers));
         // The broadcast channel opened, as with its Talk-tab box unticked.
         engine.DisableBroadcastChannel = false;
-        _ = new BossTimerQueryHandler(engine, store, timers, cache);
+        _flags = new BossMarks(TestProfiles.Loaded(), species: n => n, now: () => _flagClock.Now);
+        _ = new BossTimerQueryHandler(engine, store, timers, cache, flags: _flags.Running);
         return (engine, timers);
     }
+
+    // The character's flags, as a `spawns` listing or a mark line sets them.
+    private BossMarks _flags = null!;   // set by SetupHandler
+    private readonly ManualClock _flagClock = new();
 
     // What the remote-command engine put on the wire, through the sender the client binds.
     private readonly List<byte[]> _replies = new();
@@ -2960,6 +2991,42 @@ public sealed class BossTimerTests : IDisposable
         List<string> replies = Replies();
         Assert.Equal(6, replies.Count);   // 5 timer lines + 1 overflow line
         Assert.Contains("1 more timers matching 'dragon'", replies.Last());
+    }
+
+    // On a realm with personal boss spawns a boss can't be taken again until the
+    // character's flag ends, whether it has respawned or not: the flag is reported on
+    // the boss's timer line, a flag with no timer gets a line of its own, and the list
+    // runs by whichever of the two ends later.
+    [Fact]
+    public void Timer_WithSpawnFlags_ReportsBothAndRunsByTheLaterEnd()
+    {
+        var (engine, timers) = SetupHandler(RealmType.ParaMud,
+            ("crimson mist", 10, 2), ("huge basilisk", 20, 5), ("ancient willow", 30, 24));
+        timers.MarkKilled("crimson mist");
+        timers.MarkKilled("huge basilisk");
+        _flags.ReplaceAll([("crimson mist", TimeSpan.FromHours(10)), ("ancient willow", TimeSpan.FromHours(13))]);
+
+        ChatLines.Hear(_routers[engine], Telepath("@timer"));
+
+        List<string> replies = Replies();
+        Assert.Equal(3, replies.Count);
+        Assert.StartsWith("huge basilisk - full ", replies[0]);
+        Assert.StartsWith("crimson mist - flag 10h00m, full ", replies[1]);
+        Assert.Equal("ancient willow - flag 13h00m", replies[2]);
+    }
+
+    // A flag only the room's (Petrified) tag told us of has no time: it is still
+    // reported, and filtered by name like a timer.
+    [Fact]
+    public void Timer_FlagOfNoKnownTime_IsReportedAndFiltered()
+    {
+        var (engine, timers) = SetupHandler(RealmType.ParaMud, ("crimson mist", 10, 12), ("wraithlord", 20, 24));
+        timers.MarkKilled("crimson mist");
+        _flags.NoteRoster([new RoomEntity("wraithlord", "wraithlord", EntityKind.Monster, 1, Petrified: true)]);
+
+        ChatLines.Hear(_routers[engine], Telepath("@timer wraith"));
+
+        Assert.Equal("wraithlord - flag, time left unknown", Reply());
     }
 
     [Fact]

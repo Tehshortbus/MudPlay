@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using MudPlay.Game.Combat;
 using MudPlay.Game.GameData;
 using MudPlay.Game.Map;
 using MudPlay.Models.GameData;
@@ -20,6 +21,12 @@ namespace MudPlay.Game.Remote;
 // pass, and once all have passed the line is just "<name> - full <t>". Cleanup bosses read
 // "<name> - dead, cleanup in <t>". ASCII only — the reply rides the BBS wire, where a
 // Unicode minus degrades to '?'.
+// On a realm with personal boss spawns the character's own flags (the `spawns` list,
+// BossMarks) are reported with the timers: the boss can't be fought or summoned by
+// them until the flag ends, whether or not it has respawned (GAME_MECHANICS "Personal
+// boss spawns, marks and lootboxes"). A boss with both reads "<name> - flag <t>, full
+// ...", one with only a flag "<name> - flag <t>", and the list runs by whichever of
+// the two ends later, soonest first.
 public sealed class BossTimerQueryHandler : IDisposable
 {
     // Cap on reply lines so a @timer with many active timers can't flood the
@@ -46,11 +53,14 @@ public sealed class BossTimerQueryHandler : IDisposable
     private readonly BossTimerStore _timers;
     private readonly GameDataCache _gameData;
     private readonly LogService? _log;
+    // The character's running flags by species key (BossMarks.Running); empty on a
+    // realm without personal boss spawns. Unbound, there are none.
+    private readonly Func<IReadOnlyList<(string Key, TimeSpan? Left)>> _flags;
     private bool _disposed;
 
     public BossTimerQueryHandler(
         RemoteCommandManager engine, BossStore bosses, BossTimerStore timers, GameDataCache gameData,
-        LogService? log = null)
+        LogService? log = null, Func<IReadOnlyList<(string Key, TimeSpan? Left)>>? flags = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(bosses);
@@ -61,6 +71,7 @@ public sealed class BossTimerQueryHandler : IDisposable
         _timers = timers;
         _gameData = gameData;
         _log = log;
+        _flags = flags ?? (() => []);
 
         if (!RemoteCommandCatalog.TryGetCategory("@timer", out PlayerRemoteControls category))
             throw new InvalidOperationException(
@@ -89,13 +100,12 @@ public sealed class BossTimerQueryHandler : IDisposable
         RealmType realm = _gameData.ActiveRealm;
         string query = string.Join(' ', ctx.Args).Trim();
 
-        var active = _timers.ActiveTimers(realm);
-        if (query.Length > 0)
-            active = active
-                .Where(a => a.Def.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+        List<string> lines = Report(realm)
+            .Where(r => query.Length == 0 || r.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.Line)
+            .ToList();
 
-        if (active.Count == 0)
+        if (lines.Count == 0)
         {
             // A specific query we don't currently hold reads as "expired"; the
             // bare form just reports the empty tracking set.
@@ -107,13 +117,57 @@ public sealed class BossTimerQueryHandler : IDisposable
         // lands as separate lines on the reply channel. Cap the count so a @timer
         // with many active timers can't flood the channel; the last line summarises
         // the overflow (naming the keyword when one was given).
-        foreach (var t in active.Take(MaxLines)) ctx.Reply(Format(t, realm));
-        int extra = active.Count - MaxLines;
+        foreach (string line in lines.Take(MaxLines)) ctx.Reply(line);
+        int extra = lines.Count - MaxLines;
         if (extra > 0)
             ctx.Reply(query.Length > 0
                 ? $"{extra} more timers matching '{query}' - refine your search"
                 : $"{extra} more active timers - add a keyword to filter");
     }
+
+    // Every boss with a running timer or flag, soonest first by whichever ends later.
+    // A flag whose time isn't known (only a Petrified tag told us) sorts last.
+    private List<(string Name, string Line)> Report(RealmType realm)
+    {
+        var flags = new Dictionary<string, TimeSpan?>();
+        foreach ((string key, TimeSpan? left) in _flags()) flags[key] = left;
+
+        // Two list entries of one species share its flag, so a flag is dropped from the
+        // flag-only lines only after every timer line has taken it.
+        var report = new List<(string Name, string Line, TimeSpan Ends)>();
+        var onTimerLines = new HashSet<string>();
+        foreach ((BossDef def, BossWindowState state) in _timers.ActiveTimers(realm))
+        {
+            string key = BossMarks.KeyOf(def.MatchName);
+            string tail = Format(def, state, realm);
+            if (!flags.TryGetValue(key, out TimeSpan? flag))
+            {
+                report.Add((def.Name, $"{def.Name} - {tail}", state.FullRemaining));
+                continue;
+            }
+            onTimerLines.Add(key);
+            report.Add((def.Name, $"{def.Name} - {FlagText(flag)}, {tail}", Later(flag, state.FullRemaining)));
+        }
+        if (flags.Count > onTimerLines.Count)
+        {
+            var named = _bosses.ResolveForRealm(realm)
+                .GroupBy(d => BossMarks.KeyOf(d.MatchName))
+                .ToDictionary(g => g.Key, g => g.First().Name);
+            foreach ((string key, TimeSpan? flag) in flags.Where(f => !onTimerLines.Contains(f.Key)))
+            {
+                string name = named.GetValueOrDefault(key, key);
+                report.Add((name, $"{name} - {FlagText(flag)}", Later(flag, TimeSpan.Zero)));
+            }
+        }
+        return report.OrderBy(r => r.Ends).Select(r => (r.Name, r.Line)).ToList();
+    }
+
+    private static string FlagText(TimeSpan? flag) => flag is { } left
+        ? $"flag {BossTimerMath.FormatHours(left.TotalHours)}"
+        : "flag, time left unknown";
+
+    private static TimeSpan Later(TimeSpan? flag, TimeSpan timer) =>
+        flag is { } left ? (left > timer ? left : timer) : TimeSpan.MaxValue;
 
     // Reply to `@timer sync` with this client's active timers, encoded compactly and
     // chunked to fit the wire: `@timerdata <i>/<n> <blob>`. Only the raw identity +
@@ -146,21 +200,22 @@ public sealed class BossTimerQueryHandler : IDisposable
             $"answered @timer sync from {ctx.Sender} on {ctx.Channel}: {records.Count} timer(s) in {chunks.Count} line(s): {sent}");
     }
 
-    private string Format((BossDef Def, BossWindowState State) t, RealmType realm)
+    // What follows "<name> - " for a running timer.
+    private string Format(BossDef def, BossWindowState state, RealmType realm)
     {
-        string full = BossTimerMath.FormatHours(t.State.FullRemaining.TotalHours);
+        string full = BossTimerMath.FormatHours(state.FullRemaining.TotalHours);
         // Cleanup bosses report a DEAD state + time to the next cleanup, not a
         // percentage window.
-        if (t.State.NextLabel == "cleanup")
-            return $"{t.Def.Name} - dead, cleanup in {full}";
+        if (state.NextLabel == "cleanup")
+            return $"dead, cleanup in {full}";
         // Every un-passed early spawn window, soonest first — Paradigm lists all three
         // (-20% / -10% / -5%), Stock its single 87.5%. Empty once every early point has
         // passed, so the two values coincide and we report just the full timer.
-        var windows = _timers.EarlyWindowsFor(t.Def, realm);
+        var windows = _timers.EarlyWindowsFor(def, realm);
         if (windows.Count == 0)
-            return $"{t.Def.Name} - full {full}";
+            return $"full {full}";
         string next = string.Join(", ",
             windows.Select(w => $"{w.Label} {BossTimerMath.FormatHours(w.Remaining.TotalHours)}"));
-        return $"{t.Def.Name} - full {full}, next {next}";
+        return $"full {full}, next {next}";
     }
 }
