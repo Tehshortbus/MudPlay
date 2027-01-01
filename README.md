@@ -1,10 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.239.10**
+> **Version 3.240.0**
 >
-> - `@timer` on an Experimental realm reports your spawn flags beside the boss timers, ordered by whichever ends later
-> - On an Experimental realm, killing a summoned boss no longer restarts its respawn timer
+> - `@spawns` remote command, on an Experimental realm: your spawn flags, summon charges banked and available, and the next timed charge
 <!-- current-version:end -->
 
 

@@ -37,7 +37,8 @@ namespace MudPlay.Game.Remote;
 //     (@suicide) and handing out trust (@dupe: copies only the sender's query and
 //     roomba permissions, once, and is also telepath / gangpath only — see
 //     IsPathChannelOnly and DupeHandler). Wider than just sysop powers.
-//   - QueryBossTimers — @timer (boss respawn timers being tracked). Its own
+//   - QueryBossTimers — @timer (boss respawn timers being tracked) and @spawns
+//     (the spawn flags and summon charges on a realm with personal boss spawns). Its own
 //     category so a user can grant boss-timer queries independently of @where.
 //   - QueryItemLocation — @roomba (last room an item was seen in, per the
 //     BBS-tier Roomba item-sighting log). Its own category, same as
@@ -94,6 +95,7 @@ public static class RemoteCommandCatalog
             ["@path"]         = PlayerRemoteControls.QueryLocation,
             ["@who"]          = PlayerRemoteControls.QueryLocation,
             ["@timer"]        = PlayerRemoteControls.QueryBossTimers,   // own permission — grant boss-timer queries separately
+            ["@spawns"]       = PlayerRemoteControls.QueryBossTimers,   // the spawn flags + summon charges, beside @timer
             ["@death"]        = PlayerRemoteControls.QueryDeaths,       // own permission — grant unrecovered-death queries separately
             ["@roomba"]       = PlayerRemoteControls.QueryItemLocation, // own permission — grant item-location queries separately
             ["@quest"]        = PlayerRemoteControls.QueryQuests,       // own permission — grant quest-progress queries separately
@@ -269,6 +271,7 @@ public static class RemoteCommandCatalog
             ["@path"]         = new("@path", "movement engine activity + step progress; when idle, the last loop/auto-lair run"),
             ["@who"]          = new("@who", "other players / monsters in your room"),
             ["@timer"]        = new("@timer [name]", "boss respawn timers (all, or matching a name); @timer sync shares them client-to-client, by say, telepath, gangpath or broadcast"),
+            ["@spawns"]       = new("@spawns", "on an Experimental realm: the spawn flags held, the summon charges banked and available, and when the next timed charge comes"),
             ["@death"]        = new("@death [all]", "unrecovered deaths from the recovery log: the latest, or all of them"),
             ["@roomba"]       = new("@roomba <item>", "where an item was last seen across gang-house rooms; @roomba sync shares the log, by telepath or gangpath only"),
             ["@quest"]        = new("@quest [name|flag|update|task]", "bare: your completed quests; a name/flag: that quest and its live step (Paradigm, or Stock with sys-god); 'update' reads and marks every flag; 'task' the daily and weekly under way"),

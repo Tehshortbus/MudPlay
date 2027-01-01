@@ -57,6 +57,34 @@ public static partial class BossSpawnLines
     public static bool TrySpawnsRow(string line, out string monster, out TimeSpan left) =>
         TryMonsterAndTime(SpawnsRow().Match(line.Trim()), out monster, out left);
 
+    // The charge part's `Next timed charge in:` row: its <time>, or null for `Now!`, and
+    // the bracket text after it (empty when there is none).
+    public static bool TryNextTimedCharge(string line, out TimeSpan? left, out string note)
+    {
+        Match m = NextTimedCharge().Match(line.Trim());
+        left = null;
+        note = string.Empty;
+        if (!m.Success) return false;
+        if (!m.Groups["now"].Success)
+        {
+            if (!EngineTimeLeft.TryParse(m.Groups["time"].Value, out TimeSpan t)) return false;
+            left = t;
+        }
+        note = m.Groups["note"].Value;
+        return true;
+    }
+
+    // `Banked summon charges: <n>/<max>` (banked) and `Total available summon charges:
+    // <n>/<max>`.
+    public static bool TryChargeCount(string line, out bool banked, out int have, out int max)
+    {
+        Match m = ChargeCount().Match(line.Trim());
+        banked = m.Success && m.Groups["kind"].Value == "Banked";
+        have = m.Success ? int.Parse(m.Groups["have"].Value, CultureInfo.InvariantCulture) : 0;
+        max = m.Success ? int.Parse(m.Groups["max"].Value, CultureInfo.InvariantCulture) : 0;
+        return m.Success;
+    }
+
     // A row that opens one of the wrapped lines and doesn't finish it.
     public static bool OpensWrapped(string line)
     {
@@ -81,7 +109,7 @@ public static partial class BossSpawnLines
             || LootboxAppeared().IsMatch(t) || SummonCharge().IsMatch(t)
             || WrappedOpener().IsMatch(t) || WrappedTail().IsMatch(t)
             || IsSpawnsHeader(t) || IsSpawnsNone(t) || IsSpawnsCharges(t) || SpawnsProgress().IsMatch(t)
-            || SpawnsTotal().IsMatch(t)
+            || ChargeCount().IsMatch(t)
             || PaddedSpawnsRow().IsMatch(t);
     }
 
@@ -131,8 +159,11 @@ public static partial class BossSpawnLines
     [GeneratedRegex(@"^(?:Exp|Kills|Unique monsters|Next timed charge in):\s+\S", RegexOptions.CultureInvariant)]
     private static partial Regex SpawnsProgress();
 
-    [GeneratedRegex(@"^(?:Banked|Total available) summon charges: \d+/\d+$", RegexOptions.CultureInvariant)]
-    private static partial Regex SpawnsTotal();
+    [GeneratedRegex(@"^(?<kind>Banked|Total available) summon charges: (?<have>\d{1,4})/(?<max>\d{1,4})$", RegexOptions.CultureInvariant)]
+    private static partial Regex ChargeCount();
+
+    [GeneratedRegex(@"^Next timed charge in:\s+(?:(?<now>Now!)|" + Time + @")(?:\s+\((?<note>[^()]*)\))?$", RegexOptions.CultureInvariant)]
+    private static partial Regex NextTimedCharge();
 
     [GeneratedRegex(@"^(?:You are marked by the death of |Natural kill! |You have earned a summoning)", RegexOptions.CultureInvariant)]
     private static partial Regex WrappedOpener();

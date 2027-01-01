@@ -1410,7 +1410,7 @@ There are seventeen permissions:
 | Query health/status | `@health`, `@status`, `@lives`, a bare `@party` |
 | Query location | `@where`, `@path`, `@who` |
 | Query inventory | `@inv`, `@have`, `@what`, `@wealth`, `@enc`, `@uses`, `@token` |
-| Query boss timers | `@timer`, `@timer sync` |
+| Query boss timers | `@timer`, `@timer sync`, `@spawns` |
 | Query deaths | `@death` |
 | Query Roomba | `@roomba`, `@roomba sync` |
 | Query quests | `@quest` |
@@ -1566,6 +1566,7 @@ One row per command. **Needs** is the box the sender must have ticked on your Pl
 | `@spells` | `@spells learned` · `@spells unlearned` · `@spells <name or cast code>` | Query spells | Your learned spells, the ones you can learn now, or one spell. |
 | `@settings` | `@settings` | Alter settings | Your eleven auto toggles, on or off. |
 | `@timer` | `@timer` · `@timer <name>` · `@timer sync` | Query boss timers | Your boss timers; `sync` hands them to the sender's client. |
+| `@spawns` | `@spawns` | Query boss timers | On a realm ticked Experimental: your spawn flags and summon charges. |
 | `@roomba` | `@roomba <item>` · `@roomba sync` | Query Roomba | Where an item was last seen; `sync` hands over your whole log. |
 | `@auto-all` | `@auto-all` · `@auto-all on` · `@auto-all off` | Alter settings | The master switch. |
 | `@auto-combat` `@auto-nuke` `@auto-heal` `@auto-rest` `@auto-bless` `@auto-light` `@auto-cash` `@auto-get` `@auto-sneak` `@auto-hide` `@auto-search` | each one bare, or with `on` or `off` | Alter settings | Flips or sets that one auto toggle. |
@@ -3020,6 +3021,33 @@ Times read `2h14m`, or `45m` under an hour. The lines run soonest first; on a re
 - **On the broadcast channel the game does not show you your own line on Stock**, so a `br @timer sync` typed by hand there does not open the merge window; use **Request Timers**, which opens it before asking. On Paradigm your own broadcast is echoed and the window opens either way.
 - **Not on a channel**, `br` is not a command to the game and the words may be said aloud instead. `join <n>` first.
 
+#### @spawns
+
+Reports what the game's `spawns` shows, on a realm ticked **Experimental realm** (BBS settings): the spawn flags you hold, and your summon charges.
+
+**Forms:**
+
+- `@spawns`: the flags and the charges.
+
+**Who may send it:** a player with **Query boss timers**, on any channel remote commands are read on.
+
+| Reply | When |
+|---|---|
+| `flags: <boss> <time>, <boss> <time>, …` | The flags you hold, soonest first, over as many lines as they take. A flag only the room's `(Petrified)` tag has shown reads `<boss> (time left unknown)`. You can't fight a flagged boss or summon it until its flag ends. |
+| `no spawn flags` | You hold none. |
+| `charges: <n>/<max> banked, <n>/<max> available, next timed charge in <time>` | The bank and its size, every charge you can spend one after another, and the countdown to the next timed charge. `next timed charge now (<the game's note>)` when one is finished and waiting. A part the realm doesn't use is left out. |
+| `charges: none on this realm` | The realm has no summon charges. |
+| `charges: not read yet` | No `spawns` listing has been read since the client started. |
+| `no personal boss spawns on this realm` | The realm isn't ticked Experimental. |
+| the Failure message | **Refusal:** the sender doesn't hold Query boss timers. |
+
+Times read `13h00m` for a flag, as `@timer` gives them, and the game's own `2d 22h 59m` for the timed charge, rounded down.
+
+**Situations:**
+
+- **Each request reads `spawns` afresh.** The client sends `spawns` and answers once the listing is in, so the charges are current. A request that comes while a read is already out shares it.
+- **When `spawns` can't be sent** (you're not in the game, or the client is holding its commands) the answer comes at once, from the last listing, with the timed charge's countdown run on to now. It does the same if no listing comes within eight seconds. A countdown that has run out since reads `next timed charge due`.
+
 #### @roomba
 
 Reports where an item was last seen in your gang house, from the Roomba item log, or hands the whole log to the sender's client.
@@ -4176,7 +4204,7 @@ Answers are read only on the channels you asked on. After a say, a telepathed an
 
 Bosses are matched by the monster itself (not by room), so it works even if you and they pinned different rooms. You don't have to open the tab first: sending `@timer sync` by hand — a telepath (`/name @timer sync`), a gang broadcast (`bg @timer sync`), or a say (`.@timer sync`) — **auto-opens this merge window** and starts collecting. With the window already open, a request you type is collected in it, even before you have clicked **Request Timers** there, once the board shows it back (not your own broadcast on Stock).
 
-**Personal boss spawns (Paradigm realms such as The Experiment).** On a realm with personal boss spawns, killing a boss marks everyone who fought it: the game prints *You are marked by the death of the <boss> for <time>.*, and until that time runs out (it counts down while you're offline too) you can't fight any monster of that kind. The room shows such a monster as *<name> (Petrified)*. MudPlay remembers the marks for each character and leaves a marked monster alone: it isn't picked as a target, doesn't hold a walk or loop in the room for a fight, and doesn't count toward a room spell. If the game refuses an attack (*You cannot engage the <boss> again so soon!*), the target is dropped and the fight goes on with whatever else is there. A party spell the game refuses in that room is not cast again there, and after *A dark force prevents your healing magic here!* heals on others wait until you leave the room (heals on yourself still work). Room spells still go out at the other monsters in the room; the marked one just doesn't count toward a room spell's minimum. The boss doesn't target you and casts its own area spells only while someone else fights it, so MudPlay rests beside it; while it is there, a low-HP flee or the emergency hang-up still treats it as a danger. A mark ends when the room shows the monster without *(Petrified)*. The kill's *Natural kill! <boss> can respawn in <time>.* line gives the time to the boss's earliest respawn, so it sets that boss's timer here for its **-20%** window to open then; the boss can still come back anywhere up to its full timer. On a realm ticked **Experimental realm** only that line sets the timer: killing a boss you summoned leaves its timer where it was, as the game does. On a realm with **Experimental realm** ticked (BBS settings), MudPlay sends `spawns` once each time you enter the game and takes its list as every mark you hold, so *You have no active boss spawn flags.* ends them all (typing `spawns` yourself does the same; the summon-charge part below the list is not read as marks), and the Bosses table adds a **Your mark** column: the time left on each boss you are marked for, *marked* when only the *(Petrified)* tag told MudPlay. `@timer` reports these marks with the respawn timers, as `flag <time>` (see **@timer** under the remote commands). A bug report's Pending work section has a **Boss marks** line listing them.
+**Personal boss spawns (Paradigm realms such as The Experiment).** On a realm with personal boss spawns, killing a boss marks everyone who fought it: the game prints *You are marked by the death of the <boss> for <time>.*, and until that time runs out (it counts down while you're offline too) you can't fight any monster of that kind. The room shows such a monster as *<name> (Petrified)*. MudPlay remembers the marks for each character and leaves a marked monster alone: it isn't picked as a target, doesn't hold a walk or loop in the room for a fight, and doesn't count toward a room spell. If the game refuses an attack (*You cannot engage the <boss> again so soon!*), the target is dropped and the fight goes on with whatever else is there. A party spell the game refuses in that room is not cast again there, and after *A dark force prevents your healing magic here!* heals on others wait until you leave the room (heals on yourself still work). Room spells still go out at the other monsters in the room; the marked one just doesn't count toward a room spell's minimum. The boss doesn't target you and casts its own area spells only while someone else fights it, so MudPlay rests beside it; while it is there, a low-HP flee or the emergency hang-up still treats it as a danger. A mark ends when the room shows the monster without *(Petrified)*. The kill's *Natural kill! <boss> can respawn in <time>.* line gives the time to the boss's earliest respawn, so it sets that boss's timer here for its **-20%** window to open then; the boss can still come back anywhere up to its full timer. On a realm ticked **Experimental realm** only that line sets the timer: killing a boss you summoned leaves its timer where it was, as the game does. On a realm with **Experimental realm** ticked (BBS settings), MudPlay sends `spawns` once each time you enter the game and takes its list as every mark you hold, so *You have no active boss spawn flags.* ends them all (typing `spawns` yourself does the same; the summon-charge part below the list is not read as marks), and the Bosses table adds a **Your mark** column: the time left on each boss you are marked for, *marked* when only the *(Petrified)* tag told MudPlay. `@timer` reports these marks with the respawn timers, as `flag <time>`, and `@spawns` reports them with your summon charges (see **@timer** and **@spawns** under the remote commands). A bug report's Pending work section has a **Boss marks** line listing them.
 
 ### Debuffing a boss (Debuff Watchdog)
 
