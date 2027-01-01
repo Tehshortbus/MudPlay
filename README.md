@@ -1,11 +1,9 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.239.8**
+> **Version 3.239.9**
 >
-> - `spawns` read in its new form: the summon-charge timer is no longer taken for a boss mark
-> - `spawns` with no marks now clears every mark the client held
-> - Summon-charge lines read in their corrected form; a lootbox collect refused on another player's box no longer hangs
+> - `@timer` on an Experimental realm reports your spawn flags beside the boss timers, ordered by whichever ends later
 <!-- current-version:end -->
 
 

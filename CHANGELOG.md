@@ -1,5 +1,9 @@
 # Version history
 
+## 3.239.9
+
+- `@timer` on an Experimental realm reports your spawn flags beside the boss timers, ordered by whichever ends later
+
 ## 3.239.8
 
 - `spawns` read in its new form: the summon-charge timer is no longer taken for a boss mark

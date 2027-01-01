@@ -35,19 +35,19 @@ public sealed class BossMarks
 
     public bool IsMarked(string speciesName) =>
         _profile.Current?.BossMarks is { Count: > 0 } marks
-        && marks.TryGetValue(Key(speciesName), out BossMark? mark)
+        && marks.TryGetValue(KeyOf(speciesName), out BossMark? mark)
         && Running(mark);
 
     // The time a running mark has left, when a line gave it.
     public TimeSpan? Left(string speciesName) =>
-        _profile.Current?.BossMarks is { } marks && marks.TryGetValue(Key(speciesName), out BossMark? mark)
+        _profile.Current?.BossMarks is { } marks && marks.TryGetValue(KeyOf(speciesName), out BossMark? mark)
         && Running(mark) && mark.Until is { } until ? until - _now() : null;
 
     // A mark line or a refusal: the monster as the line names it, and its time left.
     public void Mark(string monster, TimeSpan left, string why)
     {
         if (_profile.Current is not { } prof) return;
-        string key = Key(_species(monster));
+        string key = KeyOf(_species(monster));
         DateTimeOffset until = _now() + left;
         prof.BossMarks ??= new Dictionary<string, BossMark>();
         if (prof.BossMarks.TryGetValue(key, out BossMark? had) && had.Until is { } was
@@ -68,7 +68,7 @@ public sealed class BossMarks
         if (_profile.Current is not { } prof) return;
         Dictionary<string, BossMark> marks = new();
         foreach ((string monster, TimeSpan left) in listed)
-            marks[Key(_species(monster))] = new BossMark(_now() + left, _now());
+            marks[KeyOf(_species(monster))] = new BossMark(_now() + left, _now());
         List<string> ended = (prof.BossMarks ?? new Dictionary<string, BossMark>()).Keys
             .Where(k => !marks.ContainsKey(k)).ToList();
         prof.BossMarks = marks;
@@ -87,7 +87,7 @@ public sealed class BossMarks
         foreach (RoomEntity e in entities)
         {
             if (e.Kind != EntityKind.Monster) continue;
-            string key = Key(e.ResolvedName);
+            string key = KeyOf(e.ResolvedName);
             bool held = prof.BossMarks?.TryGetValue(key, out BossMark? mark) == true && Running(mark!);
             if (e.Petrified && !held)
             {
@@ -109,13 +109,21 @@ public sealed class BossMarks
         Changed?.Invoke();
     }
 
+    // Every running mark by species key (KeyOf), with its time left when a line gave
+    // it, or null when only a (Petrified) tag told us.
+    public IReadOnlyList<(string Key, TimeSpan? Left)> Running() =>
+        _profile.Current?.BossMarks is { Count: > 0 } marks
+            ? marks.Where(m => Running(m.Value))
+                .Select(m => (m.Key, m.Value.Until is { } until ? until - _now() : (TimeSpan?)null))
+                .ToList()
+            : [];
+
     // For the bug report: every running mark and its time left.
     public string Describe()
     {
-        if (_profile.Current?.BossMarks is not { Count: > 0 } marks) return "none";
-        List<string> running = marks.Where(m => Running(m.Value))
-            .Select(m => m.Value.Until is { } until
-                ? $"{m.Key} {BossSpawnLines.Describe(until - _now())} left"
+        List<string> running = Running()
+            .Select(m => m.Left is { } left
+                ? $"{m.Key} {BossSpawnLines.Describe(left)} left"
                 : $"{m.Key} (Petrified, time left unknown)")
             .ToList();
         return running.Count == 0 ? "none" : string.Join("; ", running);
@@ -129,5 +137,5 @@ public sealed class BossMarks
             marks.Remove(gone);
     }
 
-    private static string Key(string species) => species.Trim().ToLowerInvariant();
+    public static string KeyOf(string species) => species.Trim().ToLowerInvariant();
 }
