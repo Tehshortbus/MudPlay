@@ -2023,6 +2023,7 @@ public sealed partial class AppServices
     public Game.Map.RoostMarks RoostMarks { get; private set; } = null!;
     public Game.Combat.BossSpawnWatcher BossSpawn { get; private set; } = null!;
     public Game.Combat.BossSpawnsRead BossSpawnsRead { get; private set; } = null!;
+    public Game.Remote.SpawnsQueryHandler SpawnsQuery { get; private set; } = null!;
     public Game.Recovery.LootboxCollector Lootboxes { get; private set; } = null!;
     // Built with the leaderboard store; clears a rerolled character's records.
     public Game.PlayerRerollWatcher PlayerRerolls { get; private set; } = null!;
@@ -9286,6 +9287,8 @@ public sealed partial class AppServices
             send: command => SendGameCommand(command),
             log: Log);
         BossSpawnsRead.Listed += BossMarks.ReplaceAll;
+        SpawnsQuery = new Game.Remote.SpawnsQueryHandler(RemoteCommands, BossSpawnsRead, PersonalBossSpawns,
+            BossMarks.Running, log: Log);
         InGameCapture.InGameChanged += inGame => { if (inGame) BossSpawnsRead.OnEnteredGame(); };
         Lootboxes = new Game.Recovery.LootboxCollector(Router, GroundItems,
             ourName: () => Party.LocalCharacterName is { Length: > 0 } live ? live : Profile.Current?.Name,

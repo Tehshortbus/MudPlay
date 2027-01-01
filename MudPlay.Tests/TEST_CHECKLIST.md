@@ -4343,6 +4343,11 @@ How to keep it current:
 - Checks: Cues start off; volume is master × cue; burst throttling; settings cached until invalidated; kill and loop milestones; named sounds; preview; the catalogue's ids and default tones; WAV rendering. Boss window and ready cues once per kill, the Stock 87.5% window, stale moments silent, and silence when not in the game.
 - Why: The sound-cue feature's settings and boss-timer alerts.
 
+### SpawnsQueryTests.cs
+- Covers: Game/Remote/SpawnsQueryHandler, Game/Combat/BossSpawnsRead (the charge part, Ask, ListingDone), BossSpawnLines (the timed-charge and charge-count rows), SummonCharges
+- Checks: `@spawns` heard on telepath sends `spawns` and answers once the listing has been read off the wire (ServerFeed): the flags soonest first, then the bank, the total available and a finished timed charge (`now` with the game's bracket text); with no listing in eight seconds (`ManualClock` as scheduler and clock) it answers from the last one, the timed countdown run on and rounded down; held from sending it answers at once; a listing with no charge part reads `none on this realm`; a realm not ticked Experimental sends nothing and says so.
+- Why: the user asked (2027-01-01) for a remote command that reports the spawn flags held, the charges banked and when the next timed charge comes; a flag keeps the character off the boss until it ends.
+
 ### SpecialExitDispatchTests.cs
 - Covers: Game/Map/SpecialExitDispatch.TrySendSynchronous
 - Checks: A party-splitting teleport exit relays `.@party <kw>` and asks for a re-form; a spell that moves the whole party does neither.

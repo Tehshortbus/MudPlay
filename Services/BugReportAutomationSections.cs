@@ -51,6 +51,10 @@ public static class BugReportAutomationSections
         Line("Boss marks", () => svc.BossMarks.Describe() is { } marks && marks != "none" ? marks : null);
         Line("Roost marks", () => svc.RoomGraph.RoostMarks.Count > 0 ? svc.RoostMarks.Describe() : null);
         Line("Spawns read", () => svc.BossSpawnsRead.Owed ? "`spawns` owed, waiting to be sent" : null);
+        Line("Summon charges", () => svc.BossSpawnsRead.Charges is { } charges
+            ? $"{Game.Combat.BossSpawnsRead.Describe(charges, DateTimeOffset.UtcNow)} (read {charges.ReadAt.ToLocalTime():HH:mm:ss})"
+            : null);
+        Line("@spawns", () => svc.SpawnsQuery.DescribePending());
         Line("Lootbox collect", () => svc.Lootboxes.DescribePending());
         Line("Login lockout", () => svc.Cleanup.LoginLockoutMinutes is int minutes
             ? $"the server locked out logins for {minutes} minute(s); a redial waits it out" : null);
