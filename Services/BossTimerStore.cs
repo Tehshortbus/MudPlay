@@ -102,6 +102,26 @@ public sealed class BossTimerStore
         _cleanupConfig = resolver;
     }
 
+    // On a realm with personal boss spawns a summoned boss's death leaves the boss's
+    // own regen timer where it was, and a natural kill prints `Natural kill!` to everyone
+    // in the room (GAME_MECHANICS "Personal boss spawns, marks and lootboxes"). So there
+    // a timed boss's timer is set by that line alone (OnNaturalKill), never by the kill.
+    private Func<bool>? _personalSpawns;
+    public void SetPersonalSpawnsProbe(Func<bool> personalSpawns)
+    {
+        ArgumentNullException.ThrowIfNull(personalSpawns);
+        _personalSpawns = personalSpawns;
+    }
+
+    private bool KillStartsTimer(BossDef def)
+    {
+        if (def.RespawnType != BossRespawnType.Timed) return true;
+        if (_personalSpawns?.Invoke() != true) return true;
+        _log?.Info("Bosses", $"boss '{def.Name}' died on a realm with personal boss spawns: "
+            + "its timer waits for the Natural kill! line, since a summoned kill doesn't restart it");
+        return false;
+    }
+
     // Fires after any change to the tracked set (kill stamped, reset, reload) so a
     // view can refresh its live status column off the store rather than polling.
     public event Action? Changed;
@@ -344,7 +364,7 @@ public sealed class BossTimerStore
 
             // A timed boss starts its respawn countdown; a cleanup boss has none. Both
             // notify BossKilled so Grab-All can fire regardless of respawn type.
-            if (def.RespawnType == BossRespawnType.Timed) MarkKilled(def.Name);
+            if (def.RespawnType == BossRespawnType.Timed && KillStartsTimer(def)) MarkKilled(def.Name);
             _strayedInto.Remove(def.Name);
             BossKilled?.Invoke(def);
             // The name that matched is the dead monster's; an unnamed death has none.
@@ -471,14 +491,12 @@ public sealed class BossTimerStore
                 continue;
             _log?.Info("Bosses",
                 $"boss '{name}' vanished from a re-parse of {pending.Room} — marking killed (roster fallback)");
-            MarkKilled(name);
-            foreach (BossDef def in _bosses.Current)
-                if (string.Equals(def.Name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    BossKilled?.Invoke(def);
-                    BossLootDropped?.Invoke(def, null, null);
-                    break;
-                }
+            BossDef? def = _bosses.Current.FirstOrDefault(
+                d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (def is null || KillStartsTimer(def)) MarkKilled(name);
+            if (def is null) continue;
+            BossKilled?.Invoke(def);
+            BossLootDropped?.Invoke(def, null, null);
         }
     }
 

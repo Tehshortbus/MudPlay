@@ -4393,6 +4393,7 @@ public sealed partial class AppServices
         Tick.HeartbeatElapsed += () => BossTimers.TakeInOutsideChanges();
         // Cleanup-boss DEAD/ALIVE state reads the active realm's nightly-cleanup time.
         BossTimers.SetCleanupConfig(ResolveBossCleanupConfig);
+        BossTimers.SetPersonalSpawnsProbe(PersonalBossSpawns);
 
         // ItemNameStore — int→name index for the active Items.json so
         // the keyed-door FSM can resolve KeyItemId → in-game name and

@@ -225,6 +225,32 @@ public sealed class BossTimerTests : IDisposable
         Assert.Null(timers.KilledAt("ogre king"));
     }
 
+    // On a realm with personal boss spawns a summoned boss's death leaves the boss's
+    // own timer where it was (user, 2027-01-01); only the `Natural kill!` line, which
+    // everyone in the room sees, sets it. The kill still reaches Grab All and the rest.
+    [Fact]
+    public void WithPersonalSpawns_AKillLeavesTheTimer_TheNaturalKillLineSetsIt()
+    {
+        SeedGameData(RealmType.ParaMud, ("ogre king", 50, 24, 1));
+        SeedBosses(Boss("ogre king", number: 50, rooms: "3/300"));
+        var (_, timers, _) = NewStores();
+        timers.SetPersonalSpawnsProbe(() => true);
+        DateTimeOffset earlier = DateTimeOffset.UtcNow - TimeSpan.FromHours(3);
+        timers.MarkKilled("ogre king", earlier);
+        int killed = 0;
+        timers.BossKilled += _ => killed++;
+
+        timers.OnMonsterDied(Death(), new RoomKey(3, 300), engagedName: "ogre king");
+
+        Assert.Equal(1, killed);
+        Assert.Equal(earlier.ToUniversalTime(), timers.KilledAt("ogre king"));
+
+        timers.OnNaturalKill("ogre king", TimeSpan.FromHours(19.2), here: new RoomKey(3, 300));
+
+        TimeSpan since = DateTimeOffset.UtcNow - timers.KilledAt("ogre king")!.Value;
+        Assert.InRange(since.TotalHours, -0.05, 0.05);
+    }
+
     [Fact]
     public void MarkKilled_StartsActiveTimer_AndPersistsAcrossReload()
     {
