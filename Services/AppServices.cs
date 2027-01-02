@@ -7760,13 +7760,6 @@ public sealed partial class AppServices
         Conditions.ActionFailed += _ =>
         {
             if (AutoModeController.Blocks("Fumble replay")) return;
-            if (Conditions.EffectFailingEveryCommand() is { } effect)
-            {
-                Log.Info(Game.Conditions.ConditionTracker.LogCategory,
-                    $"fumble not re-sent: every command fails under '{effect.Name}'"
-                    + (EngineGate.LastClientCommandText is { } last ? $" ('{last}' is let go)" : ""));
-                return;
-            }
             Combat.HandleFumble(EngineGate.LastClientCommandText, EngineGate.ReplayLastClientCommand);
         };
 

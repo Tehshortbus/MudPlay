@@ -46,16 +46,6 @@ public sealed class EngineSendGate
     private Action<byte[]>? _replaySender;
     private string? _lastClientSender;
 
-    // How many times in a row the last client command has been re-sent for a fumble.
-    // Past MaxReplaysInARow it is let go: each re-send that fails prints a failure
-    // line that asks for the next, so an effect the game data doesn't show failing
-    // every command could otherwise re-send it for as long as the effect lasts
-    // (report paradigm-20270102-104110). Ten straight fumbles is a one-in-a-thousand
-    // run even at a 50% confusion.
-    public int ReplaysOfLastCommand { get; private set; }
-    public const int MaxReplaysInARow = 10;
-    private bool _letLastCommandGo;
-
     // Sneak keeping (Game.Stealth.SneakGuard): a command that can wait is taken for
     // later while a sneak is being kept, and every sent command is reported so a
     // sneak-breaking one marks the sneak broken. Null until AppServices wires them.
@@ -137,8 +127,6 @@ public sealed class EngineSendGate
             _lastClientCommand = bytes;
             _replaySender = rawSender;
             _lastClientSender = _senderLabel;
-            ReplaysOfLastCommand = 0;
-            _letLastCommandGo = false;
         };
     }
 
@@ -245,15 +233,6 @@ public sealed class EngineSendGate
         if (_lastClientCommand is not { Length: > 0 } cmd) return;
         if (_replaySender is not { } send) return;
         if (IsBareMovementCommand(cmd)) return;
-        if (ReplaysOfLastCommand >= MaxReplaysInARow)
-        {
-            if (!_letLastCommandGo)
-                Trail?.Record(LastClientCommandText!, SentCommandTrail.Origin.Engine, _lastClientSender,
-                    SentCommandTrail.Outcome.Dropped, $"fumbled {MaxReplaysInARow + 1} times in a row: not re-sent again");
-            _letLastCommandGo = true;
-            return;
-        }
-        ReplaysOfLastCommand++;
         Trail?.Record(LastClientCommandText!, SentCommandTrail.Origin.Engine, _lastClientSender,
             SentCommandTrail.Outcome.Sent, "re-sent after a fumble ate it");
         SendAsClient(send, cmd);

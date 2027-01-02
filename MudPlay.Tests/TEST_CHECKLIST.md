@@ -924,7 +924,7 @@ How to keep it current:
 
 ### ConditionTrackerTests.cs
 - Covers: Game/Conditions/ConditionTracker.
-- Checks: applied/ends latching; shared-line narrowing by cast line; shadowing by a longer applied text or another spell's cast line; negated casts; flag-wide wear-off; stat readouts; fumble ActionFailed; hold lines; shipped-seed cases. The set's own failure lines (RealmEventLines) fire ActionFailed and count as fumble lines; one that is also a start line is left out, and a line that starts an effect is no failure on top (user, 2026-11-14). A shared wear-off ends the latched record wherever it sits in the catalogue, an unlatched sibling ahead of it notwithstanding (user, 2026-11-18). The effect that fails every command is the active one whose linked spells all fail everything, and none once it wears off.
+- Checks: applied/ends latching; shared-line narrowing by cast line; shadowing by a longer applied text or another spell's cast line; negated casts; flag-wide wear-off; stat readouts; fumble ActionFailed; hold lines; shipped-seed cases. The set's own failure lines (RealmEventLines) fire ActionFailed and count as fumble lines; one that is also a start line is left out, and a line that starts an effect is no failure on top (user, 2026-11-14). A shared wear-off ends the latched record wherever it sits in the catalogue, an unlatched sibling ahead of it notwithstanding (user, 2026-11-18). The effect that fails every command is the active one whose linked spells all fail everything; a failure under it is held, not fired, and fires once at its wear-off, while a failure under a partial confusion fires every time.
 - Why: stuck conditions (paradigm-20261011-165726, -20260904-214452, -20261002-120516); fumbles re-sent for the whole of a petrification (paradigm-20270102-104110).
 
 ### ConnectionLossTests.cs
@@ -1331,8 +1331,8 @@ How to keep it current:
 
 ### EngineSendGateTests.cs
 - Covers: Services/EngineSendGate
-- Checks: named holds compose; the wrapper drops while held; replay of the last client command (moves skipped, held = no-op, let go after ten in a row until a fresh send, the original sender named in the trail); route steps never taken for later by sneak; reporting.
-- Why: report paradigm-20261007-225617; concurrent hold reasons; 306 re-sends under petrification (paradigm-20270102-104110).
+- Checks: named holds compose; the wrapper drops while held; replay of the last client command (moves skipped, held = no-op, the original sender named in the trail); route steps never taken for later by sneak; reporting.
+- Why: report paradigm-20261007-225617; concurrent hold reasons; re-sends under petrification named "(unnamed)" (paradigm-20270102-104110).
 
 ### EquipmentManagerTests.cs
 - Covers: Game/Inventory/EquipmentManager

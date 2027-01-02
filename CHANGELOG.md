@@ -2,8 +2,7 @@
 
 ## 3.240.2
 
-- A fumble under an effect that fails every command (petrification, sleep, stun) is no longer re-sent over and over
-- A fumbled command is re-sent at most 10 times in a row
+- Under an effect that fails every command (petrification, sleep, stun) a fumble isn't re-sent over and over: it goes out once when the effect wears off
 - `@do` splits its command on `^M` and `;`, sending each as its own command
 - bug reports addressed: paradigm-20270102-104110
 
