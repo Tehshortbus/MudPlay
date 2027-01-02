@@ -1,5 +1,12 @@
 # Version history
 
+## 3.240.2
+
+- A fumble under an effect that fails every command (petrification, sleep, stun) is no longer re-sent over and over
+- A fumbled command is re-sent at most 10 times in a row
+- `@do` splits its command on `^M` and `;`, sending each as its own command
+- bug reports addressed: paradigm-20270102-104110
+
 ## 3.240.0
 
 - `@spawns` remote command, on an Experimental realm: your spawn flags, summon charges banked and available, and the next timed charge

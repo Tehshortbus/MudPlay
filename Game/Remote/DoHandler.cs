@@ -6,7 +6,8 @@ namespace MudPlay.Game.Remote;
 
 // The @do <command> passthrough — the highest-trust verb in the @-command
 // catalogue. The sender's args are joined back into the original command string
-// and shipped on the wire as if the local user had typed them.
+// and shipped on the wire as if the local user had typed them, one command per
+// `^M` or `;`.
 //
 // Sender authorisation is handled by the engine via RemoteCommandCatalog — @do
 // requires PlayerRemoteControls.ExecuteCommands (the "Execute commands" box in the
@@ -79,12 +80,20 @@ public sealed class DoHandler : IDisposable
         // round-tripping arbitrary bytes from a remote source. For the same reason
         // nothing outside plain ASCII goes out as given (WireText).
         string command = WireText.Ascii(string.Join(" ", ctx.Args));
-        byte[] bytes = Encoding.Latin1.GetBytes(command + "\r");
+        // `^M` and `;` chain commands here as in a macro: `@do go vortex^Mgo vortex`
+        // is two commands, not one line with a literal `^M` in it (report
+        // paradigm-20270102-104110).
+        IReadOnlyList<string> steps = MacroStore.SplitCommandSteps(command);
+        if (steps.Count == 0) return;
         SendingFor = ctx.Sender;
-        try { _wireSender(bytes); }
+        try
+        {
+            foreach (string step in steps) _wireSender(Encoding.Latin1.GetBytes(step + "\r"));
+        }
         finally { SendingFor = null; }
         _log?.Log(LogSeverity.Info, "RemoteCmd",
-            $"@do from {ctx.Sender}: '{Recovery.CorpseRecoveryLines.Redact(command)}'");
+            $"@do from {ctx.Sender}: '{Recovery.CorpseRecoveryLines.Redact(command)}'"
+            + (steps.Count > 1 ? $" ({steps.Count} commands)" : ""));
         // Acknowledge the request — sender gets {ok} on the same
         // channel they used, mirroring the existing curly-brace
         // meta-line convention every other handler reply uses. Lets

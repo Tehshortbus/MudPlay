@@ -342,6 +342,32 @@ public sealed partial class ConditionTracker : ObservableObject, IDisposable
     private Func<string, MessageRecord?>? _realmFailure;
     public void SetRealmFailureLines(Func<string, MessageRecord?> failureOf) => _realmFailure = failureOf;
 
+    // Whether every command fails under a spell, by number (SpellAilmentIndex.
+    // FailsEveryCommand). Unset, no effect is taken to fail everything.
+    public Func<int, bool>? SpellFailsEveryCommand { get; set; }
+
+    // The active effect under which every command fails, or null: one whose every
+    // linked spell fails every command. A fumble under it is not re-sent, since the
+    // re-send fails too and its failure line asks for the next one: petrification
+    // answered 306 re-sends in six seconds (report paradigm-20270102-104110).
+    public MessageRecord? EffectFailingEveryCommand()
+    {
+        if (_active.Count == 0 || SpellFailsEveryCommand is not { } fails) return null;
+        foreach (MessageRecord r in _messages.Messages)
+        {
+            if (!_active.Contains(r.Id) || r.Links is not { Count: > 0 } links) continue;
+            bool any = false, all = true;
+            foreach (GameDataLink link in links)
+            {
+                if (!string.Equals(link.Table, "Spells", StringComparison.OrdinalIgnoreCase)) continue;
+                any = true;
+                if (!fails(link.Number)) { all = false; break; }
+            }
+            if (any && all) return r;
+        }
+        return null;
+    }
+
     // True when text is the applied line of a hold we are under. Paradigm answers a
     // held character's move by printing the hold's own line again ("You are too
     // scared to flee!"), so a repeat of it is a move refusal as well as a status

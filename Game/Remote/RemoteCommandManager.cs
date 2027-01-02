@@ -1059,11 +1059,16 @@ public sealed class RemoteCommandManager : IDisposable
     // on the wire for another player: `@do`'s, and a relay-back's payload. Each word
     // is read as it goes out as well, after WireText: a letter outside ASCII leaves
     // as `?`, so `suicideé` would reach the game as `suicide?`.
+    // A `^M` between letters breaks the word, as it breaks the command when @do
+    // splits on it: `go^Msuicide` sends `suicide`.
     private static bool SendsSuicide(IEnumerable<string> words)
     {
         foreach (string word in words)
-            if (HasLetterRun(word, "suicide") || HasLetterRun(WireText.Ascii(word), "suicide"))
+        {
+            string split = word.Replace("^M", " ", StringComparison.OrdinalIgnoreCase);
+            if (HasLetterRun(split, "suicide") || HasLetterRun(WireText.Ascii(split), "suicide"))
                 return true;
+        }
         return false;
     }
 

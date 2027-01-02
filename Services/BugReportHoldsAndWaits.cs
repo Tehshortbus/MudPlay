@@ -46,7 +46,13 @@ public static class BugReportHoldsAndWaits
         StringBuilder sb = new();
 
         sb.Append("**Send gate** (every engine's commands pass it; held, they are dropped, not queued)\n\n");
-        Part(sb, () => SendGate(sb, svc.EngineGate));
+        Part(sb, () =>
+        {
+            SendGate(sb, svc.EngineGate);
+            // Under it a fumble is not re-sent (ConditionTracker.EffectFailingEveryCommand).
+            Kv(sb, "Effect that fails every command (fumbles not re-sent)",
+                svc.Conditions.EffectFailingEveryCommand()?.Name ?? "(none)");
+        });
 
         sb.Append("\n**Movement gates** (any one asserted pauses every walk and loop)\n\n");
         Part(sb, () => MovementGates(sb, svc.MovementCoordinator, now));
@@ -79,6 +85,9 @@ public static class BugReportHoldsAndWaits
     {
         Kv(sb, "State", gate.IsLocked ? "HELD by " + string.Join(", ", gate.Holds) : "open");
         Kv(sb, "Last client command sent", gate.LastClientCommandText is { } last ? $"`{last}`" : "(none yet)");
+        Kv(sb, "Fumble re-sends of it in a row", gate.ReplaysOfLastCommand >= EngineSendGate.MaxReplaysInARow
+            ? $"{gate.ReplaysOfLastCommand}, the most: let go"
+            : gate.ReplaysOfLastCommand.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Kv(sb, "Commands dropped by a hold this session", gate.DroppedCount == 0
             ? "0"
             : $"{gate.DroppedCount}; the last at {gate.LastDropped!.Value.At:HH:mm:ss.fff}: `{gate.LastDropped.Value.Command}`"

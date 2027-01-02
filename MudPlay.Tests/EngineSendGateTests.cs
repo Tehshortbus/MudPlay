@@ -104,6 +104,35 @@ public sealed class EngineSendGateTests
         Assert.Equal("cast mist dragon\r", Last(sent));
     }
 
+    // Each failed re-send prints a failure line that asks for the next. Under an
+    // effect that fails everything that ran 306 times in six seconds (report
+    // paradigm-20270102-104110), so a command is let go after ten re-sends in a row,
+    // and the next command the client sends starts its own count.
+    [Fact]
+    public void Replay_LetsTheCommandGoAfterTenInARow_UntilAFreshSend()
+    {
+        EngineSendGate gate = new();
+        SentCommandTrail trail = new();
+        gate.Trail = trail;
+        List<byte[]> sent = new();
+        Action<byte[]> wrapped = gate.Named(gate.WrapEngineSender(sent.Add), "AilmentSync");
+
+        wrapped(Encoding.Latin1.GetBytes(".@held\r"));
+        for (int i = 0; i < 15; i++) gate.ReplayLastClientCommand();
+
+        Assert.Equal(1 + EngineSendGate.MaxReplaysInARow, sent.Count);
+        SentCommandTrail.Entry[] entries = trail.Snapshot().ToArray();
+        Assert.All(entries.Where(e => e.Why == "re-sent after a fumble ate it"),
+            e => Assert.Equal("AilmentSync", e.Sender));
+        SentCommandTrail.Entry letGo = Assert.Single(entries, e => e.Outcome == SentCommandTrail.Outcome.Dropped);
+        Assert.Equal("fumbled 11 times in a row: not re-sent again", letGo.Why);
+
+        wrapped(Encoding.Latin1.GetBytes("par\r"));
+        gate.ReplayLastClientCommand();
+        Assert.Equal("par\r", Last(sent));
+        Assert.Equal(3 + EngineSendGate.MaxReplaysInARow, sent.Count);
+    }
+
     [Fact]
     public void Replay_ResendsItemUse()
     {
