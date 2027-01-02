@@ -1,9 +1,10 @@
 # MudPlay
 
 <!-- current-version:start -->
-> **Version 3.240.0**
+> **Version 3.240.2**
 >
-> - `@spawns` remote command, on an Experimental realm: your spawn flags, summon charges banked and available, and the next timed charge
+> - Under an effect that fails every command (petrification, sleep, stun) a fumble isn't re-sent over and over: it goes out once when the effect wears off
+> - `@do` splits its command on `^M` and `;`, sending each as its own command
 <!-- current-version:end -->
 
 

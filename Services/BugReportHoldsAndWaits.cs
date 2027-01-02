@@ -46,7 +46,15 @@ public static class BugReportHoldsAndWaits
         StringBuilder sb = new();
 
         sb.Append("**Send gate** (every engine's commands pass it; held, they are dropped, not queued)\n\n");
-        Part(sb, () => SendGate(sb, svc.EngineGate));
+        Part(sb, () =>
+        {
+            SendGate(sb, svc.EngineGate);
+            // Under it a fumble is held until it wears off (ConditionTracker.HoldOrFire).
+            Kv(sb, "Effect that fails every command (fumbles held)",
+                svc.Conditions.EffectFailingEveryCommand()?.Name ?? "(none)");
+            Kv(sb, "Fumble held to re-send when it wears off",
+                svc.Conditions.HeldFailureEffect is { } held ? $"yes, for '{held}'" : "no");
+        });
 
         sb.Append("\n**Movement gates** (any one asserted pauses every walk and loop)\n\n");
         Part(sb, () => MovementGates(sb, svc.MovementCoordinator, now));

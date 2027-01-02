@@ -176,6 +176,39 @@ public sealed class DoHandlerTests
             Encoding.Latin1.GetString(_replies[^1]));
     }
 
+    // `^M` and `;` chain commands as they do in a macro: each goes out as its own
+    // line, and the sender gets one `ok` (report paradigm-20270102-104110).
+    [Theory]
+    [InlineData("@do go vortex^Mgo vortex^M")]
+    [InlineData("@do go vortex^mgo vortex")]
+    [InlineData("@do go vortex;go vortex")]
+    public void Do_ChainedCommands_GoOutOneLineEach(string message)
+    {
+        var (engine, _, players, wire) = Setup();
+        SeedPlayer(players, "Trusted", PlayerRemoteControls.ExecuteCommands);
+
+        ChatLines.Hear(_routers[engine], Telepath("Trusted", message));
+
+        Assert.Equal(new[] { "go vortex\r", "go vortex\r" }, wire.Select(b => Encoding.Latin1.GetString(b)));
+        Assert.Equal("/Trusted {ok}\r", Encoding.Latin1.GetString(Assert.Single(_replies)));
+    }
+
+    // Split on `^M`, a `suicide` after it is a command of its own, and refused.
+    [Theory]
+    [InlineData("@do go^Msuicide")]
+    [InlineData("@do look^msuicide^M")]
+    public void Do_SuicideChainedAfterAnotherCommand_IsRefused(string message)
+    {
+        var (engine, _, players, wire) = Setup();
+        SeedPlayer(players, "Trusted", PlayerRemoteControls.ExecuteCommands);
+
+        ChatLines.Hear(_routers[engine], Telepath("Trusted", message));
+
+        Assert.Empty(wire);
+        Assert.Equal("/Trusted {@do suicide is not allowed, use @suicide}\r",
+            Encoding.Latin1.GetString(_replies[^1]));
+    }
+
     [Fact]
     public void Do_NoArgs_NoOp()
     {

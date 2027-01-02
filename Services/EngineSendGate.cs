@@ -44,6 +44,7 @@ public sealed class EngineSendGate
     // automatic commands, never something the user typed.
     private byte[]? _lastClientCommand;
     private Action<byte[]>? _replaySender;
+    private string? _lastClientSender;
 
     // Sneak keeping (Game.Stealth.SneakGuard): a command that can wait is taken for
     // later while a sneak is being kept, and every sent command is reported so a
@@ -125,6 +126,7 @@ public sealed class EngineSendGate
             // SendUserInput), so re-firing lands on the wire exactly as the original did.
             _lastClientCommand = bytes;
             _replaySender = rawSender;
+            _lastClientSender = _senderLabel;
         };
     }
 
@@ -231,7 +233,7 @@ public sealed class EngineSendGate
         if (_lastClientCommand is not { Length: > 0 } cmd) return;
         if (_replaySender is not { } send) return;
         if (IsBareMovementCommand(cmd)) return;
-        Trail?.Record(LastClientCommandText!, SentCommandTrail.Origin.Engine, _senderLabel,
+        Trail?.Record(LastClientCommandText!, SentCommandTrail.Origin.Engine, _lastClientSender,
             SentCommandTrail.Outcome.Sent, "re-sent after a fumble ate it");
         SendAsClient(send, cmd);
         // Reported like the send it repeats: the fumbled one never ran, so this is

@@ -104,6 +104,22 @@ public sealed class EngineSendGateTests
         Assert.Equal("cast mist dragon\r", Last(sent));
     }
 
+    // A re-send goes out under the name of the engine whose command it repeats.
+    [Fact]
+    public void Replay_NamesTheOriginalSenderInTheTrail()
+    {
+        EngineSendGate gate = new();
+        SentCommandTrail trail = new();
+        gate.Trail = trail;
+        Action<byte[]> wrapped = gate.Named(gate.WrapEngineSender(_ => { }), "AilmentSync");
+
+        wrapped(Encoding.Latin1.GetBytes(".@held\r"));
+        gate.ReplayLastClientCommand();
+
+        SentCommandTrail.Entry replay = Assert.Single(trail.Snapshot(), e => e.Why == "re-sent after a fumble ate it");
+        Assert.Equal("AilmentSync", replay.Sender);
+    }
+
     [Fact]
     public void Replay_ResendsItemUse()
     {

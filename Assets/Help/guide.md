@@ -3302,6 +3302,7 @@ Sends a command to the game as if you had typed it. This is the highest-trust co
 **Forms:**
 
 - `@do rest`: your client sends `rest`. Everything after `@do` is sent, with single spaces between the words, in plain text: a character outside plain ASCII (an accented letter, a box-drawing line) goes out as `?`, as it does in every reply.
+- `@do go vortex^Mgo vortex`: `^M` or `;` between commands sends each as its own command, as in a macro, and the sender gets one `ok`. A `;` that starts a word (`@do ;o`) is the game's and is sent as it is.
 
 **Who may send it:** a player with **Execute commands**, on any channel remote commands are read on.
 
@@ -3309,7 +3310,7 @@ Sends a command to the game as if you had typed it. This is the highest-trust co
 |---|---|
 | `ok` | The command was sent to the game. It says nothing about what the game made of it. |
 | nothing | A bare `@do`. |
-| `@do suicide is not allowed, use @suicide` | **Refusal:** one of the words after `@do` is `suicide`. Nothing is sent to the game. |
+| `@do suicide is not allowed, use @suicide` | **Refusal:** one of the words after `@do` is `suicide`, a word after a `^M` included (`@do go^Msuicide`). Nothing is sent to the game. |
 | nothing | `reroll` appears anywhere in the line. Nothing is sent, and nothing is answered. |
 | the Failure message | **Refusal:** the sender doesn't hold Execute commands. |
 
@@ -4932,6 +4933,8 @@ The compare window lists each message on the left with its kind and a choice, an
 **Confuse fumble.** A message flagged **Confused** also gets a **Confuse fumble** box (below **Buff/debuff worn off**): the line(s) that confuse source emits when a confused character fumbles a just-sent command — one wording per line. On a match, a fumbled *move* reverts instead of stranding the walker, **and** the client re-sends whatever command the fumble ate — a weapon swing, an attack spell, an item use — instead of sitting there getting beat on. An attack is re-sent only until the game answers it with `*Combat Engaged*`: once the fight is under way the game repeats the attack itself each round, so a fumble line then starts no fresh attack (which would break the fight off and begin it again). Heals, buffs, item uses and other commands are still re-sent mid-fight.
 
 A command you typed yourself is never auto-repeated, and a fumbled move self-recovers through the walker rather than a blind re-send. No separate **Last action failed** checkbox is needed for a confusion fumble, since a fumble line already means "the command was eaten." It's seeded with the generic *"You fumble in confusion!"*; enter a spell's own wording (e.g. convulsions' *"You convulse violently"*) here rather than the client hardcoding it. Game data exported with a Messages table (Nightmare Redux 1.8.4 or later) also brings every failure line of its realm (`You are fast asleep.`, `You are too afraid to do that!`, `You struggle, but you are solid stone and do not move.`), and each is handled the same way, re-sent every time it eats a command for as long as the effect lasts. A failure line that is also an effect's start line (`You are stunned!`) is left out, since the line alone can't say which it is.
+
+**When a fumble is not re-sent.** Some effects fail every command for as long as they last: petrification, sleep, stun, web and others whose spell sets Confusion to 100 in the game data. Under one of these a re-send would only fail again, so the client holds it: each command goes out once, and when the effect wears off, the last one it ate is re-sent. The program log says `fumble not re-sent: every command fails under '<effect>'; re-sent once it wears off`, then `'<effect>' wore off: re-sending the command it ate`. A confusion that fails only some commands is re-sent every time, as before.
 
 **Cast response.** Every message also has a **Cast response** box — an engine-driven response sent to the server when that record's spell is detected cast (`^M` = a carriage return, like a Trigger). Its one use is the silent *…temp* death-spells, which emit no line but stall the game engine: a monster whose **DeathSpell** is a temp spell fires this on death, seeded `^M^M` to nudge the engine past the stall. When a room spell of yours kills several monsters in one round it is sent once for the room, not once per kill: a room holds only one such monster at a time.
 

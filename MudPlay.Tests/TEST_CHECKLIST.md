@@ -924,8 +924,8 @@ How to keep it current:
 
 ### ConditionTrackerTests.cs
 - Covers: Game/Conditions/ConditionTracker.
-- Checks: applied/ends latching; shared-line narrowing by cast line; shadowing by a longer applied text or another spell's cast line; negated casts; flag-wide wear-off; stat readouts; fumble ActionFailed; hold lines; shipped-seed cases. The set's own failure lines (RealmEventLines) fire ActionFailed and count as fumble lines; one that is also a start line is left out, and a line that starts an effect is no failure on top (user, 2026-11-14). A shared wear-off ends the latched record wherever it sits in the catalogue, an unlatched sibling ahead of it notwithstanding (user, 2026-11-18).
-- Why: stuck conditions (paradigm-20261011-165726, -20260904-214452, -20261002-120516).
+- Checks: applied/ends latching; shared-line narrowing by cast line; shadowing by a longer applied text or another spell's cast line; negated casts; flag-wide wear-off; stat readouts; fumble ActionFailed; hold lines; shipped-seed cases. The set's own failure lines (RealmEventLines) fire ActionFailed and count as fumble lines; one that is also a start line is left out, and a line that starts an effect is no failure on top (user, 2026-11-14). A shared wear-off ends the latched record wherever it sits in the catalogue, an unlatched sibling ahead of it notwithstanding (user, 2026-11-18). The effect that fails every command is the active one whose linked spells all fail everything; a failure under it is held, not fired, and fires once at its wear-off, while a failure under a partial confusion fires every time.
+- Why: stuck conditions (paradigm-20261011-165726, -20260904-214452, -20261002-120516); fumbles re-sent for the whole of a petrification (paradigm-20270102-104110).
 
 ### ConnectionLossTests.cs
 - Covers: Net/TelnetClient's read-loop end (EndedBecause, LastDataReceived) on a loopback TcpListener; Services/ConnectionLoss.
@@ -1224,8 +1224,8 @@ How to keep it current:
 
 ### DoHandlerTests.cs
 - Covers: Game/Remote/DoHandler (@do), RemoteCommandManager hard-blocks
-- Checks: an authorised passthrough to the wire with {ok}, ASCII clean-up, refusal of suicide/reroll, master switch/disable/channel gates, SendingFor attribution, dispose.
-- Why: the highest-trust remote verb; destructive verbs must stay blocked.
+- Checks: an authorised passthrough to the wire with {ok}, ASCII clean-up, refusal of suicide/reroll, master switch/disable/channel gates, SendingFor attribution, dispose. `^M` and `;` split the command into one wire line each with one {ok}, and a `suicide` after a `^M` is refused.
+- Why: the highest-trust remote verb; destructive verbs must stay blocked. A `@do` with `^M` between commands went out as one line (paradigm-20270102-104110).
 
 ### DoorDetourTests.cs
 - Covers: Game/Map/DoorPolicy (pick odds), BfsMapper + Services/MovementFilter door routing
@@ -1331,8 +1331,8 @@ How to keep it current:
 
 ### EngineSendGateTests.cs
 - Covers: Services/EngineSendGate
-- Checks: named holds compose; the wrapper drops while held; replay of the last client command (moves skipped, held = no-op); route steps never taken for later by sneak; reporting.
-- Why: report paradigm-20261007-225617; concurrent hold reasons.
+- Checks: named holds compose; the wrapper drops while held; replay of the last client command (moves skipped, held = no-op, the original sender named in the trail); route steps never taken for later by sneak; reporting.
+- Why: report paradigm-20261007-225617; concurrent hold reasons; re-sends under petrification named "(unnamed)" (paradigm-20270102-104110).
 
 ### EquipmentManagerTests.cs
 - Covers: Game/Inventory/EquipmentManager
@@ -4354,9 +4354,9 @@ How to keep it current:
 - Why: Leaders crossing teleports with followers.
 
 ### SpellAilmentIndexTests.cs
-- Covers: Game/GameData/SpellAilmentIndex (AilmentTokens)
-- Checks: Maps each ailment ability code to its token (poison/confuse/blind/hold); multi-code spells yield every token; non-ailment codes yield none.
-- Why: Guards the spell→ailment mapping that feeds ailment detection and cure selection.
+- Covers: Game/GameData/SpellAilmentIndex (AilmentTokens, FailsEveryCommand)
+- Checks: Maps each ailment ability code to its token (poison/confuse/blind/hold); multi-code spells yield every token; non-ailment codes yield none. A spell fails every command when its Confusion can't come out below 100 (a set 100, or a rolled one whose MinBase is 100), not at a rolled 10-30 or a set 60.
+- Why: Guards the spell→ailment mapping that feeds ailment detection and cure selection, and the spells under which a fumble isn't re-sent (paradigm-20270102-104110).
 
 ### SpellAttackTypeIndexTests.cs
 - Covers: Game/Combat/SpellAttackTypeIndex

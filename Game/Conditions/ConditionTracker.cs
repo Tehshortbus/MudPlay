@@ -211,8 +211,15 @@ public sealed partial class ConditionTracker : ObservableObject, IDisposable
     // source of the same outcome. Unlike ConditionApplied this is NOT deduped by
     // the active set: the same failure line can recur action after action, and
     // combat must re-send its lost swing on EVERY occurrence, not just the first. Fires
-    // at most once per line.
+    // at most once per line. Under an effect that fails every command it is held
+    // instead, and fires once when the effect wears off (HoldOrFire).
     public event Action<MessageRecord>? ActionFailed;
+
+    // The failure held under an effect that fails every command, and that effect's
+    // name, until it wears off: the command it ate is re-sent then, once (user,
+    // 2027-01-02).
+    private (MessageRecord Failure, string Effect)? _heldFailure;
+    public string? HeldFailureEffect => _heldFailure?.Effect;
 
     // Fires when a watched cast line (BuildCastLineIndex) names who cast it, with the
     // name and the line. Its caster is in the room: one the roster doesn't list means
@@ -342,6 +349,33 @@ public sealed partial class ConditionTracker : ObservableObject, IDisposable
     private Func<string, MessageRecord?>? _realmFailure;
     public void SetRealmFailureLines(Func<string, MessageRecord?> failureOf) => _realmFailure = failureOf;
 
+    // Whether every command fails under a spell, by number (SpellAilmentIndex.
+    // FailsEveryCommand). Unset, no effect is taken to fail everything.
+    public Func<int, bool>? SpellFailsEveryCommand { get; set; }
+
+    // The active effect under which every command fails, or null: one whose every
+    // linked spell fails every command. A fumble under it is held until it wears off,
+    // since a re-send fails too and its failure line asks for the next one:
+    // petrification answered 306 re-sends in six seconds (report
+    // paradigm-20270102-104110).
+    public MessageRecord? EffectFailingEveryCommand()
+    {
+        if (_active.Count == 0 || SpellFailsEveryCommand is not { } fails) return null;
+        foreach (MessageRecord r in _messages.Messages)
+        {
+            if (!_active.Contains(r.Id) || r.Links is not { Count: > 0 } links) continue;
+            bool any = false, all = true;
+            foreach (GameDataLink link in links)
+            {
+                if (!string.Equals(link.Table, "Spells", StringComparison.OrdinalIgnoreCase)) continue;
+                any = true;
+                if (!fails(link.Number)) { all = false; break; }
+            }
+            if (any && all) return r;
+        }
+        return null;
+    }
+
     // True when text is the applied line of a hold we are under. Paradigm answers a
     // held character's move by printing the hold's own line again ("You are too
     // scared to flee!"), so a repeat of it is a move refusal as well as a status
@@ -389,6 +423,8 @@ public sealed partial class ConditionTracker : ObservableObject, IDisposable
     public void ClearAll(string reason = "reset")
     {
         _expiresAt.Clear();
+        // A death or a new session: the command held for the effect is stale.
+        _heldFailure = null;
         if (_active.Count == 0) return;
         _active.Clear();
         RecomputeFlags();
@@ -601,6 +637,7 @@ public sealed partial class ConditionTracker : ObservableObject, IDisposable
     private void OnLine(LineExtractor.EmittedLine line)
     {
         SweepExpired(line.Timestamp);
+        ReleaseHeldFailure();
         if (line.IsPromptLine) return;
         string text = line.Text;
         if (string.IsNullOrEmpty(text)) return;
@@ -801,8 +838,31 @@ public sealed partial class ConditionTracker : ObservableObject, IDisposable
         foreach (MessageRecord r in appliedThisLine)
             ConditionApplied?.Invoke(r);
 
-        if (actionFailed is { } af)
-            ActionFailed?.Invoke(af);
+        if (actionFailed is { } af) HoldOrFire(af);
+        else ReleaseHeldFailure();
+    }
+
+    private void HoldOrFire(MessageRecord failure)
+    {
+        if (EffectFailingEveryCommand() is not { } effect)
+        {
+            ActionFailed?.Invoke(failure);
+            return;
+        }
+        if (_heldFailure is null)
+            _log?.Info(LogCategory,
+                $"fumble not re-sent: every command fails under '{effect.Name}'; re-sent once it wears off");
+        _heldFailure = (failure, effect.Name);
+    }
+
+    // The effect a failure was held for is gone (its wear-off line, its time up, or
+    // outside proof): the command it ate goes out again.
+    private void ReleaseHeldFailure()
+    {
+        if (_heldFailure is not { } held || EffectFailingEveryCommand() is not null) return;
+        _heldFailure = null;
+        _log?.Info(LogCategory, $"'{held.Effect}' wore off: re-sending the command it ate");
+        ActionFailed?.Invoke(held.Failure);
     }
 
     // Says in the log which spell a negated cast was, by the message record of the

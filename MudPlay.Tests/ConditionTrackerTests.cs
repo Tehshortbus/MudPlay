@@ -945,6 +945,48 @@ public sealed class ConditionTrackerTests
         Assert.Empty(h.ActionFailed);
     }
 
+    // Paradigm petrification's applied line is its failure line, and under it every
+    // command fails, so a fumble is held rather than re-sent, and the command it ate
+    // goes out once when the effect wears off (report paradigm-20270102-104110; user,
+    // 2027-01-02). An effect with a spell that fails only some commands is re-sent as
+    // before.
+    [Fact]
+    public void UnderAnEffectFailingEveryCommand_AFumbleIsHeld_AndFiresOnceAtTheWearOff()
+    {
+        using Harness h = new();
+        MudPlay.Game.GameData.RealmEventLines lines = MudPlay.Game.GameData.RealmEventLines.From(TestRows.Table("""
+            [{"ID":1,"Name":"solid stone","Kind":"Self","Msg":"You struggle, but you are solid stone and do not move.","EndMsg":"\u0000","Effects":"Fail","Spell":0},
+             {"ID":2,"Name":"fumble","Kind":"Self","Msg":"You fumble in confusion!","EndMsg":"\u0000","Effects":"Fail","Spell":0}]
+            """), _ => false);
+        h.Tracker.SetRealmFailureLines(lines.FailureOf);
+        h.Messages.Messages.Add(MakeRecord("petrification", MessageFlags.MovementPrevented | MessageFlags.AttackPrevented,
+            applied: "You struggle, but you are solid stone", endsWith: "Your body returns to its normal state")
+            with { Links = [new GameDataLink("Spells", 392)] });
+        h.Messages.Messages.Add(MakeRecord("convulsions", MessageFlags.Confused,
+            applied: "You are in convulsions", endsWith: "Your body returns to normal")
+            with { Links = [new GameDataLink("Spells", 951), new GameDataLink("Spells", 392)] });
+        h.Tracker.SpellFailsEveryCommand = spell => spell == 392;
+
+        h.Feed("You are in convulsions!");
+        Assert.Null(h.Tracker.EffectFailingEveryCommand());
+        h.Feed("You fumble in confusion!");
+        Assert.Single(h.ActionFailed);
+
+        h.Feed("You struggle, but you are solid stone and do not move.");
+        Assert.Equal("petrification", h.Tracker.EffectFailingEveryCommand()?.Name);
+        h.Feed("You struggle, but you are solid stone and do not move.");
+        h.Feed("You struggle, but you are solid stone and do not move.");
+        Assert.Single(h.ActionFailed);
+        Assert.Equal("petrification", h.Tracker.HeldFailureEffect);
+
+        h.Feed("Your body returns to its normal state.");
+        Assert.Null(h.Tracker.EffectFailingEveryCommand());
+        Assert.Equal(2, h.ActionFailed.Count);
+        Assert.Null(h.Tracker.HeldFailureEffect);
+        h.Feed("Obvious exits: north");
+        Assert.Equal(2, h.ActionFailed.Count);
+    }
+
     // ----- ConfuseFumbleLine (data-driven movement-refusal source) ----
 
     [Fact]

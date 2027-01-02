@@ -35,8 +35,11 @@ public sealed class SpellAilmentIndex
     // linked spell's ability codes").
     private const int EndCastCode = 151;
 
+    private const int ConfusionCode = 71;
+
     private readonly GameDataCache _cache;
     private Dictionary<int, HashSet<string>>? _byNumber;
+    private HashSet<int> _failEveryCommand = new();
     // The load of the set _byNumber came from, read before the build: a set imported
     // again over itself keeps its name, so the name alone is no test.
     private GameDataCache.Load _builtFor;
@@ -65,20 +68,32 @@ public sealed class SpellAilmentIndex
         return flags;
     }
 
+    // True when every command fails under the spell: its Confusion can't come out
+    // below 100, the value at which the fumble roll always loses (GAME_MECHANICS
+    // "Confusion fumbles — actions fail and must be re-sent"). A Confusion of 0 is the
+    // cast's rolled value, so the spell's lowest roll decides. Only the spell's own
+    // codes count: an EndCast target prints its own applied line and is its own record.
+    public bool FailsEveryCommand(int spellNumber)
+    {
+        Map();
+        return _failEveryCommand.Contains(spellNumber);
+    }
+
     private Dictionary<int, HashSet<string>> Map()
     {
         GameDataCache.Load load = _cache.ActiveLoad;
         if (_byNumber is not null && _builtFor == load) return _byNumber;
-        _byNumber = Build(_cache);
+        (_byNumber, _failEveryCommand) = Build(_cache);
         _builtFor = load;
         return _byNumber;
     }
 
-    private static Dictionary<int, HashSet<string>> Build(GameDataCache cache)
+    private static (Dictionary<int, HashSet<string>> Tokens, HashSet<int> FailEveryCommand) Build(GameDataCache cache)
     {
         var result = new Dictionary<int, HashSet<string>>();
+        var failEveryCommand = new HashSet<int>();
         GameTable? doc = cache.GetTable("Spells");
-        if (doc is null) return result;
+        if (doc is null) return (result, failEveryCommand);
 
         // number -> (own codes, EndCast targets) — one pass, then resolve chains.
         var codes = new Dictionary<int, HashSet<int>>();
@@ -94,6 +109,11 @@ public sealed class SpellAilmentIndex
                 int c = ReadInt(row, $"Abil-{i}");
                 if (c == 0) continue;
                 own.Add(c);
+                if (c == ConfusionCode)
+                {
+                    int v = ReadInt(row, $"AbilVal-{i}");
+                    if (v >= 100 || (v == 0 && ReadInt(row, "MinBase") >= 100)) failEveryCommand.Add(num);
+                }
                 if (c == EndCastCode)
                 {
                     int v = ReadInt(row, $"AbilVal-{i}");
@@ -110,7 +130,7 @@ public sealed class SpellAilmentIndex
             var tokens = AilmentTokens(effective);
             if (tokens.Count > 0) result[num] = tokens;
         }
-        return result;
+        return (result, failEveryCommand);
     }
 
     // Union of a spell's own codes plus every EndCast target's codes (bounded

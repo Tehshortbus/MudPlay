@@ -5661,6 +5661,7 @@ public sealed partial class AppServices
         // line consumers.
         Conditions = new Game.Conditions.ConditionTracker(Messages, Log);
         Conditions.SetRealmFailureLines(line => RealmEvents.FailureOf(line));
+        Conditions.SpellFailsEveryCommand = new Game.GameData.SpellAilmentIndex(GameData).FailsEveryCommand;
         RoomEntry.SetConditionLineProbe(Conditions.IsConditionLine);
         if (Router.TryGetPattern(Services.Patterns.KnownPatterns.MobHitsNoDamage, out IMessagePattern onUs)
             && onUs is Services.Patterns.RealmLinePattern hitsOnUs)
